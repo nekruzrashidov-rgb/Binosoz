@@ -1,4 +1,5 @@
 using Sitora.Domain.DTOs.Cash;
+using Sitora.Domain.DTOs.Documents;
 using Sitora.Domain.DTOs.Payments;
 using Sitora.Domain.DTOs.Reports;
 
@@ -69,4 +70,5 @@ public interface IPdfGenerator
     byte[] RenderSchedule(ScheduleDocumentData data);
     byte[] RenderCashReceipt(CashReceiptData data);
     byte[] RenderWeeklyReport(WeeklyReportData data);
+    byte[] RenderContract(ContractDocumentData data);
 }

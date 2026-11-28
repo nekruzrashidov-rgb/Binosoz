@@ -12,4 +12,7 @@ public record DocumentResponse(
     string ContentType,
     long SizeBytes,
     DateTime? SignedAt,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    // Договор из шаблона: номер и версия файла; у загруженного вручную — null.
+    string? ContractNumber = null,
+    int? Version = null);

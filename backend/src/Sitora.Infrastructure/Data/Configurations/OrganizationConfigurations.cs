@@ -47,6 +47,19 @@ public class OrganizationConfiguration : IEntityTypeConfiguration<Organization>
             i.Ignore(x => x.IsEmpty);
         });
         builder.Navigation(o => o.Installment).IsRequired();
+
+        // Реквизиты для договоров — столбцы Requisites*; не заполнены — null.
+        builder.OwnsOne(o => o.Requisites, r =>
+        {
+            r.Property(x => x.LegalName).HasColumnName("RequisitesLegalName").HasMaxLength(300);
+            r.Property(x => x.Inn).HasColumnName("RequisitesInn").HasMaxLength(32);
+            r.Property(x => x.BankName).HasColumnName("RequisitesBankName").HasMaxLength(200);
+            r.Property(x => x.BankAccount).HasColumnName("RequisitesBankAccount").HasMaxLength(64);
+            r.Property(x => x.Bik).HasColumnName("RequisitesBik").HasMaxLength(32);
+            r.Property(x => x.Director).HasColumnName("RequisitesDirector").HasMaxLength(200);
+            r.Property(x => x.LegalAddress).HasColumnName("RequisitesLegalAddress").HasMaxLength(300);
+        });
+        builder.Navigation(o => o.Requisites).IsRequired();
     }
 }
 

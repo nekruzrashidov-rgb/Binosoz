@@ -62,6 +62,7 @@ public class DocumentConfiguration : IEntityTypeConfiguration<Document>
         builder.Property(d => d.FileKey).HasMaxLength(300).IsRequired();
         builder.Property(d => d.FileName).HasMaxLength(255).IsRequired();
         builder.Property(d => d.ContentType).HasMaxLength(100).IsRequired();
+        builder.Property(d => d.ContractNumber).HasMaxLength(64);
         builder.HasIndex(d => d.DealId);
         builder.HasOne(d => d.Deal).WithMany().HasForeignKey(d => d.DealId).OnDelete(DeleteBehavior.Restrict);
     }

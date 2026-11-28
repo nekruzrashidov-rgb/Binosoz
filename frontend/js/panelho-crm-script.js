@@ -98,7 +98,7 @@
       try {
         const docs = await S.api.documents(dealId);
         list.replaceChildren(S.tbl([
-          { label: t('doc.name'), render: (d) => h('span', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } }, S.icon('file'), d.name, DOC_TYPE_RU[d.type] ? h('span', { class: 'muted', style: { fontSize: '12.5px' } }, t('doc.type.' + d.type, null, DOC_TYPE_RU[d.type])) : null) },
+          { label: t('doc.name'), render: (d) => h('span', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } }, S.icon('file'), d.name, d.version ? h('span', { class: 'chip info' }, t('doc.version', { n: d.version })) : null, DOC_TYPE_RU[d.type] ? h('span', { class: 'muted', style: { fontSize: '12.5px' } }, t('doc.type.' + d.type, null, DOC_TYPE_RU[d.type])) : null) },
           { label: t('doc.date'), render: (d) => S.fmt.date(d.createdAt) },
           { label: t('doc.size'), render: (d) => S.fmt.size(d.size) },
           { label: '', r: true, render: (d) => h('span', { class: 'row', style: { gap: '6px', justifyContent: 'flex-end', flexWrap: 'nowrap' } },

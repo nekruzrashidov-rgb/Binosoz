@@ -8,6 +8,38 @@
   const has = (...r) => S.api.has(...r);
   // Sales actions (create deals, move stages, build plans) and money actions; leaders can do both.
   const sales = () => has('Manager');
+
+  // «Сформировать договор»: a template, the check (the number the contract will get, the missing data), then the PDF.
+  async function generateContract(dealId, done) {
+    let list;
+    try { list = await S.api.contractTemplates(); } catch (e) { S.err(e); return; }
+    if (!list.length) { S.toast(t('ctr.gen.noTemplates'), 'warn'); return; }
+    list.sort((a, b) => (b.isActive - a.isActive) || a.name.localeCompare(b.name));
+    const sel = S.select('template', list.map((tp) => [tp.id, tp.name + ' · ' + t('ctr.kind.' + tp.kind) + ' · ' + tp.lang.toUpperCase() + (tp.isActive ? '' : ' · ' + t('ctr.gen.inactive'))]), list[0].id);
+    const info = h('div', { class: 'stack ctr-check', 'aria-live': 'polite' });
+    const go = h('button', { class: 'btn', type: 'button', disabled: true }, t('ctr.gen.do'));
+    const missingBox = (items) => h('div', { class: 'form-err ctr-missing' }, h('b', null, t('ctr.gen.missing')), h('ul', null, items.map((m) => h('li', null, m.label))));
+    const check = async () => {
+      go.disabled = true; info.replaceChildren(S.skeleton(2, 24));
+      try {
+        const p = await S.api.previewContract(dealId, sel.value);
+        info.replaceChildren(
+          h('p', null, h('b', null, t('ctr.gen.number') + ': '), p.numberPreview, ' ', h('span', { class: 'muted' }, p.numberIsNew ? t('ctr.gen.numberNew') : t('ctr.gen.numberSame'))),
+          p.missing.length ? missingBox(p.missing) : h('p', { class: 'chip Active ok' }, t('ctr.gen.ready')));
+        go.disabled = p.missing.length > 0;
+      } catch (e) { info.replaceChildren(h('div', { class: 'form-err' }, e.message)); }
+    };
+    sel.addEventListener('change', check);
+    go.addEventListener('click', (e) => S.busy(e.currentTarget, async () => {
+      try { const r = await S.api.generateContract(dealId, sel.value); md.close(); S.toast(t('ctr.gen.done', { n: r.contractNumber, v: r.version }), 'ok'); done(); }
+      catch (ex) {
+        const missing = ex.data && Array.isArray(ex.data.missing) ? ex.data.missing : null;
+        info.replaceChildren(missing ? missingBox(missing) : h('div', { class: 'form-err' }, ex.message));
+      }
+    }));
+    const md = S.modal({ title: t('ctr.gen.title'), body: h('div', { class: 'stack' }, S.field(t('ctr.gen.template'), sel), info), actions: [go] });
+    check();
+  }
   const money = () => has('Accountant');
   const STAFF_POSITIONS = ['ObjectAdmin', 'Manager', 'Accountant', 'Content'];
 
@@ -56,10 +88,11 @@
     add('construction', t('crm.construction'), 'hammer', t('crm.g.catalog'), has('Content'));
     add('users', t('crm.users'), 'users', t('crm.g.system'), S.api.isLeader());
     add('audit', t('crm.audit'), 'shield', t('crm.g.system'), S.api.isOwner());
+    add('contracts', t('ctr.title'), 'file', t('crm.g.system'), S.api.isOwner() && !S.isDemo());
     add('settings', t('set.title'), 'gear', t('crm.g.system'), S.api.isOwner());
     // Emoji of the top tab bar.
     const EMOJI = { dashboard: '📊', pipeline: '🧭', leads: '👥', deals: '📋', customers: '👤', templates: '✉️', chats: '💬', payments: '💰', debts: '⏰', cash: '🏦', rate: '💱',
-      project: '🏗️', objects: '🏠', plan: '🗺️', catalog: '🏢', construction: '🧱', users: '🧑‍💼', audit: '🛡️', settings: '⚙️' };
+      project: '🏗️', objects: '🏠', plan: '🗺️', catalog: '🏢', construction: '🧱', users: '🧑‍💼', audit: '🛡️', contracts: '📜', settings: '⚙️' };
     items.forEach((it) => { it.emoji = EMOJI[it.key]; });
     const user = S.api.user;
     const ws = S.workspace(items, items[0].key, (k, main) => { S.clear(main); main.append(h('h1', null, items.find((i) => i.key === k).label), h('p', { class: 'sub' }, t('crm.sub.' + k))); const body = h('div', { class: 'stack' }); main.appendChild(body); try { views[k](body); } catch (e) { body.appendChild(h('div', { class: 'form-err' }, e.message)); console.error(e); } }, { topTabs: true });
@@ -199,6 +232,66 @@
         }
         body.replaceChildren(h('div', { class: 'toolbar' }, h('p', { class: 'hint', style: { margin: 0 } }, t('tpl.sub')), h('span', { class: 'spacer' }), h('button', { class: 'btn', type: 'button', onclick: () => form(null) }, t('tpl.new'))), holder);
         load();
+      },
+
+      // Contracts from templates (owner): the requisites of the company and the templates with {{fields}}; a manager forms
+      // the PDF in the deal («Документы» → «Сформировать договор»).
+      async contracts(body) {
+        const KINDS = ['Sale', 'Installment', 'Booking', 'Annex', 'Acceptance'];
+        const req = h('div', { class: 'card stack' }, S.skeleton(3, 40));
+        const holder = h('div');
+        const fields = await S.api.contractFields(S.lang).catch(() => []);
+        const loadReq = async () => {
+          let r;
+          try { r = await S.api.requisites(); } catch (e) { req.replaceChildren(h('div', { class: 'form-err' }, e.message)); return; }
+          const keys = ['legalName', 'inn', 'bankName', 'bankAccount', 'bik', 'director', 'legalAddress'];
+          const inputs = Object.fromEntries(keys.map((k) => [k, S.input(k, { value: r[k] || '', maxlength: k === 'legalName' || k === 'legalAddress' ? 300 : 200 })]));
+          const btn = h('button', { class: 'btn', type: 'submit' }, t('common.save'));
+          const form = h('form', { class: 'stack', novalidate: true },
+            h('div', { class: 'grid g2' }, S.field(t('ctr.req.legalName'), inputs.legalName), S.field(t('ctr.req.inn'), inputs.inn)),
+            h('div', { class: 'grid g2' }, S.field(t('ctr.req.bankName'), inputs.bankName), S.field(t('ctr.req.bankAccount'), inputs.bankAccount)),
+            h('div', { class: 'grid g2' }, S.field(t('ctr.req.bik'), inputs.bik), S.field(t('ctr.req.director'), inputs.director)),
+            S.field(t('ctr.req.legalAddress'), inputs.legalAddress), h('div', null, btn));
+          form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try {
+            await S.api.saveRequisites(Object.fromEntries(keys.map((k) => [k, inputs[k].value.trim() || null]))); S.toast(t('common.saved'), 'ok');
+          } catch (er) { S.showErrors(form, er); } }); });
+          req.replaceChildren(h('h3', null, t('ctr.req.title')), h('p', { class: 'hint', style: { margin: 0 } }, t('ctr.req.hint')), form);
+        };
+        const load = async () => {
+          holder.replaceChildren(S.skeleton(3, 60));
+          let list;
+          try { list = await S.api.contractTemplates(); } catch (e) { holder.replaceChildren(h('div', { class: 'form-err' }, e.message)); return; }
+          holder.replaceChildren(list.length ? h('div', { class: 'tpl-grid' }, list.map((tp) => h('article', { class: 'card tpl-card ctr-card' },
+            h('div', { class: 'row between' }, h('b', null, tp.name), tp.isActive ? S.chip('Active ok', t('ctr.tpl.active')) : null),
+            h('div', { class: 'row', style: { gap: '6px' } }, S.chip('info', t('ctr.kind.' + tp.kind)), S.chip('', t('ctr.lang.' + tp.lang)), h('span', { class: 'muted' }, t('ctr.tpl.version', { n: tp.version }) + ' · ' + tp.numberMask)),
+            h('div', { class: 'row', style: { gap: '8px' } }, h('button', { class: 'btn soft sm', type: 'button', onclick: () => form(tp) }, t('common.edit'))))))
+            : h('div', { class: 'empty card' }, t('ctr.tpl.none')));
+        };
+        function form(tp) {
+          const name = S.input('name', { value: tp ? tp.name : '', maxlength: 120 });
+          const kind = S.select('kind', KINDS.map((k) => [k, t('ctr.kind.' + k)]), tp ? tp.kind : 'Sale');
+          const lang = S.select('lang', [['ru', t('ctr.lang.ru')], ['tg', t('ctr.lang.tg')]], tp ? tp.lang : 'ru');
+          const mask = S.input('numberMask', { value: tp ? tp.numberMask : '', maxlength: 64, placeholder: 'ДКП-{yyyy}-{0001}' });
+          const active = h('input', { type: 'checkbox', id: 'ctr-active-' + Math.random().toString(36).slice(2, 6), checked: tp ? tp.isActive : true });
+          const text = h('textarea', { class: 'inp ctr-body', name: 'body', rows: 16, maxlength: 50000, spellcheck: 'false' }, tp ? tp.body : '');
+          const insert = (v) => { const at = text.selectionStart ?? text.value.length; text.value = text.value.slice(0, at) + v + text.value.slice(text.selectionEnd ?? at); text.focus(); };
+          const err = h('div', { class: 'form-err', hidden: true });
+          const save = h('button', { class: 'btn', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => {
+            err.hidden = true;
+            try { await S.api.saveContractTemplate(tp && tp.id, { kind: kind.value, lang: lang.value, name: name.value, body: text.value, numberMask: mask.value.trim(), isActive: active.checked }); md.close(); S.toast(t('common.saved'), 'ok'); load(); }
+            catch (ex) { err.textContent = ex.message; err.hidden = false; }
+          }) }, t('common.save'));
+          const md = S.modal({ title: tp ? t('ctr.tpl.edit') : t('ctr.tpl.new'), wide: true, body: h('div', { class: 'stack' },
+            h('div', { class: 'grid g2' }, S.field(t('ctr.tpl.name'), name), S.field(t('ctr.tpl.mask'), mask, t('ctr.tpl.maskHint'))),
+            h('div', { class: 'grid g2' }, S.field(t('ctr.tpl.kind'), kind), S.field(t('ctr.tpl.lang'), lang)),
+            h('label', { class: 'row', style: { gap: '6px', fontWeight: 600 }, for: active.id }, active, t('ctr.tpl.makeActive')),
+            S.field(t('ctr.tpl.body'), text, t('ctr.tpl.bodyHint')),
+            h('div', { class: 'stack', style: { gap: '6px' } }, h('b', null, t('ctr.tpl.fields')),
+              h('div', { class: 'row ctr-fields', style: { gap: '6px' } }, fields.map((f) => h('button', { class: 'btn soft sm', type: 'button', title: '{{' + f.key + '}}', onclick: () => insert('{{' + f.key + '}}') }, f.label)))),
+            err), actions: [save] });
+        }
+        body.replaceChildren(req, h('div', { class: 'toolbar' }, h('h3', { style: { margin: 0 } }, t('ctr.tpl.title')), h('span', { class: 'spacer' }), h('button', { class: 'btn', type: 'button', onclick: () => form(null) }, t('ctr.tpl.new'))), holder);
+        loadReq(); load();
       },
 
       // Project card per building (developer's view) and three small tiles under it.
@@ -1244,7 +1337,11 @@
           else parts.push(h('p', { class: 'muted' }, t('pay.readOnly')), h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: (e) => S.busy(e.currentTarget, () => S.api.openDoc('/deals/' + id + '/statement.pdf', { date: S.today() }, 'PDF').catch(S.err)) }, t('cab.pdfAct'))));
           c.replaceChildren(...parts);
         },
-        docs(c) { c.append(S.panels.documents(id, true, { verify: sales() })); },
+        // Sales and leaders form a contract from a template: the check names what is missing, then the PDF is a document.
+        docs(c) {
+          const draw = () => c.replaceChildren(...(sales() && !S.isDemo() ? [h('div', { class: 'row', style: { marginBottom: '10px' } }, h('button', { class: 'btn soft sm ctr-gen', type: 'button', onclick: () => generateContract(id, draw) }, S.icon('file'), t('ctr.gen.btn')))] : []), S.panels.documents(id, true, { verify: sales() }));
+          draw();
+        },
         chat(c) { c.append(h('div', { class: 'card flat' }, S.panels.chat(id, 'staff'))); },
         // The assistant already knows this deal: the server puts the buyer, apartment, price, stage and payments into its prompt.
         ai(c) {
