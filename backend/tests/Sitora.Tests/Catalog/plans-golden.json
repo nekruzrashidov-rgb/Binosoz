@@ -1,0 +1,1568 @@
+{
+ "floors": [
+  {
+   "block": "A",
+   "floor": 3,
+   "depth": 6,
+   "footprint": [
+    [
+     10,
+     0
+    ],
+    [
+     38,
+     0
+    ],
+    [
+     38,
+     18
+    ],
+    [
+     19,
+     18
+    ],
+    [
+     19,
+     34
+    ],
+    [
+     0,
+     34
+    ],
+    [
+     0,
+     0,
+     6
+    ]
+   ],
+   "areas": [
+    41.7,
+    154,
+    67.6,
+    47.9,
+    158.7,
+    32,
+    60.5,
+    153
+   ],
+   "rooms": [
+    1,
+    4,
+    2,
+    1,
+    4,
+    0,
+    2,
+    4
+   ],
+   "plans": [
+    {
+     "slot": 0,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 12.66
+      },
+      {
+       "key": "bath",
+       "area": 3.84
+      },
+      {
+       "key": "hall",
+       "area": 2.1
+      },
+      {
+       "key": "bedroom",
+       "area": 23.1
+      }
+     ]
+    },
+    {
+     "slot": 1,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 13
+      },
+      {
+       "key": "bath",
+       "area": 4.99
+      },
+      {
+       "key": "hall",
+       "area": 13.86
+      },
+      {
+       "key": "bedroom",
+       "area": 13.34
+      },
+      {
+       "key": "bedroom2",
+       "area": 13.34
+      },
+      {
+       "key": "bedroom3",
+       "area": 12.04
+      },
+      {
+       "key": "dressing",
+       "area": 1.3
+      },
+      {
+       "key": "living",
+       "area": 82.15
+      }
+     ]
+    },
+    {
+     "slot": 2,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "bedroom",
+       "area": 28.61
+      },
+      {
+       "key": "living",
+       "area": 19.36
+      },
+      {
+       "key": "hall",
+       "area": 4.06
+      },
+      {
+       "key": "kitchen",
+       "area": 11.74
+      },
+      {
+       "key": "bath",
+       "area": 3.84
+      }
+     ]
+    },
+    {
+     "slot": 3,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "bedroom",
+       "area": 29.3
+      },
+      {
+       "key": "kitchen",
+       "area": 12.66
+      },
+      {
+       "key": "hall",
+       "area": 2.1
+      },
+      {
+       "key": "bath",
+       "area": 3.84
+      }
+     ]
+    },
+    {
+     "slot": 4,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "living",
+       "area": 50.85
+      },
+      {
+       "key": "bedroom3",
+       "area": 12.04
+      },
+      {
+       "key": "dressing",
+       "area": 1.3
+      },
+      {
+       "key": "hall",
+       "area": 15.82
+      },
+      {
+       "key": "bedroom2",
+       "area": 13.34
+      },
+      {
+       "key": "bedroom",
+       "area": 47.38
+      },
+      {
+       "key": "kitchen",
+       "area": 13
+      },
+      {
+       "key": "bath",
+       "area": 4.99
+      }
+     ]
+    },
+    {
+     "slot": 5,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "living",
+       "area": 13.89
+      },
+      {
+       "key": "hall",
+       "area": 2.7
+      },
+      {
+       "key": "bath",
+       "area": 4.81
+      },
+      {
+       "key": "kitchen",
+       "area": 10.6
+      }
+     ]
+    },
+    {
+     "slot": 6,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "bedroom",
+       "area": 21.51
+      },
+      {
+       "key": "living",
+       "area": 17.37
+      },
+      {
+       "key": "hall",
+       "area": 6.05
+      },
+      {
+       "key": "kitchen",
+       "area": 11.74
+      },
+      {
+       "key": "bath",
+       "area": 3.84
+      }
+     ]
+    },
+    {
+     "slot": 7,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 13
+      },
+      {
+       "key": "bath",
+       "area": 4.99
+      },
+      {
+       "key": "hall",
+       "area": 14.84
+      },
+      {
+       "key": "living",
+       "area": 16.56
+      },
+      {
+       "key": "bedroom",
+       "area": 13.34
+      },
+      {
+       "key": "bedroom2",
+       "area": 12.04
+      },
+      {
+       "key": "dressing",
+       "area": 1.3
+      },
+      {
+       "key": "bedroom3",
+       "area": 76.95
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "block": "A",
+   "floor": 22,
+   "depth": 6.5,
+   "footprint": [
+    [
+     10,
+     2.5
+    ],
+    [
+     38,
+     2.5
+    ],
+    [
+     38,
+     18
+    ],
+    [
+     19,
+     18
+    ],
+    [
+     19,
+     34
+    ],
+    [
+     2.5,
+     34
+    ],
+    [
+     2.5,
+     2.5,
+     5
+    ]
+   ],
+   "areas": [
+    167.9,
+    178.4,
+    178.4,
+    174.9
+   ],
+   "rooms": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "plans": [
+    {
+     "slot": 0,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 13
+      },
+      {
+       "key": "bath",
+       "area": 5.54
+      },
+      {
+       "key": "hall",
+       "area": 13.86
+      },
+      {
+       "key": "bedroom",
+       "area": 14.79
+      },
+      {
+       "key": "bedroom2",
+       "area": 14.79
+      },
+      {
+       "key": "bedroom3",
+       "area": 12.84
+      },
+      {
+       "key": "dressing",
+       "area": 1.95
+      },
+      {
+       "key": "living",
+       "area": 91.09
+      }
+     ]
+    },
+    {
+     "slot": 1,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "living",
+       "area": 79.14
+      },
+      {
+       "key": "bedroom3",
+       "area": 12.84
+      },
+      {
+       "key": "dressing",
+       "area": 1.95
+      },
+      {
+       "key": "hall",
+       "area": 13.86
+      },
+      {
+       "key": "bedroom2",
+       "area": 14.79
+      },
+      {
+       "key": "bedroom",
+       "area": 14.79
+      },
+      {
+       "key": "kitchen",
+       "area": 19.39
+      },
+      {
+       "key": "bath",
+       "area": 21.61
+      }
+     ]
+    },
+    {
+     "slot": 2,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 17.33
+      },
+      {
+       "key": "bath",
+       "area": 16.96
+      },
+      {
+       "key": "hall",
+       "area": 16.8
+      },
+      {
+       "key": "living",
+       "area": 18.36
+      },
+      {
+       "key": "bedroom2",
+       "area": 14.79
+      },
+      {
+       "key": "bedroom3",
+       "area": 53.13
+      },
+      {
+       "key": "dressing",
+       "area": 1.95
+      },
+      {
+       "key": "bedroom",
+       "area": 39.04
+      }
+     ]
+    },
+    {
+     "slot": 3,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 18.62
+      },
+      {
+       "key": "bath",
+       "area": 6.31
+      },
+      {
+       "key": "hall",
+       "area": 14.84
+      },
+      {
+       "key": "living",
+       "area": 18.36
+      },
+      {
+       "key": "bedroom2",
+       "area": 14.79
+      },
+      {
+       "key": "bedroom3",
+       "area": 12.84
+      },
+      {
+       "key": "dressing",
+       "area": 1.95
+      },
+      {
+       "key": "bedroom",
+       "area": 87.15
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "block": "B",
+   "floor": 3,
+   "depth": 6,
+   "footprint": [
+    [
+     24,
+     0
+    ],
+    [
+     31,
+     0
+    ],
+    [
+     32.5,
+     -1.5
+    ],
+    [
+     37.5,
+     -1.5
+    ],
+    [
+     39,
+     0
+    ],
+    [
+     46,
+     0
+    ],
+    [
+     50,
+     4
+    ],
+    [
+     50,
+     16
+    ],
+    [
+     46,
+     20
+    ],
+    [
+     39,
+     20
+    ],
+    [
+     37.5,
+     21.5
+    ],
+    [
+     32.5,
+     21.5
+    ],
+    [
+     31,
+     20
+    ],
+    [
+     19,
+     20
+    ],
+    [
+     17.5,
+     21.5
+    ],
+    [
+     12.5,
+     21.5
+    ],
+    [
+     11,
+     20
+    ],
+    [
+     4,
+     20
+    ],
+    [
+     0,
+     16
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     4,
+     0
+    ],
+    [
+     11,
+     0
+    ],
+    [
+     12.5,
+     -1.5
+    ],
+    [
+     17.5,
+     -1.5
+    ],
+    [
+     19,
+     0
+    ]
+   ],
+   "areas": [
+    41.1,
+    51.1,
+    160,
+    108.4,
+    28.4,
+    51.9,
+    158.6,
+    94.9
+   ],
+   "rooms": [
+    1,
+    1,
+    4,
+    3,
+    0,
+    1,
+    4,
+    3
+   ],
+   "plans": [
+    {
+     "slot": 0,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 12.66
+      },
+      {
+       "key": "bath",
+       "area": 3.84
+      },
+      {
+       "key": "hall",
+       "area": 2.1
+      },
+      {
+       "key": "bedroom",
+       "area": 22.49
+      }
+     ]
+    },
+    {
+     "slot": 1,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 10.35
+      },
+      {
+       "key": "bath",
+       "area": 5.93
+      },
+      {
+       "key": "hall",
+       "area": 2.32
+      },
+      {
+       "key": "bedroom",
+       "area": 32.49
+      }
+     ]
+    },
+    {
+     "slot": 2,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 13.18
+      },
+      {
+       "key": "bath",
+       "area": 7.21
+      },
+      {
+       "key": "hall",
+       "area": 15.48
+      },
+      {
+       "key": "bedroom",
+       "area": 41.54
+      },
+      {
+       "key": "bedroom2",
+       "area": 13.34
+      },
+      {
+       "key": "bedroom3",
+       "area": 12.04
+      },
+      {
+       "key": "dressing",
+       "area": 1.3
+      },
+      {
+       "key": "living",
+       "area": 55.88
+      }
+     ]
+    },
+    {
+     "slot": 3,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 9.98
+      },
+      {
+       "key": "bath",
+       "area": 3.86
+      },
+      {
+       "key": "hall",
+       "area": 9.37
+      },
+      {
+       "key": "living",
+       "area": 18.05
+      },
+      {
+       "key": "bedroom2",
+       "area": 15.15
+      },
+      {
+       "key": "bedroom",
+       "area": 51.98
+      }
+     ]
+    },
+    {
+     "slot": 4,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 7.56
+      },
+      {
+       "key": "bath",
+       "area": 5.82
+      },
+      {
+       "key": "living",
+       "area": 12.32
+      },
+      {
+       "key": "hall",
+       "area": 2.7
+      }
+     ]
+    },
+    {
+     "slot": 5,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 10.43
+      },
+      {
+       "key": "bath",
+       "area": 6.09
+      },
+      {
+       "key": "hall",
+       "area": 2.07
+      },
+      {
+       "key": "bedroom",
+       "area": 33.29
+      }
+     ]
+    },
+    {
+     "slot": 6,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 13
+      },
+      {
+       "key": "bath",
+       "area": 6.49
+      },
+      {
+       "key": "hall",
+       "area": 15.48
+      },
+      {
+       "key": "bedroom",
+       "area": 41.54
+      },
+      {
+       "key": "bedroom2",
+       "area": 13.34
+      },
+      {
+       "key": "bedroom3",
+       "area": 12.04
+      },
+      {
+       "key": "dressing",
+       "area": 1.3
+      },
+      {
+       "key": "living",
+       "area": 55.38
+      }
+     ]
+    },
+    {
+     "slot": 7,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 9.95
+      },
+      {
+       "key": "bath",
+       "area": 3.88
+      },
+      {
+       "key": "hall",
+       "area": 9.37
+      },
+      {
+       "key": "living",
+       "area": 18.08
+      },
+      {
+       "key": "bedroom2",
+       "area": 15.11
+      },
+      {
+       "key": "bedroom",
+       "area": 38.49
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "block": "B",
+   "floor": 20,
+   "depth": 8,
+   "footprint": [
+    [
+     24,
+     0
+    ],
+    [
+     43,
+     0
+    ],
+    [
+     47,
+     4
+    ],
+    [
+     47,
+     16
+    ],
+    [
+     43,
+     20
+    ],
+    [
+     7,
+     20
+    ],
+    [
+     3,
+     16
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     7,
+     0
+    ]
+   ],
+   "areas": [
+    184,
+    184,
+    184,
+    184
+   ],
+   "rooms": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "plans": [
+    {
+     "slot": 0,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 13.96
+      },
+      {
+       "key": "bath",
+       "area": 7.1
+      },
+      {
+       "key": "hall",
+       "area": 16.5
+      },
+      {
+       "key": "bedroom",
+       "area": 19.14
+      },
+      {
+       "key": "bedroom2",
+       "area": 19.14
+      },
+      {
+       "key": "bedroom3",
+       "area": 16.28
+      },
+      {
+       "key": "dressing",
+       "area": 2.86
+      },
+      {
+       "key": "living",
+       "area": 89.02
+      }
+     ]
+    },
+    {
+     "slot": 1,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "living",
+       "area": 89.02
+      },
+      {
+       "key": "bedroom3",
+       "area": 16.28
+      },
+      {
+       "key": "dressing",
+       "area": 2.86
+      },
+      {
+       "key": "hall",
+       "area": 16.5
+      },
+      {
+       "key": "bedroom2",
+       "area": 19.14
+      },
+      {
+       "key": "bedroom",
+       "area": 19.14
+      },
+      {
+       "key": "kitchen",
+       "area": 13.96
+      },
+      {
+       "key": "bath",
+       "area": 7.1
+      }
+     ]
+    },
+    {
+     "slot": 2,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 13.96
+      },
+      {
+       "key": "bath",
+       "area": 7.1
+      },
+      {
+       "key": "hall",
+       "area": 17.48
+      },
+      {
+       "key": "living",
+       "area": 23.76
+      },
+      {
+       "key": "bedroom2",
+       "area": 19.14
+      },
+      {
+       "key": "bedroom3",
+       "area": 16.28
+      },
+      {
+       "key": "dressing",
+       "area": 2.86
+      },
+      {
+       "key": "bedroom",
+       "area": 83.42
+      }
+     ]
+    },
+    {
+     "slot": 3,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "bedroom",
+       "area": 83.42
+      },
+      {
+       "key": "bedroom3",
+       "area": 16.28
+      },
+      {
+       "key": "dressing",
+       "area": 2.86
+      },
+      {
+       "key": "hall",
+       "area": 17.48
+      },
+      {
+       "key": "bedroom2",
+       "area": 19.14
+      },
+      {
+       "key": "living",
+       "area": 23.76
+      },
+      {
+       "key": "kitchen",
+       "area": 13.96
+      },
+      {
+       "key": "bath",
+       "area": 7.1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "block": "C",
+   "floor": 3,
+   "depth": 6,
+   "footprint": [
+    [
+     21,
+     0
+    ],
+    [
+     42,
+     0,
+     8
+    ],
+    [
+     42,
+     28
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     27,
+     15
+    ],
+    [
+     15,
+     15
+    ],
+    [
+     15,
+     28
+    ],
+    [
+     0,
+     28
+    ],
+    [
+     0,
+     0,
+     8
+    ]
+   ],
+   "areas": [
+    49,
+    178,
+    109.5,
+    77.3,
+    77.2,
+    109.5,
+    177.7,
+    47.4
+   ],
+   "rooms": [
+    1,
+    4,
+    3,
+    2,
+    2,
+    3,
+    4,
+    1
+   ],
+   "plans": [
+    {
+     "slot": 0,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 12.66
+      },
+      {
+       "key": "bath",
+       "area": 3.84
+      },
+      {
+       "key": "hall",
+       "area": 2.1
+      },
+      {
+       "key": "bedroom",
+       "area": 30.4
+      }
+     ]
+    },
+    {
+     "slot": 1,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 13
+      },
+      {
+       "key": "bath",
+       "area": 4.99
+      },
+      {
+       "key": "hall",
+       "area": 16.39
+      },
+      {
+       "key": "living",
+       "area": 36.72
+      },
+      {
+       "key": "bedroom2",
+       "area": 20.05
+      },
+      {
+       "key": "bedroom3",
+       "area": 12.04
+      },
+      {
+       "key": "dressing",
+       "area": 1.3
+      },
+      {
+       "key": "bedroom",
+       "area": 73.5
+      }
+     ]
+    },
+    {
+     "slot": 2,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "bedroom",
+       "area": 53.09
+      },
+      {
+       "key": "bedroom2",
+       "area": 17.02
+      },
+      {
+       "key": "hall",
+       "area": 7.58
+      },
+      {
+       "key": "living",
+       "area": 16.68
+      },
+      {
+       "key": "kitchen",
+       "area": 11.28
+      },
+      {
+       "key": "bath",
+       "area": 3.84
+      }
+     ]
+    },
+    {
+     "slot": 3,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "bedroom",
+       "area": 38.29
+      },
+      {
+       "key": "living",
+       "area": 16.2
+      },
+      {
+       "key": "hall",
+       "area": 7.22
+      },
+      {
+       "key": "kitchen",
+       "area": 11.74
+      },
+      {
+       "key": "bath",
+       "area": 3.84
+      }
+     ]
+    },
+    {
+     "slot": 4,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 11.74
+      },
+      {
+       "key": "bath",
+       "area": 3.84
+      },
+      {
+       "key": "hall",
+       "area": 6.89
+      },
+      {
+       "key": "bedroom",
+       "area": 14.86
+      },
+      {
+       "key": "living",
+       "area": 39.86
+      }
+     ]
+    },
+    {
+     "slot": 5,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 11.28
+      },
+      {
+       "key": "bath",
+       "area": 3.84
+      },
+      {
+       "key": "hall",
+       "area": 7.24
+      },
+      {
+       "key": "living",
+       "area": 17.02
+      },
+      {
+       "key": "bedroom",
+       "area": 17.02
+      },
+      {
+       "key": "bedroom2",
+       "area": 53.09
+      }
+     ]
+    },
+    {
+     "slot": 6,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "bedroom3",
+       "area": 73.2
+      },
+      {
+       "key": "bedroom2",
+       "area": 12.04
+      },
+      {
+       "key": "dressing",
+       "area": 1.3
+      },
+      {
+       "key": "hall",
+       "area": 16.39
+      },
+      {
+       "key": "bedroom",
+       "area": 24.53
+      },
+      {
+       "key": "living",
+       "area": 32.24
+      },
+      {
+       "key": "kitchen",
+       "area": 13
+      },
+      {
+       "key": "bath",
+       "area": 4.99
+      }
+     ]
+    },
+    {
+     "slot": 7,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "bedroom",
+       "area": 28.8
+      },
+      {
+       "key": "kitchen",
+       "area": 12.66
+      },
+      {
+       "key": "hall",
+       "area": 2.1
+      },
+      {
+       "key": "bath",
+       "area": 3.84
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "block": "C",
+   "floor": 20,
+   "depth": 6.5,
+   "footprint": [
+    [
+     21,
+     1.5
+    ],
+    [
+     40.5,
+     1.5,
+     7
+    ],
+    [
+     40.5,
+     28
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     27,
+     15
+    ],
+    [
+     15,
+     15
+    ],
+    [
+     15,
+     28
+    ],
+    [
+     1.5,
+     28
+    ],
+    [
+     1.5,
+     1.5,
+     7
+    ]
+   ],
+   "areas": [
+    161.8,
+    211.6,
+    228.2,
+    228.2
+   ],
+   "rooms": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "plans": [
+    {
+     "slot": 0,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 13
+      },
+      {
+       "key": "bath",
+       "area": 5.54
+      },
+      {
+       "key": "hall",
+       "area": 13.86
+      },
+      {
+       "key": "bedroom",
+       "area": 14.79
+      },
+      {
+       "key": "bedroom2",
+       "area": 14.79
+      },
+      {
+       "key": "bedroom3",
+       "area": 12.84
+      },
+      {
+       "key": "dressing",
+       "area": 1.95
+      },
+      {
+       "key": "living",
+       "area": 85.03
+      }
+     ]
+    },
+    {
+     "slot": 1,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 13
+      },
+      {
+       "key": "bath",
+       "area": 5.54
+      },
+      {
+       "key": "hall",
+       "area": 17.78
+      },
+      {
+       "key": "bedroom",
+       "area": 14.79
+      },
+      {
+       "key": "bedroom2",
+       "area": 95.37
+      },
+      {
+       "key": "bedroom3",
+       "area": 12.84
+      },
+      {
+       "key": "dressing",
+       "area": 1.95
+      },
+      {
+       "key": "living",
+       "area": 50.34
+      }
+     ]
+    },
+    {
+     "slot": 2,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "kitchen",
+       "area": 13
+      },
+      {
+       "key": "bath",
+       "area": 6.66
+      },
+      {
+       "key": "hall",
+       "area": 13.86
+      },
+      {
+       "key": "bedroom",
+       "area": 14.79
+      },
+      {
+       "key": "bedroom2",
+       "area": 14.79
+      },
+      {
+       "key": "bedroom3",
+       "area": 12.84
+      },
+      {
+       "key": "dressing",
+       "area": 1.95
+      },
+      {
+       "key": "living",
+       "area": 150.32
+      }
+     ]
+    },
+    {
+     "slot": 3,
+     "errors": [],
+     "rooms": [
+      {
+       "key": "bedroom",
+       "area": 144.12
+      },
+      {
+       "key": "bedroom3",
+       "area": 15.06
+      },
+      {
+       "key": "dressing",
+       "area": 2.37
+      },
+      {
+       "key": "hall",
+       "area": 14.97
+      },
+      {
+       "key": "bedroom2",
+       "area": 14.79
+      },
+      {
+       "key": "living",
+       "area": 18.36
+      },
+      {
+       "key": "kitchen",
+       "area": 13
+      },
+      {
+       "key": "bath",
+       "area": 5.54
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

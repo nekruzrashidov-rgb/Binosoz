@@ -5,7 +5,7 @@ using Sitora.Tests.Infrastructure;
 
 namespace Sitora.Tests.Catalog;
 
-// Квартиры на типовых этажах блоков (этап 2г): 8 на этаж вокруг лифтового ядра, угловые и торцевые — самые большие,
+// Квартиры на типовых этажах блоков (этап 2г, типология — этап B планировок): 8 на этаж вокруг лифтового ядра, угловые — самые большие,
 // сумма квартир + коридор + ядро = площадь этажа по контуру (допуск 5 %).
 public class FloorPlanTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFactory>
 {
@@ -30,7 +30,8 @@ public class FloorPlanTests(SitoraApiFactory factory) : IClassFixture<SitoraApiF
                 var corner = apts.Where(a => a.Rooms >= 3).ToList();
                 Assert.True(corner.Count >= 2, b.BlockCode);
                 Assert.True(corner.Min(a => a.Area) > apts.Where(a => a.Rooms < 3).Max(a => a.Area), b.BlockCode);
-                Assert.Equal(2, apts.Count(a => a.Rooms == 0));
+                // Реальная типология: в A и B — студия на каждом этаже; в C квартиры крупнее (решение владельца), студий нет.
+                Assert.True(apts.Count(a => a.Rooms == 0) >= (b.BlockCode == "C" ? 0 : 1), b.BlockCode + ": студия на этаже");
             }
         }
     }

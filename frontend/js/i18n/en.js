@@ -1,4 +1,4 @@
-/* English interface texts (2044 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* English interface texts (2157 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -2172,5 +2172,6 @@
     "fplan.aptTitle": "Apt. {n}: {r}, {s} m² — {st}",
     "fplan.aptShort": "{r} · {s} m²",
     "fplan.schemeBusy": "Apt. {n}: {st}. Open the deal in «Deals» or «Objects».",
+    "h3d.own": "Concept layout within the apartment's outline, not design documentation",
   };
 })();
