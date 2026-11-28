@@ -45,8 +45,17 @@ function overlaps(page) {
     return { count: list.length, out };
   });
 }
-// Labels are placed by the render loop: let a few frames go after the camera settles.
-const settle = (page) => page.waitForTimeout(1800);
+// Labels are placed by the render loop: wait until the camera stands still for at least 3 drawn frames (counted by the
+// scene, not a sleep — on software WebGL in CI a frame takes ~0.5 s, on a GPU a few ms).
+async function settle(page) {
+  let prev = null;
+  await expect.poll(async () => {
+    const s = await page.evaluate(() => { const st = window.__house3d.state(); return { f: st.frame, v: st.view }; });
+    const moved = !prev || Object.keys(s.v).some((k) => Math.abs(s.v[k] - prev.v[k]) > 1e-3);
+    if (moved) { prev = s; return false; }
+    return s.f - prev.f >= 3;
+  }, { timeout: 30000, intervals: [250] }).toBe(true);
+}
 
 const SIZES = [{ width: 1440, height: 900 }, { width: 1024, height: 768 }, { width: 375, height: 812 }];
 

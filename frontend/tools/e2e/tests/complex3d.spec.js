@@ -30,6 +30,8 @@ test.describe('3D of the whole complex', () => {
     expect(s.elevators).toEqual([{ block: 'A', shafts: 3 }, { block: 'B', shafts: 3 }, { block: 'C', shafts: 3 }]);
     expect(s.amenities).toEqual(expect.arrayContaining(['playground', 'football_field']));
     expect(s.drawCalls).toBeLessThanOrEqual(300);
+    // Software WebGL (CI's SwiftShader): the scene starts at the lowest quality at once, not after seconds of a still scene.
+    if (s.softwareGL) expect(s.quality).toBe(0);
     await expect(page.locator('.h3d-concept')).toHaveText('Визуализация, концепт — не проектная документация');
     await expect(page.locator('.h3d-tag--block', { hasText: 'Блок B' })).toHaveCount(1);
     // The parking mode: the two levels with their spots.
@@ -47,7 +49,9 @@ test.describe('3D of the whole complex', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the block switch flies to the block; a click on 10 windows picks that window\'s apartment of its block', async ({ page }) => {
+  // One window in each block (not ten): on software WebGL in CI a frame takes ~0.5 s and every step of the page waits for one,
+  // so ten windows took the whole 2.5 min of the test. The camera is placed and the window measured in one call (no sleeps).
+  test('the block switch flies to the block; a click on a window of each block picks that window\x27s apartment of its block', async ({ page }) => {
     const errors = await openComplex(page);
     const before = (await state(page)).blocks;
     await page.locator('.h3d-blocks [data-block="C"]').click();
@@ -55,16 +59,14 @@ test.describe('3D of the whole complex', () => {
     await expect.poll(async () => { const v = (await state(page)).view; return Math.hypot(v.tx - c[0], v.tz - c[1]); }, { timeout: 20000 }).toBeLessThan(8);
     await page.locator('.h3d-blocks [data-block="all"]').click();
 
-    const picks = await page.evaluate(() => window.__house3d.windowPoints(10));
-    expect(picks.length).toBe(10);
+    const picks = await page.evaluate(() => window.__house3d.windowPoints(3));
+    expect(picks.map((w) => w.block)).toEqual(['A', 'B', 'C']);
     const box = await page.locator('.house3d canvas').boundingBox();
     for (const w of picks) {
-      await page.evaluate((id) => window.__house3d.lookAtApartment(id), w.id);
-      await page.waitForTimeout(150);
-      const pt = await page.evaluate((id) => window.__house3d.windowPoint(id), w.id);
+      const pt = await page.evaluate((id) => { window.__house3d.lookAtApartment(id); return window.__house3d.windowPoint(id); }, w.id);
       expect(pt && pt.visible, w.id).toBe(true);
       await page.mouse.click(box.x + pt.x, box.y + pt.y);
-      await expect.poll(async () => (await state(page)).selected, { timeout: 5000 }).toBe(w.id);
+      await expect.poll(async () => (await state(page)).selected, { timeout: 10000 }).toBe(w.id);
       expect((await state(page)).selectedBlock).toBe(w.block);
     }
     expect(errors).toEqual([]);
@@ -84,9 +86,10 @@ test.describe('3D of the whole complex', () => {
     await expect.poll(toC, { timeout: 20000 }).toBeLessThan(8);
     const size = page.viewportSize();
     for (const s of [{ width: size.width - 120, height: size.height - 60 }, size]) {
+      const f0 = (await state(page)).frame;
       await page.setViewportSize(s);
-      // A few frames after the resize (the observer runs on the next frame).
-      await page.waitForTimeout(2500);
+      // A few frames after the resize (the observer runs on the next frame): counted, not a sleep.
+      await expect.poll(async () => (await state(page)).frame - f0, { timeout: 20000 }).toBeGreaterThanOrEqual(4);
       expect(await toC()).toBeLessThan(8);
     }
     expect((await state(page)).focusBlock).toBe('C');
