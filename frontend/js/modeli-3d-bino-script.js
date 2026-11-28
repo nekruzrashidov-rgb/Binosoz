@@ -1633,14 +1633,15 @@
       if (xray && stats.quality > 0) cabins.forEach((c) => { const u = c.userData; c.position.y = u.y0 + (u.y1 - u.y0) * (0.5 + 0.5 * Math.sin(t * 0.22 + u.phase)); });
       driveCars(dt);
       clouds.forEach((c) => { c.position.x += c.userData.v * dt; if (c.position.x > 900) c.position.x = -900; });
-      renderer.render(scene, camera);
+      renderer.render(scene, camera); frameNo++;
       layoutLabels();
       countFrame(now);
       // The picture is on screen (a dozen frames: the very first ones can still be black while the GPU compiles the
       // shaders and builds the shadows) — the page can take away its placeholder render.
       if (!drawnOnce && ++framesDrawn >= 12) { drawnOnce = true; container.classList.add('is-ready'); if (opts.onReady) opts.onReady(); }
     }
-    var animIdx, drawnOnce = false, framesDrawn = 0;
+    // frameNo — frames drawn since the start (the tests wait for real frames, not for a time).
+    var animIdx, drawnOnce = false, framesDrawn = 0, frameNo = 0;
 
     function resize() {
       const w = container.clientWidth || 800, h = container.clientHeight || 500;
@@ -1658,6 +1659,10 @@
 
     build(+opts.floors || 16);
     setTime(opts.time || 'dusk', true);
+    // Software WebGL (no GPU: SwiftShader, llvmpipe, Microsoft Basic Render) draws 2–3 frames a second even at the lowest
+    // quality: start there at once — the shaders are built once, without the seconds of a still scene a later step costs.
+    const softGL = opts.autoQuality !== false && softwareGL(renderer);
+    if (softGL) setQuality(0);
     resize(); defaultGoal(); Object.assign(view, goal); view.dist *= 1.25; view.az = goal.az - 0.8;
     if (opts.view) Object.assign(view, goal);
     placeCamera();
@@ -1740,7 +1745,7 @@
           amenities: yardZones.map((z) => z.kind),
           parking: { on: parkingOn, levels: [...new Set(apartmentInst.filter((a) => a.kind === 'parking').map((a) => a.floor))].sort((x, y) => x - y), spots: spotApt.length },
           xray, selectedBlock: selBlock >= 0 && blocks[selBlock] ? blocks[selBlock].code : null, focusBlock: focusCode, hover: hoverIdx >= 0 ? apartmentInst[hoverIdx].id : null,
-          drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+          drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, frame: frameNo, softwareGL: softGL };
       },
       destroy() {
         running = false; cancelAnimationFrame(raf);
@@ -1755,6 +1760,15 @@
       },
     };
     return api;
+  }
+
+  // The GPU behind the WebGL context is a software rasterizer (the name from WEBGL_debug_renderer_info, if it is given).
+  function softwareGL(renderer) {
+    try {
+      const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+      return /swiftshader|llvmpipe|softpipe|basic render/i.test(name);
+    } catch (e) { return false; }
   }
 
   S.House3D = Object.assign(S.House3D || {}, { create, STATUS_COLOR, sunPosition, distanceM });
