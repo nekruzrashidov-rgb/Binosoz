@@ -4,7 +4,7 @@
    the page /offline.html.
    Never touched: the API (/api, /hubs, /health), files by signed links (/files), Swagger, other hosts (the API on
    Render, fonts, cdnjs) and non-GET requests. Tokens and API answers never reach the cache. */
-const CACHE = 'sitora-v3';
+const CACHE = 'sitora-v4';
 const OFFLINE = '/offline.html';
 const PRECACHE = [OFFLINE, '/js/offline-lang.js', '/css/styles.css', '/favicon.svg', '/manifest.json'];
 const SKIP = ['/api/', '/hubs/', '/health', '/files/', '/swagger'];
@@ -32,7 +32,10 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     try {
       // no-cache: always revalidate with the server (ETag → a cheap 304), so a deploy is never hidden by the HTTP cache.
-      const res = await fetch(req, { cache: 'no-cache' });
+      // A file with the build's version in its link (?v=<commit>, audit 29.11) never changes — a new deploy gives new
+      // links — so it may come from the HTTP cache (immutable for a year on Vercel) without a check.
+      const versioned = !isPage && url.searchParams.has('v');
+      const res = await fetch(req, versioned ? undefined : { cache: 'no-cache' });
       // Only whole successful answers of our own site; a 404 page or an error is not kept.
       if (res.ok && res.type === 'basic') {
         const copy = res.clone();

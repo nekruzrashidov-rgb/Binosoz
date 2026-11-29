@@ -128,6 +128,28 @@ public class CatalogService(
         });
     }
 
+    // Все квартиры дома одним запросом (каталог сайта: 3 запроса на ЖК вместо одного на каждый этаж). Поля — те же, что
+    // у /floors/{id}/apartments. Гость и покупатель видят только опубликованный дом: скрытый — 404, как несуществующий.
+    public const int MaxBuildingApartmentsPageSize = 1000;
+    public Task<PagedResult<ApartmentResponse>> GetBuildingApartmentsAsync(Guid buildingId, int page, int pageSize, CancellationToken ct = default)
+    {
+        var p = new PageRequest(Math.Max(page, 1), pageSize < 1 ? MaxBuildingApartmentsPageSize : Math.Min(pageSize, MaxBuildingApartmentsPageSize));
+        var publicOnly = PublicOnly;
+        return Cached($"building-apartments:{buildingId}:{publicOnly}:{p.Page}:{p.PageSize}", async () =>
+        {
+            if (!await db.Buildings.AnyAsync(b => b.Id == buildingId && b.Organization.IsActive && (!publicOnly || b.IsPublished), ct))
+                throw new NotFoundException(BuildingNotFound);
+
+            var query = db.Apartments.AsNoTracking().Where(a => a.Floor.BuildingId == buildingId);
+            var total = await query.CountAsync(ct);
+            var items = await query.OrderBy(a => a.Floor.Number).ThenBy(a => a.Number).ThenBy(a => a.Id)
+                .Skip(p.Skip).Take(p.PageSize)
+                .Select(ToApartmentResponse)
+                .ToListAsync(ct);
+            return new PagedResult<ApartmentResponse>(await ReleaseExpiredAsync(items, ct), p.Page, p.PageSize, total);
+        });
+    }
+
     public Task<ApartmentResponse> GetApartmentAsync(Guid id, CancellationToken ct = default) =>
         Cached($"apartment:{id}", async () =>
             (await ReleaseExpiredAsync([
