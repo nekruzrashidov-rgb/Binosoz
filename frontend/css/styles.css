@@ -3385,11 +3385,11 @@ button.userchip:hover, button.userchip[aria-expanded='true'] { border-color: var
    glass on the dark sections (.nr-dark, the 3D, .nr-btn--light), a field-line border on light ones with a copper edge on
    hover. The keyboard focus — a copper ring 3 px off the button. Less motion — no lift and no arrow shift. */
 .btn:not(.ghost, .soft, .danger, .wa, .nr-btn--light, .nr-btn--dark) {
-  background: linear-gradient(180deg, var(--btn-top), var(--btn-bottom)); border-color: transparent; color: var(--accent-ink);
+  background: linear-gradient(180deg, var(--btn-top), var(--btn-bottom)) var(--btn-bottom); border-color: transparent; color: var(--accent-ink);
   box-shadow: inset 0 1px 0 var(--btn-shine), 0 1px 2px var(--btn-shadow), 0 8px 22px -10px var(--btn-shadow);
 }
 .btn:not(.ghost, .soft, .danger, .wa, .nr-btn--light, .nr-btn--dark):hover:not(:disabled) {
-  background: linear-gradient(180deg, var(--btn-top-hover), var(--btn-bottom-hover)); color: var(--accent-ink); transform: translateY(-2px);
+  background: linear-gradient(180deg, var(--btn-top-hover), var(--btn-bottom-hover)) var(--btn-bottom-hover); color: var(--accent-ink); transform: translateY(-2px);
   box-shadow: inset 0 1px 0 var(--btn-shine), 0 2px 4px var(--btn-shadow), 0 14px 30px -12px var(--btn-shadow);
 }
 .btn:not(.ghost, .soft, .danger, .wa, .nr-btn--light, .nr-btn--dark):active:not(:disabled) {
