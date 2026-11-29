@@ -6,8 +6,10 @@
   S.views = S.views || {};
   const STAGES = ['Lead', 'Showing', 'Booking', 'Contract', 'Payment', 'Completed', 'Cancelled'];
   const has = (...r) => S.api.has(...r);
+  // R-11: demo access «только просмотр и чат» — buttons that change data are not shown at all (the server answers 403 anyway).
+  const ro = () => S.api.isReadOnly();
   // Sales actions (create deals, move stages, build plans) and money actions; leaders can do both.
-  const sales = () => has('Manager');
+  const sales = () => has('Manager') && !ro();
 
   // «Сформировать договор»: a template, the check (the number the contract will get, the missing data), then the PDF.
   async function generateContract(dealId, done) {
@@ -63,6 +65,7 @@
     // Which developer and which buildings this workspace is about.
     const ctx = h('div', { class: 'wrap ctx-line' });
     page.appendChild(ctx);
+    if (ro()) page.appendChild(h('div', { class: 'wrap' }, h('p', { class: 'ro-banner', role: 'status' }, '👁 ', t('ro.banner'))));
     S.api.buildings().then((bs) => { S.crmBuildings = bs; const u = S.api.user; ctx.replaceChildren(h('b', null, u.organizationName || ''), h('span', { class: 'muted' }, ' · ' + t('role.' + u.role, null, u.role) + ' · ' + (u.buildingIds.length ? bs.filter((b) => u.buildingIds.includes(b.id)).map((b) => b.name).join(', ') : t('crm.allBuildings')))); }).catch(() => {});
     const items = [];
     const add = (key, label, icon, group, ok) => { if (ok) items.push({ key, label, icon, group }); };
@@ -194,8 +197,8 @@
         const load = async () => { holder.replaceChildren(S.skeleton(5, 38)); const l = await S.api.customers(search.value.trim()); holder.replaceChildren(S.tbl([{ label: t('f.fullName'), render: (c) => h('b', null, c.fullName) }, { label: t('f.phone'), render: (c) => c.phone }, { label: t('f.email'), render: (c) => c.email }, { label: t('crm.deals'), r: true, render: (c) => c.dealsCount }, { label: t('lead.date'), render: (c) => S.fmt.date(c.createdAt) }], l, { onRow: (c) => customerModal(c.id), empty: t('cust.none') })); };
         search.addEventListener('input', S.debounce(load, 250));
         body.replaceChildren(h('div', { class: 'toolbar' }, search, h('span', { class: 'spacer' }),
-          S.isDemo() ? null : h('button', { class: 'btn ghost', type: 'button', onclick: () => importClientsModal(load) }, '📥 ', t('cimp.btn')),
-          h('button', { class: 'btn', onclick: () => customerForm(null, load) }, t('cust.new'))), holder); load();
+          S.isDemo() || ro() ? null : h('button', { class: 'btn ghost', type: 'button', onclick: () => importClientsModal(load) }, '📥 ', t('cimp.btn')),
+          ro() ? null : h('button', { class: 'btn', onclick: () => customerForm(null, load) }, t('cust.new'))), holder); load();
       },
 
       // Message templates (SMS / WhatsApp) with {name}, {apt}, {amount}: a list, then a form in a dialog.
@@ -211,8 +214,10 @@
             h('div', { class: 'row', style: { gap: '8px' } },
               // C-12: the platform does not send SMS or WhatsApp — the text is copied and pasted by hand.
               h('button', { class: 'btn soft sm', type: 'button', onclick: () => S.copy(tp.text) }, t('tpl.copy')),
-              h('button', { class: 'btn soft sm', type: 'button', onclick: () => form(tp) }, t('common.edit')),
-              h('button', { class: 'btn ghost sm', type: 'button', onclick: async (e) => { if (!(await S.confirm(t('tpl.delAsk', { n: tp.name }), t('common.delete'), true))) return; await S.busy(e.currentTarget, () => S.api.deleteTemplate(tp.id)); S.toast(t('tpl.deleted'), 'ok'); load(); } }, t('common.delete'))))))
+              // R-12: the bot sends the filled text to a buyer who linked Telegram.
+              ro() ? null : h('button', { class: 'btn soft sm', type: 'button', 'data-tg-send': '', onclick: () => tgSend(tp) }, S.icon('send'), t('tpl.tg.btn')),
+              ro() ? null : h('button', { class: 'btn soft sm', type: 'button', onclick: () => form(tp) }, t('common.edit')),
+              ro() ? null : h('button', { class: 'btn ghost sm', type: 'button', onclick: async (e) => { if (!(await S.confirm(t('tpl.delAsk', { n: tp.name }), t('common.delete'), true))) return; await S.busy(e.currentTarget, () => S.api.deleteTemplate(tp.id)); S.toast(t('tpl.deleted'), 'ok'); load(); } }, t('common.delete'))))))
             : h('div', { class: 'empty card' }, t('tpl.none')));
         };
         function highlightVars(text) { return String(text).split(/(\{(?:name|apt|amount)\})/).map((p) => (/^\{(name|apt|amount)\}$/.test(p) ? h('code', null, p) : p)); }
@@ -230,7 +235,50 @@
             S.field(t('tpl.name'), name), S.field(t('tpl.type'), type), S.field(t('tpl.text'), text, t('tpl.hint')),
             h('div', { class: 'row', style: { gap: '6px' } }, ['{name}', '{apt}', '{amount}'].map((v) => h('button', { class: 'btn soft sm', type: 'button', onclick: () => insert(v) }, v))), err), actions: [save] });
         }
-        body.replaceChildren(h('div', { class: 'toolbar' }, h('p', { class: 'hint', style: { margin: 0 } }, t('tpl.sub')), h('span', { class: 'spacer' }), h('button', { class: 'btn', type: 'button', onclick: () => form(null) }, t('tpl.new'))), holder);
+        // «Отправить в Telegram»: a buyer (only with Telegram linked), a deal, the ready text from the server, then «Отправить».
+        function tgSend(tp) {
+          let customer = null;
+          const search = S.input('q', { type: 'search', placeholder: t('cust.search'), 'aria-label': t('cust.search') });
+          const found = h('div', { class: 'tg-found', role: 'listbox', 'aria-label': t('tpl.tg.customer') });
+          const dealSel = S.select('deal', [['', t('tpl.tg.noDeal')]], '');
+          const preview = h('div', { class: 'tg-preview', 'aria-live': 'polite' }, h('span', { class: 'muted' }, t('tpl.tg.pick')));
+          const err = h('div', { class: 'form-err', hidden: true });
+          const send = h('button', { class: 'btn', type: 'button', disabled: true, 'data-tg-do': '' }, S.icon('send'), t('tpl.tg.do'));
+          const body = () => ({ templateId: tp.id, dealId: dealSel.value || null });
+          const showPreview = async () => {
+            send.disabled = true; err.hidden = true;
+            if (!customer) return;
+            preview.replaceChildren(S.skeleton(1, 40));
+            try { const r = await S.api.templateTelegram(customer.id, Object.assign(body(), { dryRun: true })); preview.replaceChildren(h('p', { class: 'tg-text' }, r.text)); send.disabled = false; }
+            catch (ex) { preview.replaceChildren(); err.textContent = ex.message; err.hidden = false; }
+          };
+          const pick = async (c) => {
+            customer = c;
+            found.replaceChildren(h('p', { class: 'tg-chosen' }, h('b', null, c.fullName), ' · ', c.phone));
+            let deals = [];
+            try { deals = (await S.api.customer(c.id)).deals.filter((d) => d.stage !== 'Cancelled'); } catch (ex) { deals = []; }
+            dealSel.replaceChildren(...[['', t('tpl.tg.noDeal')], ...deals.map((d) => [d.id, S.aptShort(d) + ' · ' + t('stage.' + d.stage)])].map(([v, l]) => h('option', { value: v }, l)));
+            if (deals.length) dealSel.value = deals[0].id;
+            showPreview();
+          };
+          const find = async () => {
+            let list = [];
+            try { list = await S.api.customers(search.value.trim(), true); } catch (ex) { S.err(ex); return; }
+            found.replaceChildren(...(list.length ? list.slice(0, 8).map((c) => h('button', { class: 'tg-row', type: 'button', role: 'option', onclick: () => pick(c) }, h('b', null, c.fullName), h('span', { class: 'muted' }, c.phone)))
+              : [h('p', { class: 'muted' }, t('tpl.tg.none'))]));
+          };
+          search.addEventListener('input', S.debounce(find, 250));
+          dealSel.addEventListener('change', showPreview);
+          send.addEventListener('click', () => S.busy(send, async () => {
+            try { await S.api.templateTelegram(customer.id, body()); md.close(); S.toast(t('tpl.tg.sent', { n: customer.fullName }), 'ok'); }
+            catch (ex) { err.textContent = ex.message; err.hidden = false; }
+          }));
+          const md = S.modal({ title: t('tpl.tg.title', { n: tp.name }), body: h('div', { class: 'stack tg-send' },
+            S.field(t('tpl.tg.customer'), search, t('tpl.tg.hint')), found, S.field(t('tpl.tg.deal'), dealSel),
+            h('div', null, h('b', null, t('tpl.tg.preview')), preview), err), actions: [send] });
+          find();
+        }
+        body.replaceChildren(h('div', { class: 'toolbar' }, h('p', { class: 'hint', style: { margin: 0 } }, t('tpl.sub')), h('span', { class: 'spacer' }), ro() ? null : h('button', { class: 'btn', type: 'button', onclick: () => form(null) }, t('tpl.new'))), holder);
         load();
       },
 
@@ -425,7 +473,8 @@
         }
         function open(r) {
           const st = r.dataset.status, dealId = r.dataset.dealId;
-          if (st === 'free') bookForm({ id: r.dataset.apartmentId, number: r.dataset.number }, draw);
+          if (st === 'free' && !sales()) S.toast(t('ro.banner'), 'info');
+          else if (st === 'free') bookForm({ id: r.dataset.apartmentId, number: r.dataset.number }, draw);
           else if (dealId) dealDrawer(dealId, draw);
           else if (r.dataset.scheme) S.toast(t('fplan.schemeBusy', { n: r.dataset.number, st: t('fplan.st.' + st, null, st) }), 'info');
           else S.toast(st === 'booked' ? t('fplan.noDeal') : t('fplan.unavailable'), 'info');
@@ -823,6 +872,7 @@
           const form = h('form', { class: 'stack', novalidate: true }, h('dl', { class: 'kv' }, h('dt', null, t('f.name')), h('dd', null, l.name), h('dt', null, t('f.phone')), h('dd', null, l.phone), h('dt', null, t('lead.date')), h('dd', null, S.fmt.dt(l.createdAt))), S.field(t('deal.stage'), status), S.field(t('f.comment'), cm));
           const save = h('button', { class: 'btn', type: 'submit' }, t('common.save'));
           form.addEventListener('submit', async (e) => { e.preventDefault(); await S.busy(save, async () => { try { await S.api.updateLead(l.id, { status: status.value, comment: cm.value, assignee: S.api.user.name }); S.toast(t('common.saved'), 'ok'); md.close(); done && done(); } catch (er) { S.showErrors(form, er); } }); });
+          if (ro()) { holder.replaceChildren(h('dl', { class: 'kv' }, h('dt', null, t('f.name')), h('dd', null, l.name), h('dt', null, t('f.phone')), h('dd', null, l.phone), h('dt', null, t('lead.date')), h('dd', null, S.fmt.dt(l.createdAt)), h('dt', null, t('deal.stage')), h('dd', null, t('lead.st.' + l.status)), h('dt', null, t('f.comment')), h('dd', null, l.comment || '—'))); return; }
           holder.replaceChildren(form, h('div', { class: 'actions' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => { md.close(); customerForm({ fullName: l.name, phone: l.phone, leadId: l.id }, () => done && done()); } }, t('lead.makeCustomer')), save));
         } catch (e) { holder.replaceChildren(h('div', { class: 'form-err' }, e.message)); }
       })();
@@ -831,7 +881,7 @@
     function bookingModal(it, done) {
       const reasonBtn = async () => { const r = await S.askReason(t('book.cancelTitle'), t('book.cancelReason')); if (r === null) return; try { await S.api.cancelBooking(it.id, r); S.toast(t('common.saved'), 'ok'); md.close(); done && done(); } catch (e) { S.err(e); } };
       const md = S.modal({ title: t('book.cardTitle'), body: h('div', { class: 'stack' }, h('dl', { class: 'kv' }, h('dt', null, t('deal.apt')), h('dd', null, it.title), h('dt', null, t('f.phone')), h('dd', null, it.subtitle || it.phone || '—'), h('dt', null, t('book.left')), h('dd', null, it.expiresAt ? S.cd(it.expiresAt) : '—'))),
-        actions: [h('button', { class: 'btn danger', onclick: reasonBtn }, t('book.cancel')), h('button', { class: 'btn ghost', onclick: async (e) => { await S.busy(e.currentTarget, async () => { try { await S.api.extendBooking(it.id); S.toast(t('book.extended'), 'ok'); md.close(); done && done(); } catch (er) { S.err(er); } }); } }, t('book.extend')), h('button', { class: 'btn', onclick: () => { md.close(); newDealModal(done, it); } }, t('deal.fromBooking'))] });
+        actions: ro() ? [] : [h('button', { class: 'btn danger', onclick: reasonBtn }, t('book.cancel')), h('button', { class: 'btn ghost', onclick: async (e) => { await S.busy(e.currentTarget, async () => { try { await S.api.extendBooking(it.id); S.toast(t('book.extended'), 'ok'); md.close(); done && done(); } catch (er) { S.err(er); } }); } }, t('book.extend')), h('button', { class: 'btn', onclick: () => { md.close(); newDealModal(done, it); } }, t('deal.fromBooking'))] });
     }
 
     // Clients from Excel (Имя | Телефон | Email | Комментарий): the file is checked first (nothing is saved),
@@ -893,7 +943,7 @@
       const body = h('div', { class: 'stack' }, S.skeleton(4, 40));
       const md = S.modal({ side: true, body, noFocus: true });
       let card = null, stage = null;
-      if (a.status !== 'free' && sales()) {
+      if (a.status !== 'free' && has('Manager')) {
         try {
           for (const col of await S.api.pipeline()) {
             const it = col.items.find((x) => String(x.apartmentId) === String(a.id) && (x.kind === 'booking' || x.kind === 'deal') && col.stage !== 'Cancelled');
@@ -910,7 +960,7 @@
         const open = (s.items || []).filter((i) => i.status !== 'Paid' && i.amountDue > i.amountPaid);
         const draw = (log) => {
           const parts = [h('h3', null, t('rem.title')), h('p', { class: 'hint' }, t('rem.hint'))];
-          if (open.length && (S.api.has('Accountant') || S.api.has('Manager'))) {
+          if (open.length && (S.api.has('Accountant') || S.api.has('Manager')) && !ro()) {
             const sel = S.select('dueDate', open.slice(0, 24).map((i) => [i.dueDate, S.fmt.date(i.dueDate) + ' · ' + S.fmt.money(i.amountDue - i.amountPaid, s.currency)]), open[0].dueDate, { 'aria-label': t('rem.item') });
             const btn = h('button', { class: 'btn soft', type: 'button', 'data-remind-now': '', onclick: async () => {
               if (!(await S.confirm(t('rem.confirm', { d: S.fmt.date(sel.value) }), t('rem.now')))) return;
@@ -1293,7 +1343,7 @@
       })();
       async function reload() { d = await S.api.deal(id, hint); sched = null; draw(); }
       async function getSched() { if (sched) return sched; try { sched = await S.api.schedule(id); } catch (e) { sched = { none: true }; } return sched; }
-      const tabsDef = () => [['overview', t('deal.tab.overview')], ['schedule', t('deal.tab.schedule')], ['payments', t('deal.tab.payments')], ['docs', t('deal.tab.docs')], ['chat', t('deal.tab.chat')], ['ai', t('deal.tab.ai')]];
+      const tabsDef = () => [['overview', t('deal.tab.overview')], ['schedule', t('deal.tab.schedule')], ['payments', t('deal.tab.payments')], ['docs', t('deal.tab.docs')], ['chat', t('deal.tab.chat')], ['ai', t('deal.tab.ai')]].filter(([k]) => k !== 'ai' || !ro());
       function draw() {
         const content = h('div', { class: 'stack' });
         body.replaceChildren(h('div', { class: 'row between', style: { paddingRight: '40px', marginBottom: '14px' } }, h('div', null, h('h2', { style: { margin: 0, padding: 0 } }, (d.blockCode ? S.unitName(d) : t('deal.title', { n: d.apartmentNumber }))), h('div', { class: 'muted', style: { fontWeight: 600 } }, (d.customerName || '—') + ' · #' + shortId(d.id))), d.readOnly ? null : S.stageChip(d.stage)),
@@ -1339,7 +1389,7 @@
         },
         // Sales and leaders form a contract from a template: the check names what is missing, then the PDF is a document.
         docs(c) {
-          const draw = () => c.replaceChildren(...(sales() && !S.isDemo() ? [h('div', { class: 'row', style: { marginBottom: '10px' } }, h('button', { class: 'btn soft sm ctr-gen', type: 'button', onclick: () => generateContract(id, draw) }, S.icon('file'), t('ctr.gen.btn')))] : []), S.panels.documents(id, true, { verify: sales() }));
+          const draw = () => c.replaceChildren(...(sales() && !S.isDemo() ? [h('div', { class: 'row', style: { marginBottom: '10px' } }, h('button', { class: 'btn soft sm ctr-gen', type: 'button', onclick: () => generateContract(id, draw) }, S.icon('file'), t('ctr.gen.btn')))] : []), S.panels.documents(id, !ro(), { verify: sales() }));
           draw();
         },
         chat(c) { c.append(h('div', { class: 'card flat' }, S.panels.chat(id, 'staff'))); },

@@ -13,10 +13,12 @@ namespace Sitora.Infrastructure.Services;
 
 public class CustomerService(AppDbContext db, EncryptionService encryption, IAuditService audit, ICurrentUser currentUser) : ICustomerService
 {
-    public async Task<PagedResult<CustomerListItem>> GetAsync(string? search, int page, int pageSize, CancellationToken ct = default)
+    public async Task<PagedResult<CustomerListItem>> GetAsync(string? search, int page, int pageSize, CancellationToken ct = default, bool telegram = false)
     {
         var p = PageRequest.Normalize(page, pageSize);
         var query = db.Customers.AsNoTracking();
+        if (telegram)
+            query = query.Where(c => c.User != null && c.User.IsActive && c.User.TelegramChatId != null && c.User.NotifyByTelegram);
 
         if (!string.IsNullOrWhiteSpace(search))
         {

@@ -132,7 +132,7 @@
       const active = pick(u, ['isActive'], null);
       const status = active === null ? String(pick(u, ['status'], 'Active')) : active ? 'Active' : 'Blocked';
       const roles = roleList(u);
-      return { id: u.id, email: pick(u, ['email'], ''), phone: pick(u, ['phone', 'phoneNumber'], ''), name: pick(u, ['fullName', 'name', 'userName'], ''), roles, role: primaryRole(u.role, roles), organizationId: pick(u, ['organizationId'], null), organizationName: pick(u, ['organizationName'], ''), buildingIds: arr(pick(u, ['buildingIds'], [])), impersonation: u.impersonation || null, status, blocked: active === false || /block|lock/i.test(status) || !!u.isBlocked };
+      return { id: u.id, email: pick(u, ['email'], ''), phone: pick(u, ['phone', 'phoneNumber'], ''), name: pick(u, ['fullName', 'name', 'userName'], ''), roles, role: primaryRole(u.role, roles), organizationId: pick(u, ['organizationId'], null), organizationName: pick(u, ['organizationName'], ''), buildingIds: arr(pick(u, ['buildingIds'], [])), impersonation: u.impersonation || null, readOnly: u.readOnly === true, status, blocked: active === false || /block|lock/i.test(status) || !!u.isBlocked };
     },
     invitation(i) { return { id: i.id, email: pick(i, ['email'], ''), name: pick(i, ['fullName', 'name'], ''), role: pick(i, ['role'], ''), buildingIds: arr(pick(i, ['buildingIds'], [])), expiresAt: pick(i, ['expiresAt'], ''), createdAt: pick(i, ['createdAt'], '') }; },
     organization(o) { return { id: o.id, name: pick(o, ['name'], ''), slug: pick(o, ['slug'], ''), active: pick(o, ['isActive'], true) !== false, buildings: num(pick(o, ['buildingsCount'], 0)), users: num(pick(o, ['usersCount'], 0)), createdAt: pick(o, ['createdAt'], ''), logoUrl: pick(o, ['logoUrl'], null), domain: pick(o, ['customDomain'], null), owners: arr(o.ownerEmails), buildingNames: arr(o.buildingNames), deals: num(pick(o, ['dealsCount'], 0)), customers: num(pick(o, ['customersCount'], 0)), lastActivityAt: pick(o, ['lastActivityAt'], null), tariff: o.tariff || null, ownerInfos: arr(o.owners) }; },
@@ -383,6 +383,8 @@
     isPlatform() { return role() === 'SuperAdmin'; },
     isLeader() { return LEADERS.includes(role()); },
     isOwner() { return role() === 'Owner'; },
+    // R-11: demo access «только просмотр и чат» (/auth/me readOnly) — the CRM hides the buttons that change data.
+    isReadOnly() { return !!(auth && auth.user && auth.user.readOnly); },
     get impersonating() { return !!(auth && (auth.platform || (auth.user && auth.user.impersonation))); },
     has(...roles) { return !!(auth && auth.user && (api.isLeader() || auth.user.roles.some((r) => roles.includes(r)))); },
     // Buyers sign in with their e-mail and own 6-digit code (PIN); staff (and the super admin) with a password, then a 2FA code.
@@ -454,6 +456,8 @@
     templates() { return request('GET', '/crm/templates'); },
     saveTemplate(id, b) { return request(id ? 'PUT' : 'POST', '/crm/templates' + (id ? '/' + id : ''), { body: { name: b.name, text: b.text, type: b.type } }); },
     deleteTemplate(id) { return request('DELETE', '/crm/templates/' + id); },
+    // R-12: a template to the buyer in Telegram; the server fills {name}, {apt}, {amount} (dryRun — the preview only).
+    templateTelegram(customerId, b) { return request('POST', '/customers/' + customerId + '/telegram-message', { body: { templateId: b.templateId, dealId: b.dealId || null, dryRun: !!b.dryRun } }); },
     // Contracts from templates: templates and requisites (owner); the check and the PDF for a deal (sales).
     async contractTemplates() { return arr(await request('GET', '/contract-templates')); },
     async contractFields(lang) { return arr(await request('GET', '/contract-templates/fields', { query: { lang: lang || S.lang || 'ru' } })); },
@@ -593,7 +597,8 @@
     cancelBooking(id, reason) { return request('POST', '/bookings/' + id + '/cancel', { body: { reason } }); },
 
     // customers & deals
-    async customers(search) { return (await all('/customers', { search: search || undefined })).map(M.customer); },
+    // telegram — only buyers with Telegram linked and turned on (the «Отправить в Telegram» dialog).
+    async customers(search, telegram) { return (await all('/customers', { search: search || undefined, telegram: telegram ? 'true' : undefined })).map(M.customer); },
     async customer(id) {
       const c = M.customer(await request('GET', '/customers/' + id));
       if (real() && !c.deals.length) c.deals = (await all('/deals', { customerId: id })).map(M.deal);

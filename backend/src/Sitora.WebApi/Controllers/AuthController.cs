@@ -283,7 +283,7 @@ public class AuthController(IAuthService auth, IOptions<AuthOptions> options, IH
     public async Task<IActionResult> VerifySms(SmsVerifyRequest request, CancellationToken ct) =>
         PhoneLogin ? Ok(await auth.VerifySmsCodeAsync(request, ct)) : NotFound();
 
-    /// <summary>Текущий пользователь: роли, главная роль, организация, дома и режим «войти как владелец».</summary>
+    /// <summary>Текущий пользователь: роли, главная роль, организация, дома, режим «войти как владелец» и readOnly (демо-доступ: только просмотр и чат).</summary>
     [HttpGet("me")]
     [Authorize]
     [ProducesResponseType<CurrentUserResponse>(StatusCodes.Status200OK)]

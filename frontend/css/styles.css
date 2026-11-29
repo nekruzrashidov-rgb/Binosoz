@@ -1708,6 +1708,15 @@ body.menu-open { overflow: hidden; }
 /* CRM: templates */
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .tpl-card { display: flex; flex-direction: column; gap: 10px; }
+/* R-12: «Отправить в Telegram» — покупатели с Telegram, выбранный покупатель и готовый текст. */
+.tg-found { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }
+.tg-row { display: flex; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--field-line); border-radius: 2px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.tg-row:hover, .tg-row:focus-visible { background: var(--surface-2); }
+.tg-chosen { margin: 0; color: var(--ink); }
+.tg-preview { margin-top: 6px; padding: 12px 14px; border-left: 3px solid var(--accent); border-radius: 2px; background: var(--surface-2); }
+.tg-text { margin: 0; white-space: pre-wrap; color: var(--ink); }
+/* R-11: демо-доступ — плашка вверху CRM. */
+.ro-banner { margin: 8px 0 0; padding: 10px 14px; border: 1px solid var(--info); border-radius: 2px; background: var(--info-soft); color: var(--ink); font-weight: 600; }
 .tpl-text { white-space: pre-wrap; color: var(--ink-2); font-size: 14px; flex: 1; overflow-wrap: anywhere; }
 .tpl-text code { padding: 1px 5px; border-radius: 5px; background: var(--gold-soft); color: var(--gold); font-size: 12.5px; }
 /* Contract templates: the text in a fixed-width font (the {{fields}} line up), the field buttons wrap, the missing list. */

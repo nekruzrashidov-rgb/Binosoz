@@ -184,6 +184,23 @@ public class BuyerNotifier(
             lang => BuyerTexts.ChatMessage(lang, d.Unit, CabinetUrl), null, ct);
     });
 
+    // Шаблон из CRM (R-12): готовый текст в Telegram через ту же очередь. Проверки (Telegram привязан и включён, лимиты)
+    // делает TemplateMessageService до вызова; ключ dedupeKey — «один шаблон одному покупателю в сутки». null — такой уже есть.
+    public async Task<Guid?> TemplateMessageAsync(Guid userId, Guid organizationId, Guid? dealId, string text, Guid createdById,
+        string dedupeKey, CancellationToken ct)
+    {
+        var m = new BuyerMessage
+        {
+            UserId = userId, OrganizationId = organizationId, DealId = dealId, Event = BuyerEvents.TemplateSent,
+            Channel = BuyerChannels.Telegram, Status = BuyerMessageStatus.Pending, Text = TelegramMessages.Escape(text),
+            CreatedById = createdById, DedupeKey = dedupeKey
+        };
+        if (!await TryAddAsync(m, null, ct))
+            return null;
+        queue.Enqueue(m.Id);
+        return m.Id;
+    }
+
     private record BookingInfo(Guid? UserId, int Number, DateTime ExpiresAt, Guid OrganizationId, string? Block, ApartmentKind Kind)
     {
         public UnitRef Unit => new(Number, Block, Kind);

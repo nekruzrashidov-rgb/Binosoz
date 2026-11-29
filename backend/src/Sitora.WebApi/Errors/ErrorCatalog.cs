@@ -80,6 +80,12 @@ public static class ErrorCatalog
         E("Слишком много запросов. Попробуйте позже", "rate_limited", "Дархостҳо хеле зиёданд. Баъдтар кӯшиш кунед", "Too many requests. Try again later");
         E("Сервис недоступен", "service_unavailable", "Хизматрасонӣ дастнорас аст", "Service unavailable");
         E("Демо-доступ: только просмотр и чат", "demo_read_only", "Дастрасии намоишӣ: танҳо дидан ва чат", "Demo access: viewing and chat only");
+        // ---------- шаблон покупателю в Telegram (R-12) ----------
+        E("Покупатель не подключил Telegram", "telegram_not_linked", "Харидор Telegram-ро пайваст накардааст", "The buyer has not connected Telegram");
+        E("Выберите сделку: в шаблоне есть {apt} или {amount}", "template_needs_deal", "Аҳдро интихоб кунед: дар қолиб {apt} ё {amount} ҳаст", "Choose a deal: the template has {apt} or {amount}");
+        E("У сделки нет неоплаченного платежа для {amount}", "template_no_amount", "Аҳд пардохти пардохтнашуда барои {amount} надорад", "The deal has no unpaid payment for {amount}");
+        E("Этот шаблон уже отправлен покупателю сегодня", "template_too_soon", "Ин қолиб имрӯз аллакай ба харидор фиристода шуд", "This template has already been sent to the buyer today");
+        E("Не больше 50 сообщений в Telegram в сутки", "template_daily_limit", "На зиёда аз 50 паём дар Telegram дар як шабонарӯз", "No more than 50 Telegram messages a day");
         // ---------- эко-паспорт дома и «зелёные» настройки ----------
         E("Тариф — от 0 до 100 TJS за кВт·ч", "invalid_tariff", "Тариф — аз 0 то 100 TJS барои 1 кВт·с", "Tariff — from 0 to 100 TJS per kWh");
         E("Потребление типового дома — от 0 до 2000 кВт·ч на м² в год", "invalid_baseline", "Истеъмоли бинои муқаррарӣ — аз 0 то 2000 кВт·с барои 1 м² дар як сол", "Consumption of a typical building — from 0 to 2000 kWh per m² a year");

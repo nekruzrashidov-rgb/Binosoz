@@ -21,6 +21,7 @@ public record AuthResponse(
 
 // Role — главная роль для выбора интерфейса (SuperAdmin > Owner > ObjectAdmin > Manager > Accountant > Content > Customer).
 // BuildingIds пустой — доступны все дома организации. Impersonation — токен выдан в режиме «войти как владелец».
+// ReadOnly — демо-доступ «только просмотр и чат» (DemoReadOnlyMiddleware): CRM прячет кнопки изменений.
 public record CurrentUserResponse(
     Guid Id,
     string? Email,
@@ -31,7 +32,8 @@ public record CurrentUserResponse(
     Guid? OrganizationId = null,
     string? OrganizationName = null,
     IReadOnlyList<Guid>? BuildingIds = null,
-    ImpersonationInfo? Impersonation = null);
+    ImpersonationInfo? Impersonation = null,
+    bool ReadOnly = false);
 
 // OrganizationId — организация, в которую вошли «как владелец»; при входе под конкретным пользователем — его организация (у покупателя null).
 public record ImpersonationInfo(Guid ImpersonatedBy, Guid? OrganizationId);

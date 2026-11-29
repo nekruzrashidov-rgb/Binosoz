@@ -14,8 +14,8 @@ namespace Sitora.WebApi.Controllers;
 public class CustomersController(ICustomerService customers) : ControllerBase
 {
     [HttpGet]
-    public Task<PagedResult<CustomerListItem>> List(string? search, int page = 1, int pageSize = PageRequest.DefaultPageSize, CancellationToken ct = default) =>
-        customers.GetAsync(search, page, pageSize, ct);
+    public Task<PagedResult<CustomerListItem>> List(string? search, int page = 1, int pageSize = PageRequest.DefaultPageSize, bool telegram = false, CancellationToken ct = default) =>
+        customers.GetAsync(search, page, pageSize, ct, telegram);
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<CustomerResponse>(StatusCodes.Status200OK)]
