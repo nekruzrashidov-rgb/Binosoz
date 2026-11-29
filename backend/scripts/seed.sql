@@ -25,6 +25,8 @@
 --   (IsPublished = false, AuditLog Unpublished). Their apartments, deals, schedules and payments are not changed.
 -- * The first DO block (any run): the default organization still named «Sitora» or «Некруз Резиденс» and the building named
 --   «Некруз Резиденс» are renamed to «Rich Tower» (AuditLog Renamed); a name set by the owner is never changed.
+-- * The last DO block (any run): the complex's address «г. Душанбе, ул. Немата Карабаева, 22» (the owner's decision of 29.11)
+--   for the organization and all its buildings, only where it differs (AuditLog AddressUpdated).
 -- Первым делом (каждый запуск): ЖК называется «Rich Tower» (docs/DECISIONS.md, «Rich Tower»). Меняются только прежние
 -- имена — организации «Sitora» (имя проекта) и «Некруз Резиденс», дома «Некруз Резиденс»; имя, заданное владельцем, не
 -- трогается. Каждое переименование — запись Renamed в AuditLog.
@@ -89,7 +91,7 @@ BEGIN
   building := gen_random_uuid();
   INSERT INTO "Buildings" ("Id", "OrganizationId", "NameRu", "NameTg", "Address", "FloorsCount", "DescriptionRu", "DescriptionTg",
                            "ModelUrl", "CompletionYear", "PlannedApartments", "CreatedAt", "UpdatedAt")
-  VALUES (building, org, 'Rich Tower', 'Rich Tower', 'г. Душанбе, пр. Борбад, 15', 20,
+  VALUES (building, org, 'Rich Tower', 'Rich Tower', 'г. Душанбе, ул. Немата Карабаева, 22', 20,
           'Жилой дом на 20 этажей с коммерческим первым этажом', 'Бинои истиқоматии 20-ошёна бо ошёнаи якуми тиҷоратӣ', NULL, 2026, 160, ts, ts);
 
   -- Commercial floor: no apartments.
@@ -338,7 +340,7 @@ BEGIN
     "DescriptionTg", "DescriptionEn", "ModelUrl", "CompletionYear", "PlannedApartments", "Amenities", "BlockCode", "SortOrder",
     "Footprint", "SitePosition", "Setbacks", "PriceSteps", "PenthousePricePerM2", "PriceCurrency", "CommercialPricePerM2",
     "ParkingSpotPrice", "ElevatorsCount", "IsPublished", "CreatedAt", "UpdatedAt")
-  VALUES (b, org, 'Блок A', 'Блоки A', 'Block A', 'г. Душанбе, пр. Борбад, 15', 22,
+  VALUES (b, org, 'Блок A', 'Блоки A', 'Block A', 'г. Душанбе, ул. Немата Карабаева, 22', 22,
     'Концепт: форма, расположение и планировки блока — визуализация до проекта застройщика, не проектная документация.',
     'Консепсия: шакл, ҷойгиршавӣ ва нақшаҳои блок — визуализатсия то лоиҳаи сохтмончӣ, ҳуҷҷати лоиҳавӣ нест.',
     'Concept: the block''s shape, placement and layouts are a visualisation before the developer''s project, not design documentation.',
@@ -592,7 +594,7 @@ BEGIN
     "DescriptionTg", "DescriptionEn", "ModelUrl", "CompletionYear", "PlannedApartments", "Amenities", "BlockCode", "SortOrder",
     "Footprint", "SitePosition", "Setbacks", "PriceSteps", "PenthousePricePerM2", "PriceCurrency", "CommercialPricePerM2",
     "ParkingSpotPrice", "ElevatorsCount", "IsPublished", "CreatedAt", "UpdatedAt")
-  VALUES (b, org, 'Блок B', 'Блоки B', 'Block B', 'г. Душанбе, пр. Борбад, 15', 20,
+  VALUES (b, org, 'Блок B', 'Блоки B', 'Block B', 'г. Душанбе, ул. Немата Карабаева, 22', 20,
     'Концепт: форма, расположение и планировки блока — визуализация до проекта застройщика, не проектная документация.',
     'Консепсия: шакл, ҷойгиршавӣ ва нақшаҳои блок — визуализатсия то лоиҳаи сохтмончӣ, ҳуҷҷати лоиҳавӣ нест.',
     'Concept: the block''s shape, placement and layouts are a visualisation before the developer''s project, not design documentation.',
@@ -830,7 +832,7 @@ BEGIN
     "DescriptionTg", "DescriptionEn", "ModelUrl", "CompletionYear", "PlannedApartments", "Amenities", "BlockCode", "SortOrder",
     "Footprint", "SitePosition", "Setbacks", "PriceSteps", "PenthousePricePerM2", "PriceCurrency", "CommercialPricePerM2",
     "ParkingSpotPrice", "ElevatorsCount", "IsPublished", "CreatedAt", "UpdatedAt")
-  VALUES (b, org, 'Блок C', 'Блоки C', 'Block C', 'г. Душанбе, пр. Борбад, 15', 20,
+  VALUES (b, org, 'Блок C', 'Блоки C', 'Block C', 'г. Душанбе, ул. Немата Карабаева, 22', 20,
     'Концепт: форма, расположение и планировки блока — визуализация до проекта застройщика, не проектная документация.',
     'Консепсия: шакл, ҷойгиршавӣ ва нақшаҳои блок — визуализатсия то лоиҳаи сохтмончӣ, ҳуҷҷати лоиҳавӣ нест.',
     'Concept: the block''s shape, placement and layouts are a visualisation before the developer''s project, not design documentation.',
@@ -1554,3 +1556,38 @@ BEGIN
   RAISE NOTICE 'Rich Tower: планировки — обновлено квартир: %', changed;
 END $$;
 -- END generated: Rich Tower layouts
+
+-- Адрес ЖК (решение владельца 29.11): «г. Душанбе, ул. Немата Карабаева, 22» — у организации (сайт, карта, письма) и у
+-- всех её домов (блоки A/B/C и прежние дома, в том числе скрытые с сайта). Каждый запуск: меняется только адрес, который
+-- отличается; на каждое изменение — запись AddressUpdated в AuditLog (было/стало). Телефон, Telegram, почта, имя, цены,
+-- квартиры, брони, сделки и платежи не трогаются. Повторный запуск — 0 изменений.
+DO $$
+DECLARE
+  org  constant uuid := '01a20000-0000-7000-8000-000000000001';
+  addr constant text := 'г. Душанбе, ул. Немата Карабаева, 22';
+  old_addr text;
+  b record;
+  n int := 0;
+BEGIN
+  SELECT "Address" INTO old_addr FROM "Organizations" WHERE "Id" = org;
+  IF FOUND AND old_addr IS DISTINCT FROM addr THEN
+    UPDATE "Organizations" SET "Address" = addr, "UpdatedAt" = now() WHERE "Id" = org;
+    INSERT INTO "AuditLog" ("Id", "UserId", "OrganizationId", "ImpersonatedById", "Entity", "EntityId", "Action", "Before", "After",
+                            "At", "Ip", "CreatedAt", "UpdatedAt")
+    VALUES (gen_random_uuid(), NULL, org, NULL, 'Organization', org, 'AddressUpdated', jsonb_build_object('Address', old_addr),
+            jsonb_build_object('Address', addr, 'source', 'scripts/seed.sql'), now(), NULL, now(), now());
+    n := n + 1;
+  END IF;
+
+  FOR b IN SELECT "Id", "Address" FROM "Buildings" WHERE "OrganizationId" = org AND "Address" IS DISTINCT FROM addr
+           ORDER BY "SortOrder", "Id" LOOP
+    UPDATE "Buildings" SET "Address" = addr, "UpdatedAt" = now() WHERE "Id" = b."Id";
+    INSERT INTO "AuditLog" ("Id", "UserId", "OrganizationId", "ImpersonatedById", "Entity", "EntityId", "Action", "Before", "After",
+                            "At", "Ip", "CreatedAt", "UpdatedAt")
+    VALUES (gen_random_uuid(), NULL, org, NULL, 'Building', b."Id", 'AddressUpdated', jsonb_build_object('Address', b."Address"),
+            jsonb_build_object('Address', addr, 'source', 'scripts/seed.sql'), now(), NULL, now(), now());
+    n := n + 1;
+  END LOOP;
+
+  RAISE NOTICE 'Адрес ЖК «%»: изменено записей — %', addr, n;
+END $$;

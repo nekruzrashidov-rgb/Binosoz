@@ -72,6 +72,7 @@ Binosoz/
 │   │   │   │   CrmService.cs       (пайплайн, конверсия лида)
 │   │   │   │   DealService.cs      (сделки, скидки, отмена)
 │   │   │   │   DocumentService.cs  (загрузка, подписанные ссылки)
+│   │   │   │   ContractService.cs  (договор из шаблона: поля {{…}}, сумма прописью, номер по маске, PDF)
 │   │   │   │   PaymentService.cs   (платежи, сторно, пересчёт по курсу)
 │   │   │   │   StatementService.cs (акт сверки, PDF)
 │   │   │   │   ...
@@ -102,7 +103,7 @@ Binosoz/
     ├── css/styles.css             ← токены (:root и [data-theme='dark']), все компоненты; новый дизайн — классы nr-*
     └── js/
         ├── tanzimot-api-url.js        ← config: API_BASE ('/api/v1'; Vercel → Render), ORG_SLUG, CONTACT (без адреса — он из API), INSTALLMENT
-        ├── i18n/ru.js, tg.js, en.js   ← тексты (по 2044 ключа); ru — на каждой странице и запасной
+        ├── i18n/ru.js, tg.js, en.js   ← тексты (по 2201 ключу); ru — на каждой странице и запасной
         ├── tarjumaho-ru-tg-en.js      ← S.t(), S.initLang()/S.setLang() (грузит tg/en по требованию), S.bus
         ├── komponentho-modal-toast-tabs.js ← h() DOM-builder, иконки, модалки, тосты
         ├── zaprosho-ba-backend.js     ← все вызовы API, токены (localStorage sitora.auth)

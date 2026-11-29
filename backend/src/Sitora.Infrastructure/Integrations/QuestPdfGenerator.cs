@@ -4,6 +4,7 @@ using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using Sitora.Domain.Common;
 using Sitora.Domain.DTOs.Cash;
+using Sitora.Domain.DTOs.Documents;
 using Sitora.Domain.DTOs.Payments;
 using Sitora.Domain.DTOs.Reports;
 using Sitora.Domain.Enums;
@@ -234,6 +235,88 @@ public class QuestPdfGenerator : IPdfGenerator
 
             Footer(page, data.GeneratedAtUtc);
         })).GeneratePdf();
+    }
+
+    // Договор из шаблона: блоки текста (ContractMarkup) по порядку, {{schedule.table}} — таблица графика; внизу — номер
+    // договора и страница «2 / 5». Язык подписей таблицы — язык шаблона (ru / tg).
+    public byte[] RenderContract(ContractDocumentData data)
+    {
+        var tg = data.Lang == "tg";
+        return QuestDocument.Create(container => container.Page(page =>
+        {
+            page.Size(PageSizes.A4);
+            page.Margin(2, Unit.Centimetre);
+            page.DefaultTextStyle(style => style.FontSize(10.5f).FontFamily("Lato").LineHeight(1.25f));
+
+            page.Content().Column(column =>
+            {
+                column.Spacing(6);
+                foreach (var block in data.Blocks)
+                {
+                    switch (block.Kind)
+                    {
+                        case ContractBlockKind.Title:
+                            column.Item().PaddingBottom(4).AlignCenter().Text(t => Runs(t, block, 15, bold: true));
+                            break;
+                        case ContractBlockKind.Section:
+                            column.Item().PaddingTop(6).Text(t => Runs(t, block, 11.5f, bold: true));
+                            break;
+                        case ContractBlockKind.Paragraph:
+                            column.Item().Text(t => { t.Justify(); Runs(t, block, null, bold: false); });
+                            break;
+                        case ContractBlockKind.ScheduleTable:
+                            column.Item().PaddingVertical(4).Table(table =>
+                            {
+                                table.ColumnsDefinition(c => { c.ConstantColumn(28); c.RelativeColumn(2); c.RelativeColumn(3); c.RelativeColumn(3); });
+                                table.Header(header =>
+                                {
+                                    string[] titles = tg
+                                        ? ["№", "Сана", "Намуд", $"Маблағ, {data.Currency}"]
+                                        : ["№", "Дата", "Вид", $"Сумма, {data.Currency}"];
+                                    foreach (var title in titles)
+                                        header.Cell().Background(Colors.Grey.Lighten3).Padding(3).Text(title).SemiBold();
+                                });
+                                foreach (var row in data.Schedule)
+                                {
+                                    table.Cell().Padding(3).Text(row.No.ToString(CultureInfo.InvariantCulture));
+                                    table.Cell().Padding(3).Text(row.DueDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture));
+                                    table.Cell().Padding(3).Text(row.Kind == ScheduleItemKind.DownPayment
+                                        ? (tg ? "Пардохти аввалия" : "Первоначальный взнос")
+                                        : (tg ? "Пардохти моҳона" : "Ежемесячный платёж"));
+                                    table.Cell().Padding(3).AlignRight().Text(Money(row.Amount));
+                                }
+                                table.Cell().ColumnSpan(3).Padding(3).Text(tg ? "Ҳамагӣ" : "Итого").SemiBold();
+                                table.Cell().Padding(3).AlignRight().Text(Money(data.Schedule.Sum(r => r.Amount))).SemiBold();
+                            });
+                            break;
+                    }
+                }
+            });
+
+            page.Footer().Row(row =>
+            {
+                row.RelativeItem().Text(data.ContractNumber).FontSize(8);
+                row.RelativeItem().AlignRight().Text(t =>
+                {
+                    t.DefaultTextStyle(x => x.FontSize(8));
+                    t.CurrentPageNumber();
+                    t.Span(" / ");
+                    t.TotalPages();
+                });
+            });
+        })).GeneratePdf();
+    }
+
+    private static void Runs(TextDescriptor text, ContractBlock block, float? size, bool bold)
+    {
+        foreach (var run in block.Runs)
+        {
+            var span = text.Span(run.Text);
+            if (size is { } s)
+                span.FontSize(s);
+            if (bold || run.Bold)
+                span.Bold();
+        }
     }
 
     // Еженедельный отчёт владельцу на A4: сводка карточками и топ-5 должников.
