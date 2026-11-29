@@ -341,6 +341,24 @@ public static class ErrorCatalog
         E("Ответ — от 1 до 2000 символов", "invalid_text", "Ҷавоб — аз 1 то 2000 аломат", "Reply — from 1 to 2000 characters");
         E("Шаблон не найден", "template_not_found", "Қолаб ёфт нашуд", "Template not found");
         E("Шаблон с таким названием уже есть", "template_name_taken", "Қолаб бо чунин ном аллакай вуҷуд дорад", "A template with this name already exists");
+        // ---------- договоры из шаблонов ----------
+        E("Шаблон договора не найден", "contract_template_not_found", "Қолаби шартнома ёфт нашуд", "Contract template not found");
+        E("Неизвестный вид договора", "invalid_contract_kind", "Намуди шартнома номаълум аст", "Unknown contract kind");
+        E("Язык шаблона — ru или tg", "invalid_language", "Забони қолаб — ru ё tg", "Template language — ru or tg");
+        E("Текст шаблона договора пуст", "contract_body_required", "Матни қолаби шартнома холӣ аст", "The contract template text is empty");
+        E("Текст шаблона договора — не длиннее 50 000 символов", "contract_body_too_long", "Матни қолаби шартнома — на дарозтар аз 50 000 аломат", "Contract template text — up to 50,000 characters");
+        P("Неизвестное поле в шаблоне: ", "contract_unknown_field", "Майдони номаълум дар қолаб: ", "Unknown field in the template: ");
+        E("Маска номера — не длиннее 64 символов", "invalid_number_mask", "Ниқоби рақам — на дарозтар аз 64 аломат", "Number mask — up to 64 characters");
+        E("Маска номера: допустимы {yyyy}, {yy} и {0001}", "invalid_number_mask", "Ниқоби рақам: {yyyy}, {yy} ва {0001} иҷозат дода мешаванд", "Number mask: {yyyy}, {yy} and {0001} are allowed");
+        E("В маске номера нужен один порядковый номер, например {0001}", "invalid_number_mask", "Дар ниқоби рақам як рақами тартибӣ лозим аст, масалан {0001}", "The number mask needs one sequence number, e.g. {0001}");
+        P("Не заполнены данные для договора: ", "contract_fields_missing", "Маълумот барои шартнома пур нашудааст: ", "Data for the contract is missing: ");
+        E("Юридическое название — не длиннее 300 символов", "requisites_too_long", "Номи ҳуқуқӣ — на дарозтар аз 300 аломат", "Legal name — up to 300 characters");
+        E("ИНН — не длиннее 32 символов", "requisites_too_long", "РМА — на дарозтар аз 32 аломат", "Tax ID — up to 32 characters");
+        E("Банк — не длиннее 200 символов", "requisites_too_long", "Бонк — на дарозтар аз 200 аломат", "Bank — up to 200 characters");
+        E("Расчётный счёт — не длиннее 64 символов", "requisites_too_long", "Суратҳисоб — на дарозтар аз 64 аломат", "Bank account — up to 64 characters");
+        E("БИК — не длиннее 32 символов", "requisites_too_long", "БИК — на дарозтар аз 32 аломат", "BIC — up to 32 characters");
+        E("Руководитель — не длиннее 200 символов", "requisites_too_long", "Роҳбар — на дарозтар аз 200 аломат", "Director — up to 200 characters");
+        E("Юридический адрес — не длиннее 300 символов", "requisites_too_long", "Суроғаи ҳуқуқӣ — на дарозтар аз 300 аломат", "Legal address — up to 300 characters");
         E("Название шаблона — от 1 до 120 символов", "invalid_name", "Номи қолаб — аз 1 то 120 аломат", "Template name — from 1 to 120 characters");
         E("Текст шаблона — от 1 до 1000 символов", "invalid_text", "Матни қолаб — аз 1 то 1000 аломат", "Template text — from 1 to 1000 characters");
         E("Тип шаблона — платёж, бронь или приветствие", "invalid_type", "Навъи қолаб — пардохт, брон ё табрик", "Template type — payment, booking or greeting");

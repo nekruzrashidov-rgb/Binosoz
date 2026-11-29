@@ -32,7 +32,8 @@ public class DocumentService(
         return await db.Documents.AsNoTracking()
             .Where(d => d.DealId == dealId)
             .OrderByDescending(d => d.CreatedAt)
-            .Select(d => new DocumentResponse(d.Id, d.DealId, d.Type, d.FileName, d.ContentType, d.SizeBytes, d.SignedAt, d.CreatedAt))
+            .Select(d => new DocumentResponse(d.Id, d.DealId, d.Type, d.FileName, d.ContentType, d.SizeBytes, d.SignedAt, d.CreatedAt,
+                d.ContractNumber, d.Version))
             .ToListAsync(ct);
     }
 

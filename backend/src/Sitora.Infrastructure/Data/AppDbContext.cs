@@ -56,6 +56,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
     public DbSet<MessageTemplate> MessageTemplates => Set<MessageTemplate>();
+    public DbSet<ContractTemplate> ContractTemplates => Set<ContractTemplate>();
+    public DbSet<ContractNumberCounter> ContractNumberCounters => Set<ContractNumberCounter>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -111,6 +113,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
         builder.Entity<Organization>().HasQueryFilter(x => ScopeAll || x.Id == ScopeOrganizationId);
         builder.Entity<OrganizationTariff>().HasQueryFilter(x => ScopeAll || x.OrganizationId == ScopeOrganizationId);
         builder.Entity<MessageTemplate>().HasQueryFilter(x => ScopeAll || x.OrganizationId == ScopeOrganizationId);
+        builder.Entity<ContractTemplate>().HasQueryFilter(x => ScopeAll || x.OrganizationId == ScopeOrganizationId);
+        builder.Entity<ContractNumberCounter>().HasQueryFilter(x => ScopeAll || x.OrganizationId == ScopeOrganizationId);
         builder.Entity<BuyerMessage>().HasQueryFilter(x => ScopeAll || x.OrganizationId == ScopeOrganizationId);
     }
 
@@ -146,6 +150,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
         configurationBuilder.Properties<DocumentType>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<CashDirection>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<CashCategory>().HaveConversion<string>().HaveMaxLength(32);
+        configurationBuilder.Properties<ContractKind>().HaveConversion<string>().HaveMaxLength(32);
     }
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)

@@ -878,6 +878,85 @@ namespace Sitora.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Sitora.Domain.Entities.ContractNumberCounter", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("LastValue")
+                        .HasColumnType("integer");
+
+                    b.HasKey("OrganizationId", "Kind", "Year");
+
+                    b.ToTable("ContractNumberCounters", (string)null);
+                });
+
+            modelBuilder.Entity("Sitora.Domain.Entities.ContractTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(50000)
+                        .HasColumnType("character varying(50000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Lang")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("NumberMask")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "Name")
+                        .IsUnique();
+
+                    b.HasIndex("OrganizationId", "Kind", "Lang")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ContractTemplates_Active")
+                        .HasFilter("\"IsActive\"");
+
+                    b.ToTable("ContractTemplates", (string)null);
+                });
+
             modelBuilder.Entity("Sitora.Domain.Entities.Customer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1013,6 +1092,14 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("ContractKind")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("ContractNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1038,6 +1125,12 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<long>("SizeBytes")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("TemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("TemplateVersion")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -1048,6 +1141,9 @@ namespace Sitora.Infrastructure.Data.Migrations
 
                     b.Property<Guid?>("UploadedById")
                         .HasColumnType("uuid");
+
+                    b.Property<int?>("Version")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -2519,6 +2615,24 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Navigation("Building");
                 });
 
+            modelBuilder.Entity("Sitora.Domain.Entities.ContractNumberCounter", b =>
+                {
+                    b.HasOne("Sitora.Domain.Entities.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Sitora.Domain.Entities.ContractTemplate", b =>
+                {
+                    b.HasOne("Sitora.Domain.Entities.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Sitora.Domain.Entities.Customer", b =>
                 {
                     b.HasOne("Sitora.Domain.Entities.Building", null)
@@ -2788,10 +2902,61 @@ namespace Sitora.Infrastructure.Data.Migrations
                                 .HasForeignKey("OrganizationId");
                         });
 
+                    b.OwnsOne("Sitora.Domain.Entities.OrganizationRequisites", "Requisites", b1 =>
+                        {
+                            b1.Property<Guid>("OrganizationId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("BankAccount")
+                                .HasMaxLength(64)
+                                .HasColumnType("character varying(64)")
+                                .HasColumnName("RequisitesBankAccount");
+
+                            b1.Property<string>("BankName")
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("RequisitesBankName");
+
+                            b1.Property<string>("Bik")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("RequisitesBik");
+
+                            b1.Property<string>("Director")
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("RequisitesDirector");
+
+                            b1.Property<string>("Inn")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("RequisitesInn");
+
+                            b1.Property<string>("LegalAddress")
+                                .HasMaxLength(300)
+                                .HasColumnType("character varying(300)")
+                                .HasColumnName("RequisitesLegalAddress");
+
+                            b1.Property<string>("LegalName")
+                                .HasMaxLength(300)
+                                .HasColumnType("character varying(300)")
+                                .HasColumnName("RequisitesLegalName");
+
+                            b1.HasKey("OrganizationId");
+
+                            b1.ToTable("Organizations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrganizationId");
+                        });
+
                     b.Navigation("Green")
                         .IsRequired();
 
                     b.Navigation("Installment")
+                        .IsRequired();
+
+                    b.Navigation("Requisites")
                         .IsRequired();
                 });
 
