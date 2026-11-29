@@ -527,7 +527,7 @@
     // The chosen apartment: its plan, the facts, the price, «от … в месяц» by the developer's terms, booking.
     function detail(a) {
       const plan = S.isHome(a) ? h('canvas', { class: 'nr-detail-plan', width: 300, height: 200, role: 'img', 'aria-label': S.roomsKind.label(a.rooms) }) : null;
-      const lay = plan ? drawFloorPlan(plan, S.roomsKind.group(a.rooms), a.area, a.layoutCode, { areas: true }) : null;
+      const lay = plan ? drawFloorPlan(plan, S.roomsKind.group(a.rooms), a.area, a.layoutCode, { areas: true, gen: ownLayout(a) }) : null;
       const planNote = lay ? h('p', { class: 'nr-plan-note' }, (lay.exact ? '' : t('plans.inexact') + ' · ') + (lay.real ? t('plans.real') : t('viz.concept'))) : null;
       const eq = S.priceEq(a.price, a.currency, st.rate);
       const m = cheapestMonthly(a.price);
@@ -717,10 +717,22 @@
       s.addEventListener('change', () => { st.minClass = s.value; st.shown = 12; renderApartments(); });
       return h('div', { class: 'nr-filter' }, S.field(t('eco.filter'), s));
     }
-    // A card of the list: the plan of its type, status and floor, number, type, area, price; it opens the apartment on the model.
+    // The apartment's own plan: generated inside its outline on its floor (the floor's homes by slot give the outlines), the
+    // same one the 3D model builds inside; null — no block geometry (a house without blocks): the typical plan is drawn.
+    function ownLayout(a) {
+      if (!S.plans || !S.plans.forUnit || !a || a.planSlot == null || !a.block || !S.isHome(a)) return null;
+      const b = (st.blocks || []).find((x) => x.blockCode === a.block);
+      if (!b || !b.footprint) return null;
+      const areas = [];
+      st.units.forEach((u) => { if (u.block === a.block && u.floor === a.floor && S.isHome(u) && u.planSlot != null) areas[u.planSlot] = u.area; });
+      for (let q = 0; q < areas.length; q++) if (!(areas[q] > 0)) return null;
+      return S.plans.forUnit({ footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount }, a.floor, areas, a.planSlot, a.rooms, { terrace: a.kind === 'penthouse' });
+    }
+    S.site.ownLayout = ownLayout;
+    // A card of the list: the apartment's own plan, status and floor, number, type, area, price; it opens it on the model.
     function renderCard(a) {
       const plan = h('canvas', { class: 'nr-unit-plan', width: 320, height: 180, 'aria-hidden': 'true' });
-      if (S.isHome(a)) drawFloorPlan(plan, S.roomsKind.group(a.rooms));
+      if (S.isHome(a)) drawFloorPlan(plan, S.roomsKind.group(a.rooms), a.area, a.layoutCode, { gen: ownLayout(a) });
       return h('button', { class: 'nr-unit-card', type: 'button', onclick: () => { pickApt(a); scrollTo('home'); } },
         h('span', { class: 'nr-unit-card-pic' }, plan),
         h('span', { class: 'nr-unit-card-body' },
@@ -1303,7 +1315,7 @@
     const tok = (n, f) => (css.getPropertyValue(n) || '').trim() || f;
     const paper = tok('--surface', '#fbf8f2'), room = tok('--bg', '#f4efe7'), ink = tok('--ink', '#1b1815'), copper = tok('--accent-text', '#8a4e2a'), muted = tok('--muted', '#6b6258');
     g.fillStyle = paper; g.fillRect(0, 0, W, H);
-    const lay = S.plans.layout(type, area, code);
+    const lay = S.plans.layout(type, area, code, o.gen);
     const all = lay.outline.concat(lay.balcony ? lay.balcony.poly : []);
     const xs = all.map((p) => p.x), ys = all.map((p) => p.y), x0 = Math.min(...xs), y0 = Math.min(...ys), spanX = Math.max(...xs) - x0, spanY = Math.max(...ys) - y0, pad = 12;
     const s = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanY);
@@ -1361,7 +1373,7 @@
     const col = { free: tok('--good', '#2e7d5b'), booked: tok('--warn', '#b7791f'), sold: tok('--muted', '#6b6258'), onrequest: tok('--info', '#3b6ea8') };
     g.fillStyle = tok('--surface', '#fbf8f2'); g.fillRect(0, 0, W, H);
     const fp = S.geom.footprintOf(block, n);
-    let depth = 7; (block.setbacks || []).forEach((s) => { if (n >= s.fromFloor && s.planDepth) depth = s.planDepth; });
+    const depth = S.geom.depthOf(block, n);
     const plan = S.geom.floor(fp, units.map((u) => u.area || 1), { depth, lifts: block.elevators || 0 });
     const outline = S.geom.expand(fp), b = S.geom.bounds(outline), pad = 10;
     const s = Math.min((W - pad * 2) / (b.x1 - b.x0), (H - pad * 2) / (b.y1 - b.y0));

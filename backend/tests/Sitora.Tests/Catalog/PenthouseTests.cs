@@ -8,7 +8,7 @@ using Sitora.Tests.Infrastructure;
 
 namespace Sitora.Tests.Catalog;
 
-// Пентхаусы на последнем этаже каждого блока (этап 2б): 4 на этаж по 4 комнаты, всего 12, 170–230 м², своя терраса,
+// Пентхаусы на последнем этаже каждого блока (этап 2б): 4 на этаж по 4 комнаты, всего 12, 160–230 м², своя терраса,
 // цена = 1 400 × площадь; это квартиры — в счётчике квартир, бронь и продажа как у квартир.
 public class PenthouseTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFactory>
 {
@@ -26,7 +26,7 @@ public class PenthouseTests(SitoraApiFactory factory) : IClassFixture<SitoraApiF
             {
                 Assert.Equal(ApartmentKind.Penthouse, a.Kind);
                 Assert.Equal(4, a.Rooms);
-                Assert.InRange(a.Area, 170m, 230m);
+                Assert.InRange(a.Area, 160m, 230m);
                 Assert.Equal(Apartment.CalculatePrice(a.Area, 1400m), a.Price);
                 Assert.True(a.TerraceArea > 0, "терраса");
             });

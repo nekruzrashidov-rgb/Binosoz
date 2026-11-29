@@ -1,4 +1,4 @@
-/* Tajik interface texts (2202 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Tajik interface texts (2203 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. Tajik strings should be proof-read by a native speaker before launch. */
 (function () {
   const S = (window.S = window.S || {});
@@ -2172,6 +2172,7 @@
     "fplan.aptTitle": "Ҳ. {n}: {r}, {s} м² — {st}",
     "fplan.aptShort": "{r} · {s} м²",
     "fplan.schemeBusy": "Ҳ. {n}: {st}. Аҳдро дар бахши «Аҳдҳо» ё «Объектҳо» кушоед.",
+    "h3d.own": "Нақшаи консептуалӣ аз рӯи контури манзил, ҳуҷҷати лоиҳавӣ нест",
     "ctr.title": "Шартномаҳо",
     "crm.sub.contracts": "Деталҳои ширкат ва қолибҳои шартнома бо майдонҳои {{…}}. Шартномаро аз рӯи аҳд менеҷер месозад: «Аҳдҳо» → «Ҳуҷҷатҳо» → «Сохтани шартнома».",
     "ctr.req.title": "Деталҳо",
