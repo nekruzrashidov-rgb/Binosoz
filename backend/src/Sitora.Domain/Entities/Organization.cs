@@ -42,6 +42,9 @@ public class Organization : BaseEntity
     // Меняется через PUT /owner/site-plan (AuditLog).
     public SitePlan? SitePlan { get; set; }
 
+    // Реквизиты для договоров и счетов (поле {{org.requisites}} и отдельные {{org.*}}).
+    public OrganizationRequisites Requisites { get; set; } = new();
+
     public List<Building> Buildings { get; set; } = [];
 }
 

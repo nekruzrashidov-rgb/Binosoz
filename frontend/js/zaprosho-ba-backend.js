@@ -126,7 +126,7 @@
       const me = auth && auth.user ? String(auth.user.id) : null;
       return { id: m.id, text: pick(m, ['text', 'body', 'message'], ''), sender: fromCustomer === null ? String(pick(m, ['sender', 'senderRole', 'from'], '')).toLowerCase() : fromCustomer ? 'customer' : 'staff', senderName: pick(m, ['senderName', 'authorName', 'author'], ''), createdAt: pick(m, ['createdAt', 'sentAt'], ''), mine: m.senderId && me ? String(m.senderId) === me : pick(m, ['mine', 'isMine'], undefined), read: !!(m.readAt || pick(m, ['read', 'isRead'], false)) };
     },
-    doc(d) { return { id: d.id, name: pick(d, ['fileName', 'name', 'title'], ''), type: pick(d, ['type', 'contentType'], ''), contentType: pick(d, ['contentType'], ''), size: num(pick(d, ['sizeBytes', 'size'], 0)), signedAt: pick(d, ['signedAt'], ''), createdAt: pick(d, ['createdAt', 'uploadedAt'], ''), uploadedBy: pick(d, ['uploadedBy', 'author'], '') }; },
+    doc(d) { return { id: d.id, name: pick(d, ['fileName', 'name', 'title'], ''), type: pick(d, ['type', 'contentType'], ''), contentType: pick(d, ['contentType'], ''), size: num(pick(d, ['sizeBytes', 'size'], 0)), signedAt: pick(d, ['signedAt'], ''), createdAt: pick(d, ['createdAt', 'uploadedAt'], ''), uploadedBy: pick(d, ['uploadedBy', 'author'], ''), contractNumber: pick(d, ['contractNumber'], ''), version: num(pick(d, ['version'], 0)) }; },
     stage(s) { return { id: s.id, title: pick(s, ['name', 'title'], ''), percent: num(pick(s, ['percent', 'progress'], 0)), order: num(pick(s, ['sortOrder', 'order'], 0)), description: pick(s, ['description'], ''), date: day(pick(s, ['updatedAt', 'date'], '')), photos: arr(s.photos).map((p) => ({ id: p.id, url: p.url, caption: p.caption || '' })) }; },
     user(u) {
       const active = pick(u, ['isActive'], null);
@@ -454,6 +454,14 @@
     templates() { return request('GET', '/crm/templates'); },
     saveTemplate(id, b) { return request(id ? 'PUT' : 'POST', '/crm/templates' + (id ? '/' + id : ''), { body: { name: b.name, text: b.text, type: b.type } }); },
     deleteTemplate(id) { return request('DELETE', '/crm/templates/' + id); },
+    // Contracts from templates: templates and requisites (owner); the check and the PDF for a deal (sales).
+    async contractTemplates() { return arr(await request('GET', '/contract-templates')); },
+    async contractFields(lang) { return arr(await request('GET', '/contract-templates/fields', { query: { lang: lang || S.lang || 'ru' } })); },
+    saveContractTemplate(id, b) { return request(id ? 'PUT' : 'POST', '/contract-templates' + (id ? '/' + id : ''), { body: { kind: b.kind, lang: b.lang, name: b.name, body: b.body, numberMask: b.numberMask || null, isActive: !!b.isActive } }); },
+    requisites() { return request('GET', '/owner/requisites'); },
+    saveRequisites(b) { return request('PUT', '/owner/requisites', { body: b }); },
+    previewContract(dealId, templateId) { return request('POST', '/deals/' + dealId + '/contracts/preview', { body: { templateId }, query: { lang: S.lang || 'ru' } }); },
+    generateContract(dealId, templateId) { return request('POST', '/deals/' + dealId + '/contracts', { body: { templateId } }); },
     salesAnalytics() { return request('GET', '/crm/analytics/sales'); },
     projectCards() { return request('GET', '/crm/analytics/project'); },
     async organizationDetails(id) { const d = await request('GET', '/platform/organizations/' + id); return Object.assign({}, d, { organization: M.organization(d.organization) }); },
