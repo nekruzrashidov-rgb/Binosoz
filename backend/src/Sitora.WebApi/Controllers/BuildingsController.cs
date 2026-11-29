@@ -53,6 +53,15 @@ public class BuildingsController(ICatalogService catalog) : ControllerBase
     public Task<PagedResult<FloorResponse>> Floors(Guid id, int page = 1, int pageSize = PageRequest.DefaultPageSize, CancellationToken ct = default) =>
         catalog.GetFloorsAsync(id, page, pageSize, ct);
 
+    /// <summary>Все квартиры дома одним запросом (pageSize до 1000, по умолчанию 1000); скрытый с сайта дом гостю — 404.</summary>
+    [HttpGet("{id:guid}/apartments")]
+    [OutputCache(PolicyName = CachingSetup.Catalog)]
+    [AllowAnonymous]
+    [ProducesResponseType<PagedResult<ApartmentResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<PagedResult<ApartmentResponse>> Apartments(Guid id, int page = 1, int pageSize = 0, CancellationToken ct = default) =>
+        catalog.GetBuildingApartmentsAsync(id, page, pageSize, ct);
+
     /// <summary>Новый дом в организации владельца; админ объекта и контент-менеджер дома не создают.</summary>
     [HttpPost]
     [Authorize(Roles = Roles.OrganizationLeaders)]
