@@ -1,4 +1,4 @@
-/* Russian interface texts (2203 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Russian interface texts (2201 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -1125,7 +1125,6 @@
     "login.toSite": "На сайт",
     "login.heroEyebrow": "Личный кабинет",
     "brand.name": "Rich Tower",
-    "contact.address": "г. Душанбе, пр. Борбад, 15",
     "contact.manager": "Некруз",
     "green.gV": "{n} г",
     "qr.open": "Открыть на телефоне",
@@ -1288,7 +1287,7 @@
     "meta.apartments": "Каталог квартир {b} в Душанбе: 3D-модель дома со свободными квартирами, фильтры, планировки и калькулятор рассрочки.",
     "meta.about": "{b} — жилой комплекс в Душанбе: описание дома, удобства и ход строительства. Квартиры продаются онлайн на платформе Binosoz.",
     "meta.gallery": "Виды Душанбе (фото с Wikimedia Commons, авторы указаны) и планировки квартир {b}.",
-    "meta.contact": "Контакты {b}: +992 98 363 70 70, Telegram @nekru01. г. Душанбе, пр. Борбад, 15.",
+    "meta.contact": "Контакты {b}: +992 98 363 70 70, Telegram @nekru01.",
     "meta.register": "Подключите вашу строительную компанию к платформе Binosoz: сайт с 3D-моделью дома, CRM продаж, рассрочка и кабинет покупателя.",
     "login.heroSub": "Ваш личный кабинет: сделка, график платежей, документы и чат с менеджером.",
     "login.demo": "Демо-доступ — только на этом компьютере",
@@ -1510,7 +1509,6 @@
     "cat.title": "Каталог квартир",
     "cat.sub": "Выберите подходящую планировку и этаж: 3D-модель дома, фильтры и калькулятор рассрочки.",
     "cat.crumbs": "Навигация",
-    "home.place": "г. Душанбе, пр. Борбад",
     "home.tagline": "Квартиры в новостройке в Душанбе",
     "home.cta1": "Выбрать квартиру →",
     "home.cta2": "Рассчитать рассрочку",

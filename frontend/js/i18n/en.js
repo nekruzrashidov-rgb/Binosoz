@@ -1,4 +1,4 @@
-/* English interface texts (2203 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* English interface texts (2201 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -718,7 +718,7 @@
     "wiz.city.bokhtar": "Bokhtar",
     "wiz.city.other": "Other",
     "wiz.cityName": "City name",
-    "wiz.addrPh": "15 Borbad Ave.",
+    "wiz.addrPh": "124 Rudaki St.",
     "wiz.apts": "Apartments in the building",
     "wiz.year": "Completion year",
     "wiz.desc": "Description",
@@ -1125,7 +1125,6 @@
     "login.toSite": "To the website",
     "login.heroEyebrow": "Personal account",
     "brand.name": "Rich Tower",
-    "contact.address": "15 Borbad Ave, Dushanbe",
     "contact.manager": "Nekruz",
     "green.gV": "{n} g",
     "qr.open": "Open on your phone",
@@ -1288,7 +1287,7 @@
     "meta.apartments": "Apartments at {b} in Dushanbe: a 3D model of the building with available apartments, filters, floor plans and an installment calculator.",
     "meta.about": "{b} — a residential complex in Dushanbe: the house, its amenities and construction progress. Apartments are sold online on the Binosoz platform.",
     "meta.gallery": "Views of Dushanbe (photos from Wikimedia Commons, authors credited) and floor plans of {b}.",
-    "meta.contact": "Contact {b}: +992 98 363 70 70, Telegram @nekru01. 15 Borbad Ave, Dushanbe.",
+    "meta.contact": "Contact {b}: +992 98 363 70 70, Telegram @nekru01.",
     "meta.register": "Connect your construction company to the Binosoz platform: a site with a 3D model of the building, a sales CRM, installments and a buyer’s account.",
     "login.heroSub": "Your personal account: your deal, payment schedule, documents and chat with the manager.",
     "login.demo": "Demo access — on this computer only",
@@ -1510,7 +1509,6 @@
     "cat.title": "Apartment catalog",
     "cat.sub": "Choose the right layout and floor: a 3D model of the building, filters and an installment calculator.",
     "cat.crumbs": "Navigation",
-    "home.place": "Borbad Ave., Dushanbe",
     "home.tagline": "Apartments in a new building in Dushanbe",
     "home.cta1": "Choose an apartment →",
     "home.cta2": "Calculate installments",

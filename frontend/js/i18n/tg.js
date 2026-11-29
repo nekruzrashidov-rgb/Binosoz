@@ -1,4 +1,4 @@
-/* Tajik interface texts (2203 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Tajik interface texts (2201 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. Tajik strings should be proof-read by a native speaker before launch. */
 (function () {
   const S = (window.S = window.S || {});
@@ -1125,7 +1125,6 @@
     "login.toSite": "Ба сайт",
     "login.heroEyebrow": "Кабинети шахсӣ",
     "brand.name": "Rich Tower",
-    "contact.address": "ш. Душанбе, х. Борбад, 15",
     "contact.manager": "Некрӯз",
     "green.gV": "{n} г",
     "qr.open": "Дар телефон кушодан",
@@ -1288,7 +1287,7 @@
     "meta.apartments": "Феҳристи хонаҳои {b} дар Душанбе: модели 3D-и бино бо хонаҳои холӣ, филтрҳо, нақшаҳо ва ҳисобкунаки муҳлатдиҳӣ.",
     "meta.about": "{b} — маҷмааи истиқоматӣ дар Душанбе: тавсифи бино, қулайиҳо ва рафти сохтмон. Хонаҳо онлайн дар платформаи Binosoz фурӯхта мешаванд.",
     "meta.gallery": "Манзараҳои Душанбе (аксҳо аз Wikimedia Commons, муаллифон нишон дода шудаанд) ва нақшаҳои хонаҳои {b}.",
-    "meta.contact": "Тамос бо {b}: +992 98 363 70 70, Telegram @nekru01. ш. Душанбе, х. Борбад, 15.",
+    "meta.contact": "Тамос бо {b}: +992 98 363 70 70, Telegram @nekru01.",
     "meta.register": "Ширкати сохтмонии худро ба платформаи Binosoz пайваст кунед: сайт бо модели 3D-и бино, CRM-и фурӯш, муҳлатдиҳӣ ва кабинети харидор.",
     "login.heroSub": "Кабинети шахсии шумо: муомила, ҷадвали пардохт, ҳуҷҷатҳо ва чат бо менеҷер.",
     "login.demo": "Дастрасии намоишӣ — танҳо дар ҳамин компютер",
@@ -1510,7 +1509,6 @@
     "cat.title": "Феҳристи манзилҳо",
     "cat.sub": "Нақша ва ошёнаи мувофиқро интихоб кунед: модели 3D-и бино, филтрҳо ва ҳисобкунаки қисмбандӣ.",
     "cat.crumbs": "Роҳнамо",
-    "home.place": "ш. Душанбе, х. Борбад",
     "home.tagline": "Хонаҳо дар бинои нав дар Душанбе",
     "home.cta1": "Интихоби манзил →",
     "home.cta2": "Ҳисоби қисмбандӣ",
