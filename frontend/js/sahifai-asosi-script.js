@@ -427,7 +427,7 @@
         st.blocks && st.blocks.length > 1 ? stat(S.fmt.n(st.blocks.length), t('blk.blocksN')) : null);
     }
     function renderEco() {
-      const card = S.eco ? S.eco.block(st.building.eco, { demo: st.building.isDemo }) : null;
+      const card = S.eco ? S.eco.block(st.building.eco) : null;
       ecoSection.hidden = !card;
       ecoSection.replaceChildren(card ? h('div', { class: 'nr-wrap' }, card) : '');
     }
@@ -808,8 +808,6 @@
     const drawBlocksLine = () => { const l = S.blocksLine(); heroBlocks.hidden = !l; heroBlocks.textContent = l || ''; };
     drawBlocksLine(); if (S.bus) S.bus.on('brand', drawBlocksLine);
     const heroStats = h('dl', { class: 'nr-hero-stats', hidden: true });
-    // A demo building (isDemo): its numbers are marked as demo data right under the buttons (A-04).
-    const heroDemo = h('p', { class: 'nr-hero-demo', hidden: true }, h('span', { class: 'demo-badge' }, t('demo.badge')), ' ', t('nr.hero.demoNote'));
     const hero = h('section', { class: 'nr-hero nr-dark', id: 'top' },
       h('figure', { class: 'nr-hero-media' }, fromShell('heroImg') || heroPicture(),
         h('figcaption', { class: 'nr-render-note' }, t('nr.render'))),
@@ -818,7 +816,7 @@
         h('div', { class: 'nr-hero-text' }, heroKicker, heroTitle, heroSub, heroBlocks,
           h('div', { class: 'nr-actions' },
             h('a', { class: 'btn nr-btn nr-btn--primary', href: '/apartments' }, t('wow.hero.pick'), arrow()),
-            h('a', { class: 'btn nr-btn nr-btn--light', href: '/apartments#3d' }, t('wow.hero.3d'))), heroDemo),
+            h('a', { class: 'btn nr-btn nr-btn--light', href: '/apartments#3d' }, t('wow.hero.3d')))),
         heroStats));
 
     // 2. About the house: the description, amenities and the eco passport from the API; the render on the right.
@@ -900,7 +898,6 @@
       const wait = d.state === 'loading';
       heroStats.replaceChildren(...(wait ? [0, 1, 2, 3].map(() => h('div', { class: 'nr-stat is-wait', 'aria-hidden': 'true' }, h('dt', null, ' '), h('dd', null, ' '))) : stats));
       heroStats.hidden = !wait && !stats.length;
-      heroDemo.hidden = !(ready && b.isDemo);
 
       // No building or no apartments: one card instead of the house blocks.
       const none = d.state === 'empty' || d.state === 'error';
@@ -912,7 +909,7 @@
       aboutText.hidden = !aboutText.textContent;
       amenList.replaceChildren(...((b && b.amenities) || []).map((k) => h('li', null, landIcon(AMEN_ICON[k] || 'check'), h('span', null, t('amen.' + k)))));
       amenList.hidden = !amenList.children.length;
-      ecoHost.replaceChildren((b && S.eco && S.eco.block(b.eco, { compact: true, demo: b.isDemo })) || '');
+      ecoHost.replaceChildren((b && S.eco && S.eco.block(b.eco, { compact: true })) || '');
 
       const terms = siteTerms(b);
       const feats = [

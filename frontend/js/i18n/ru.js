@@ -1,4 +1,4 @@
-/* Russian interface texts (2217 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Russian interface texts (2216 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -1175,7 +1175,7 @@
     "gset.baselineSource": "Источник цифры типового дома",
     "gset.co2": "CO₂ на 1 кг бумаги, кг",
     "gset.co2Source": "Источник коэффициента CO₂",
-    "gset.demo": "Данные демонстрационные (на сайте — бейдж «Демо-данные»)",
+    "gset.demo": "Данные демонстрационные (видно только в CRM)",
     "eco.title": "Эко-паспорт дома",
     "eco.class": "Класс энергоэффективности",
     "eco.classIs": "Класс энергоэффективности: {c}",
@@ -1630,7 +1630,7 @@
     "ct.trust3": "Без обязательств",
     "foot.dev": "Вы застройщик?",
     "foot.devLink": "Подать заявку →",
-    "foot.demo": "Демонстрационный проект. Фото — виды Душанбе с Wikimedia Commons, авторы указаны под снимками.",
+    "foot.demo": "Фото — виды Душанбе с Wikimedia Commons, авторы указаны под снимками.",
     "login.as": "Кто входит",
     "login.asBuyer": "Войти как покупатель",
     "login.asStaff": "Войти как сотрудник",
@@ -1761,7 +1761,6 @@
     "nr.freeNow": "свободно сейчас",
     "nr.yearDone": "год сдачи",
     "nr.yearPlanned": "плановая сдача",
-    "nr.hero.demoNote": "Цифры дома — демонстрационные",
     "nr.about.title": "Дом, в котором хочется жить",
     "nr.why.kicker": "Покупка онлайн",
     "nr.why.3d": "Квартира на 3D-модели",
