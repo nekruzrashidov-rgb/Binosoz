@@ -1,4 +1,4 @@
-/* Tajik interface texts (2201 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Tajik interface texts (2203 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. Tajik strings should be proof-read by a native speaker before launch. */
 (function () {
   const S = (window.S = window.S || {});
@@ -33,6 +33,8 @@
     "aboutpg.chip.apts": "{n} манзил",
     "aboutpg.chip.delivery": "Супориш: {y}",
     "aboutpg.chip.planned": "Супориш аз рӯи нақша: {y}",
+    "aboutpg.chip.floorsRange": "{a}–{n} ошёна",
+    "aboutpg.chip.blocks": "{n} блок",
     "aboutpg.complex": "Дар бораи маҷмаа",
     "aboutpg.timeline": "Таърихи сохтмон",
     "aboutpg.cta": "Имрӯз манзилро банд кунед",

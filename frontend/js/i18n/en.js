@@ -1,4 +1,4 @@
-/* English interface texts (2201 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* English interface texts (2203 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -33,6 +33,8 @@
     "aboutpg.chip.apts": "{n} apartment|{n} apartments",
     "aboutpg.chip.delivery": "Delivery {y}",
     "aboutpg.chip.planned": "Planned completion: {y}",
+    "aboutpg.chip.floorsRange": "{a}–{n} floor|{a}–{n} floors",
+    "aboutpg.chip.blocks": "{n} block|{n} blocks",
     "aboutpg.complex": "About the complex",
     "aboutpg.timeline": "Construction history",
     "aboutpg.cta": "Book your apartment today",
