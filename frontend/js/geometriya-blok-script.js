@@ -135,57 +135,90 @@
     return { inner: innerPts, at };
   }
 
+  // The outline with its rounded corners as plain vertices; a vertex of an arc carries arc: true (a window on an arc is
+  // narrower). The band is cut on this ring, so a unit's polygon (with its piece of the curve) has exactly its area from
+  // the API (FloorPlanMath on the server cuts the same expanded ring).
+  function expandMarked(raw) {
+    const ring = raw.map(pt), out = [];
+    ring.forEach((p, i) => { const a = arcAt(ring, i); if (a) a.pts.forEach((q) => out.push({ x: q.x, y: q.y, arc: true })); else out.push({ x: p.x, y: p.y, arc: false }); });
+    return out.filter((p, i, arr) => dist(p, arr[(i + 1) % arr.length]) > 1e-6);
+  }
+
   // The band between the outline and its inner outline, cut into units along the facade.
   // shares: the areas (or weights) of the units in plan order, starting at vertex 0 of the outline, clockwise.
-  // Returns every unit's polygon (with the rounded corners on its facade), its facade (the outline's pieces with their
-  // direction) and the inner outline (the corridor and the lift core).
+  // The band is a chain of pieces: along every facade edge the corridor point is the foot of the perpendicular from the
+  // facade point (clamped to the corridor edge — so at a convex corner the facade sweeps around a fixed corridor corner), and
+  // at a concave corner the facade point stays and the corridor point sweeps around the inner corner. A cut is therefore
+  // square to the facade on a straight run and radial at a corner — never slanted — and the pieces tile the band exactly.
+  // Returns every unit's polygon, its facade (the outline's pieces with their direction), its stations — the points along the
+  // band { o (on the facade), i (on the corridor), s (metres along the facade from the unit's start) } that map a point (s, d)
+  // of the unit to the plan (S.plans.generate builds the rooms in these coordinates) — and the inner outline.
   function band(raw, depth, shares) {
-    const ring = raw.map(pt), n = ring.length;
-    const off = offsetInward(ring, depth);
-    const O = (i, t) => { const a = ring[i], b = ring[(i + 1) % n]; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; };
-    const I = (i, t) => { const a = off.at[i], b = off.at[(i + 1) % n]; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; };
-    const quad = (i, t0, t1) => area([O(i, t0), O(i, t1), I(i, t1), I(i, t0)]);
-    const edgeArea = ring.map((_, i) => quad(i, 0, 1));
-    const total = edgeArea.reduce((s, v) => s + v, 0);
-    // The position along the band (edge + fraction) where the band's area from the start reaches «target».
+    const ring = expandMarked(raw), n = ring.length;
+    const off = offsetInward(ring, depth), at = off.at;
+    const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    // The parameter of the foot of p on the segment a–b (not clamped).
+    const footT = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy; return l2 < 1e-12 ? 0 : ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2; };
+    const pieces = [];
+    for (let e = 0; e < n; e++) {
+      const A = ring[e], B = ring[(e + 1) % n], a = at[e], b = at[(e + 1) % n];
+      // Where the foot enters and leaves the corridor edge (breakpoints of the corridor point).
+      const t0 = Math.max(0, Math.min(1, footT(a, A, B))), t1 = Math.max(0, Math.min(1, footT(b, A, B)));
+      pieces.push({ kind: 'E', e, arc: !!(A.arc && B.arc), brk: [t0, t1].filter((t) => t > 1e-9 && t < 1 - 1e-9),
+        o: (t) => lerp(A, B, t), i: (t) => { const O = lerp(A, B, t), u = footT(O, a, b); return lerp(a, b, Math.max(0, Math.min(1, u))); } });
+      // A concave corner at the next vertex: the corridor point sweeps from the foot on this edge, round the inner corner, to
+      // the foot on the next one.
+      const v = (e + 1) % n, Bn = ring[(v + 1) % n], an = at[v], bn = at[(v + 1) % n];
+      const f1 = footT(B, a, b), f2 = footT(B, an, bn);
+      if (f1 < 1 - 1e-6 && f2 > 1e-6 && Math.hypot(b.x - a.x, b.y - a.y) > 1e-6 && Math.hypot(bn.x - an.x, bn.y - an.y) > 1e-6 && Bn) {
+        const F1 = lerp(a, b, Math.max(0, f1)), F2 = lerp(an, bn, Math.min(1, f2)), C = at[v];
+        const l1 = dist(F1, C), l2 = dist(C, F2), L = l1 + l2;
+        if (L > 1e-6) pieces.push({ kind: 'V', e: v, arc: false, brk: [l1 / L].filter((t) => t > 1e-9 && t < 1 - 1e-9),
+          o: () => ({ x: B.x, y: B.y }), i: (t) => (t * L <= l1 ? lerp(F1, C, l1 < 1e-9 ? 0 : t * L / l1) : lerp(C, F2, l2 < 1e-9 ? 1 : (t * L - l1) / l2)) });
+      }
+    }
+    const m = pieces.length;
+    // Points of piece k between t0 and t1 (with its breakpoints) and its area.
+    const pts = (k, t0, t1) => [t0].concat(pieces[k].brk.filter((t) => t > t0 + 1e-9 && t < t1 - 1e-9), [t1]);
+    const quad = (k, t0, t1) => { const p = pieces[k], ts = pts(k, t0, t1); return area(ts.map((t) => p.o(t)).concat(ts.slice().reverse().map((t) => p.i(t)))); };
+    const pieceArea = pieces.map((_, k) => quad(k, 0, 1));
+    const total = pieceArea.reduce((s, v) => s + v, 0);
     function posAt(target) {
       let acc = 0;
-      for (let i = 0; i < n; i++) {
-        if (acc + edgeArea[i] >= target - 1e-9 || i === n - 1) {
+      for (let k = 0; k < m; k++) {
+        if (acc + pieceArea[k] >= target - 1e-9 || k === m - 1) {
           let lo = 0, hi = 1;
-          for (let it = 0; it < 40; it++) { const mid = (lo + hi) / 2; if (acc + quad(i, 0, mid) < target) lo = mid; else hi = mid; }
-          return { i, t: (lo + hi) / 2 };
+          for (let it = 0; it < 50; it++) { const mid = (lo + hi) / 2; if (acc + quad(k, 0, mid) < target) lo = mid; else hi = mid; }
+          return { k, t: (lo + hi) / 2 };
         }
-        acc += edgeArea[i];
+        acc += pieceArea[k];
       }
-      return { i: n - 1, t: 1 };
+      return { k: m - 1, t: 1 };
     }
     const sum = shares.reduce((s, v) => s + v, 0) || 1;
-    const cuts = [{ i: 0, t: 0 }];
+    const cuts = [{ k: 0, t: 0 }];
     let acc = 0;
-    shares.forEach((v, k) => { acc += v; cuts.push(k === shares.length - 1 ? { i: n, t: 0 } : posAt(total * acc / sum)); });
-    const arcs = ring.map((_, i) => arcAt(ring, i));
-    const units = shares.map((_, k) => {
-      const a = cuts[k], b = cuts[k + 1];
-      const outer = [O(a.i % n, a.t)], facade = [];
-      let from = O(a.i % n, a.t);
-      // Outline vertices strictly inside the unit (vertex v starts edge v); a rounded corner brings its arc.
-      const lastV = b.t > 1e-9 ? b.i : b.i - 1;
-      for (let v = a.i + 1; v <= lastV; v++) {
-        const vi = v % n, arc = arcs[vi];
-        if (arc) { facade.push({ a: from, b: arc.pts[0] }); for (let q = 0; q < arc.pts.length; q++) { outer.push(arc.pts[q]); if (q) facade.push({ a: arc.pts[q - 1], b: arc.pts[q], arc: true }); } from = arc.pts[arc.pts.length - 1]; }
-        else { outer.push({ x: ring[vi].x, y: ring[vi].y }); facade.push({ a: from, b: ring[vi] }); from = ring[vi]; }
+    shares.forEach((v, q) => { acc += v; cuts.push(q === shares.length - 1 ? { k: m, t: 0 } : posAt(total * acc / sum)); });
+    const units = shares.map((_, q) => {
+      const a = cuts[q], b = cuts[q + 1];
+      // Stations: the cut, every piece boundary and breakpoint inside the unit, the next cut.
+      const st = [];
+      const push = (k, t) => { const p = pieces[k % m]; st.push({ o: p.o(t), i: p.i(t), arc: p.arc }); };
+      const endK = b.t > 1e-9 ? b.k : b.k - 1, endT = b.t > 1e-9 ? b.t : 1;
+      for (let k = a.k; k <= endK; k++) {
+        const t0 = k === a.k ? a.t : 0, t1 = k === endK ? endT : 1;
+        pts(k, t0, t1).forEach((t, z) => { if (z === 0 && k !== a.k) return; push(k, t); });
       }
-      const end = b.i >= n ? O(0, 0) : O(b.i, b.t);
-      outer.push(end); facade.push({ a: from, b: end });
-      const inner = [b.i >= n ? I(n - 1, 1) : I(b.i, b.t)];
-      for (let v = lastV; v > a.i; v--) inner.push(off.at[v % n]);
-      inner.push(I(a.i % n, a.t));
-      // Equal neighbours (a dropped edge) are one point.
-      const poly = outer.concat(inner).filter((p, q, arr) => q === 0 || dist(p, arr[q - 1]) > 1e-6);
-      return { poly, facade: facade.filter((s) => dist(s.a, s.b) > 0.05), area: area(poly) };
+      let s = 0;
+      st.forEach((p, z) => { if (z) s += dist(p.o, st[z - 1].o); p.s = s; });
+      const facade = [];
+      for (let z = 1; z < st.length; z++) facade.push({ a: st[z - 1].o, b: st[z].o, arc: !!(st[z - 1].arc && st[z].arc) });
+      const outer = st.map((p) => p.o), inner = st.map((p) => p.i).reverse();
+      const poly = outer.concat(inner).filter((p, z, arr) => z === 0 || dist(p, arr[z - 1]) > 1e-6);
+      if (poly.length > 2 && dist(poly[0], poly[poly.length - 1]) < 1e-6) poly.pop();
+      return { poly, facade: facade.filter((f) => dist(f.a, f.b) > 0.05), stations: st, length: s, depth, area: area(poly) };
     });
-    return { units, inner: off.inner, total, outlineArea: area(expand(raw)) };
+    return { units, inner: off.inner, total, outlineArea: area(ring) };
   }
 
   // The point of a polygon farthest from its edges (a grid search; enough for placing the lift core).
@@ -211,7 +244,7 @@
   // o: { depth (m, 8 by default), lifts (3) }.
   function floor(raw, shares, o) {
     o = o || {};
-    const r = band(raw, o.depth || 8, shares);
+    const r = band(raw, o.depth || DEPTH.residential, shares);
     const c = pole(r.inner);
     // Direction of the core: along the inner outline's longest edge.
     let ang = 0, len = 0;
@@ -259,5 +292,14 @@
     return fp;
   }
 
-  S.geom = { pt, area, signedArea, expand, place, bounds, contains, gap, closest, offsetInward, band, floor, parking, pole, footprintOf, ringDist };
+  // Depth of the band of units on floor n (m): 6 on residential floors, 7 on the commercial podium (floors 1–2 of a block of
+  // more than 3 floors); a setback's planDepth (the penthouses) wins from its floor up. FloorPlanMath on the server — the same.
+  const DEPTH = { residential: 6, commercial: 7 };
+  function depthOf(b, n) {
+    let d = n <= 2 && (b.floors || b.floorsCount || 0) > 3 ? DEPTH.commercial : DEPTH.residential;
+    (b.setbacks || []).forEach((sb) => { if (n >= sb.fromFloor && sb.planDepth) d = sb.planDepth; });
+    return d;
+  }
+
+  S.geom = { pt, area, depthOf, DEPTH, expandMarked, signedArea, expand, place, bounds, contains, gap, closest, offsetInward, band, floor, parking, pole, footprintOf, ringDist };
 })();

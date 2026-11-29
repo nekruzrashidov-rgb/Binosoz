@@ -294,11 +294,15 @@
     root.appendChild(insideBar);
     const hintLine = h('p', { class: 'h3d-gesture', 'aria-live': 'polite' });
     root.appendChild(hintLine);
+    // The plan inside is the apartment's own (generated inside its outline) or a typical one: the note says which.
+    let insideOwn = false;
     function goInside() {
       if (!sel) return;
       const a = sel;
       ctx.loadInterior().then(() => {
-        if (!S.plans || !house.enterInside(a.id, S.plans.layout(S.roomsKind.group(a.rooms), a.area, a.layoutCode), { furniture: furnBtn.getAttribute('aria-pressed') === 'true' })) S.toast(t('h3d.insideFail'), 'err');
+        const lay = S.plans ? S.plans.layout(S.roomsKind.group(a.rooms), a.area, a.layoutCode, S.site && S.site.ownLayout ? S.site.ownLayout(a) : null) : null;
+        insideOwn = !!(lay && lay.generated);
+        if (!lay || !house.enterInside(a.id, lay, { furniture: furnBtn.getAttribute('aria-pressed') === 'true' })) S.toast(t('h3d.insideFail'), 'err');
       }).catch(() => S.toast(t('h3d.insideFail'), 'err'));
     }
     house.on('mode', (m) => {
@@ -307,7 +311,7 @@
       walkBtn.hidden = m !== 'inside'; walkBack.hidden = m !== 'walk'; insideBack.hidden = m !== 'inside'; furnBtn.hidden = m === 'walk';
       house.removeLabels('room');
       if (m === 'house') { hintLine.textContent = ''; return; }
-      insideNote.textContent = t('h3d.typical') + ' · ' + t('h3d.furnitureNote');
+      insideNote.textContent = t(insideOwn ? 'h3d.own' : 'h3d.typical') + ' · ' + t('h3d.furnitureNote');
       hintLine.textContent = m === 'walk' ? t(coarse() ? 'h3d.walkHintTouch' : 'h3d.walkHint') : t('h3d.insideHint');
       // Room labels with their area (the layout scaled to the apartment's area); a click — stand there.
       const anchors = house.roomAnchors();

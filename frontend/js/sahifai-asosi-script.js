@@ -119,8 +119,8 @@
   const plural = (n, key) => S.plural(n, key);
   const counted = (n, key) => S.fmt.n(n) + ' ' + plural(n, key);
   const PRICE_STEP = 10000;
-  // Contacts from config.js; the address in the page language (S.brandAddress).
-  const contacts = () => { const c = (window.SITORA_CONFIG || {}).CONTACT || {}; return Object.assign({}, c, { address: S.brandAddress(c.address), manager: c.manager === 'Некруз' ? t('contact.manager') : c.manager }); };
+  // Contacts from config.js (phone, Telegram, manager, hours); the address is not there — only from the API (S.brandAddressEl).
+  const contacts = () => { const c = (window.SITORA_CONFIG || {}).CONTACT || {}; return Object.assign({}, c, { manager: c.manager === 'Некруз' ? t('contact.manager') : c.manager }); };
   const telegramUrl = (tg) => 'https://t.me/' + String(tg || '').replace('@', '');
   const phoneDigits = (p) => String(p || '').replace(/\D/g, '');
 
@@ -164,7 +164,7 @@
           h('div', { class: 'foot-qr' }, h('img', { src: '/img/qr-binosoz.svg', alt: t('qr.alt'), width: 88, height: 88, loading: 'lazy' }), h('span', null, t('qr.open')))),
         col(t('foot.apts'), h('a', { href: '/apartments' }, t('foot.catalog')), h('a', { href: '/apartments#calc' }, t('foot.calc')), h('a', { href: '/apartments' }, t('foot.3d'))),
         col(t('foot.info'), h('a', { href: '/#why' }, t('foot.why')), h('a', { href: '/#steps' }, t('foot.steps')), h('a', { href: '/login' }, t('foot.cabinet'))),
-        col(t('foot.contacts'), h('span', null, c.address || ''), S.map ? S.map.footerLink() : null, c.phone ? h('a', { href: 'tel:+' + phoneDigits(c.phone) }, c.phone) : null, c.telegram ? h('a', { href: telegramUrl(c.telegram), target: '_blank', rel: 'noopener' }, c.telegram) : null, h('a', { href: '/contact' }, t('foot.write')))),
+        col(t('foot.contacts'), S.brandAddressEl((s) => s), S.map ? S.map.footerLink() : null, c.phone ? h('a', { href: 'tel:+' + phoneDigits(c.phone) }, c.phone) : null, c.telegram ? h('a', { href: telegramUrl(c.telegram), target: '_blank', rel: 'noopener' }, c.telegram) : null, h('a', { href: '/contact' }, t('foot.write')))),
       h('div', { class: 'foot-bottom' }, h('span', null, '© ' + new Date().getFullYear() + ' ' + S.brandName() + '. ' + t('footer.rights') + ' · ' + t('footer.platform')),
         h('a', { class: 'foot-privacy', href: '/privacy' }, t('privacy.link')),
         h('span', { class: 'foot-dev' }, t('foot.dev') + ' ', h('a', { href: '/register' }, t('foot.devLink')))),
@@ -527,7 +527,7 @@
     // The chosen apartment: its plan, the facts, the price, «от … в месяц» by the developer's terms, booking.
     function detail(a) {
       const plan = S.isHome(a) ? h('canvas', { class: 'nr-detail-plan', width: 300, height: 200, role: 'img', 'aria-label': S.roomsKind.label(a.rooms) }) : null;
-      const lay = plan ? drawFloorPlan(plan, S.roomsKind.group(a.rooms), a.area, a.layoutCode, { areas: true }) : null;
+      const lay = plan ? drawFloorPlan(plan, S.roomsKind.group(a.rooms), a.area, a.layoutCode, { areas: true, gen: ownLayout(a) }) : null;
       const planNote = lay ? h('p', { class: 'nr-plan-note' }, (lay.exact ? '' : t('plans.inexact') + ' · ') + (lay.real ? t('plans.real') : t('viz.concept'))) : null;
       const eq = S.priceEq(a.price, a.currency, st.rate);
       const m = cheapestMonthly(a.price);
@@ -717,10 +717,22 @@
       s.addEventListener('change', () => { st.minClass = s.value; st.shown = 12; renderApartments(); });
       return h('div', { class: 'nr-filter' }, S.field(t('eco.filter'), s));
     }
-    // A card of the list: the plan of its type, status and floor, number, type, area, price; it opens the apartment on the model.
+    // The apartment's own plan: generated inside its outline on its floor (the floor's homes by slot give the outlines), the
+    // same one the 3D model builds inside; null — no block geometry (a house without blocks): the typical plan is drawn.
+    function ownLayout(a) {
+      if (!S.plans || !S.plans.forUnit || !a || a.planSlot == null || !a.block || !S.isHome(a)) return null;
+      const b = (st.blocks || []).find((x) => x.blockCode === a.block);
+      if (!b || !b.footprint) return null;
+      const areas = [];
+      st.units.forEach((u) => { if (u.block === a.block && u.floor === a.floor && S.isHome(u) && u.planSlot != null) areas[u.planSlot] = u.area; });
+      for (let q = 0; q < areas.length; q++) if (!(areas[q] > 0)) return null;
+      return S.plans.forUnit({ footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount }, a.floor, areas, a.planSlot, a.rooms, { terrace: a.kind === 'penthouse' });
+    }
+    S.site.ownLayout = ownLayout;
+    // A card of the list: the apartment's own plan, status and floor, number, type, area, price; it opens it on the model.
     function renderCard(a) {
       const plan = h('canvas', { class: 'nr-unit-plan', width: 320, height: 180, 'aria-hidden': 'true' });
-      if (S.isHome(a)) drawFloorPlan(plan, S.roomsKind.group(a.rooms));
+      if (S.isHome(a)) drawFloorPlan(plan, S.roomsKind.group(a.rooms), a.area, a.layoutCode, { gen: ownLayout(a) });
       return h('button', { class: 'nr-unit-card', type: 'button', onclick: () => { pickApt(a); scrollTo('home'); } },
         h('span', { class: 'nr-unit-card-pic' }, plan),
         h('span', { class: 'nr-unit-card-body' },
@@ -855,7 +867,7 @@
     const contactBand = h('section', { class: 'nr-sec nr-dark nr-contact', id: 'contact' }, h('div', { class: 'nr-wrap nr-split' },
       h('div', null, kicker(t('nr.contact.kicker')), h('h2', { class: 'nr-h2' }, t('cta.title')), h('p', { class: 'nr-lead' }, t('cta.sub')),
         h('ul', { class: 'nr-contact-lines' },
-          c.address ? h('li', null, landIcon('pin'), h('span', null, c.address)) : null,
+          S.brandAddressEl((s) => h('li', null, landIcon('pin'), s)),
           c.phone ? h('li', null, landIcon('phone'), h('a', { href: 'tel:+' + phoneDigits(c.phone) }, c.phone)) : null,
           c.telegram ? h('li', null, landIcon('send'), h('a', { href: telegramUrl(c.telegram), target: '_blank', rel: 'noopener' }, c.telegram)) : null)),
       callBox));
@@ -1043,7 +1055,7 @@
       c.manager ? h('div', { class: 'ct-manager' }, h('span', { class: 'ct-avatar', 'aria-hidden': 'true' }, S.fmt.initials(c.manager)),
         h('div', null, h('b', null, t('ct.manager', { n: c.manager })), h('small', null, h('i', { class: 'live-dot' }), t('ct.managerSub')))) : null,
       h('div', { class: 'ct-cards' },
-        line('pin', t('ct.address'), c.address || ''),
+        S.brandAddressEl((s) => line('pin', t('ct.address'), s)),
         line('phone', t('ct.phone'), c.phone ? h('a', { href: 'tel:+' + phoneDigits(c.phone) }, c.phone) : '', c.phone ? h('button', { class: 'btn ghost sm', type: 'button', onclick: () => S.copy(c.phone) }, t('common.copy')) : null),
         c.telegram ? line('send', 'Telegram', h('a', { href: telegramUrl(c.telegram), target: '_blank', rel: 'noopener' }, c.telegram)) : null,
         // Office hours come only from CONTACT.schedule (one source); without it the card is not shown.
@@ -1303,7 +1315,7 @@
     const tok = (n, f) => (css.getPropertyValue(n) || '').trim() || f;
     const paper = tok('--surface', '#fbf8f2'), room = tok('--bg', '#f4efe7'), ink = tok('--ink', '#1b1815'), copper = tok('--accent-text', '#8a4e2a'), muted = tok('--muted', '#6b6258');
     g.fillStyle = paper; g.fillRect(0, 0, W, H);
-    const lay = S.plans.layout(type, area, code);
+    const lay = S.plans.layout(type, area, code, o.gen);
     const all = lay.outline.concat(lay.balcony ? lay.balcony.poly : []);
     const xs = all.map((p) => p.x), ys = all.map((p) => p.y), x0 = Math.min(...xs), y0 = Math.min(...ys), spanX = Math.max(...xs) - x0, spanY = Math.max(...ys) - y0, pad = 12;
     const s = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanY);
@@ -1361,7 +1373,7 @@
     const col = { free: tok('--good', '#2e7d5b'), booked: tok('--warn', '#b7791f'), sold: tok('--muted', '#6b6258'), onrequest: tok('--info', '#3b6ea8') };
     g.fillStyle = tok('--surface', '#fbf8f2'); g.fillRect(0, 0, W, H);
     const fp = S.geom.footprintOf(block, n);
-    let depth = 7; (block.setbacks || []).forEach((s) => { if (n >= s.fromFloor && s.planDepth) depth = s.planDepth; });
+    const depth = S.geom.depthOf(block, n);
     const plan = S.geom.floor(fp, units.map((u) => u.area || 1), { depth, lifts: block.elevators || 0 });
     const outline = S.geom.expand(fp), b = S.geom.bounds(outline), pad = 10;
     const s = Math.min((W - pad * 2) / (b.x1 - b.x0), (H - pad * 2) / (b.y1 - b.y0));
@@ -1394,20 +1406,25 @@
   }
 
   // For the other public pages (about.js, gallery.js): the same footer, reveal on scroll, icons and headings.
-  // Search engines: Schema.org data about the complex, from the config.js contacts (one source with the contact page).
+  // Search engines: Schema.org data about the complex — the phone from the config.js contacts, the name and the address
+  // from the API (redrawn when the brand answers; no address — no PostalAddress).
   // A JSON data block, not code: the Content-Security-Policy does not apply to it, and nothing runs it.
   (function structuredData() {
     const page = document.body && document.body.dataset.page;
     if (!['home', 'apartments', 'about', 'gallery', 'contact'].includes(page) || document.querySelector('script[type="application/ld+json"]')) return;
     const c = contacts();
-    const name = S.brandName();
-    const address = c.address ? { '@type': 'PostalAddress', streetAddress: c.address, addressLocality: 'Душанбе', addressCountry: 'TJ' } : undefined;
-    const data = { '@context': 'https://schema.org', '@graph': [
-      { '@type': 'Organization', '@id': location.origin + '/#org', name, url: location.origin + '/', logo: location.origin + '/favicon.svg', telephone: c.phone || undefined, address },
-      { '@type': 'ApartmentComplex', name, url: location.origin + '/', telephone: c.phone || undefined, address, containedInPlace: { '@type': 'City', name: 'Душанбе' } },
-    ] };
-    const el = document.createElement('script'); el.type = 'application/ld+json'; el.textContent = JSON.stringify(data);
+    const el = document.createElement('script'); el.type = 'application/ld+json';
+    const fill = (b) => {
+      const name = S.brandName(), a = S.brandAddress(b && b.address);
+      const address = a ? { '@type': 'PostalAddress', streetAddress: a, addressLocality: 'Душанбе', addressCountry: 'TJ' } : undefined;
+      el.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': [
+        { '@type': 'Organization', '@id': location.origin + '/#org', name, url: location.origin + '/', logo: location.origin + '/favicon.svg', telephone: c.phone || undefined, address },
+        { '@type': 'ApartmentComplex', name, url: location.origin + '/', telephone: c.phone || undefined, address, containedInPlace: { '@type': 'City', name: 'Душанбе' } },
+      ] });
+    };
+    fill(S.brandInfo);
     document.head.appendChild(el);
+    if (S.bus) S.bus.on('brand', fill);
   })();
   S.site = { footer: siteFooter, reveal: revealIn, icon: landIcon, accentFirst, contacts, drawFloorPlan, drawBlockFloor, building: siteBuilding, galleryPhotos: GALLERY_PHOTOS, galleryImg, galleryCredit, renderImg, kicker: (x) => kicker(x), arrow: () => arrow(), amenIcon: (k) => AMEN_ICON[k] || 'check' };
 })();

@@ -72,6 +72,7 @@ Binosoz/
 │   │   │   │   CrmService.cs       (пайплайн, конверсия лида)
 │   │   │   │   DealService.cs      (сделки, скидки, отмена)
 │   │   │   │   DocumentService.cs  (загрузка, подписанные ссылки)
+│   │   │   │   ContractService.cs  (договор из шаблона: поля {{…}}, сумма прописью, номер по маске, PDF)
 │   │   │   │   PaymentService.cs   (платежи, сторно, пересчёт по курсу)
 │   │   │   │   StatementService.cs (акт сверки, PDF)
 │   │   │   │   ...
@@ -101,8 +102,8 @@ Binosoz/
     ├── data/                      ← context-<buildingId>.json — окружение дома из OpenStreetMap (ODbL, CREDITS.md); только при координатах
     ├── css/styles.css             ← токены (:root и [data-theme='dark']), все компоненты; новый дизайн — классы nr-*
     └── js/
-        ├── tanzimot-api-url.js        ← config: API_BASE ('/api/v1'; Vercel → Render), ORG_SLUG, CONTACT, INSTALLMENT
-        ├── i18n/ru.js, tg.js, en.js   ← тексты (по 2044 ключа); ru — на каждой странице и запасной
+        ├── tanzimot-api-url.js        ← config: API_BASE ('/api/v1'; Vercel → Render), ORG_SLUG, CONTACT (без адреса — он из API), INSTALLMENT
+        ├── i18n/ru.js, tg.js, en.js   ← тексты (по 2203 ключа); ru — на каждой странице и запасной
         ├── tarjumaho-ru-tg-en.js      ← S.t(), S.initLang()/S.setLang() (грузит tg/en по требованию), S.bus
         ├── komponentho-modal-toast-tabs.js ← h() DOM-builder, иконки, модалки, тосты
         ├── zaprosho-ba-backend.js     ← все вызовы API, токены (localStorage sitora.auth)
@@ -112,7 +113,8 @@ Binosoz/
         │                                 солнце Душанбе, окружение OSM, «внутри», «прогулка», FPS; хук window.__house3d
         ├── modeli-3d-rejim-script.js  ← «3D на весь экран» (/apartments#3d): ракурсы, время суток, список, карточка цены
         ├── modeli-3d-kvartira-script.js ← квартира изнутри (стены, проёмы, мебель-пример); грузится по «Посмотреть внутри»
-        ├── planirovki-data.js         ← типовые планировки в метрах — один источник для 2D-плана и 3D-квартиры
+        ├── planirovki-data.js         ← планировки: своя у каждой квартиры блока — генератор внутри её контура (S.plans.generate,
+        │                                 на сервере тот же — PlanGenerator.cs, эталон plans-golden.json), типовые — для дома без блоков
         ├── galereya-script.js, dar-borai-mo-script.js ← /gallery (фото Душанбе + планировки), /about
         ├── eko-pasport-script.js   ← «зелёная» часть (S.eco): эко-паспорт, расходы на энергию, «Зелёный эффект», формы CRM
         ├── siyosati-mahfiyat-script.js ← /privacy: политика конфиденциальности (тексты privacy.*; сверять с кодом при изменениях)

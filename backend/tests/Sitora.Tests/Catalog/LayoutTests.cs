@@ -56,19 +56,22 @@ public class LayoutTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFact
         Assert.Equal(HttpStatusCode.Forbidden, (await manager.PutAsJsonAsync("/api/v1/layouts/x", new { layout = CornerL() })).StatusCode);
     }
 
+    // Квартиры блоков — без кода шаблона: их планировку строит генератор внутри контура позиции (PlanGenerator, на сайте —
+    // S.plans.generate); код планировки остаётся только для планировок застройщика из CRM.
     [Fact]
-    public async Task Blocks_CornerBayPenthouse_HaveLayoutCodes_InPublicApi()
+    public async Task Blocks_HaveNoTemplateCodes_PlansAreGenerated_InPublicApi()
     {
         var a = RichTowerBlocksSeeder.NewBlock(RichTowerBlocksSeeder.Blocks.Single(b => b.Code == "A"), Guid.NewGuid(), null);
-        var homes = a.Floors.SelectMany(f => f.Apartments).Where(x => x.Kind is ApartmentKind.Residential).ToList();
-        Assert.Contains(homes, x => x.LayoutCode == "corner-l" && x.Rooms == 4);
-        Assert.All(a.Floors.SelectMany(f => f.Apartments).Where(x => x.Kind == ApartmentKind.Penthouse), x => Assert.Equal("ph-4", x.LayoutCode));
+        var homes = a.Floors.SelectMany(f => f.Apartments).Where(x => x.Kind is ApartmentKind.Residential or ApartmentKind.Penthouse).ToList();
+        Assert.All(homes, x => Assert.Null(x.LayoutCode));
+        Assert.All(homes.Where(x => x.Kind == ApartmentKind.Penthouse), x => Assert.Equal(4, x.Rooms));
 
         var list = await factory.CreateClient().GetFromJsonAsync<PagedResult<BuildingResponse>>("/api/v1/buildings?organization=nekruz&pageSize=100", TestJson.Options);
         var c = list!.Items.Single(b => b.BlockCode == "C");
         var floors = await factory.CreateClient().GetFromJsonAsync<PagedResult<FloorResponse>>($"/api/v1/buildings/{c.Id}/floors?pageSize=100", TestJson.Options);
         var apts = await factory.CreateClient().GetFromJsonAsync<PagedResult<ApartmentResponse>>($"/api/v1/floors/{floors!.Items.Single(f => f.Number == 5).Id}/apartments", TestJson.Options);
-        Assert.Contains(apts!.Items, x => x.LayoutCode == "corner-round");
+        Assert.Equal(8, apts!.Items.Count);
+        Assert.All(apts.Items, x => Assert.Null(x.LayoutCode));
     }
 
     // Сверка: квартиры типового этажа + коридор + ядро с 3 лифтами = площадь этажа; у пентхаусов — по контуру уступа.

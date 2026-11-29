@@ -454,7 +454,7 @@
         const bodyM = new T.MeshStandardMaterial({ map: tex, color: lin(ACCENT[bi % ACCENT.length]), roughness: 0.88, transparent: true, opacity: 1 });
         bodyMats.push(bodyM);
         const fpOf = (n) => S.geom.footprintOf({ footprint: b.footprint, setbacks: b.setbacks }, n);
-        const depthOf = (n) => { let d = 7; (b.setbacks || []).forEach((s) => { if (n >= s.fromFloor && s.planDepth) d = s.planDepth; }); return d; };
+        const depthOf = (n) => S.geom.depthOf(b, n);
         const H = floorTop(b.floors);
         // Runs of floors with the same outline: one extruded body each (the podium of floors 1–2 in granite).
         let runStart = 1;

@@ -109,7 +109,7 @@
     const dx = p2.x - p1.x, dy = p2.y - p1.y, L = Math.hypot(dx, dy); if (L < E) return null;
     const ux = dx / L, uy = dy / L;
     const off = (q) => Math.abs((q.x - p1.x) * uy - (q.y - p1.y) * ux);
-    if (off(q1) > 1e-3 || off(q2) > 1e-3) return null;
+    if (off(q1) > 2e-3 || off(q2) > 2e-3) return null;
     const t = (q) => (q.x - p1.x) * ux + (q.y - p1.y) * uy;
     const a = Math.max(0, Math.min(t(q1), t(q2))), b = Math.min(L, Math.max(t(q1), t(q2)));
     if (b - a < 0.05) return null;
@@ -124,14 +124,17 @@
   }
   // The layout of an apartment: by its code (a real one, a corner one), otherwise the typical one by the rooms; scaled to the
   // area (concept only). Returns rooms with polygons and their areas, doors and windows as segments, the walls, the check.
-  function layout(type, area0, code) {
+  // gen — the plan generated inside the apartment's own outline (forUnit): in real metres, never scaled; a real layout of the
+  // developer is still above it.
+  function layout(type, area0, code, gen) {
     const real = code && REAL[code];
-    const src = normalised(real || (code && CORNER[code]) || TYPICAL[Math.max(0, Math.min(4, type | 0))] || TYPICAL[1]);
+    const own = !real && gen && gen.rooms && gen.rooms.length ? gen : null;
+    const src = normalised(real || own || (code && CORNER[code]) || TYPICAL[Math.max(0, Math.min(4, type | 0))] || TYPICAL[1]);
     const outline0 = src.outline.map(P);
     const rooms0 = src.rooms.map(([key, poly]) => ({ key, poly: poly.map(P) }));
     const bal0 = src.balcony ? Object.assign({}, src.balcony, { poly: src.balcony.poly.map(P) }) : null;
     const nominal = rooms0.reduce((s, r) => s + area(r.poly), 0) + (bal0 ? area(bal0.poly) * (COEF[bal0.kind] || 0) : 0);
-    const k = !real && area0 > 0 ? Math.sqrt(area0 / nominal) : 1;
+    const k = !real && !own && area0 > 0 ? Math.sqrt(area0 / nominal) : 1;
     const sc = (p) => ({ x: p.x * k, y: p.y * k });
     const outline = outline0.map(sc);
     const rooms = rooms0.map((r, i) => { const poly = r.poly.map(sc); const b = bbox(poly); return Object.assign({ i, key: r.key, poly, area: area(poly), wet: !!WET[r.key], label: labelPoint(poly) }, b); });
@@ -143,12 +146,13 @@
     // Doors: in the middle of the common wall of two rooms; the entrance — in the middle of the entrance room's longest
     // wall that is on the outline and not on the facade (the corridor side).
     const doors = [];
+    let unplaced = 0;
     (src.doors || []).forEach(([i, j, wd]) => {
-      const A = rooms[i], B = rooms[j]; if (!A || !B) return;
+      const A = rooms[i], B = rooms[j]; if (!A || !B) { unplaced++; return; }
       let best = null;
       edges(A.poly).forEach(([p, q]) => edges(B.poly).forEach(([u, v]) => { const o = overlap(p, q, u, v); if (o) { const L = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y); if (!best || L > best.L) best = { o, L }; } }));
-      if (!best) return;
-      const L = best.L, width = wd === 'open' ? L : Math.min(wd, L - 0.2), m = { x: (best.o.a.x + best.o.b.x) / 2, y: (best.o.a.y + best.o.b.y) / 2 };
+      if (!best) { unplaced++; return; }
+      const L = best.L, width = wd === 'open' ? L : Math.min(wd, L - 0.3), m = { x: (best.o.a.x + best.o.b.x) / 2, y: (best.o.a.y + best.o.b.y) / 2 };
       const ux = (best.o.b.x - best.o.a.x) / L, uy = (best.o.b.y - best.o.a.y) / L;
       doors.push(seg({ rooms: [i, j], a: { x: m.x - ux * width / 2, y: m.y - uy * width / 2 }, b: { x: m.x + ux * width / 2, y: m.y + uy * width / 2 }, open: wd === 'open' }));
     });
@@ -184,7 +188,7 @@
     const roomsArea = rooms.reduce((s, r) => s + r.area, 0) + (balcony ? balcony.area * (COEF[balcony.kind] || 0) : 0);
     const exact = !(area0 > 0) || Math.abs(roomsArea - area0) / area0 <= 0.03;
     const bb = bbox(outline.concat(balcony ? balcony.poly : []));
-    const lay = { type: Math.max(0, Math.min(4, type | 0)), code: code && (REAL[code] || CORNER[code]) ? code : null, real: !!real, outline, facade: facadeEdges, rooms, doors, windows, balcony,
+    const lay = { unplaced, generated: !!own, type: Math.max(0, Math.min(4, type | 0)), code: code && (REAL[code] || CORNER[code]) ? code : null, real: !!real, outline, facade: facadeEdges, rooms, doors, windows, balcony,
       area: area0 > 0 ? area0 : roomsArea, roomsArea, exact, scale: k, x0: bb.x, y0: bb.y, w: bbox(outline).w, d: bbox(outline).h };
     // Compatibility with the rectangular callers: the facade is y = 0 for the typical ones.
     return lay;
@@ -250,8 +254,309 @@
     return errs;
   }
 
+
+  // ---------- the generator: a layout inside the apartment's own outline on the floor ----------
+  // The unit comes from S.geom.band / S.geom.floor: its polygon, facade and stations (s along the facade, the facade point o
+  // and the corridor point i). A point (s, d) of the unit — d metres from the facade towards the corridor — is
+  // o + (i − o)·d/depth between the stations around s. The rooms are cells of a grid in (s, d): columns along the facade and
+  // three rows in depth — [0, Df] the rooms at the facade, [Df, Dh] the rooms over the hall go deeper, [Dh, D] the hall at the
+  // corridor; the bath takes [Df, D] of its column. A room is the union of its cells, so the rooms tile the unit exactly and
+  // their areas add up to the apartment's area. Deterministic: the same unit gives the same plan (PlanGenerator.cs — the same).
+  // Rules (concept, docs/DECISIONS.md): wet rooms (bath, kitchen) at one end by the risers and the corridor; the hall at the
+  // entrance — 1.4 m from the corridor wall, as short as the doors allow (≤ 10 % of the area); every living room at the
+  // facade (a window); bedrooms ≥ 9 m² and ≥ 2.6 m wide; the kitchen 8–14 m² (a studio — a kitchen nook in the room); a
+  // dressing room from the master bedroom from 4 rooms; a penthouse — a terrace along its facade (not in the area).
+  const GEN = { hall: 1.4, wet: 2.4, studioWet: 1.8, kitchenOverHall: 1.3, bedroom: 3.0, dressing: 1.3, door: 0.9 };
+
+  // The columns of a program: [width (m along the facade) | 'rest', [row0, row1, row2], kitchen area of row 0 (the wet
+  // column: its width follows the kitchen's area, so a slanted end of the unit does not swell the kitchen)].
+  // variant — which room is the full-depth one at the far end (0 — the living room, k — the k-th bedroom); the others are over
+  // the hall. The picker tries every variant on both sides of the unit (a corner falls into the big end room).
+  function program(rooms, L, area, D, variant) {
+    const n = Math.max(0, Math.min(4, rooms | 0));
+    if (n === 0) {
+      // Studio: the kitchen nook and the bath at one end, the room, the hall at the entrance under the room.
+      const wb = Math.min(2.4, Math.max(1.8, L * 0.38));
+      return { wet: GEN.studioWet, restMin: 1.2, cols: [[wb, ['kitchen', 'bath', 'bath']], ['rest', ['living', 'bath', 'bath']], [1.5, ['living', 'hall', 'hall']]] };
+    }
+    // The kitchen: an L over the bath column and the first hall column; ~13 % of the area, 9–13 m².
+    const kOver = n >= 3 ? 1.2 : n === 1 ? 1.5 : GEN.kitchenOverHall, kitchen = Math.max(9, Math.min(13, area * 0.13));
+    // A deep unit (a penthouse of 8 m): the wet zone grows, so the rooms over it stay 3.6 m deep; the kitchen keeps to the
+    // facade row and the hall under it is deeper — the kitchen stays 8–14 m².
+    const wet = Math.max(GEN.wet, D - 3.6), Df = D - wet, Dh = D - GEN.hall, deep = Dh - Df >= 1.6;
+    const kitchenFront = Math.max(1.6 * Df, kitchen - kOver * (deep ? Df : Dh));
+    const cols = [[1.6, ['kitchen', 'bath', 'bath'], kitchenFront], [kOver, ['kitchen', deep ? 'hall' : 'kitchen', 'hall']]];
+    const beds = n === 1 ? [] : ['bedroom', 'bedroom2', 'bedroom3'].slice(0, n - 1);
+    const all = n === 1 ? ['bedroom'] : ['living'].concat(beds);
+    const v = Math.max(0, Math.min(all.length - 1, variant | 0));
+    const end = all[v], over = all.filter((k, q) => q !== v);
+    // A 2-room flat with a long facade widens its bedroom up to 3.6 m before the living room grows; the living room over the
+    // hall (when a bedroom is the end room) is 3.6 m wide.
+    const fixed = 1.6 + kOver + over.length * GEN.bedroom;
+    const bw = n === 2 ? Math.min(3.6, GEN.bedroom + Math.max(0, L - fixed - 6) / 3) : n >= 4 ? GEN.bedroom - 0.1 : GEN.bedroom;
+    const owner = n >= 4 ? over.filter((k) => k !== 'living').pop() : null;
+    over.forEach((k) => {
+      const w = k === 'living' ? 3.6 : bw;
+      // From 4 rooms the master bedroom (the last bedroom over the hall) keeps a dressing room between itself and the hall,
+      // entered from it: its column is split, so the hall is no longer than for the bedroom alone.
+      if (k === owner) cols.push([w - GEN.dressing, [k, k, 'hall']], [GEN.dressing, [k, 'dressing', 'hall']]);
+      else cols.push([w, [k, k, 'hall']]);
+    });
+    cols.push(['rest', [end, end, end]]);
+    return { wet, cols, last: owner, variants: all.length };
+  }
+
+  function generate(unit, rooms, opts) {
+    opts = opts || {};
+    if (opts.mirror === undefined || opts.pick) {
+      // Every end-room variant on both sides; the fewest failed checks wins (a tie — the first: the living room at the end,
+      // the side by the slot's parity).
+      // The first variant tried is the slot's own (opts.prefer), so equal positions of a symmetric block get different plans.
+      const prefer = !!opts.mirror, n = Math.max(0, Math.min(4, rooms | 0)), count = n >= 2 ? n : 1, v0 = (opts.prefer | 0) % count;
+      let best = null;
+      for (let vi = 0; vi < count; vi++) for (const m of [prefer, !prefer]) {
+        const vq = (v0 + vi) % count;
+        const g = generate(unit, rooms, Object.assign({}, opts, { mirror: m, variant: vq, pick: false }));
+        if (!g) continue;
+        const e = check(layout(rooms, unit.area, null, g), rooms).length;
+        if (!best || e < best.e) best = { g, e };
+      }
+      return best && best.g;
+    }
+    const D = unit.depth || (S.geom && S.geom.DEPTH.residential) || 6;
+    if (!unit.stations || unit.stations.length < 2) return null;
+    const st = refine(unit.stations), L = st[st.length - 1].s;
+    if (!(L > 0)) return null;
+    const prog = program(rooms, L, unit.area, D, opts.variant);
+    const wet = Math.min(prog.wet, D * 0.45), hall = Math.min(GEN.hall, wet);
+    const rows = [0, D - wet, D - hall, D].filter((v, i, a) => i === 0 || v - a[i - 1] > 1e-6);
+    // Row index of each logical row (a studio has no middle row: its hall is as deep as the bath).
+    const rowOf = rows.length === 4 ? [0, 1, 2] : [0, 1, 1];
+    // The point of the plan for (s, d).
+    function at(s, d) {
+      let q = 1; while (q < st.length - 1 && st[q].s < s - 1e-9) q++;
+      const a = st[q - 1], b = st[q], u = b.s - a.s < 1e-9 ? 0 : (s - a.s) / (b.s - a.s);
+      const o = { x: a.o.x + (b.o.x - a.o.x) * u, y: a.o.y + (b.o.y - a.o.y) * u }, i = { x: a.i.x + (b.i.x - a.i.x) * u, y: a.i.y + (b.i.y - a.i.y) * u };
+      const f = d / D;
+      return { x: o.x + (i.x - o.x) * f, y: o.y + (i.y - o.y) * f };
+    }
+    // Length of the line at depth d between s0 and s1 (it bends at the stations).
+    function lineLen(s0, s1, d) {
+      const lo = Math.min(s0, s1), hi = Math.max(s0, s1);
+      const ss = [lo].concat(st.map((x) => x.s).filter((x) => x > lo + 1e-9 && x < hi - 1e-9), [hi]);
+      let len = 0; for (let q = 1; q < ss.length; q++) { const p = at(ss[q - 1], d), r = at(ss[q], d); len += Math.hypot(r.x - p.x, r.y - p.y); }
+      return len;
+    }
+    // From s0 towards dir (+1 / −1): the nearest s where the column is w wide on the facade and on the corridor line.
+    function advance(s0, w, dir) {
+      const lim = dir > 0 ? L : 0;
+      let lo = s0, hi = lim;
+      if (Math.min(lineLen(s0, lim, 0), lineLen(s0, lim, D)) < w) return null;
+      for (let it = 0; it < 50; it++) { const mid = (lo + hi) / 2; if (Math.min(lineLen(s0, mid, 0), lineLen(s0, mid, D)) < w) lo = mid; else hi = mid; }
+      return hi;
+    }
+    // Area of the cell [s0, s1] × [d0, d1] on the plan.
+    function cellArea(s0, s1, d0, d1) {
+      const lo = Math.min(s0, s1), hi = Math.max(s0, s1), poly = densify([[lo, d0], [hi, d0], [hi, d1], [lo, d1]], st).map(([x, y]) => at(x, y));
+      return area(poly);
+    }
+    // A column from s0 towards dir: at least w wide (advance) and, for the wet column, as wide as its kitchen's area needs.
+    function place(s0, c, dir) {
+      const x = advance(s0, c.w, dir);
+      if (x == null || !c.front) return x;
+      const lim = dir > 0 ? L : 0, Df = rows[1];
+      if (cellArea(s0, x, 0, Df) >= c.front) return x;
+      if (cellArea(s0, lim, 0, Df) < c.front) return null;
+      let lo = x, hi = lim;
+      for (let it = 0; it < 50; it++) { const mid = (lo + hi) / 2; if (cellArea(s0, mid, 0, Df) < c.front) lo = mid; else hi = mid; }
+      return hi;
+    }
+    // Columns: the fixed ones from the unit's ends inwards, the 'rest' column between them; mirrored for the other side.
+    let cols = prog.cols.map((c) => ({ w: c[0], cells: c[1], front: c[2] || 0 }));
+    if (opts.mirror) cols.reverse();
+    const ri = cols.findIndex((c) => c.w === 'rest');
+    const xs = new Array(cols.length + 1); xs[0] = 0; xs[cols.length] = L;
+    let ok = true;
+    for (let q = 0; q < ri && ok; q++) { const x = place(xs[q], cols[q], 1); if (x == null) ok = false; else xs[q + 1] = x; }
+    for (let q = cols.length - 1; q > ri && ok; q--) { const x = place(xs[q + 1], cols[q], -1); if (x == null) ok = false; else xs[q] = x; }
+    const restMin = prog.restMin || 2.6;
+    if (ok && xs[ri + 1] - xs[ri] < restMin) ok = false;
+    if (!ok) {
+      // A unit too short for its program: the widths shrink in proportion (the checks will say what does not fit).
+      const fixedSum = cols.reduce((t, c) => t + (c.w === 'rest' ? 0 : c.w), 0), k = Math.min(1, (L - restMin) / fixedSum);
+      for (let q = 0; q < cols.length; q++) xs[q + 1] = xs[q] + (cols[q].w === 'rest' ? Math.max(restMin, L - fixedSum * k) : cols[q].w * k);
+      const sc = L / xs[cols.length]; for (let q = 0; q <= cols.length; q++) xs[q] *= sc;
+    }
+    // Cells → rooms (union of cells as a rectilinear polygon in (s, d), then mapped; edges along s pass the stations).
+    const keys = [];
+    cols.forEach((c) => c.cells.forEach((key) => { if (!keys.includes(key)) keys.push(key); }));
+    const rooms0 = keys.map((key) => {
+      const segs = [];
+      cols.forEach((c, ci) => [0, 1, 2].forEach((r) => {
+        if (c.cells[r] !== key) return;
+        const r0 = rowOf[r], s0 = xs[ci], s1 = xs[ci + 1];
+        // Rows 1 and 2 of a studio are one row: only once.
+        if (r === 2 && rowOf[2] === rowOf[1] && c.cells[1] === key) return;
+        const d0 = rows[r0], d1 = rows[r0 + 1];
+        // Clockwise in (s, d) (s right, d down): the cell's edges, split at the grid lines.
+        const pts = [[s0, d0], [s1, d0], [s1, d1], [s0, d1]];
+        for (let e = 0; e < 4; e++) splitEdge(pts[e], pts[(e + 1) % 4], xs, rows).forEach((sg) => segs.push(sg));
+      }));
+      return { key, poly: tracePoly(segs).map(([s, d]) => [s, d]) };
+    }).filter((r) => r.poly.length >= 3);
+    // Map to the plan, passing the stations along the s-edges.
+    const mapped = rooms0.map((r) => ({ key: r.key, poly: densify(r.poly, st).map(([s, d]) => at(s, d)) }));
+    // Local frame: the longest facade piece along +x, the facade on top (the rooms to +y).
+    const longest = unit.facade.reduce((b, f) => { const l = Math.hypot(f.b.x - f.a.x, f.b.y - f.a.y); return l > b.l ? { l, f } : b; }, { l: -1, f: unit.facade[0] }).f;
+    const ang = Math.atan2(longest.b.y - longest.a.y, longest.b.x - longest.a.x), ca = Math.cos(-ang), sa = Math.sin(-ang);
+    const rot = (p) => ({ x: p.x * ca - p.y * sa, y: p.x * sa + p.y * ca });
+    const outlineW = unit.poly.map(rot), all = outlineW.concat(mapped.flatMap((r) => r.poly.map(rot)));
+    const x0 = Math.min(...all.map((p) => p.x)), y0 = Math.min(...all.map((p) => p.y));
+    const loc = (p) => { const q = rot(p); return [q.x - x0, q.y - y0]; };
+    const outline = unit.poly.map(loc), facadeSegs = unit.facade.map((f) => [loc(f.a), loc(f.b)]);
+    const facade = outline.map((p, i) => i).filter((i) => {
+      const a = P(outline[i]), b = P(outline[(i + 1) % outline.length]);
+      return facadeSegs.some(([u, v]) => overlap(P(u), P(v), a, b));
+    });
+    const rr = mapped.map((r) => [r.key, r.poly.map(loc)]);
+    const idx = (k) => rr.findIndex((r) => r[0] === k);
+    const doors = [];
+    const hallI = idx('hall');
+    rr.forEach((r, i) => {
+      if (i === hallI) return;
+      if (r[0] === 'kitchen' && (rooms | 0) === 0) { doors.push([i, idx('living'), 'open']); return; }
+      if (r[0] === 'dressing') { doors.push([idx(prog.last), i, 0.8]); return; }
+      doors.push([hallI, i, r[0] === 'bath' || r[0] === 'wc' ? 0.8 : GEN.door]);
+    });
+    let balcony = null;
+    if (opts.terrace) {
+      // The terrace along the facade of the living room (not in the area): 2.5 m out of the facade, the room's width.
+      const lv = rr[idx('living')] || rr[0];
+      const top = lv[1].filter((p) => p[1] < 0.05);
+      if (top.length >= 2) { const xa = Math.min(...top.map((p) => p[0])), xb = Math.max(...top.map((p) => p[0])); balcony = { kind: 'terrace', room: idx('living'), poly: rect(xa, -2.5, xb - xa, 2.5) }; }
+    }
+    return { code: opts.code || null, generated: true, outline, facade, rooms: rr, doors, entrance: hallI, balcony };
+  }
+
+  // The unit's stations refined: between two stations the facade piece AB and the corridor piece ab are parallel; the feet
+  // of the perpendiculars split them into a rectangle (no skew: a room there has right angles) and wedges at the corners — a
+  // convex corner keeps the corridor point and sweeps the facade, a concave one keeps the facade point and sweeps the corridor.
+  // s is measured along the middle line, so a wedge of either kind has its own length in s and no area is lost.
+  function refine(st0) {
+    const out = [{ o: st0[0].o, i: st0[0].i }];
+    const dot = (p, q) => p.x * q.x + p.y * q.y, sub = (p, q) => ({ x: p.x - q.x, y: p.y - q.y }), add = (p, u, t) => ({ x: p.x + u.x * t, y: p.y + u.y * t });
+    for (let q = 1; q < st0.length; q++) {
+      const A = st0[q - 1].o, B = st0[q].o, a = st0[q - 1].i, b = st0[q].i;
+      const LA = Math.hypot(B.x - A.x, B.y - A.y), La = Math.hypot(b.x - a.x, b.y - a.y);
+      if (LA > 1e-6 && La > 1e-6) {
+        const u = { x: (B.x - A.x) / LA, y: (B.y - A.y) / LA }, v = { x: (b.x - a.x) / La, y: (b.y - a.y) / La };
+        const ta = dot(sub(a, A), u), tb = dot(sub(b, A), u);
+        if (ta > 1e-6 && ta < LA - 1e-6) out.push({ o: add(A, u, ta), i: a });
+        else if (ta < -1e-6) { const tA = dot(sub(A, a), v); if (tA > 1e-6 && tA < La - 1e-6) out.push({ o: A, i: add(a, v, tA) }); }
+        if (tb < LA - 1e-6 && tb > Math.max(ta, 0) + 1e-6) out.push({ o: add(A, u, tb), i: b });
+        else if (tb > LA + 1e-6) { const tB = dot(sub(B, a), v); if (tB > 1e-6 && tB < La - 1e-6) out.push({ o: B, i: add(a, v, tB) }); }
+      }
+      out.push({ o: B, i: b });
+    }
+    let len = 0;
+    out.forEach((p, q) => { if (q) len += (Math.hypot(p.o.x - out[q - 1].o.x, p.o.y - out[q - 1].o.y) + Math.hypot(p.i.x - out[q - 1].i.x, p.i.y - out[q - 1].i.y)) / 2; p.s = len; });
+    return out.filter((p, q) => q === 0 || p.s - out[q - 1].s > 1e-7);
+  }
+
+  // A cell's edge split at the grid lines it passes (so equal pieces of two cells cancel out).
+  function splitEdge(a, b, xs, rows) {
+    const out = [];
+    if (Math.abs(a[1] - b[1]) < 1e-9) {
+      const cuts = xs.filter((x) => x > Math.min(a[0], b[0]) + 1e-9 && x < Math.max(a[0], b[0]) - 1e-9);
+      const pts = [a[0]].concat(a[0] < b[0] ? cuts : cuts.slice().reverse(), [b[0]]);
+      for (let q = 1; q < pts.length; q++) out.push([[pts[q - 1], a[1]], [pts[q], a[1]]]);
+    } else {
+      const cuts = rows.filter((y) => y > Math.min(a[1], b[1]) + 1e-9 && y < Math.max(a[1], b[1]) - 1e-9);
+      const pts = [a[1]].concat(a[1] < b[1] ? cuts : cuts.slice().reverse(), [b[1]]);
+      for (let q = 1; q < pts.length; q++) out.push([[a[0], pts[q - 1]], [a[0], pts[q]]]);
+    }
+    return out;
+  }
+  // The outline of a union of cells: the edges that no other cell shares, chained into a ring; straight runs merged.
+  function tracePoly(segs) {
+    const key = (p) => p[0].toFixed(6) + ',' + p[1].toFixed(6);
+    const count = {};
+    segs.forEach(([a, b]) => { const k = key(a) + '>' + key(b), rk = key(b) + '>' + key(a); if (count[rk]) count[rk]--; else count[k] = (count[k] || 0) + 1; });
+    const edges = segs.filter(([a, b]) => { const k = key(a) + '>' + key(b); if (count[k] > 0) { count[k]--; return true; } return false; });
+    if (!edges.length) return [];
+    const next = {}; edges.forEach(([a, b]) => { next[key(a)] = b; });
+    const ring = [edges[0][0]]; let cur = edges[0][1], guard = 0;
+    while (key(cur) !== key(ring[0]) && guard++ < 1000) { ring.push(cur); cur = next[key(cur)]; if (!cur) break; }
+    // Drop the points in the middle of a straight run.
+    return ring.filter((p, q) => { const a = ring[(q - 1 + ring.length) % ring.length], b = ring[(q + 1) % ring.length]; return Math.abs((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0])) > 1e-9; });
+  }
+  // The stations strictly inside an s-edge become vertices (the edge bends where the facade bends).
+  function densify(poly, st) {
+    const out = [];
+    poly.forEach((p, q) => {
+      const b = poly[(q + 1) % poly.length];
+      out.push(p);
+      if (Math.abs(p[1] - b[1]) < 1e-9 && Math.abs(p[0] - b[0]) > 1e-9) {
+        const mids = st.map((x) => x.s).filter((s) => s > Math.min(p[0], b[0]) + 1e-6 && s < Math.max(p[0], b[0]) - 1e-6);
+        (p[0] < b[0] ? mids : mids.reverse()).forEach((s) => out.push([s, p[1]]));
+      }
+    });
+    return out;
+  }
+
+  function hull(pts) {
+    const p = pts.map((q) => ({ x: q.x, y: q.y })).sort((a, b) => a.x - b.x || a.y - b.y), cr = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    const lo = [], up = [];
+    p.forEach((q) => { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); });
+    p.slice().reverse().forEach((q) => { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); });
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+  }
+  function width(poly) {
+    const h = hull(poly); let best = Infinity;
+    h.forEach((a, i) => { const b = h[(i + 1) % h.length], L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 1e-6) return; const nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
+      const ds = h.map((q) => (q.x - a.x) * nx + (q.y - a.y) * ny); best = Math.min(best, Math.max(...ds) - Math.min(...ds)); });
+    return best;
+  }
+
+  // The checks of a generated (or any) layout: [] — fine. lay — the result of layout(); rooms — the API's rooms.
+  function check(lay, rooms) {
+    const errs = [];
+    const area = lay.area, sum = lay.rooms.reduce((s, r) => s + r.area, 0);
+    if (Math.abs(sum - area) / area > 0.01) errs.push('area');
+    const hall = lay.rooms.find((r) => r.key === 'hall');
+    if (!hall) errs.push('hall');
+    else {
+      if (hall.area > area * 0.1 + 1e-6) errs.push('hallShare');
+      if (width(hall.poly) < 1.4 - 0.02) errs.push('hallWidth');
+    }
+    lay.rooms.forEach((r) => {
+      if (INNER[r.key]) return;
+      if (r.key !== 'kitchen' && !lay.windows.some((w) => w.room === r.i)) errs.push('window:' + r.key);
+      if (/^bedroom/.test(r.key)) { if (r.area < 9 - 1e-6) errs.push('bedroomArea:' + r.key); if (width(r.poly) < 2.6 - 0.05) errs.push('bedroomWidth:' + r.key); }
+      // A flat from 150 m² (a penthouse) may have a kitchen-dining room up to 20 m².
+      if (r.key === 'kitchen' && (rooms | 0) > 0 && (r.area < 8 - 1e-6 || r.area > (area >= 150 ? 20 : 14) + 1e-6)) errs.push('kitchenArea');
+    });
+    if (lay.unplaced) errs.push('door');
+    lay.doors.forEach((d) => {
+      const ks = d.rooms.map((i) => (i >= 0 && lay.rooms[i] ? lay.rooms[i].key : 'out'));
+      if (ks.includes('bath') && ks.includes('kitchen')) errs.push('bathToKitchen');
+      if (!d.open && Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) < 0.8 - 1e-6) errs.push('doorWidth');
+    });
+    return errs;
+  }
+
+  // The layout of an apartment of a block: its unit on its floor (S.geom.floor with the floor's areas in slot order) and the
+  // generated plan inside it. block: { footprint, setbacks, floors }, n — the floor, areas — the floor's apartments' areas by
+  // slot, slot — the apartment's position, rooms — its rooms; penthouse — a terrace along the living room.
+  function forUnit(block, n, areas, slot, rooms, o) {
+    if (!S.geom || !block || !block.footprint || !areas || !areas.length || slot == null || slot < 0 || slot >= areas.length) return null;
+    const plan = S.geom.band(S.geom.footprintOf(block, n), S.geom.depthOf(block, n), areas.map((a) => a || 1));
+    const unit = plan.units[slot];
+    return unit ? generate(unit, rooms, Object.assign({ mirror: slot % 2 === 1, prefer: Math.floor(slot / 2), pick: true }, o || {})) : null;
+  }
+
   S.plans = {
-    layout, walls, validate, area: (poly) => area(poly.map(P)), THICK, COEF, innerRect,
+    layout, walls, validate, check, generate, forUnit, area: (poly) => area(poly.map(P)), THICK, COEF, innerRect,
     types: [0, 1, 2, 3], corners: Object.keys(CORNER),
     nominalArea: (type) => Math.round(layout(type, 0).roomsArea * 10) / 10,
     // Real layouts from the API: [{ code, layout }]; a layout with a real code is drawn without «концепт».
