@@ -90,7 +90,7 @@ Binosoz/
 │   ├── tests/
 │   │   └── Sitora.Tests/           ← 519 тестов (PostgreSQL: SITORA_TEST_DB или Testcontainers), покрывают:
 │   │                                  auth, catalog, chat, payments, sales, security
-│   └── scripts/                    ← backup.sh/restore.sh, seed.sql (демо для прода), smoke.sh, load/ (k6),
+│   └── scripts/                    ← backup.sh/restore.sh, seed.sql (демо для прода; дома не ищет по имени), check-seed-duplicate.sql, smoke.sh, load/ (k6),
 │                                      gmail-token.mjs (refresh token Gmail), set-resend-key.ps1
 └── frontend/                   ← vanilla JS без сборщика; сайт отдаёт сам API (wwwroot) и копия на Vercel
     ├── index.html, apartments.html, about.html, gallery.html, contact.html, privacy.html ← публичные страницы ЖК

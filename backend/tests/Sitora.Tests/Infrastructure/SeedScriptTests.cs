@@ -13,12 +13,10 @@ public class SeedScriptTests(SitoraApiFactory factory) : IClassFixture<SitoraApi
     [Fact]
     public async Task SeedSql_RunsOnCurrentSchema_IsIdempotent_AndAudited()
     {
-        // Сидер разработки уже завёл дом с тем же названием: переименовываем его, чтобы скрипт считал базу пустой.
-        await factory.WithDbAsync(async db =>
-        {
-            await db.Buildings.IgnoreQueryFilters().Where(b => b.NameRu == SeedName)
-                .ExecuteUpdateAsync(s => s.SetProperty(b => b.NameRu, "Дом сидера разработки"));
-        });
+        // Сидер разработки уже завёл дома: они переезжают в отдельную организацию, чтобы у организации по умолчанию
+        // домов не было — только тогда seed.sql создаёт демо-дом (с фиксированным Id).
+        factory.CreateClient();
+        await RunAsync(Sitora.Tests.Catalog.SeedSqlDb.MoveBuildingsAway(Guid.NewGuid()));
 
         var sql = await File.ReadAllTextAsync(FindSeedScript());
         await RunAsync(sql);
@@ -26,8 +24,9 @@ public class SeedScriptTests(SitoraApiFactory factory) : IClassFixture<SitoraApi
 
         var result = await factory.WithDbAsync(async db =>
         {
-            var buildings = await db.Buildings.IgnoreQueryFilters().Where(b => b.NameRu == SeedName).Select(b => b.Id).ToListAsync();
+            var buildings = await db.Buildings.IgnoreQueryFilters().Where(b => b.NameRu == SeedName && b.OrganizationId == Sitora.Domain.Entities.Organization.DefaultId).Select(b => b.Id).ToListAsync();
             var id = buildings.Single();
+            Assert.Equal(Guid.Parse("01a20000-0000-7000-8000-0000000000d1"), id);
             return new
             {
                 Buildings = buildings.Count,
@@ -52,7 +51,7 @@ public class SeedScriptTests(SitoraApiFactory factory) : IClassFixture<SitoraApi
         // «Зелёная» часть: те же демо-значения, что у сидера разработки (GreenDemoSeeder), организация помечена демо.
         var green = await factory.WithDbAsync(async db => new
         {
-            Eco = await db.Buildings.IgnoreQueryFilters().AsNoTracking().Where(b => b.NameRu == SeedName).Select(b => b.Eco).SingleAsync(),
+            Eco = await db.Buildings.IgnoreQueryFilters().AsNoTracking().Where(b => b.NameRu == SeedName && b.OrganizationId == Sitora.Domain.Entities.Organization.DefaultId).Select(b => b.Eco).SingleAsync(),
             Org = await db.Organizations.IgnoreQueryFilters().AsNoTracking().Where(o => o.Id == Sitora.Domain.Entities.Organization.DefaultId).Select(o => o.Green).SingleAsync()
         });
         var expected = Sitora.Infrastructure.Data.Seed.GreenDemoSeeder.Eco();
@@ -67,7 +66,7 @@ public class SeedScriptTests(SitoraApiFactory factory) : IClassFixture<SitoraApi
         // Удобства дома и условия рассрочки — тоже как у сидера разработки.
         var site = await factory.WithDbAsync(async db => new
         {
-            Amenities = await db.Buildings.IgnoreQueryFilters().AsNoTracking().Where(b => b.NameRu == SeedName).Select(b => b.Amenities).SingleAsync(),
+            Amenities = await db.Buildings.IgnoreQueryFilters().AsNoTracking().Where(b => b.NameRu == SeedName && b.OrganizationId == Sitora.Domain.Entities.Organization.DefaultId).Select(b => b.Amenities).SingleAsync(),
             Installment = await db.Organizations.IgnoreQueryFilters().AsNoTracking().Where(o => o.Id == Sitora.Domain.Entities.Organization.DefaultId).Select(o => o.Installment).SingleAsync()
         });
         Assert.Equal(Sitora.Infrastructure.Data.Seed.GreenDemoSeeder.Amenities, site.Amenities);
