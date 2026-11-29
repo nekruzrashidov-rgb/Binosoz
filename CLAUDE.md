@@ -90,7 +90,7 @@ Binosoz/
 │   ├── tests/
 │   │   └── Sitora.Tests/           ← 519 тестов (PostgreSQL: SITORA_TEST_DB или Testcontainers), покрывают:
 │   │                                  auth, catalog, chat, payments, sales, security
-│   └── scripts/                    ← backup.sh/restore.sh, seed.sql (демо для прода), smoke.sh, load/ (k6),
+│   └── scripts/                    ← backup.sh/restore.sh, seed.sql (демо для прода; дома не ищет по имени), check-seed-duplicate.sql, smoke.sh, load/ (k6),
 │                                      gmail-token.mjs (refresh token Gmail), set-resend-key.ps1
 └── frontend/                   ← vanilla JS без сборщика; сайт отдаёт сам API (wwwroot) и копия на Vercel
     ├── index.html, apartments.html, about.html, gallery.html, contact.html, privacy.html ← публичные страницы ЖК
@@ -103,7 +103,7 @@ Binosoz/
     ├── css/styles.css             ← токены (:root и [data-theme='dark']), все компоненты; новый дизайн — классы nr-*
     └── js/
         ├── tanzimot-api-url.js        ← config: API_BASE ('/api/v1'; Vercel → Render), ORG_SLUG, CONTACT (без адреса — он из API), INSTALLMENT
-        ├── i18n/ru.js, tg.js, en.js   ← тексты (по 2203 ключа); ru — на каждой странице и запасной
+        ├── i18n/ru.js, tg.js, en.js   ← тексты (по 2217 ключей); ru — на каждой странице и запасной
         ├── tarjumaho-ru-tg-en.js      ← S.t(), S.initLang()/S.setLang() (грузит tg/en по требованию), S.bus
         ├── komponentho-modal-toast-tabs.js ← h() DOM-builder, иконки, модалки, тосты
         ├── zaprosho-ba-backend.js     ← все вызовы API, токены (localStorage sitora.auth)

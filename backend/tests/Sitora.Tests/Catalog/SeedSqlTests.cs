@@ -18,7 +18,8 @@ public class SeedSqlTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFac
         await using var connection = new NpgsqlConnection(factory.ConnectionString);
         await connection.OpenAsync();
         await using var tx = await connection.BeginTransactionAsync();
-        await ExecAsync(connection, tx, "UPDATE \"Buildings\" SET \"NameRu\" = 'Rich Tower (сидер)' WHERE \"NameRu\" = 'Rich Tower'");
+        // Демо-дом создаётся только в организации без домов: дома сидера разработки — в отдельную организацию.
+        await ExecAsync(connection, tx, SeedSqlDb.MoveBuildingsAway(Guid.NewGuid()));
 
         // Демо-сделки «Зелёного эффекта» добавляются, если их ещё нет; уже выданные настоящие PDF (акт сверки
         // демо-покупателя) этому не мешают — новые PDF считаются сверх них.

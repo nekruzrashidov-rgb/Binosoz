@@ -890,7 +890,7 @@
       const free = d.apts.filter((a) => a.status === 'free').length;
       const stat = (v, label) => h('div', { class: 'nr-stat' }, h('dt', null, label), h('dd', null, v));
       const stats = ready ? [
-        b.floorsCount ? stat(S.fmt.n(b.floorsCount), plural(b.floorsCount, 'nr.floors')) : null,
+        b.floorsCount ? stat(b.floorsMin && b.floorsMin < b.floorsCount ? S.fmt.n(b.floorsMin) + '–' + S.fmt.n(b.floorsCount) : S.fmt.n(b.floorsCount), plural(b.floorsCount, 'nr.floors')) : null,
         stat(S.fmt.n(d.apts.length), plural(d.apts.length, 'nr.apts')),
         stat(S.fmt.n(free), t('nr.freeNow')),
         // Without construction stages with progress the year is only the plan (A-04).
@@ -1007,16 +1007,24 @@
 
     async function load() {
       try {
-        const id = await siteBuilding();
+        // Several published blocks (blockCode, audit 29.11): the numbers, layouts and the calculator count the blocks of
+        // the complex only — a building without a block is not mixed in. One building without blocks — as before.
+        const blocks = (await S.api.buildings()).filter((x) => x.blockCode).sort((a, c) => (a.sortOrder || 0) - (c.sortOrder || 0));
+        const ids = blocks.length > 1 ? blocks.map((x) => x.id) : [await siteBuilding()].filter(Boolean);
         if (!alive) return;
-        if (!id) { d.state = 'empty'; renderData(); return; }
-        const b = await S.api.building(id);
-        const floors = await S.api.floors(id);
-        const apts = await S.api.allApartments(floors);
-        const prog = await S.api.publicProgress(id).catch(() => null);
+        if (!ids.length) { d.state = 'empty'; renderData(); return; }
+        if (ids.length > 1) S.siteBuildingId = ids[0];
+        const full = await Promise.all(ids.map((x) => S.api.building(x)));
+        // Homes only (apartments, penthouses): parking spaces and shops of the blocks are not «квартиры» and not in the calculator.
+        const apts = (await S.api.allApartments((await Promise.all(ids.map((x) => S.api.floors(x)))).flat())).filter(S.isHome);
+        const progs = await Promise.all(ids.map((x) => S.api.publicProgress(x).catch(() => null)));
         if (!alive) return;
+        const floorsN = full.map((x) => x.floorsCount || 0).filter((n) => n > 0);
+        // The complex: the first block's description, amenities and terms; floors as a range, the latest year.
+        const b = ids.length > 1 ? Object.assign({}, full[0], { floorsCount: floorsN.length ? Math.max(...floorsN) : null, floorsMin: floorsN.length ? Math.min(...floorsN) : null,
+          completionYear: Math.max(0, ...full.map((x) => x.completionYear || 0)) || null, isDemo: full.some((x) => x.isDemo) }) : full[0];
         d.b = b; d.apts = apts;
-        d.planned = !prog || !prog.stages || !prog.stages.length || !prog.overallPercent;
+        d.planned = !progs.some((p) => p && p.stages && p.stages.length && p.overallPercent);
         d.state = apts.length ? 'ready' : 'empty';
         // Types from the real apartments (S.roomsKind: 4 — four rooms and more): area range of all, price from the free ones (else from all).
         d.types = S.roomsKind.types.map((rooms) => {

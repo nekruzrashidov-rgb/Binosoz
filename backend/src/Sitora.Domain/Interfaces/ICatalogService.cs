@@ -13,6 +13,7 @@ public interface ICatalogService
     Task<BuildingResponse> GetBuildingAsync(Guid id, CancellationToken ct = default);
     Task<PagedResult<FloorResponse>> GetFloorsAsync(Guid buildingId, int page, int pageSize, CancellationToken ct = default);
     Task<PagedResult<ApartmentResponse>> GetApartmentsAsync(Guid floorId, int page, int pageSize, CancellationToken ct = default);
+    Task<PagedResult<ApartmentResponse>> GetBuildingApartmentsAsync(Guid buildingId, int page, int pageSize, CancellationToken ct = default);
     Task<ApartmentResponse> GetApartmentAsync(Guid id, CancellationToken ct = default);
 
     Task<BuildingResponse> CreateBuildingAsync(SaveBuildingRequest request, CancellationToken ct = default);

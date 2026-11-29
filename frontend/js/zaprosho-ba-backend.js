@@ -84,7 +84,7 @@
         isPublished: b.isPublished !== false,
         elevators: b.elevatorsCount == null ? null : num(b.elevatorsCount), commercialUnits: num(b.commercialUnits || 0), parkingSpots: num(b.parkingSpots || 0) };
     },
-    floor(f) { return { id: f.id, number: num(pick(f, ['number', 'floorNumber', 'level'], 0)), commercial: !!pick(f, ['isCommercial', 'commercial'], false), parking: !!pick(f, ['isParking', 'parking'], false) || num(pick(f, ['number'], 0)) < 0, total: num(pick(f, ['totalApartments', 'apartmentsCount', 'total'], 0)), free: num(pick(f, ['freeApartments', 'freeCount', 'free'], 0)) }; },
+    floor(f) { return { id: f.id, buildingId: pick(f, ['buildingId'], null), number: num(pick(f, ['number', 'floorNumber', 'level'], 0)), commercial: !!pick(f, ['isCommercial', 'commercial'], false), parking: !!pick(f, ['isParking', 'parking'], false) || num(pick(f, ['number'], 0)) < 0, total: num(pick(f, ['totalApartments', 'apartmentsCount', 'total'], 0)), free: num(pick(f, ['freeApartments', 'freeCount', 'free'], 0)) }; },
     apt(a, floorNo) {
       const area = num(pick(a, ['area', 'totalArea', 'squareMeters'], 0)), pps = num(pick(a, ['pricePerM2', 'pricePerSqm', 'pricePerSquareMeter'], 0));
       return { id: a.id, floorId: pick(a, ['floorId'], null), buildingId: pick(a, ['buildingId'], null), floor: floorNo !== undefined ? floorNo : num(pick(a, ['floorNumber', 'floor'], 0)), number: pick(a, ['number', 'apartmentNumber'], ''), rooms: num(pick(a, ['rooms', 'roomsCount'], 0)), area, pricePerSqm: pps, price: num(pick(a, ['price', 'totalPrice'], area * pps)), currency: String(pick(a, ['currency'], 'TJS')).toUpperCase(),
@@ -314,11 +314,11 @@
   }
 
   // Lists in the real API are paged (max 100 per page); the demo returns plain arrays.
-  async function all(path, query, maxPages) {
+  async function all(path, query, maxPages, pageSize) {
     if (S.isDemo()) return arr(await request('GET', path, { query }));
     const out = [];
     for (let page = 1; page <= (maxPages || 20); page++) {
-      const r = await request('GET', path, { query: Object.assign({}, query, { page, pageSize: 100 }) });
+      const r = await request('GET', path, { query: Object.assign({}, query, { page, pageSize: pageSize || 100 }) });
       const items = arr(r); out.push(...items);
       if (Array.isArray(r) || !items.length || out.length >= num(r.totalCount, 0)) break;
     }
@@ -506,7 +506,20 @@
     async building(id) { return M.building(await request('GET', '/buildings/' + id)); },
     async floors(id) { return (await all('/buildings/' + id + '/floors')).map(M.floor).sort((a, b) => a.number - b.number); },
     async floorApartments(f) { return (await all('/floors/' + f.id + '/apartments')).map((a) => M.apt(a, f.number)); },
-    async allApartments(floors) { const parts = await Promise.all(floors.filter((f) => !f.commercial || f.total > 0).map((f) => api.floorApartments(f))); return parts.flat(); },
+    // All apartments of the given floors: one request per building (GET /buildings/{id}/apartments, up to 1000 a page)
+    // instead of one per floor (audit 29.11: 66 requests for the complex). An older API without it (404) — floor by floor.
+    async allApartments(floors) {
+      const want = floors.filter((f) => !f.commercial || f.total > 0);
+      const ids = [...new Set(want.map((f) => f.buildingId))];
+      if (!S.isDemo() && ids.length && ids.every(Boolean)) {
+        try {
+          const floorNo = new Map(want.map((f) => [String(f.id), f.number]));
+          const parts = await Promise.all(ids.map((id) => all('/buildings/' + id + '/apartments', undefined, 20, 1000)));
+          return parts.flat().filter((a) => floorNo.has(String(a.floorId))).map((a) => M.apt(a, floorNo.get(String(a.floorId))));
+        } catch (e) { if (e.status !== 404) throw e; }
+      }
+      return (await Promise.all(want.map((f) => api.floorApartments(f)))).flat();
+    },
     async apartment(id) { return M.apt(await request('GET', '/apartments/' + id)); },
     async saveBuilding(id, b) {
       if (S.isDemo()) return request('PUT', '/buildings/' + id, { body: b });

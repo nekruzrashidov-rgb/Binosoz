@@ -415,6 +415,7 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 | GET | `/buildings?organization=slug` | страница `BuildingResponse`. Сайт застройщика передаёт свой `slug` (у организации по умолчанию — `nekruz`). Без параметра — 400 `organization_required`, неизвестный `slug` — 404 `organization_not_found`. С токеном сотрудника — только его дома | `buildings()` |
 | GET | `/buildings/{id}` | `BuildingResponse` | `building()` |
 | GET | `/buildings/{id}/floors` | страница `FloorResponse` | `floors()` |
+| GET | `/buildings/{id}/apartments` | страница `ApartmentResponse` — все квартиры дома (поля как у этажа, с `floorId` и `floorNumber`), `pageSize` до 1000 (по умолчанию 1000). Гость и покупатель: скрытый с сайта дом — 404 | `allApartments()` (404 — запасной путь по этажам) |
 | GET | `/floors/{id}/apartments` | страница `ApartmentResponse` | `floorApartments()` |
 | GET | `/apartments/{id}` | `ApartmentResponse` | `apartment()` |
 | GET | `/rates/current?currency=USD&organization=slug` (или `&organizationId=`) | `{ date, currency, rateToTjs, source }`. Ручной курс у каждой организации свой, поэтому сайт передаёт slug или id организации; неизвестный slug — 404. Без него — только общий курс НБТ. Сотруднику организация берётся из токена. 404, если курса нет | `rate()` → `{ rate, date }` |

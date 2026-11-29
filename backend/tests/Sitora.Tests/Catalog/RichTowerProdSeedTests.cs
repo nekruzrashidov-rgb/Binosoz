@@ -30,6 +30,9 @@ public class RichTowerProdSeedTests(ProdLikeFactory factory) : IClassFixture<Pro
         (await TestScenarios.PayAsync(accountant, deal.DealId, 1000m)).EnsureSuccessStatusCode();
         var oldId = await factory.WithDbAsync(db => db.Deals.IgnoreQueryFilters().Where(d => d.Id == deal.DealId)
             .Select(d => d.Apartment.Floor.BuildingId).SingleAsync());
+        // Как демо-сделки на проде — завершённые: дом с действующей сделкой seed.sql не скрывает (аудит 29.11,
+        // SeedSqlRenameTests).
+        await SeedSqlDb.ExecAsync(factory.ConnectionString, $"UPDATE \"Deals\" d SET \"Stage\" = 'Completed' FROM \"Apartments\" a JOIN \"Floors\" f ON f.\"Id\" = a.\"FloorId\" WHERE a.\"Id\" = d.\"ApartmentId\" AND f.\"BuildingId\" = '{oldId}' AND d.\"Stage\" NOT IN ('Completed', 'Cancelled')");
         await SeedSqlDb.ExecAsync(factory.ConnectionString, $"UPDATE \"Buildings\" SET \"NameRu\" = 'Некруз Резиденс', \"NameTg\" = 'Некруз Резиденс' WHERE \"Id\" = '{oldId}'");
         await SeedSqlDb.ExecAsync(factory.ConnectionString, $"UPDATE \"Organizations\" SET \"Name\" = 'Некруз Резиденс' WHERE \"Id\" = '{Organization.DefaultId}'");
         var before = await SeedSqlDb.SnapshotAsync(factory.ConnectionString, deal.DealId, oldId);
@@ -79,6 +82,14 @@ public class RichTowerProdSeedTests(ProdLikeFactory factory) : IClassFixture<Pro
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA2100", Justification = "Тест: SQL — константы и файл backend/scripts/seed.sql из репозитория.")]
 public static class SeedSqlDb
 {
+    // seed.sql создаёт демо-дом только в организации без домов (аудит 29.11): дома сидера разработки переезжают в
+    // отдельную организацию — копию организации по умолчанию с другим Id и slug.
+    public static string MoveBuildingsAway(Guid to) =>
+        "CREATE TEMP TABLE seed_scratch_org AS SELECT * FROM \"Organizations\" WHERE \"Id\" = '" + Organization.DefaultId + "';" +
+        "UPDATE seed_scratch_org SET \"Id\" = '" + to + "', \"Slug\" = 'seed-scratch-" + to.ToString("N")[..8] + "', \"CustomDomain\" = NULL, \"Name\" = 'Дома сидера разработки';" +
+        "INSERT INTO \"Organizations\" SELECT * FROM seed_scratch_org; DROP TABLE seed_scratch_org;" +
+        "UPDATE \"Buildings\" SET \"OrganizationId\" = '" + to + "' WHERE \"OrganizationId\" = '" + Organization.DefaultId + "';";
+
     public static async Task<(string Deal, string Payments, string Apartments)> SnapshotAsync(string cs, Guid dealId, Guid buildingId) =>
         (await ScalarAsync(cs, $"SELECT row_to_json(d)::text FROM (SELECT \"Price\", \"Discount\", \"Currency\", \"Stage\", \"ApartmentId\", \"CustomerId\" FROM \"Deals\" WHERE \"Id\" = '{dealId}') d"),
          await ScalarAsync(cs, $"SELECT coalesce(json_agg(p ORDER BY p.\"Id\")::text, '') FROM (SELECT \"Id\", \"Amount\", \"Currency\", \"PaidAt\", \"ReversalOfId\" FROM \"Payments\" WHERE \"DealId\" = '{dealId}') p"),

@@ -3,7 +3,9 @@
 -- Run once against the Render PostgreSQL (External Database URL from the Render dashboard):
 --   psql "postgresql://USER:PASSWORD@HOST/DB?sslmode=require" -f backend/scripts/seed.sql
 --
--- * Idempotent: if the organization already has a building named «Rich Tower», nothing is changed.
+-- * Idempotent: the demo house is created only while the organization has no buildings at all, with the fixed Id
+--   01a20000-0000-7000-8000-0000000000d1. Buildings are never looked up by name (audit 29.11: the owner renamed the house
+--   in the CRM and the next run created a duplicate) — the other blocks take the organization's houses without a block.
 -- * Atomic: everything is one DO block — on any error nothing is left half-written.
 -- * Floors: 0 (commercial, no apartments) and 1–20 (residential), 8 apartments each, numbers floor×100 + slot+1 (101 … 2008).
 -- * Types by plan slot: 0–1 — 1 room 42.5 m² at 7 500 TJS/m²; 2–3 — 2 rooms 68.0 m² at 7 000; 4–5 — 3 rooms 92.0 m² at 6 800;
@@ -21,8 +23,11 @@
 -- * A fourth DO block (any run): active demo bookings get ExpiresAt = now() + 48 h again (the CRM funnel shows «47 ч», not
 --   «20 дн»).
 -- * The generated block «Rich Tower blocks» (once): the blocks A/B/C of the complex as new buildings (all premises free,
---   USD by the price rule), the site plan, and the old buildings without a block letter hidden from the public site
---   (IsPublished = false, AuditLog Unpublished). Their apartments, deals, schedules and payments are not changed.
+--   USD by the price rule) and the site plan.
+-- * The block «Дома без блока» (any run): when the organization has published blocks A, B and C, its buildings without
+--   a block are hidden from the public site (IsPublished = false, AuditLog Unpublished) — except a building with an
+--   active deal (not Completed/Cancelled) or one a user published in the CRM (AuditLog Published with UserId).
+--   Their apartments, deals, schedules and payments are not changed.
 -- * The first DO block (any run): the default organization still named «Sitora» or «Некруз Резиденс» and the building named
 --   «Некруз Резиденс» are renamed to «Rich Tower» (AuditLog Renamed); a name set by the owner is never changed.
 -- * The last DO block (any run): the complex's address «г. Душанбе, ул. Немата Карабаева, 22» (the owner's decision of 29.11)
@@ -65,7 +70,7 @@ DO $$
 DECLARE
   org        constant uuid := '01a20000-0000-7000-8000-000000000001';
   ts         constant timestamptz := now();
-  building   uuid;
+  building   constant uuid := '01a20000-0000-7000-8000-0000000000d1';
   floor_id   uuid;
   apt_id     uuid;
   lead_id    uuid;
@@ -83,12 +88,13 @@ BEGIN
     RAISE EXCEPTION 'Нет организации по умолчанию %: сначала запустите API, чтобы он создал её', org;
   END IF;
 
-  IF EXISTS (SELECT 1 FROM "Buildings" WHERE "OrganizationId" = org AND "NameRu" = 'Rich Tower') THEN
-    RAISE NOTICE 'Дом «Rich Tower» уже есть — заполнение пропущено';
+  -- Не по имени (аудит 29.11: владелец переименовал дом в CRM, следующий запуск создал дубль): демо-дом — только в
+  -- организации без домов, с фиксированным Id. Дом с этим Id под любым именем — не создаётся и не переименовывается.
+  IF EXISTS (SELECT 1 FROM "Buildings" WHERE "Id" = building) OR EXISTS (SELECT 1 FROM "Buildings" WHERE "OrganizationId" = org) THEN
+    RAISE NOTICE 'У организации уже есть дома — демо-дом не создаётся';
     RETURN;
   END IF;
 
-  building := gen_random_uuid();
   INSERT INTO "Buildings" ("Id", "OrganizationId", "NameRu", "NameTg", "Address", "FloorsCount", "DescriptionRu", "DescriptionTg",
                            "ModelUrl", "CompletionYear", "PlannedApartments", "CreatedAt", "UpdatedAt")
   VALUES (building, org, 'Rich Tower', 'Rich Tower', 'г. Душанбе, ул. Немата Карабаева, 22', 20,
@@ -158,13 +164,13 @@ DECLARE
 BEGIN
   -- Описание без непроверенного «бизнес-класса» и его перевод; описание, заданное застройщиком, не трогаем.
   UPDATE "Buildings" SET "DescriptionRu" = 'Жилой дом на 20 этажей с коммерческим первым этажом', "UpdatedAt" = now()
-  WHERE "OrganizationId" = org AND "NameRu" = 'Rich Tower'
+  WHERE "OrganizationId" = org AND "BlockCode" IS NULL
     AND "DescriptionRu" = 'Жилой комплекс бизнес-класса с коммерческим первым этажом';
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n > 0 THEN RAISE NOTICE 'Описание дома заменено на нейтральное'; END IF;
 
   UPDATE "Buildings" SET "DescriptionTg" = 'Бинои истиқоматии 20-ошёна бо ошёнаи якуми тиҷоратӣ', "UpdatedAt" = now()
-  WHERE "OrganizationId" = org AND "NameRu" = 'Rich Tower' AND "DescriptionTg" IS NULL AND "DescriptionRu" = 'Жилой дом на 20 этажей с коммерческим первым этажом';
+  WHERE "OrganizationId" = org AND "BlockCode" IS NULL AND "DescriptionTg" IS NULL AND "DescriptionRu" = 'Жилой дом на 20 этажей с коммерческим первым этажом';
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n > 0 THEN RAISE NOTICE 'Описание дома на таджикском заполнено'; END IF;
 
@@ -182,20 +188,20 @@ BEGIN
     "EcoHeatingType" = 'Central',
     "EcoEstimatedKwhPerM2Year" = 120,
     "UpdatedAt" = now()
-  WHERE "OrganizationId" = org AND "NameRu" = 'Rich Tower'
+  WHERE "OrganizationId" = org AND "BlockCode" IS NULL
     AND "EcoEnergyClass" IS NULL AND "EcoEstimatedKwhPerM2Year" IS NULL;
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n > 0 THEN RAISE NOTICE 'Эко-паспорт дома заполнен демо-значениями'; END IF;
 
   -- Английские тексты дома и эко-паспорта (сайт на EN, A-10) — перевод тех же текстов; только пустые поля.
   UPDATE "Buildings" SET
-    "NameEn" = COALESCE("NameEn", 'Rich Tower'),
+    "NameEn" = COALESCE("NameEn", "NameRu"),
     "DescriptionEn" = COALESCE("DescriptionEn", CASE WHEN "DescriptionRu" = 'Жилой дом на 20 этажей с коммерческим первым этажом'
       THEN 'A 20-storey residential building with a commercial ground floor' END),
     "EcoWallInsulationEn" = COALESCE("EcoWallInsulationEn", CASE WHEN "EcoWallInsulationRu" = 'Минеральная вата 100 мм' THEN 'Mineral wool, 100 mm' END),
     "EcoWindowsEn" = COALESCE("EcoWindowsEn", CASE WHEN "EcoWindowsRu" = 'Двухкамерный стеклопакет' THEN 'Double-chamber glazing units' END),
     "UpdatedAt" = now()
-  WHERE "OrganizationId" = org AND "NameRu" = 'Rich Tower'
+  WHERE "OrganizationId" = org AND "BlockCode" IS NULL
     AND ("NameEn" IS NULL OR "DescriptionEn" IS NULL OR "EcoWallInsulationEn" IS NULL OR "EcoWindowsEn" IS NULL);
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n > 0 THEN RAISE NOTICE 'Английские тексты дома заполнены'; END IF;
@@ -213,7 +219,7 @@ BEGIN
   UPDATE "Buildings" SET
     "Amenities" = ARRAY['underground_parking', 'closed_yard', 'playground', 'cctv', 'elevators', 'landscaping'],
     "UpdatedAt" = now()
-  WHERE "OrganizationId" = org AND "NameRu" = 'Rich Tower' AND cardinality("Amenities") = 0;
+  WHERE "OrganizationId" = org AND "BlockCode" IS NULL AND cardinality("Amenities") = 0;
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n > 0 THEN RAISE NOTICE 'Удобства дома заполнены демо-значениями'; END IF;
 
@@ -228,7 +234,7 @@ BEGIN
 END $$;
 
 -- Демо-сделки для «Зелёного эффекта» (только у организации, помеченной демо: на сайте бейдж «Демо-данные»).
--- У проданных квартир «Rich Tower» без сделки появляется завершённая демо-сделка с демо-клиентом, и по каждой —
+-- У проданных квартир домов без блока (демо-дом) без сделки появляется завершённая демо-сделка с демо-клиентом, и по каждой —
 -- выданные онлайн PDF: 3 графика платежей (по 2 страницы) и 2 акта сверки (по 1 странице) за последние месяцы.
 -- Ничего не перезаписывает: запускается, только если у организации ещё нет ни одного выданного PDF.
 -- Менеджер сделки — первый сотрудник организации; если сотрудников нет, блок пропускается.
@@ -261,7 +267,7 @@ BEGIN
   FOR apt IN
     SELECT a."Id", a."Number", a."Price", a."Currency" FROM "Apartments" a
     JOIN "Floors" f ON f."Id" = a."FloorId" JOIN "Buildings" b ON b."Id" = f."BuildingId"
-    WHERE b."OrganizationId" = org AND b."NameRu" = 'Rich Tower' AND a."Status" = 'Sold'
+    WHERE b."OrganizationId" = org AND b."BlockCode" IS NULL AND a."Status" = 'Sold'
       AND NOT EXISTS (SELECT 1 FROM "Deals" d WHERE d."ApartmentId" = a."Id")
     ORDER BY a."Number"
   LOOP
@@ -316,15 +322,13 @@ END $$;
 -- BEGIN generated: Rich Tower blocks (RichTowerBlocksSql.cs; UPDATE_SEED_SQL=1 dotnet test --filter RichTowerBlocksSql)
 -- Rich Tower — 3 блока на одном участке (концепт, docs/DECISIONS.md). Один раз: если у организации по умолчанию ещё
 -- нет блоков (BlockCode), создаются блоки A/B/C со всеми этажами и помещениями (свободными, цены в USD по правилу),
--- план участка (если не задан), и прежние дома организации без буквы скрываются с публичного сайта
--- (IsPublished = false, AuditLog Unpublished). Их квартиры, брони, сделки, графики и платежи не меняются —
--- покупатель видит свою сделку в кабинете, сотрудник — дом в CRM. Повторный запуск ничего не меняет.
+-- план участка (если не задан). Повторный запуск ничего не меняет. Прежние дома без буквы скрывает с сайта
+-- отдельный блок «Дома без блока» ниже — при каждом запуске, с проверками (аудит 29.11).
 DO $$
 DECLARE
   org constant uuid := '01a20000-0000-7000-8000-000000000001';
   ts  constant timestamptz := now();
   b   uuid;
-  old record;
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM "Organizations" WHERE "Id" = org) THEN
     RAISE EXCEPTION 'Нет организации по умолчанию %: сначала запустите API, чтобы он создал её', org;
@@ -1066,9 +1070,34 @@ BEGIN
 
   UPDATE "Organizations" SET "SitePlan" = '{"boundary":[[-100,-75],[105,-75],[105,22],[-100,22]],"zones":[{"kind":"football_field","polygon":[[-6,-30],[36,-30],[36,-8],[-6,-8]]},{"kind":"playground","polygon":[[-42,-32],[-24,-32],[-24,-18],[-42,-18]]},{"kind":"lawn","polygon":[[-46,-36],[48,-36],[48,6],[-46,6]]},{"kind":"path","polygon":[[-46,8],[48,8],[48,12],[-46,12]]},{"kind":"parking_ramp","polygon":[[-12,14],[2,14],[2,22],[-12,22]]}]}'::jsonb, "UpdatedAt" = ts
   WHERE "Id" = org AND "SitePlan" IS NULL;
+END $$;
+-- END generated: Rich Tower blocks
 
-  -- Прежние дома без буквы блока — с сайта убираются (не удаляются: сделки, графики и платежи остаются как есть).
-  FOR old IN SELECT "Id", "NameRu" FROM "Buildings" WHERE "OrganizationId" = org AND "BlockCode" IS NULL AND "IsPublished" LOOP
+-- Дома без блока (каждый запуск, аудит 29.11; раньше — только при создании блоков). Когда у организации на сайте блоки
+-- A, B и C, её дома без буквы блока скрываются с публичного сайта (IsPublished = false, AuditLog Unpublished). Не
+-- скрываются: дом с действующей сделкой (этап не Completed и не Cancelled) и дом, который сотрудник сам опубликовал в CRM
+-- (AuditLog Published от пользователя) — владелец решил показывать его, скрипт не спорит. Квартиры, брони, сделки, графики
+-- и платежи не меняются: покупатель видит свою сделку в кабинете, сотрудник — дом в CRM.
+DO $$
+DECLARE
+  org constant uuid := '01a20000-0000-7000-8000-000000000001';
+  ts  constant timestamptz := now();
+  old record;
+BEGIN
+  IF (SELECT count(DISTINCT "BlockCode") FROM "Buildings"
+      WHERE "OrganizationId" = org AND "IsPublished" AND "BlockCode" IN ('A', 'B', 'C')) < 3 THEN
+    RAISE NOTICE 'Блоков A/B/C на сайте нет — дома без блока не скрываются';
+    RETURN;
+  END IF;
+  FOR old IN
+    SELECT b."Id", b."NameRu" FROM "Buildings" b
+    WHERE b."OrganizationId" = org AND b."BlockCode" IS NULL AND b."IsPublished"
+      AND NOT EXISTS (SELECT 1 FROM "AuditLog" l WHERE l."Entity" = 'Building' AND l."EntityId" = b."Id"
+                      AND l."Action" = 'Published' AND l."UserId" IS NOT NULL)
+      AND NOT EXISTS (SELECT 1 FROM "Deals" d JOIN "Apartments" a ON a."Id" = d."ApartmentId" JOIN "Floors" f ON f."Id" = a."FloorId"
+                      WHERE f."BuildingId" = b."Id" AND d."Stage" NOT IN ('Completed', 'Cancelled'))
+    ORDER BY b."Id"
+  LOOP
     UPDATE "Buildings" SET "IsPublished" = false, "UpdatedAt" = ts WHERE "Id" = old."Id";
     INSERT INTO "AuditLog" ("Id", "UserId", "OrganizationId", "ImpersonatedById", "Entity", "EntityId", "Action", "Before", "After",
                             "At", "Ip", "CreatedAt", "UpdatedAt")
@@ -1077,7 +1106,6 @@ BEGIN
     RAISE NOTICE 'Дом «%» скрыт с сайта (сделки и платежи не тронуты)', old."NameRu";
   END LOOP;
 END $$;
--- END generated: Rich Tower blocks
 
 -- BEGIN generated: Rich Tower layouts (RichTowerLayoutsSql.cs; UPDATE_SEED_SQL=1 dotnet test --filter RichTowerLayoutsSql)
 -- Rich Tower — планировки по реальной типологии (этапы A–B, docs/DECISIONS.md «Планировки внутри контура»). Каждый запуск:
