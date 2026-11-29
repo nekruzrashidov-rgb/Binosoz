@@ -1578,7 +1578,17 @@
     let running = true, last = performance.now(), visible = true, raf = 0;
     const tmpC = new T.Color();
     const resume = () => { if (running && !raf && visible && !document.hidden) { last = performance.now(); stats.t0 = stats.since = last; stats.frames = 0; raf = requestAnimationFrame(frame); } };
-    document.addEventListener('visibilitychange', resume);
+    // Software WebGL (no GPU: CI's SwiftShader, a computer without a graphics driver) draws a frame in up to a second of
+    // the CPU, and a scene redrawn on every animation frame leaves no time for clicks and keys (29.11: every step of the
+    // 3D tests took 3–20 s in CI). There a still scene is not drawn again: the loop keeps moving the cars and placing the
+    // labels, and the picture is drawn while anything moves or changes — the camera, a flight, the day playing, the walk,
+    // the pointer on the scene, any call of the API (poke), a resize — and once in IDLE_DRAW_MS for the cars and lamps.
+    // With a GPU every frame is drawn, as before. stillFrames — frames drawn since the scene came to rest (state().calm).
+    const IDLE_DRAW_MS = 2500;
+    let wantFrames = 4, stillFrames = 0, lastDraw = 0;
+    const poke = () => { wantFrames = Math.max(wantFrames, 4); resume(); };
+    const moving = (now) => !!fly || !!playing || mode === 'walk' || pointers.size > 0 || now - lastInput < 1500 || Math.abs(vel.az) > 0.002 || Math.abs(vel.pol) > 0.002 || Object.keys(view).some((k) => Math.abs(goal[k] - view[k]) > 1e-3);
+    document.addEventListener('visibilitychange', poke);
     let playing = null;
     function frame(now) {
       raf = 0;
@@ -1633,12 +1643,17 @@
       if (xray && stats.quality > 0) cabins.forEach((c) => { const u = c.userData; c.position.y = u.y0 + (u.y1 - u.y0) * (0.5 + 0.5 * Math.sin(t * 0.22 + u.phase)); });
       driveCars(dt);
       clouds.forEach((c) => { c.position.x += c.userData.v * dt; if (c.position.x > 900) c.position.x = -900; });
-      renderer.render(scene, camera); frameNo++;
+      const busy = moving(now) || wantFrames > 0;
+      if (!softGL || !drawnOnce || busy || stillFrames < 3 || now - lastDraw > IDLE_DRAW_MS) {
+        renderer.render(scene, camera); frameNo++; lastDraw = now;
+        if (wantFrames > 0) wantFrames--;
+        stillFrames = busy ? 0 : stillFrames + 1;
+        countFrame(now);
+        // The picture is on screen (a dozen frames: the very first ones can still be black while the GPU compiles the
+        // shaders and builds the shadows) — the page can take away its placeholder render.
+        if (!drawnOnce && ++framesDrawn >= 12) { drawnOnce = true; container.classList.add('is-ready'); if (opts.onReady) opts.onReady(); }
+      }
       layoutLabels();
-      countFrame(now);
-      // The picture is on screen (a dozen frames: the very first ones can still be black while the GPU compiles the
-      // shaders and builds the shadows) — the page can take away its placeholder render.
-      if (!drawnOnce && ++framesDrawn >= 12) { drawnOnce = true; container.classList.add('is-ready'); if (opts.onReady) opts.onReady(); }
     }
     // frameNo — frames drawn since the start (the tests wait for real frames, not for a time).
     var animIdx, drawnOnce = false, framesDrawn = 0, frameNo = 0;
@@ -1652,9 +1667,9 @@
       camera.updateProjectionMatrix();
       labels.forEach((l) => { l.w = 0; });
     }
-    const ro = new ResizeObserver(() => { resize(); if (mode === 'house' && !fly && lastInput === 0 && (!selBand || !selBand.visible)) defaultGoal(); });
+    const ro = new ResizeObserver(() => { resize(); poke(); if (mode === 'house' && !fly && lastInput === 0 && (!selBand || !selBand.visible)) defaultGoal(); });
     ro.observe(container);
-    const io = new IntersectionObserver((en) => { visible = en[en.length - 1].isIntersecting; resume(); }, { threshold: 0.01 });
+    const io = new IntersectionObserver((en) => { visible = en[en.length - 1].isIntersecting; poke(); }, { threshold: 0.01 });
     io.observe(container);
 
     build(+opts.floors || 16);
@@ -1745,7 +1760,9 @@
           amenities: yardZones.map((z) => z.kind),
           parking: { on: parkingOn, levels: [...new Set(apartmentInst.filter((a) => a.kind === 'parking').map((a) => a.floor))].sort((x, y) => x - y), spots: spotApt.length },
           xray, selectedBlock: selBlock >= 0 && blocks[selBlock] ? blocks[selBlock].code : null, focusBlock: focusCode, hover: hoverIdx >= 0 ? apartmentInst[hoverIdx].id : null,
-          drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, frame: frameNo, softwareGL: softGL };
+          drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, frame: frameNo, softwareGL: softGL,
+          // The scene is at rest and drawn at least 3 times since (the labels stand where the last picture puts them).
+          calm: stillFrames >= 3 && !moving(performance.now()) && wantFrames === 0 };
       },
       destroy() {
         running = false; cancelAnimationFrame(raf);
@@ -1759,6 +1776,15 @@
         if (el.parentNode) el.parentNode.removeChild(el);
       },
     };
+    // Every change through the API (a block, a filter, the time, a hover, a selection…) is drawn at once, also on
+    // software WebGL where a still scene is not redrawn (see IDLE_DRAW_MS); reading calls do not wake the loop.
+    const READS = new Set(['state', 'windowPoints', 'windowPoint', 'anchors', 'roomAnchors', 'sun', 'nowHours', 'hourAtElevation', 'on']);
+    Object.keys(api).forEach((k) => {
+      const d = Object.getOwnPropertyDescriptor(api, k);
+      if (READS.has(k) || typeof d.value !== 'function') return;
+      const fn = d.value;
+      api[k] = function () { const r = fn.apply(this, arguments); poke(); return r; };
+    });
     return api;
   }
 
