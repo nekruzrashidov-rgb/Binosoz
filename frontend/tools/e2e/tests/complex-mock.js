@@ -44,16 +44,33 @@ const building = (b) => ({ id: bid(b.code), name: 'Блок ' + b.code, nameRu: 
   setbacks: [{ fromFloor: b.floors, footprint: b.top, planDepth: b.depth }], amenities: AMENITIES, elevatorsCount: 3, priceCurrency: 'USD', isPublished: true,
   description: 'Концепт: форма, расположение и планировки блока — визуализация до проекта застройщика, не проектная документация.' });
 
-async function mockComplex(page) {
+// The old house without a block (160 apartments in TJS) that is still published next to the blocks (audit 29.11).
+const OLD_ID = 'b0000000-0000-4000-8000-0000000000aa';
+const oldHouse = { id: OLD_ID, name: 'Старый дом', nameRu: 'Старый дом', nameTg: 'Хона', address: 'Душанбе', floorsCount: 20, totalApartments: 160, freeApartments: 80,
+  blockCode: null, sortOrder: 0, amenities: [], priceCurrency: 'TJS', isPublished: true };
+const oldUnits = (f) => Array.from({ length: 8 }, (_, k) => ({ id: 'old-' + f + '-' + k, floorId: 'fold' + f, floorNumber: f, number: f * 100 + k + 1, rooms: 1 + (k % 3), area: 42 + k, pricePerM2: 7590, price: 318800 + k * 1000, currency: 'TJS', status: 'Free', planSlot: k, kind: 'Residential' }));
+const floorId = (code, n) => 'f' + code + (n < 0 ? 'm' + -n : n);
+
+// opts.oldHouse — the old house is published too (first in the list); opts.legacy — an older API without
+// GET /buildings/{id}/apartments (404: the site falls back to one request per floor).
+async function mockComplex(page, opts) {
+  const o = opts || {};
   await page.addInitScript(() => { try { localStorage.setItem('sitora.3dHint', '1'); } catch (e) { /* private mode */ } });
   await page.route('**/api/v1/**', (route) => {
     const p = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '');
     const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-    if (p === '/buildings') return json({ items: BLOCKS.map(building), totalCount: 3, page: 1, pageSize: 100 });
+    const list = (o.oldHouse ? [oldHouse] : []).concat(BLOCKS.map(building));
+    if (p === '/buildings') return json({ items: list, totalCount: list.length, page: 1, pageSize: 100 });
+    if (o.oldHouse && p === '/buildings/' + OLD_ID) return json(oldHouse);
+    if (o.oldHouse && p === '/buildings/' + OLD_ID + '/floors') return json({ items: Array.from({ length: 20 }, (_, i) => ({ id: 'fold' + (i + 1), buildingId: OLD_ID, number: i + 1, totalApartments: 8, freeApartments: 8 })), totalCount: 20 });
+    if (o.oldHouse && p === '/buildings/' + OLD_ID + '/apartments' && !o.legacy) { const items = Array.from({ length: 20 }, (_, i) => oldUnits(i + 1)).flat(); return json({ items, totalCount: items.length, page: 1, pageSize: 1000 }); }
+    if (o.oldHouse && /^\/floors\/fold\d+\/apartments$/.test(p)) { const items = oldUnits(+p.match(/fold(\d+)/)[1]); return json({ items, totalCount: items.length }); }
+    const ba = !o.legacy && BLOCKS.find((b) => p === '/buildings/' + bid(b.code) + '/apartments');
+    if (ba) { const items = floorsOf(ba).flatMap((n) => units(ba, n).map((u) => Object.assign({ floorId: floorId(ba.code, n), floorNumber: n, buildingId: bid(ba.code) }, u))); return json({ items, totalCount: items.length, page: 1, pageSize: 1000 }); }
     const one = BLOCKS.find((b) => p === '/buildings/' + bid(b.code));
     if (one) return json(building(one));
     const fl = BLOCKS.find((b) => p === '/buildings/' + bid(b.code) + '/floors');
-    if (fl) return json({ items: floorsOf(fl).map((n) => ({ id: 'f' + fl.code + (n < 0 ? 'm' + -n : n), buildingId: bid(fl.code), number: n, isParking: n < 0, isCommercial: n > 0 && n <= 2, totalApartments: units(fl, n).length, freeApartments: 3 })), totalCount: fl.floors + 2 });
+    if (fl) return json({ items: floorsOf(fl).map((n) => ({ id: floorId(fl.code, n), buildingId: bid(fl.code), number: n, isParking: n < 0, isCommercial: n > 0 && n <= 2, totalApartments: units(fl, n).length, freeApartments: 3 })), totalCount: fl.floors + 2 });
     const fm = p.match(/^\/floors\/f([ABC])(m?)(\d+)\/apartments$/);
     if (fm) { const b = BLOCKS.find((x) => x.code === fm[1]); const items = units(b, (fm[2] ? -1 : 1) * +fm[3]); return json({ items, totalCount: items.length, page: 1, pageSize: 100 }); }
     if (p === '/public/brand') return json({ organizationId: '01a20000-0000-7000-8000-000000000001', name: 'Rich Tower', slug: 'nekruz', buildings: BLOCKS.map(building), sitePlan: SITE });
