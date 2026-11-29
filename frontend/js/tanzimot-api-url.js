@@ -13,7 +13,6 @@ window.SITORA_CONFIG = {
   CONTACT: {
     phone: '+992 98 363 70 70',
     telegram: '@nekru01',
-    address: 'г. Душанбе, пр. Борбад, 15',
     // Contact page: the manager who answers, and the office hours day by day (day keys: monFri, sat, sun; null — day off).
     manager: 'Некруз',
     schedule: [['monFri', '9:00–19:00'], ['sat', '10:00–17:00'], ['sun', null]],

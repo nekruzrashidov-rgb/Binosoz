@@ -397,7 +397,7 @@
       theme.addEventListener('click', () => { if (S.toggleTheme) S.toggleTheme(); drawTheme(); });
       drawTheme();
       const facts = h('ul', { class: 'lg-facts' },
-        cc.address ? h('li', null, S.icon('pin'), S.brandAddress(cc.address)) : null,
+        S.brandAddressEl((s) => h('li', null, S.icon('pin'), s)),
         cc.phone ? h('li', null, S.icon('phone'), h('a', { href: 'tel:' + cc.phone.replace(/[^\d+]/g, '') }, cc.phone)) : null);
       const hero = h('aside', { class: 'lg-hero nr-dark' }, pic, h('div', { class: 'lg-shade', 'aria-hidden': 'true' }), h('span', { class: 'nr-render-note lg-note' }, t('nr.render')),
         h('div', { class: 'lg-hero-top' }, h('a', { class: 'lg-brand', href: '/', title: t('login.toSite') }, S.towerLogo(), h('span', { class: 'brand-word' }, h('b', null, words[0]), words.length > 1 ? ' ' : null, words.length > 1 ? h('small', null, words.slice(1).join(' ')) : null)), h('div', { class: 'lg-tools' }, lang, theme)),

@@ -101,7 +101,7 @@ Binosoz/
     ├── data/                      ← context-<buildingId>.json — окружение дома из OpenStreetMap (ODbL, CREDITS.md); только при координатах
     ├── css/styles.css             ← токены (:root и [data-theme='dark']), все компоненты; новый дизайн — классы nr-*
     └── js/
-        ├── tanzimot-api-url.js        ← config: API_BASE ('/api/v1'; Vercel → Render), ORG_SLUG, CONTACT, INSTALLMENT
+        ├── tanzimot-api-url.js        ← config: API_BASE ('/api/v1'; Vercel → Render), ORG_SLUG, CONTACT (без адреса — он из API), INSTALLMENT
         ├── i18n/ru.js, tg.js, en.js   ← тексты (по 2044 ключа); ru — на каждой странице и запасной
         ├── tarjumaho-ru-tg-en.js      ← S.t(), S.initLang()/S.setLang() (грузит tg/en по требованию), S.bus
         ├── komponentho-modal-toast-tabs.js ← h() DOM-builder, иконки, модалки, тосты

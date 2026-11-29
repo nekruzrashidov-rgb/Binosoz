@@ -87,9 +87,7 @@
   };
   S.logo = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); const id = 'lg' + (++logoN); s.setAttribute('viewBox', '0 0 32 32'); s.setAttribute('width', 28); s.setAttribute('height', 28); s.setAttribute('aria-hidden', 'true'); s.innerHTML = '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0874a"/><stop offset="1" stop-color="#9a4f1c"/></linearGradient></defs><path d="M16 1.5l4 9.3 10 1.2-7.4 6.9 2 10L16 23.7 7.4 28.9l2-10L2 12l10-1.2z" fill="url(#' + id + ')"/><path d="M16 1.5l4 9.3 10 1.2-7.4 6.9 2 10L16 23.7z" fill="#f0c89a" opacity=".92"/>'; return s; };
   // The complex's name comes from the API (the organization's name, GET /public/brand → S.brandInfo); until it answers
-  // and without the API — «Rich Tower» (brand.name). The address of config.js is shown in the page language
-  // (contact.address), any other as it is.
-  const RU_ADDRESS = 'г. Душанбе, пр. Борбад, 15';
+  // and without the API — «Rich Tower» (brand.name).
   // «Отправляя, вы соглашаетесь с политикой конфиденциальности» — под формами заявки и регистрации.
   S.privacyNote = () => S.h('p', { class: 'consent-note' }, S.t('privacy.consent') + ' ', S.h('a', { href: '/privacy' }, S.t('privacy.consentLink')), '.');
   // «Rich Tower — 3 блока»: the published blocks of the complex from the same answer; one building — null.
@@ -98,7 +96,22 @@
     return n > 1 ? S.t('nr.blocksLine', { b: S.brandName(), n, w: S.plural(n, 'nr.blocksN') }) : null;
   };
   S.brandName = () => { const v = String((S.brandInfo && S.brandInfo.name) || '').trim(); return v || S.t('brand.name'); };
-  S.brandAddress = (address) => { const v = String(address || '').trim().replace(/\s+/g, ' '); return v === RU_ADDRESS ? S.t('contact.address') : v; };
+  // The complex's address comes only from the API (GET /public/brand → address: the organization's, or the shared address
+  // of its buildings); no address is written in the code or config.js (the owner's decision of 29.11).
+  S.brandAddress = (address) => String(address || '').trim().replace(/\s+/g, ' ');
+  // An element with the address: wrap(span) builds it around the address text. Hidden until the brand answers with an
+  // address; a later answer (S.bus 'brand') redraws it. A removed element stops listening.
+  S.brandAddressEl = (wrap) => {
+    const span = S.h('span', null);
+    const el = wrap(span);
+    let seen = false;
+    const draw = (b) => { const a = S.brandAddress(b && b.address); span.textContent = a; el.hidden = !a; };
+    draw(S.brandInfo);
+    if (S.bus) {
+      const off = S.bus.on('brand', (b) => { if (el.isConnected) seen = true; else if (seen) { off(); return; } draw(b); });
+    }
+    return el;
+  };
 
   // The price in the other currency by the NBT rate (rate — TJS for 1 USD): a USD catalogue shows «≈ … TJS по курсу НБТ»,
   // a TJS one «≈ $…». Always an estimate (the caller adds «оценочно по курсу»); no rate — null.
