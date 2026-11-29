@@ -22,6 +22,11 @@ public static class DemoAccountsSeeder
 {
     public const string BuyerEmail = "demo-buyer@binosoz.tj";
     public const string ManagerEmail = "demo-manager@binosoz.tj";
+
+    // Демо-доступ «только просмотр и чат» — один источник правды: его проверяют DemoReadOnlyMiddleware (403 на изменения)
+    // и ответ «кто я» (readOnly: true — CRM прячет кнопки изменений, R-11).
+    public static bool IsReadOnly(string? email) =>
+        email is not null && string.Equals(email, ManagerEmail, StringComparison.OrdinalIgnoreCase);
     public const string BuyerPhone = "+992900000777";
 
     public static async Task SeedAsync(IServiceProvider provider, ILogger logger)

@@ -54,6 +54,7 @@ public static class BuyerEvents
     public const string PaymentOverdue = Notification.KindOverdue;       // 1-й день просрочки
     public const string PaymentOverdueWeek = "overdue_payment_7";        // через 6 дней после первого — 7-й день
     public const string PaymentManual = "payment_manual";                // «Напомнить сейчас» из CRM
+    public const string TemplateSent = "template_sent";                  // шаблон «Отправить в Telegram» из CRM (R-12)
     public const string PaymentReceived = "payment_received";
     public const string BookingCreated = "booking_created";
     public const string BookingExpiring = "booking_expiring";

@@ -166,6 +166,7 @@ public static class DependencyInjection
         services.AddScoped<UpdateRatesJob>();
         services.AddScoped<HealthAlertJob>();
         services.AddScoped<PaymentAlertService>();
+        services.AddScoped<TemplateMessageService>();
         services.AddScoped<OverduePaymentJob>();
         services.AddScoped<PaymentReminderJob>();
         services.AddScoped<BookingExpiryNoticeJob>();

@@ -79,6 +79,23 @@ public class DemoAccessTests(DemoAccountsFactory factory) : IClassFixture<DemoAc
         Assert.True(message.IsSuccessStatusCode, $"{(int)message.StatusCode}: {await message.Content.ReadAsStringAsync()}");
     }
 
+    // R-11: /auth/me помечает readOnly того же пользователя, которого режет DemoReadOnlyMiddleware; у обычного менеджера — false.
+    [Fact]
+    public async Task Me_ReadOnly_ForDemoManagerOnly()
+    {
+        var demo = await factory.CreateClientForAsync(DemoAccountsSeeder.ManagerEmail, DemoAccountsFactory.DemoManagerPassword);
+        var me = await demo.GetFromJsonAsync<JsonElement>("/api/v1/auth/me");
+        Assert.True(me.GetProperty("readOnly").GetBoolean());
+
+        var manager = await factory.CreateManagerClientAsync();
+        Assert.False((await manager.GetFromJsonAsync<JsonElement>("/api/v1/auth/me")).GetProperty("readOnly").GetBoolean());
+
+        // Демо-менеджер не отправляет шаблон в Telegram (R-12): 403, как любое изменение.
+        var send = await demo.PostAsJsonAsync($"/api/v1/customers/{Guid.NewGuid()}/telegram-message", new { templateId = Guid.NewGuid() });
+        Assert.Equal(HttpStatusCode.Forbidden, send.StatusCode);
+        Assert.Equal("demo_read_only", (await send.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+    }
+
     private sealed record CreateLeadRequestBody(string Name, string Phone);
 }
 

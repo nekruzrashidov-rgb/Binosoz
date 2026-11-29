@@ -14,6 +14,7 @@ using Sitora.Domain.Enums;
 using Sitora.Domain.Exceptions;
 using Sitora.Domain.Interfaces;
 using Sitora.Infrastructure.Data;
+using Sitora.Infrastructure.Data.Seed;
 using Sitora.Infrastructure.Integrations;
 using Sitora.Infrastructure.Security;
 
@@ -753,7 +754,8 @@ public partial class AuthService(
 
         return new CurrentUserResponse(user.Id, user.Email, user.PhoneNumber, user.FullName, roles.ToList(),
             PrimaryRole(roles), scope.OrganizationId, organizationName, scope.BuildingIds,
-            scope.ImpersonatedBy is { } impersonator ? new ImpersonationInfo(impersonator, scope.OrganizationId) : null);
+            scope.ImpersonatedBy is { } impersonator ? new ImpersonationInfo(impersonator, scope.OrganizationId) : null,
+            DemoAccountsSeeder.IsReadOnly(user.Email));
     }
 
     public static string? PrimaryRole(IEnumerable<string> roles) => RoleNames.All.FirstOrDefault(roles.Contains);

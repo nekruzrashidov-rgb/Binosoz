@@ -258,6 +258,10 @@ ForwardedHeaders__ClientIpHeader=  # заголовок с IP клиента о�
   «Напомнить сейчас» в CRM — не чаще раза в сутки на пункт (`/deals/{id}/reminders`, журнал там же).
 - Только Telegram: бронь (создана, за 6 часов — `BookingExpiryNoticeJob`, снята), этап сделки, платёж принят, документ,
   сообщение менеджера вне сети. Без паспортных данных, файлов и текста чата; 403 «бот заблокирован» — отвязать.
+- «Отправить в Telegram» из «Шаблонов» CRM — `POST /customers/{id}/telegram-message`: текст с {name}/{apt}/{amount} готовит
+  сервер, очередь та же (`template_sent`), только покупателю с включённым Telegram; шаблон — раз в сутки, сотруднику — 50 в сутки.
+- Демо-менеджер (`DemoAccountsSeeder.IsReadOnly`): сервер режет изменения (403 `demo_read_only`), `/auth/me` — `readOnly: true`,
+  CRM прячет кнопки изменений (`S.api.isReadOnly()`).
 - Каналы и галочки событий — покупатель в кабинете («Настройки», `/profile/notifications`); привязка —
   `/profile/telegram/link` → `t.me/<бот>?start=<токен 15 мин>` → webhook; `/stop` — отвязать; отписка от писем — ссылка в письме.
 - Письма — от имени организации (`EmailMessage.FromName`), тексты — `BuyerTexts` (ru, tg, en).

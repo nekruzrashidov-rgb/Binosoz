@@ -33,3 +33,10 @@ public record ProjectCardResponse(
     decimal Revenue,
     decimal Plan,
     string Currency);
+
+// R-12: шаблон покупателю в Telegram. DealId нужен, если в тексте есть {apt} или {amount}. DryRun — только предпросмотр
+// готового текста: ничего не отправляется, лимиты не тратятся.
+public record TemplateMessageRequest(Guid TemplateId, Guid? DealId = null, bool DryRun = false);
+
+// Text — текст, как его увидит покупатель; MessageId — запись в очереди BuyerMessages (null при предпросмотре).
+public record TemplateMessageResponse(string Text, bool Queued, Guid? MessageId);

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Sitora.Domain.Exceptions;
 using Sitora.Infrastructure.Data.Seed;
@@ -11,11 +12,13 @@ public class DemoReadOnlyMiddleware(RequestDelegate next)
 {
     public const string Message = "Демо-доступ: только просмотр и чат";
 
+    // Почта из токена; само правило — DemoAccountsSeeder.IsReadOnly (им же /auth/me помечает readOnly, R-11).
+    public static bool IsReadOnly(ClaimsPrincipal user) =>
+        DemoAccountsSeeder.IsReadOnly(user.FindFirst(JwtRegisteredClaimNames.Email)?.Value ?? user.FindFirst(ClaimTypes.Email)?.Value);
+
     public Task InvokeAsync(HttpContext context)
     {
-        var email = context.User.FindFirst(JwtRegisteredClaimNames.Email)?.Value
-                    ?? context.User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
-        if (email is null || !string.Equals(email, DemoAccountsSeeder.ManagerEmail, StringComparison.OrdinalIgnoreCase))
+        if (!IsReadOnly(context.User))
             return next(context);
 
         var method = context.Request.Method;
