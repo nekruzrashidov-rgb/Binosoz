@@ -82,6 +82,43 @@ public class MapPublicBrandTests(MapsKeyFactory factory) : IClassFixture<MapsKey
     }
 }
 
+// Адрес на карте (аудит 27.11): у организации адреса нет — /public/brand отдаёт общий адрес опубликованных блоков;
+// у блоков адреса разные или у одного пусто — адреса нет (карта не гадает); свой адрес организации важнее блоков.
+public class MapBrandAddressTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFactory>
+{
+    private async Task<string?> AddressAsync(string v)
+    {
+        var brand = await factory.CreateClient().GetFromJsonAsync<JsonElement>("/api/v1/public/brand?slug=nekruz&v=" + v);
+        return brand.TryGetProperty("address", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null;
+    }
+
+    private Task SetAsync(string? orgAddress, Func<Building, string> buildingAddress) => factory.WithDbAsync(async db =>
+    {
+        var o = await db.Organizations.SingleAsync(x => x.Id == Organization.DefaultId);
+        o.Address = orgAddress;
+        foreach (var b in await db.Buildings.IgnoreQueryFilters().Where(x => x.OrganizationId == Organization.DefaultId && x.IsPublished).ToListAsync())
+            b.Address = buildingAddress(b);
+        await db.SaveChangesAsync();
+    });
+
+    [Fact]
+    public async Task NoOrganizationAddress_SharedBlockAddress_ElseNone_OwnAddressFirst()
+    {
+        const string blocks = "г. Душанбе, ул. Примерная, 1";
+        await SetAsync(null, b => b.BlockCode is null ? blocks : "  " + blocks.ToUpperInvariant().Replace(" ", "  ") + " ");
+        Assert.Equal(blocks, await AddressAsync("shared"), ignoreCase: true);
+
+        await SetAsync(null, b => b.BlockCode == "B" ? "г. Душанбе, ул. Другая, 2" : blocks);
+        Assert.Null(await AddressAsync("different"));
+
+        await SetAsync(null, b => b.BlockCode == "B" ? "" : blocks);
+        Assert.Null(await AddressAsync("one-empty"));
+
+        await SetAsync("г. Душанбе, офис продаж", _ => blocks);
+        Assert.Equal("г. Душанбе, офис продаж", await AddressAsync("own"));
+    }
+}
+
 // «Где находится ЖК?»: адрес из CRM попадает в контекст AI-помощника гостя (EstateContext строится из базы).
 public class MapAddressAiTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFactory>
 {

@@ -67,10 +67,19 @@
       try {
         const id = await site.building();
         if (!id || !alive) { settle(); return; }
-        const b = await S.api.building(id);
+        // Several published blocks (audit 27.11): the chips count the whole complex — floors as a range, apartments summed,
+        // the number of blocks; the description and amenities are the first block's (the API has none for the complex).
+        // One building without blocks — as before.
+        const brand = S.brandInfo || await S.api.publicBrand().catch(() => null);
+        const blocks = ((brand && brand.buildings) || []).filter((x) => x.blockCode);
+        const cx = blocks.length > 1 ? blocks : null;
+        const b = await S.api.building(cx ? cx[0].id : id);
         if (!alive) return;
         title.textContent = S.brandName();
-        const apts = b.plannedApartments || b.total || 0;
+        const apts = cx ? cx.reduce((s, x) => s + (x.plannedApartments || x.totalApartments || 0), 0) : (b.plannedApartments || b.total || 0);
+        const floors = cx ? cx.map((x) => x.floorsCount || 0).filter((n) => n > 0) : [b.floorsCount || 0];
+        const [lo, hi] = [Math.min(...floors), Math.max(...floors)];
+        const year = cx ? Math.max(0, ...cx.map((x) => x.completionYear || 0)) || null : b.completionYear;
         const desc = S.localText(b, 'description');
         const address = S.brandAddress(b.address) || site.contacts().address;
         text.replaceChildren(...[desc ? h('p', { class: 'nr-lead' }, desc) : null,
@@ -82,10 +91,11 @@
         if (!alive) return;
         const planned = !p || !p.stages || !p.stages.length || !p.overallPercent;
         chips.replaceChildren(...[
-          b.floorsCount ? t('aboutpg.chip.floors', { n: b.floorsCount }) : null,
+          hi > 0 ? (lo > 0 && lo < hi ? t('aboutpg.chip.floorsRange', { a: lo, n: hi }) : t('aboutpg.chip.floors', { n: hi })) : null,
           apts ? t('aboutpg.chip.apts', { n: apts }) : null,
-          b.completionYear ? t(planned ? 'aboutpg.chip.planned' : 'aboutpg.chip.delivery', { y: b.completionYear }) : null,
-        ].filter(Boolean).map((x) => h('li', null, x)), ...(b.isDemo ? [h('li', { class: 'nr-chip-demo' }, h('span', { class: 'demo-badge' }, t('demo.badge')))] : []));
+          cx ? t('aboutpg.chip.blocks', { n: cx.length }) : null,
+          year ? t(planned ? 'aboutpg.chip.planned' : 'aboutpg.chip.delivery', { y: year }) : null,
+        ].filter(Boolean).map((x) => h('li', null, x)), ...(b.isDemo || (cx && cx.some((x) => x.isDemo)) ? [h('li', { class: 'nr-chip-demo' }, h('span', { class: 'demo-badge' }, t('demo.badge')))] : []));
         if (!p || !p.stages || !p.stages.length) return;
         overall.textContent = t('nr.about.overall', { n: p.overallPercent });
         stages.replaceChildren(...p.stages.map((s) => h('li', { class: 'nr-stage-item' + (s.percent >= 100 ? ' done' : '') },

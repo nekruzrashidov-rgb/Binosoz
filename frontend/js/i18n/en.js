@@ -33,6 +33,8 @@
     "aboutpg.chip.apts": "{n} apartment|{n} apartments",
     "aboutpg.chip.delivery": "Delivery {y}",
     "aboutpg.chip.planned": "Planned completion: {y}",
+    "aboutpg.chip.floorsRange": "{a}–{n} floor|{a}–{n} floors",
+    "aboutpg.chip.blocks": "{n} block|{n} blocks",
     "aboutpg.complex": "About the complex",
     "aboutpg.timeline": "Construction history",
     "aboutpg.cta": "Book your apartment today",

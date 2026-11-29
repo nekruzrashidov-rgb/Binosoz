@@ -64,9 +64,20 @@ public class BrandService(
         else if (lat is null || lon is null)
             (lat, lon) = (null, null);
         var key = string.IsNullOrWhiteSpace(maps.Value.EmbedKey) ? null : maps.Value.EmbedKey.Trim();
+        var address = string.IsNullOrWhiteSpace(organization.Address) ? SharedAddress(buildings) : organization.Address;
         return new PublicBrandResponse(organization.Id, organization.Name, organization.Slug, organization.LogoUrl,
-            organization.PrimaryColor, organization.Phone, organization.Telegram, organization.Address, buildings, organization.Email,
+            organization.PrimaryColor, organization.Phone, organization.Telegram, address, buildings, organization.Email,
             organization.SitePlan is { Boundary.Count: >= 3 } plan ? plan : null, lat, lon, key);
+    }
+
+    // Адрес ЖК для сайта и карты, когда у организации он не задан: общий адрес опубликованных домов (блоков). Берётся,
+    // только если задан у всех и у всех один (без учёта лишних пробелов и регистра); разные адреса или нет домов — null.
+    internal static string? SharedAddress(IReadOnlyList<Sitora.Domain.DTOs.Catalog.BuildingResponse> buildings)
+    {
+        static string Norm(string? s) => string.Join(' ', (s ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var addresses = buildings.Select(b => Norm(b.Address)).ToList();
+        if (addresses.Count == 0 || addresses.Any(a => a.Length == 0)) return null;
+        return addresses.All(a => string.Equals(a, addresses[0], StringComparison.OrdinalIgnoreCase)) ? addresses[0] : null;
     }
 
     // Свой домен проверяется первым; иначе нужен ровно один уровень под доменом платформы: slug.sitora.tj.

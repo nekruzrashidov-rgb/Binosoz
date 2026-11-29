@@ -33,6 +33,8 @@
     "aboutpg.chip.apts": "{n} манзил",
     "aboutpg.chip.delivery": "Супориш: {y}",
     "aboutpg.chip.planned": "Супориш аз рӯи нақша: {y}",
+    "aboutpg.chip.floorsRange": "{a}–{n} ошёна",
+    "aboutpg.chip.blocks": "{n} блок",
     "aboutpg.complex": "Дар бораи маҷмаа",
     "aboutpg.timeline": "Таърихи сохтмон",
     "aboutpg.cta": "Имрӯз манзилро банд кунед",

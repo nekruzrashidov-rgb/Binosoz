@@ -33,6 +33,8 @@
     "aboutpg.chip.apts": "{n} квартира|{n} квартиры|{n} квартир",
     "aboutpg.chip.delivery": "Сдача {y}",
     "aboutpg.chip.planned": "Плановая сдача: {y}",
+    "aboutpg.chip.floorsRange": "{a}–{n} этаж|{a}–{n} этажа|{a}–{n} этажей",
+    "aboutpg.chip.blocks": "{n} блок|{n} блока|{n} блоков",
     "aboutpg.complex": "О комплексе",
     "aboutpg.timeline": "История строительства",
     "aboutpg.cta": "Забронируйте квартиру сегодня",

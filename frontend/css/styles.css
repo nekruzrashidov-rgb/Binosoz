@@ -2608,6 +2608,8 @@ h1, h2 { font-weight: 500; letter-spacing: -0.01em; }
 .nr .btn, .lux-footer .btn, .nr-btn { border-radius: 2px; }
 .nr-btn { min-height: 56px; padding: 0 32px; gap: 10px; font-size: 14px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; box-shadow: none; }
 .nr-btn:hover:not(:disabled) { transform: none; box-shadow: none; }
+/* An icon without its own size (landIcon) in a full-width phone button stretched to ~190 px (audit 27.11): as the arrow. */
+.nr-btn svg { width: 18px; height: 18px; flex: none; }
 .nr-btn--primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .nr-btn--primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-ink); }
 .nr-btn--light { background: transparent; border: 1.5px solid var(--ink); color: var(--ink); }
