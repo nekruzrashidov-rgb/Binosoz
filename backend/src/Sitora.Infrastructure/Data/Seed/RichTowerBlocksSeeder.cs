@@ -120,7 +120,7 @@ public static class RichTowerBlocksSeeder
                 NameRu = "Блок " + spec.Code,
                 NameTg = "Блоки " + spec.Code,
                 NameEn = "Block " + spec.Code,
-                Address = "г. Душанбе, пр. Борбад, 15",
+                Address = "г. Душанбе, ул. Немата Карабаева, 22",
                 FloorsCount = spec.Floors,
                 DescriptionRu = ConceptNoteRu,
                 DescriptionTg = ConceptNoteTg,
