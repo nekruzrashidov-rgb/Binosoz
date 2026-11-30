@@ -38,9 +38,12 @@
   }
 
   // A source of the comparison figures as the developer typed it. The demo phrase of the seed (GreenDemoSeeder,
-  // scripts/seed.sql) is shown from the dictionary in the page language (A-11); any other text — as it is.
+  // scripts/seed.sql) is shown from the dictionary in the page language in the CRM (A-11); the public site does not
+  // show it at all (the owner's decision of 29.11: no «demo» marks on the site) — any other text, as it is.
   const DEMO_SOURCE = 'Демо-значение для показа на конкурсе, не официальные данные';
-  const sourceText = (s) => (String(s || '').trim() === DEMO_SOURCE ? t('eco.demoSource') : s);
+  const isDemoSource = (s) => String(s || '').trim() === DEMO_SOURCE;
+  const sourceText = (s) => (isDemoSource(s) ? t('eco.demoSource') : s);
+  const publicSource = (s) => (s && !isDemoSource(s) ? s : null);
 
   // The public block: scale, facts with numbers, features the building has.
   function block(eco, opts) {
@@ -57,7 +60,7 @@
     if (has(eco.greenAreaM2)) facts.push([t('eco.green'), nf(eco.greenAreaM2) + ' ' + t('u.m2')]);
     const features = FEATURES.filter((k) => eco[k] === true);
     return h('div', { class: 'eco-card card' + (o.compact ? ' compact' : '') },
-      h('div', { class: 'eco-head' }, h('span', { class: 'eco-ic' }, icon('leaf')), h('h3', null, t('eco.title')), o.demo ? h('span', { class: 'demo-badge' }, t('demo.badge')) : null),
+      h('div', { class: 'eco-head' }, h('span', { class: 'eco-ic' }, icon('leaf')), h('h3', null, t('eco.title'))),
       has(eco.energyClass) ? scale(eco.energyClass) : null,
       facts.length ? h('dl', { class: 'eco-facts' }, facts.map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))) : null,
       features.length ? h('ul', { class: 'eco-features' }, features.map((k) => h('li', null, icon('check'), t('eco.f.' + k)))) : null,
@@ -120,7 +123,7 @@
     const base = r.baselineKwhPerYear !== null && r.baselineKwhPerYear !== undefined;
     const save = base && r.savingCostPerYearTjs;
     return h('div', { class: 'util-card card' },
-      h('div', { class: 'eco-head' }, h('span', { class: 'eco-ic' }, icon('bolt')), h('h3', null, t('util.title', { n: apt.number })), r.isDemo ? h('span', { class: 'demo-badge' }, t('demo.badge')) : null),
+      h('div', { class: 'eco-head' }, h('span', { class: 'eco-ic' }, icon('bolt')), h('h3', null, t('util.title', { n: apt.number }))),
       h('p', { class: 'muted' }, t('util.basis', { a: S.fmt.area(r.area), k: S.fmt.n(r.kwhPerM2Year), tr: String(r.tariffKwhTjs).replace('.', ',') })),
       h('div', { class: 'util-grid' },
         row(t('util.perMonth'), kwh(r.kwhPerMonth) + ' · ' + money(r.costPerMonthTjs)),
@@ -128,7 +131,7 @@
         base ? row(t('util.baseline'), kwh(r.baselineKwhPerYear) + ' · ' + money(r.baselineCostPerYearTjs)) : null,
         save ? row(save > 0 ? t('util.saving') : t('util.more'), kwh(Math.abs(r.savingKwhPerYear)) + ' · ' + money(Math.abs(r.savingCostPerYearTjs))) : null),
       h('p', { class: 'eco-note' }, t('util.note')),
-      base && r.baselineSource ? h('p', { class: 'eco-note' }, t('util.source', { s: sourceText(r.baselineSource) })) : null);
+      base && publicSource(r.baselineSource) ? h('p', { class: 'eco-note' }, t('util.source', { s: publicSource(r.baselineSource) })) : null);
   }
 
   // CRM → settings: the developer's tariff and coefficients, each with its source; nothing is invented by the site.
@@ -214,13 +217,13 @@
         h('div', { class: 'nr-head-row' },
           h('div', null, h('div', { class: 'nr-kicker nr-green-kicker' }, h('span', { class: 'nr-kicker-line', 'aria-hidden': 'true' }), icon('leaf'), t('green.kicker')),
             h('h2', { class: 'nr-h2' }, t('green.title'))),
-          h('div', { class: 'nr-head-note' }, h('p', null, t('green.sub')), g.isDemo ? h('span', { class: 'demo-badge' }, t('demo.badge')) : null)),
+          h('div', { class: 'nr-head-note' }, h('p', null, t('green.sub')))),
         h('dl', { class: 'green-tiles' },
           tile(S.fmt.n(g.documentsDigital), S.plural(g.documentsDigital, 'green.docs')),
           tile(S.fmt.n(g.pagesSaved), S.plural(g.pagesSaved, 'green.pages')),
           tile(paper(g), t('green.paper')),
           g.co2KgSaved !== undefined && g.co2KgSaved !== null ? tile(weight(g.co2KgSaved), t('green.co2')) : tile(S.fmt.n(g.onlineActions), S.plural(g.onlineActions, 'green.actions'))),
-        h('p', { class: 'nr-note green-note' }, t('green.note'), g.co2Source ? ' ' + t('green.co2Source', { s: sourceText(g.co2Source) }) : '')));
+        h('p', { class: 'nr-note green-note' }, t('green.note'), publicSource(g.co2Source) ? ' ' + t('green.co2Source', { s: publicSource(g.co2Source) }) : '')));
       sec.hidden = false;
     }).catch(() => {});
     return sec;

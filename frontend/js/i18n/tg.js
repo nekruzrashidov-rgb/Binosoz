@@ -1,4 +1,4 @@
-/* Tajik interface texts (2217 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Tajik interface texts (2216 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. Tajik strings should be proof-read by a native speaker before launch. */
 (function () {
   const S = (window.S = window.S || {});
@@ -1175,7 +1175,7 @@
     "gset.baselineSource": "Манбаи рақами бинои муқаррарӣ",
     "gset.co2": "CO₂ барои 1 кг коғаз, кг",
     "gset.co2Source": "Манбаи зариби CO₂",
-    "gset.demo": "Маълумот намоишӣ аст (дар сайт — нишони «Маълумоти намоишӣ»)",
+    "gset.demo": "Маълумот намоишӣ аст (танҳо дар CRM дида мешавад)",
     "eco.title": "Шиносномаи экологии бино",
     "eco.class": "Синфи самаранокии энергия",
     "eco.classIs": "Синфи самаранокии энергия: {c}",
@@ -1630,7 +1630,7 @@
     "ct.trust3": "Бе ӯҳдадорӣ",
     "foot.dev": "Шумо сохтмончӣ ҳастед?",
     "foot.devLink": "Дархост фиристед →",
-    "foot.demo": "Лоиҳаи намоишӣ. Аксҳо — манзараҳои Душанбе аз Wikimedia Commons, муаллифон дар зери аксҳо нишон дода шудаанд.",
+    "foot.demo": "Аксҳо — манзараҳои Душанбе аз Wikimedia Commons, муаллифон дар зери аксҳо нишон дода шудаанд.",
     "login.as": "Кӣ ворид мешавад",
     "login.asBuyer": "Ҳамчун харидор",
     "login.asStaff": "Ҳамчун корманд",
@@ -1761,7 +1761,6 @@
     "nr.freeNow": "ҳоло озод",
     "nr.yearDone": "соли супоридан",
     "nr.yearPlanned": "супориш аз рӯи нақша",
-    "nr.hero.demoNote": "Рақамҳои бино намоишӣ мебошанд",
     "nr.about.title": "Хонае, ки дар он зистан мехоҳед",
     "nr.why.kicker": "Харид онлайн",
     "nr.why.3d": "Хона дар модели 3D",

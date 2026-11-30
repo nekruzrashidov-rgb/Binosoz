@@ -96,7 +96,7 @@
           apts ? t('aboutpg.chip.apts', { n: apts }) : null,
           cx ? t('aboutpg.chip.blocks', { n: cx.length }) : null,
           year ? t(planned ? 'aboutpg.chip.planned' : 'aboutpg.chip.delivery', { y: year }) : null,
-        ].filter(Boolean).map((x) => h('li', null, x)), ...(b.isDemo || (cx && cx.some((x) => x.isDemo)) ? [h('li', { class: 'nr-chip-demo' }, h('span', { class: 'demo-badge' }, t('demo.badge')))] : []));
+        ].filter(Boolean).map((x) => h('li', null, x)));
         if (!p || !p.stages || !p.stages.length) return;
         overall.textContent = t('nr.about.overall', { n: p.overallPercent });
         stages.replaceChildren(...p.stages.map((s) => h('li', { class: 'nr-stage-item' + (s.percent >= 100 ? ' done' : '') },

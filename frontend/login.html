@@ -29,11 +29,11 @@
   .lg-brand { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink); text-decoration: none; }
   .lg-brand:hover { text-decoration: none; }
   .lg-brand .tower-logo { color: var(--ink); }
-  .lg-lang { background: none; border: 1px solid rgba(244, 239, 231, 0.4); border-radius: 2px; padding: 0; gap: 0; }
-  .lg-lang button { border-radius: 0; min-width: 44px; min-height: 44px; color: var(--ink); }
+  .lg-lang { background: none; border: 1px solid rgba(244, 239, 231, 0.4); border-radius: var(--r-pill); padding: 2px; gap: 0; }
+  .lg-lang button { border-radius: var(--r-pill); min-width: 44px; min-height: 44px; color: var(--ink); }
   .lg-lang button.on { background: var(--ink); color: var(--espresso); box-shadow: none; }
   .lg-tools { display: flex; align-items: center; gap: 8px; }
-  .lg-theme { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgba(244, 239, 231, 0.4); border-radius: 2px; background: none; color: var(--ink); cursor: pointer; }
+  .lg-theme { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgba(244, 239, 231, 0.4); border-radius: var(--r-pill); background: none; color: var(--ink); cursor: pointer; }
   .lg-theme:hover { border-color: var(--ink); }
   .lg-theme svg { width: 18px; height: 18px; }
   .lg-hero-text { max-width: 560px; }
@@ -47,19 +47,19 @@
   .lg-facts a { color: inherit; display: inline-flex; align-items: center; min-height: 44px; }
   .lg-side { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 18px; padding: clamp(20px, 4vw, 48px); background: var(--bg); color: var(--ink); }
   .lg-frame { position: relative; width: 100%; max-width: 460px; }
-  .lg-frame > .card.login { max-width: none; width: 100%; margin: 0; border: 1px solid var(--line); border-radius: 2px; background: var(--surface); padding: clamp(22px, 3vw, 36px); box-shadow: 0 24px 60px rgba(27, 24, 21, 0.08); }
+  .lg-frame > .card.login { max-width: none; width: 100%; margin: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); padding: clamp(22px, 3vw, 36px); box-shadow: 0 24px 60px rgba(27, 24, 21, 0.08); }
   .lg-split .card.login h2 { font-family: var(--display); font-weight: 500; font-size: 36px; }
-  .lg-split .card.login .inp { height: 52px; border-radius: 2px; font-size: 16px; }
+  .lg-split .card.login .inp { height: 52px; border-radius: var(--r-md); font-size: 16px; }
   .lg-split .card.login .inp:focus, .lg-split .card.login .inp:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
-  .lg-split .card.login .btn { border-radius: 2px; }
+  .lg-split .card.login .btn { border-radius: var(--r-md); }
   .lg-split .card.login .btn.lg.block { height: 56px; padding-block: 0; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: 14px; }
   .lg-split .card.login .btn.lg.block:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
-  .lg-split .login-tabs, .lg-split .login-tabs button { border-radius: 2px; }
+  .lg-split .login-tabs, .lg-split .login-tabs button { border-radius: var(--r-pill); }
   .lg-split .login-tabs button { min-height: 44px; }
   .lg-demo { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 13px; }
   .lg-demo p { margin: 0; font-weight: 700; }
   .lg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .lg-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; min-height: 44px; border-radius: 2px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+  .lg-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; min-height: 44px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
   .lg-chip:hover { border-color: var(--ink); }
   .lg-chip b { color: var(--accent-text); }
   .lg-chip span { color: var(--muted); }

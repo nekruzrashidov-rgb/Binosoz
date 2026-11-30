@@ -1,4 +1,4 @@
-/* English interface texts (2217 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* English interface texts (2216 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -1175,7 +1175,7 @@
     "gset.baselineSource": "Source of the typical building figure",
     "gset.co2": "CO₂ per 1 kg of paper, kg",
     "gset.co2Source": "Source of the CO₂ coefficient",
-    "gset.demo": "Demo data (the site shows a «Demo data» badge)",
+    "gset.demo": "Demo data (visible in the CRM only)",
     "eco.title": "Building eco passport",
     "eco.class": "Energy efficiency class",
     "eco.classIs": "Energy efficiency class: {c}",
@@ -1630,7 +1630,7 @@
     "ct.trust3": "No obligation",
     "foot.dev": "Are you a developer?",
     "foot.devLink": "Apply →",
-    "foot.demo": "Demo project. Photos are views of Dushanbe from Wikimedia Commons; authors are credited under each one.",
+    "foot.demo": "Photos are views of Dushanbe from Wikimedia Commons; authors are credited under each one.",
     "login.as": "Who is signing in",
     "login.asBuyer": "Sign in as a buyer",
     "login.asStaff": "Sign in as staff",
@@ -1761,7 +1761,6 @@
     "nr.freeNow": "available now",
     "nr.yearDone": "completion year",
     "nr.yearPlanned": "planned completion",
-    "nr.hero.demoNote": "The building's figures are demo data",
     "nr.about.title": "A home you want to live in",
     "nr.why.kicker": "Buying online",
     "nr.why.3d": "Apartment on the 3D model",

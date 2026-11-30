@@ -45,15 +45,17 @@ function overlaps(page) {
     return { count: list.length, out };
   });
 }
-// Labels are placed by the render loop: wait until the camera stands still for at least 3 drawn frames (counted by the
-// scene, not a sleep — on software WebGL in CI a frame takes ~0.5 s, on a GPU a few ms).
+// Labels are placed by the render loop: wait until the scene says it is at rest — the camera still, nothing flying or
+// playing, and at least 3 frames drawn since (state().calm) — and the camera has not moved between two reads. By the
+// scene's state, not a sleep: on software WebGL in CI a frame takes up to a second, on a GPU a few ms; a still scene is
+// not redrawn there (modeli-3d-bino-script.js, IDLE_DRAW_MS), so counting new frames would wait for nothing.
 async function settle(page) {
   let prev = null;
   await expect.poll(async () => {
-    const s = await page.evaluate(() => { const st = window.__house3d.state(); return { f: st.frame, v: st.view }; });
+    const s = await page.evaluate(() => { const st = window.__house3d.state(); return { calm: st.calm, v: st.view }; });
     const moved = !prev || Object.keys(s.v).some((k) => Math.abs(s.v[k] - prev.v[k]) > 1e-3);
-    if (moved) { prev = s; return false; }
-    return s.f - prev.f >= 3;
+    prev = s;
+    return s.calm && !moved;
   }, { timeout: 30000, intervals: [250] }).toBe(true);
 }
 
