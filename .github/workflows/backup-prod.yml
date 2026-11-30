@@ -1,5 +1,6 @@
-# Ежедневный бэкап продакшен-базы на Render: pg_dump, зашифрованный открытым ключом age, — артефакт на 30 дней.
-# Нужны секрет PROD_DATABASE_URL (External Database URL из Render) и переменная репозитория BACKUP_AGE_RECIPIENT
+# Ежедневный бэкап продакшен-базы: pg_dump, зашифрованный открытым ключом age, — артефакт на 30 дней (вторая копия
+# к ежедневному бэкапу самого VPS в R2, backend/scripts/backup-vps.sh). Источник — VPS по SSH (секреты VPS_HOST, VPS_USER,
+# VPS_SSH_KEY, как у деплоя) или, пока их нет, Render (секрет PROD_DATABASE_URL). Нужна переменная репозитория BACKUP_AGE_RECIPIENT
 # (открытый ключ age1…; закрытый ключ хранится только у владельца, вне GitHub). Без них workflow падает —
 # письмо от GitHub напоминает, что бэкапов нет. Восстановление — docs/DEPLOY.md, «Бэкапы базы на Render».
 # Тот же бэкап делает CI перед каждой миграцией прода (.github/workflows/ci.yml).
@@ -29,11 +30,18 @@ jobs:
       - name: Бэкап (зашифрованный)
         id: backup
         env:
+          # VPS (если задан VPS_HOST) — дамп по SSH пользователем deploy; иначе — база Render (PROD_DATABASE_URL).
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_KNOWN_HOSTS: ${{ vars.VPS_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/sitora' }}
           PROD_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
           BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
         run: |
-          if [ -z "$PROD_DATABASE_URL" ] || [ -z "$BACKUP_AGE_RECIPIENT" ]; then
-            echo "::error::Бэкап не сделан: задайте секрет PROD_DATABASE_URL и переменную BACKUP_AGE_RECIPIENT (docs/DEPLOY.md, «Бэкапы базы на Render»)."
+          if { [ -z "$VPS_HOST" ] && [ -z "$PROD_DATABASE_URL" ]; } || [ -z "$BACKUP_AGE_RECIPIENT" ]; then
+            echo "::error::Бэкап не сделан: задайте секреты VPS_* (или PROD_DATABASE_URL) и переменную BACKUP_AGE_RECIPIENT (docs/DEPLOY.md, «Бэкапы на VPS»)."
             exit 1
           fi
           bash backend/scripts/backup-remote.sh daily

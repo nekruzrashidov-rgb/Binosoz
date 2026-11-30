@@ -7,7 +7,7 @@
 # Код выхода: 0 — всё хорошо; 1 — API не отвечает; 2 — API живой, но в каталоге нет домов (громкое предупреждение;
 # STRICT_CATALOG=0 превращает его в код 0, если пустой каталог ожидаем); 3 — прод отстаёт от main (версия не та).
 set -u
-API_URL="${API_URL:-https://binosoz-1.onrender.com}"
+API_URL="${API_URL:-https://13-140-25-141.sslip.io}"
 ORG="${ORG:-nekruz}"
 STRICT_CATALOG="${STRICT_CATALOG:-1}"
 EXPECTED_SHA="${EXPECTED_SHA:-}"

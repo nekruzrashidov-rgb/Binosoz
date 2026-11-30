@@ -2,7 +2,53 @@
 
 Инструкция для одного сервера с Ubuntu 24.04 LTS. В итоге на сервере работают четыре контейнера: PostgreSQL 18, Redis, API (готовый образ из GHCR) и Caddy, который выдаёт HTTPS-сертификат Let's Encrypt. Автоматический деплой из GitHub Actions — [VPS_SETUP.md](VPS_SETUP.md).
 
-> **Статус:** инструкция целиком не проверена на чистой машине: при разработке не было Docker (нет WSL) и VPS. Без Docker проверены compose-файлы (`docker compose config`), опубликованная сборка в режиме Production за прокси и команды `pg_dump`/`pg_restore`/`tar` из скриптов бэкапа — подробности в README, раздел «Известные ограничения». При первом прохождении отметьте, что сработало, и поправьте шаги, которые разошлись с реальностью.
+> **Проверено на AlphaVPS 01.12.2026** (раздел ниже): сервер, compose, Caddy с сертификатом, перенос базы, бэкапы в R2.
+> **Прежний статус:** инструкция целиком не проверена на чистой машине: при разработке не было Docker (нет WSL) и VPS. Без Docker проверены compose-файлы (`docker compose config`), опубликованная сборка в режиме Production за прокси и команды `pg_dump`/`pg_restore`/`tar` из скриптов бэкапа — подробности в README, раздел «Известные ограничения». При первом прохождении отметьте, что сработало, и поправьте шаги, которые разошлись с реальностью.
+
+## Прод на AlphaVPS (с декабря 2026)
+
+Продакшен переезжает с Render на свой сервер; порядок переключения и откат — в описании PR `infra/vps-alphavps`,
+причины — [DECISIONS.md](DECISIONS.md), «Прод на AlphaVPS».
+
+| Что | Значение |
+| --- | --- |
+| Сервер | AlphaVPS C4G (2 vCPU, 4 ГБ, 40 ГБ NVMe), Nuremberg, Ubuntu 24.04, hostname `binosoz-prod`, IPv4 `13.140.25.141` |
+| Адрес API | `https://13-140-25-141.sslip.io` (домена нет; sslip.io резолвит имя в IP, Caddy получает сертификат Let's Encrypt) |
+| Код и `.env` | `/opt/sitora` (владелец `deploy`), `.env` — `chmod 600`, имена переменных — `.env.example` и `docker-compose.prod.yml` |
+| Вход | `root` — только ключ владельца; `deploy` (группа docker, без sudo) — ключ деплоя `binosoz_deploy` (GitHub Actions) |
+| Ключ хоста SSH | `ssh-ed25519 …vwcY1Xe`, отпечаток `SHA256:ETE6CE93d+BnUc5c4E7NIA87+pqrLnbp1FQpv+FtY+U` |
+| Защита | UFW (22, 80, 443/tcp, 443/udp), SSH только по ключу, fail2ban, автообновления безопасности (unattended-upgrades) |
+| Ресурсы | swap 1 ГБ (раздел) + 2 ГБ (`/swapfile`), `vm.swappiness=10`; логи Docker — 10 МБ × 3 на контейнер |
+| Время | `Asia/Dushanbe` (cron бэкапа — по нему) |
+| Файлы | Cloudflare R2, бакет `binosoz-files` (`STORAGE_PROVIDER=S3`) — те же, что были на Render |
+| Фоновые задачи | `HANGFIRE_SERVER_ENABLED` в `.env`: `false`, пока работает Render (иначе напоминания уйдут дважды) |
+
+Перенос базы с Render: `./backend/scripts/migrate-from-render.sh` на сервере (спрашивает External Database URL без эха,
+`pg_dump` клиентом postgres:18 → пересоздание базы `sitora` → `pg_restore` → `migrate`). Повторный запуск переносит
+свежие данные заново; Render при этом только читается.
+
+Свой домен вместо sslip.io: A-запись домена на `13.140.25.141` → в `.env` `API_DOMAIN=<домен>` (и `EMAIL_API_URL`) →
+`docker compose -f docker-compose.prod.yml up -d` → в `frontend/js/tanzimot-api-url.js` одна строка `API_BASE_BY_HOST`
+и `connect-src` в `frontend/vercel.json`.
+
+## Бэкапы на VPS (R2)
+
+- **Ежедневно в 03:30 по Душанбе** cron пользователя `deploy` запускает `backend/scripts/backup-vps.sh`:
+  `pg_dump` (custom-формат, сжатый) → проверка оглавления → шифрование age открытым ключом `BACKUP_AGE_RECIPIENT`
+  (строка в `.env`, та же переменная репозитория) → R2, бакет файлов, префикс `backups/`, хранится 14 дней.
+  Локально в `/opt/sitora/backups` — 3 последних незашифрованных дампа (`chmod 600`) для быстрого восстановления.
+  Журнал — `backups/backup.log`. Ключи R2 — те же `STORAGE_S3_*`; в R2 открытых дампов нет.
+  ```
+  CRON_TZ=Asia/Dushanbe
+  30 3 * * * cd /opt/sitora && ./backend/scripts/backup-vps.sh >> backups/backup.log 2>&1
+  ```
+- **Вторая копия — GitHub Actions «Backup prod»** (03:30, артефакт 30 дней): при заданных секретах `VPS_HOST`, `VPS_USER`,
+  `VPS_SSH_KEY` дамп идёт по SSH из контейнера `db` и сразу шифруется age на раннере; без них — как раньше, с Render.
+  Ключ хоста можно закрепить переменной репозитория `VPS_KNOWN_HOSTS` (строка выше), иначе берётся `ssh-keyscan`.
+- **Восстановление из R2:** скачать `backups/sitora-db-ДАТА.dump.age` (панель Cloudflare → R2 → бакет), расшифровать
+  закрытым ключом владельца `age -d -i key.txt -o sitora.dump sitora-db-ДАТА.dump.age`, скопировать на сервер в
+  `/opt/sitora/backups/` и `./backend/scripts/restore.sh backups/sitora.dump`. Проверено 01.12.2026: дамп из R2
+  расшифрован и восстановлен во временную базу, числа совпали с рабочей.
 
 ## Что нужно заранее
 
@@ -487,7 +533,7 @@ Gmail с личного ящика годится для начала (лими�
 2. «Credentials» → «Create credentials» → «API key». Сразу «Edit API key»:
    - «Application restrictions» → **Websites**: `https://binosoz.vercel.app/*` и свой домен (`https://<домен>/*`);
    - «API restrictions» → **Restrict key** → только **Maps Embed API**.
-3. Ключ — в переменную окружения API: `Maps__EmbedKey=...` (Render → Environment, на VPS — `.env`), перезапустить API.
+3. Ключ — в переменную окружения API: `Maps__EmbedKey=...` (Render → Environment, на VPS — `MAPS_EMBED_KEY` в `.env`), перезапустить API.
    Ключ виден в коде страницы (так устроен Embed API), поэтому важны ограничения шага 2; в репозиторий его не класть.
 4. CRM → «Настройки → Компания на сайте»: адрес ЖК (поле «Адрес»), затем «Точка ЖК на карте» → «Найти на карте» →
    в Google Картах правый клик по точке → скопировать координаты → вставить широту и долготу → «Сохранить».

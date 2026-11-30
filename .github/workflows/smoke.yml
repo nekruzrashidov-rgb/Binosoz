@@ -12,7 +12,7 @@ on:
     inputs:
       api_url:
         description: Адрес API
-        default: https://binosoz-1.onrender.com
+        default: https://13-140-25-141.sslip.io
       organization:
         description: Короткое имя организации (slug)
         default: nekruz
@@ -45,6 +45,6 @@ jobs:
       - name: Проверка
         env:
           EXPECTED_SHA: ${{ steps.expected.outputs.sha }}
-          API_URL: ${{ inputs.api_url || vars.SMOKE_API_URL || 'https://binosoz-1.onrender.com' }}
+          API_URL: ${{ inputs.api_url || vars.SMOKE_API_URL || 'https://13-140-25-141.sslip.io' }}
           ORG: ${{ inputs.organization || vars.SMOKE_ORG || 'nekruz' }}
         run: bash backend/scripts/smoke.sh
