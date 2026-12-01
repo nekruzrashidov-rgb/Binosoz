@@ -1,4 +1,4 @@
-/* English interface texts (2216 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* English interface texts (2223 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -1455,6 +1455,13 @@
     "imp.stopped": "You are back in the platform section",
     "imp.started": "You signed in as the owner of “{o}”",
     "imp.expired": "“As owner” mode has ended; you are back in your own account",
+    "imp.asUser": "You are signed in as {n} ({r}). Every action is logged under your name.",
+    "imp.back": "Back to my account",
+    "imp.backDone": "You are back in your own account",
+    "imp.startedAs": "You signed in as {n}",
+    "users.impersonate": "Sign in as",
+    "crm.menuFull": "All sections",
+    "crm.menuShort": "Short menu",
     "invite.title": "Invitation to Binosoz",
     "invite.text": "You have been invited as a member of the developer's staff. Press the button to accept the invitation. From then on you will sign in with a code from your email.",
     "invite.accept": "Accept invitation",

@@ -253,6 +253,11 @@
   function impBanner() {
     if (isPublic || !S.api.impersonating) return null;
     const u = S.api.user;
+    // An organization owner signed in as their accountant or building admin: the same strip, the way back leads to the CRM.
+    if (S.api.impersonationKind === 'owner') {
+      return h('div', { class: 'imp-banner', role: 'status' }, h('div', { class: 'wrap row between' }, h('span', null, t('imp.asUser', { n: (u && (u.name || u.email)) || '', r: u ? t('role.' + u.role, null, u.role) : '' })),
+        h('button', { class: 'btn sm', onclick: (e) => S.busy(e.currentTarget, async () => { await S.api.stopImpersonation(); S.toast(t('imp.backDone'), 'ok'); history.replaceState(null, '', '/crm#users'); location.reload(); }) }, t('imp.back'))));
+    }
     return h('div', { class: 'imp-banner', role: 'status' }, h('div', { class: 'wrap row between' }, h('span', null, t('imp.banner', { o: (u && u.organizationName) || '' })),
       h('button', { class: 'btn sm', onclick: (e) => S.busy(e.currentTarget, async () => { await S.api.stopImpersonation(); S.toast(t('imp.stopped'), 'ok'); location.href = '/platform'; }) }, t('imp.stop'))));
   }

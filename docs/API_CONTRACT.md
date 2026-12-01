@@ -161,6 +161,15 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 - записи самих сервисов получают `impersonatedById`;
 - интерфейс показывает плашку «Вы вошли как владелец …» и кнопку «Выйти», которая вызывает `/platform/impersonate/stop`. Токен режима истекает через 15 минут, и обновить его нельзя.
 
+«Войти как» владельца организации (тот же механизм: claim `imp`, токен без refresh, аудит каждого изменяющего запроса):
+
+| Метод | Путь | Роль | Ответ |
+| --- | --- | --- | --- |
+| POST | `/crm/users/{id}/impersonate` | Owner | `AccessTokenResponse` — токен сотрудника `id` (его роли и дома), `user.impersonation.impersonatedBy` — владелец. Только бухгалтер (Accountant) или админ объекта (ObjectAdmin) своей организации. Пользователь другой организации или несуществующий — 404 `user_not_found`; сам владелец, другой Owner, SuperAdmin, Manager, Content — 403 `impersonation_role_not_allowed`; из режима «войти как» — 403 `impersonation_nested`; заблокированный — 422 `user_blocked` |
+| POST | `/crm/impersonate/stop` | любой в режиме | `AccessTokenResponse` — обычный токен владельца; вне режима — 422 `impersonation_disabled` |
+
+В аудите: `ImpersonationStarted` (автор — владелец), действия в режиме — автор сотрудник, `impersonatedById` — владелец; `ImpersonationStopped`. В CRM у владельца по умолчанию короткое меню (Обзор, Проект, Объекты, Долги, Пользователи, Аудит, Договоры, Настройки) и кнопка «Все разделы»; права на сервере те же.
+
 Сессия:
 - Access-токен живёт 15 минут и передаётся в заголовке `Authorization: Bearer`.
 - На 401 `api.js` один раз вызывает `/auth/refresh`. Параллельные запросы ждут одного и того же обновления.
@@ -273,6 +282,9 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 | `gateway_not_found` | Платёжный шлюз не найден |
 | `gateway_payment_not_found` | Платёж не найден в платёжном шлюзе |
 | `impersonation_disabled` | Режим «войти как владелец» не включён |
+| `impersonation_nested` | Сначала вернитесь к своей учётной записи |
+| `impersonation_owner_only` | «Войти как» доступно только владельцу организации |
+| `impersonation_role_not_allowed` | Войти можно только как бухгалтер или админ объекта |
 | `import_conflict` | Пока шёл импорт, такой телефон завели вручную. Загрузите файл ещё раз |
 | `import_empty` | В файле нет строк с квартирами |
 | `import_forbidden` | Импорт доступен сотрудникам со всеми домами организации или с одним домом |
