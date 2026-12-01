@@ -8,6 +8,7 @@ public static class Roles
 {
     public const string SuperAdmin = RoleNames.SuperAdmin;
     public const string Customer = RoleNames.Customer;
+    public const string Owner = RoleNames.Owner;
 
     // Руководители: создатель платформы, владелец (вся организация), админ объекта (один дом).
     public const string Leaders = RoleNames.SuperAdmin + "," + RoleNames.Owner + "," + RoleNames.ObjectAdmin;

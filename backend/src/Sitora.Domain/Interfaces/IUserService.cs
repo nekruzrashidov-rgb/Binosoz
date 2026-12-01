@@ -35,3 +35,9 @@ public interface IPlatformService
     Task<AccessTokenResponse> ImpersonateAsync(Guid id, CancellationToken ct = default);
     Task<AccessTokenResponse> StopImpersonationAsync(CancellationToken ct = default);
 }
+
+// Владелец смотрит систему глазами бухгалтера или админа объекта своей организации — без второго логина.
+public interface IOwnerImpersonationService
+{
+    Task<AccessTokenResponse> ImpersonateAsync(Guid userId, CancellationToken ct = default);
+}

@@ -93,6 +93,7 @@ public static class DependencyInjection
         services.AddScoped<IOnlinePaymentService, OnlinePaymentService>();
         services.AddScoped<IInvitationService, InvitationService>();
         services.AddScoped<IPlatformService, PlatformService>();
+        services.AddScoped<IOwnerImpersonationService, OwnerImpersonationService>();
         services.AddScoped<IPlatformToolsService, PlatformToolsService>();
         services.AddScoped<ICrmToolsService, CrmToolsService>();
         services.AddScoped<IOrgApplicationService, OrgApplicationService>();

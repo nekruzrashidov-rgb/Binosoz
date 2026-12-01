@@ -297,7 +297,7 @@
       }
       const res = await doFetch(method, path, o);
       // The "as owner" token has no refresh token: when it expires, the platform owner's own session comes back.
-      if (res.status === 401 && o.auth !== false && !tried && auth && auth.platform) { endImpersonation(); tried = true; S.toast && S.toast(S.t('imp.expired'), 'warn'); continue; }
+      if (res.status === 401 && o.auth !== false && !tried && auth && auth.platform) { const msg = auth.platform.kind === 'owner' ? 'imp.backDone' : 'imp.expired'; endImpersonation(); tried = true; S.toast && S.toast(S.t(msg), 'warn'); continue; }
       if (res.status === 401 && o.auth !== false && !tried && auth && (await refresh())) { tried = true; continue; }
       if (!res.ok) {
         const er = await readError(res);
@@ -487,9 +487,20 @@
       auth = { accessToken: d.accessToken, refreshToken: null, user: M.user(d.user), platform };
       saveAuth(); S.bus.emit('auth', auth.user); return auth.user;
     },
+    // «Войти как» of an organization owner: an accountant or building admin of their own organization. Same shape as the
+    // platform mode (access token only, the owner's own session saved aside), marked kind 'owner' for the way back.
+    async impersonateUser(userId) {
+      const d = await request('POST', '/crm/users/' + userId + '/impersonate');
+      const platform = { accessToken: auth.accessToken, refreshToken: auth.refreshToken, user: auth.user, kind: 'owner' };
+      auth = { accessToken: d.accessToken, refreshToken: null, user: M.user(d.user), platform };
+      saveAuth(); S.bus.emit('auth', auth.user); return auth.user;
+    },
+    // 'owner' — an owner signed in as a staff member; 'platform' — the platform owner inside an organization; null — neither.
+    get impersonationKind() { return auth && auth.platform ? auth.platform.kind || 'platform' : null; },
     async stopImpersonation() {
       let token = null;
-      try { token = (await request('POST', '/platform/impersonate/stop')).accessToken; } catch (e) { /* expired: the saved session is enough */ }
+      const path = auth && auth.platform && auth.platform.kind === 'owner' ? '/crm/impersonate/stop' : '/platform/impersonate/stop';
+      try { token = (await request('POST', path)).accessToken; } catch (e) { /* expired: the saved session is enough */ }
       endImpersonation(token); return auth && auth.user;
     },
     // 2FA of the signed-in staff member: { qrCodeUri, manualKey } (sharedKey/authenticatorUri kept for older callers).

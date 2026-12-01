@@ -1,4 +1,4 @@
-/* Tajik interface texts (2216 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Tajik interface texts (2223 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. Tajik strings should be proof-read by a native speaker before launch. */
 (function () {
   const S = (window.S = window.S || {});
@@ -1455,6 +1455,13 @@
     "imp.stopped": "Шумо ба бахши платформа баргаштед",
     "imp.started": "Шумо ҳамчун соҳиби «{o}» ворид шудед",
     "imp.expired": "Ҳолати «ҳамчун соҳиб» анҷом ёфт, шумо боз дар ҳисоби худ ҳастед",
+    "imp.asUser": "Шумо ҳамчун {n} ({r}) ворид шудед. Ҳамаи амалҳо бо номи шумо дар журнал сабт мешаванд.",
+    "imp.back": "Ба ҳисоби худ баргаштан",
+    "imp.backDone": "Шумо боз дар ҳисоби худ ҳастед",
+    "imp.startedAs": "Шумо ҳамчун {n} ворид шудед",
+    "users.impersonate": "Ворид шудан ҳамчун",
+    "crm.menuFull": "Ҳамаи бахшҳо",
+    "crm.menuShort": "Менюи кӯтоҳ",
     "invite.title": "Даъватнома ба Binosoz",
     "invite.text": "Шуморо ҳамчун корманди сохтмончӣ даъват карданд. Барои қабули даъват тугмаро пахш кунед. Минбаъд бо рамз аз почта ворид мешавед.",
     "invite.accept": "Қабули даъват",
