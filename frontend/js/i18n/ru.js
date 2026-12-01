@@ -1,4 +1,4 @@
-/* Russian interface texts (2256 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Russian interface texts (2263 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -1495,6 +1495,13 @@
     "a3d.save": "Сохранить",
     "a3d.saved": "Сохранено квартир: {n}",
     "a3d.back": "← К материалам",
+    "imp.asUser": "Вы вошли как {n} ({r}). Все действия записываются в журнал с вашим именем.",
+    "imp.back": "Вернуться к себе",
+    "imp.backDone": "Вы снова в своей учётной записи",
+    "imp.startedAs": "Вы вошли как {n}",
+    "users.impersonate": "Войти как",
+    "crm.menuFull": "Все разделы",
+    "crm.menuShort": "Короткое меню",
     "invite.title": "Приглашение в Binosoz",
     "invite.text": "Вас пригласили сотрудником застройщика. Нажмите кнопку, чтобы принять приглашение. Дальше вы будете входить по коду из почты.",
     "invite.accept": "Принять приглашение",

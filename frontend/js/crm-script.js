@@ -66,7 +66,7 @@
     const ctx = h('div', { class: 'wrap ctx-line' });
     page.appendChild(ctx);
     if (ro()) page.appendChild(h('div', { class: 'wrap' }, h('p', { class: 'ro-banner', role: 'status' }, '👁 ', t('ro.banner'))));
-    S.api.buildings().then((bs) => { S.crmBuildings = bs; const u = S.api.user; ctx.replaceChildren(h('b', null, u.organizationName || ''), h('span', { class: 'muted' }, ' · ' + t('role.' + u.role, null, u.role) + ' · ' + (u.buildingIds.length ? bs.filter((b) => u.buildingIds.includes(b.id)).map((b) => b.name).join(', ') : t('crm.allBuildings')))); }).catch(() => {});
+    S.api.buildings().then((bs) => { S.crmBuildings = bs; const u = S.api.user; ctx.replaceChildren(h('b', null, u.organizationName || ''), h('span', { class: 'muted' }, ' · ' + t('role.' + u.role, null, u.role) + ' · ' + (u.buildingIds.length ? bs.filter((b) => u.buildingIds.includes(b.id)).map((b) => b.name).join(', ') : t('crm.allBuildings'))), menuBtn || ''); }).catch(() => {});
     const items = [];
     const add = (key, label, icon, group, ok) => { if (ok) items.push({ key, label, icon, group }); };
     add('dashboard', t('crm.dashboard'), 'chart', t('crm.g.sales'), has('Manager', 'Accountant'));
@@ -97,12 +97,32 @@
     const EMOJI = { dashboard: '📊', pipeline: '🧭', leads: '👥', deals: '📋', customers: '👤', templates: '✉️', chats: '💬', payments: '💰', debts: '⏰', cash: '🏦', rate: '💱',
       project: '🏗️', objects: '🏠', plan: '🗺️', catalog: '🏢', construction: '🧱', users: '🧑‍💼', audit: '🛡️', contracts: '📜', settings: '⚙️' };
     items.forEach((it) => { it.emoji = EMOJI[it.key]; });
+    // The owner runs the business, not the daily work: a short menu by default (overview, project, buildings, debts,
+    // people, audit, contracts, settings). The rest stays reachable — «Все разделы» or «Войти как» a staff member;
+    // server rights do not change. A link to a hidden section (/crm#leads) opens the full menu.
+    const OWNER_CORE = ['dashboard', 'project', 'objects', 'debts', 'users', 'audit', 'contracts', 'settings'];
+    const FULL_KEY = 'binosoz.crm.fullMenu';
+    const shortable = S.api.isOwner() && !S.api.impersonating && items.some((i) => !OWNER_CORE.includes(i.key));
+    const fromHash = decodeURIComponent(location.hash.slice(1));
+    let full = !shortable || S.store.get(FULL_KEY) === '1' || (items.some((i) => i.key === fromHash) && !OWNER_CORE.includes(fromHash));
+    const visible = () => (full ? items : items.filter((i) => OWNER_CORE.includes(i.key)));
+    const menuBtn = shortable ? h('button', { class: 'btn ghost sm crm-menu-toggle', type: 'button', 'aria-pressed': String(full), onclick: () => {
+      full = !full; S.store.set(FULL_KEY, full ? '1' : '0');
+      menuBtn.textContent = t(full ? 'crm.menuShort' : 'crm.menuFull'); menuBtn.setAttribute('aria-pressed', String(full));
+      const list = visible(); ws.setItems(list);
+      if (!list.some((i) => i.key === ws.current)) ws.go(list[0].key);
+    } }, t(full ? 'crm.menuShort' : 'crm.menuFull')) : null;
+    if (menuBtn) ctx.appendChild(menuBtn);
     const user = S.api.user;
-    const ws = S.workspace(items, items[0].key, (k, main) => { S.clear(main); main.append(h('h1', null, items.find((i) => i.key === k).label), h('p', { class: 'sub' }, t('crm.sub.' + k))); const body = h('div', { class: 'stack' }); main.appendChild(body); try { views[k](body); } catch (e) { body.appendChild(h('div', { class: 'form-err' }, e.message)); console.error(e); } }, { topTabs: true });
+    const ws = S.workspace(visible(), visible()[0].key, (k, main) => { S.clear(main); main.append(h('h1', null, items.find((i) => i.key === k).label), h('p', { class: 'sub' }, t('crm.sub.' + k))); const body = h('div', { class: 'stack' }); main.appendChild(body); try { views[k](body); } catch (e) { body.appendChild(h('div', { class: 'form-err' }, e.message)); console.error(e); } }, { topTabs: true });
     page.appendChild(ws.el);
     // The section from the address (/crm#leads) or the first one.
     queueMicrotask(() => ws.go(ws.current));
-    const openTab = (k) => ws.go(k);
+    // A section hidden by the owner's short menu (a button inside another section leads there) opens the full menu first.
+    const openTab = (k) => {
+      if (!full && items.some((i) => i.key === k) && !OWNER_CORE.includes(k)) { full = true; if (menuBtn) { menuBtn.textContent = t('crm.menuShort'); menuBtn.setAttribute('aria-pressed', 'true'); } ws.setItems(items); }
+      ws.go(k);
+    };
     S.crmGo = openTab;
     // Unread messages from buyers across all conversations, on the section's label.
     const chatsItem = items.find((i) => i.key === 'chats');
@@ -652,7 +672,9 @@
         const bname = (ids) => (ids.length ? ids.map((id) => ((S.crmBuildings || []).find((b) => b.id === id) || { name: '…' }).name).join(', ') : t('crm.allBuildings'));
         const load = async () => { holder.replaceChildren(S.skeleton(4, 38)); const [l, inv] = await Promise.all([S.api.users(), S.api.invitations().catch(() => [])]); S.crmBuildings = S.crmBuildings || (await S.api.buildings());
           pending.replaceChildren(...(inv.length ? [h('h3', { style: { margin: '18px 0 8px' } }, t('inv.pending')), S.tbl([{ label: t('login.email'), render: (i) => h('b', null, i.email) }, { label: t('f.fullName'), render: (i) => i.name }, { label: t('users.role'), render: (i) => t('role.' + i.role, null, i.role) }, { label: t('users.buildings'), render: (i) => bname(i.buildingIds) }, { label: t('inv.until'), render: (i) => S.fmt.date(i.expiresAt) }, { label: '', r: true, render: (i) => h('button', { class: 'btn ghost sm', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.revokeInvitation(i.id); S.toast(t('inv.revoked'), 'ok'); load(); } catch (er) { S.err(er); } }) }, t('inv.revoke')) }], inv)] : []));
-          holder.replaceChildren(S.tbl([{ label: t('f.fullName'), render: (u) => h('b', null, u.name) }, { label: t('login.email'), render: (u) => u.email }, { label: t('users.role'), render: (u) => u.roles.map((r) => t('role.' + r)).join(', ') }, { label: t('users.buildings'), render: (u) => (S.api.isOwner() && u.id !== S.api.user.id && !u.roles.includes('Owner') ? h('button', { class: 'btn ghost sm', title: t('users.setBuildings'), onclick: () => buildingsForm(u, load) }, bname(u.buildingIds)) : bname(u.buildingIds)) }, { label: t('deal.stage'), render: (u) => S.chip(u.blocked ? 'Blocked' : 'Active ok', t(u.blocked ? 'users.blocked' : 'users.active')) }, { label: '', r: true, render: (u) => (u.id === (S.api.user && S.api.user.id) ? '' : h('button', { class: 'btn ghost sm', onclick: async (e) => { await S.busy(e.currentTarget, async () => { try { await S.api.setUserBlocked(u.id, !u.blocked); S.toast(t('common.saved'), 'ok'); load(); } catch (er) { S.err(er); } }); } }, u.blocked ? t('users.unblock') : t('users.block'))) }], l)); };
+          holder.replaceChildren(S.tbl([{ label: t('f.fullName'), render: (u) => h('b', null, u.name) }, { label: t('login.email'), render: (u) => u.email }, { label: t('users.role'), render: (u) => u.roles.map((r) => t('role.' + r)).join(', ') }, { label: t('users.buildings'), render: (u) => (S.api.isOwner() && u.id !== S.api.user.id && !u.roles.includes('Owner') ? h('button', { class: 'btn ghost sm', title: t('users.setBuildings'), onclick: () => buildingsForm(u, load) }, bname(u.buildingIds)) : bname(u.buildingIds)) }, { label: t('deal.stage'), render: (u) => S.chip(u.blocked ? 'Blocked' : 'Active ok', t(u.blocked ? 'users.blocked' : 'users.active')) }, { label: '', r: true, render: (u) => (u.id === (S.api.user && S.api.user.id) ? '' : [canActAs(u) ? h('button', { class: 'btn soft sm', style: { marginRight: '6px' }, onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.impersonateUser(u.id); S.toast(t('imp.startedAs', { n: u.name || u.email }), 'ok'); history.replaceState(null, '', '/crm'); location.reload(); } catch (er) { S.err(er); } }) }, t('users.impersonate')) : null, h('button', { class: 'btn ghost sm', onclick: async (e) => { await S.busy(e.currentTarget, async () => { try { await S.api.setUserBlocked(u.id, !u.blocked); S.toast(t('common.saved'), 'ok'); load(); } catch (er) { S.err(er); } }); } }, u.blocked ? t('users.unblock') : t('users.block'))]) }], l)); };
+        // «Войти как»: only the owner (not already in that mode), only an active accountant or building admin; the server checks again.
+        const canActAs = (u) => S.api.isOwner() && !S.api.impersonating && !S.isDemo() && !u.blocked && !u.roles.includes('Owner') && u.roles.some((r) => r === 'Accountant' || r === 'ObjectAdmin');
         body.replaceChildren(h('div', { class: 'toolbar' }, h('p', { class: 'hint' }, t('inv.hint')), h('span', { class: 'spacer' }), h('button', { class: 'btn', onclick: () => userForm(load) }, t('inv.new'))), holder, pending); load();
       },
 

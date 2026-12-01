@@ -156,6 +156,9 @@ public static class ErrorCatalog
         E("Пользователь не найден", "user_not_found", "Корбар ёфт нашуд", "User not found");
         E("Организация или пользователь не найдены", "not_found", "Ташкилот ё корбар ёфт нашуд", "Organization or user not found");
         E("Доступно только создателю платформы", "platform_owner_only", "Танҳо барои созандаи платформа дастрас аст", "Only the platform creator can do this");
+        E("«Войти как» доступно только владельцу организации", "impersonation_owner_only", "«Ворид шудан ҳамчун» танҳо барои соҳиби ташкилот дастрас аст", "«Sign in as» is available only to the organization owner");
+        E("Сначала вернитесь к своей учётной записи", "impersonation_nested", "Аввал ба ҳисоби худ баргардед", "Return to your own account first");
+        E("Войти можно только как бухгалтер или админ объекта", "impersonation_role_not_allowed", "Танҳо ҳамчун муҳосиб ё админи объект ворид шудан мумкин аст", "You can sign in only as an accountant or a building admin");
         // ---------- вход покупателя по своему 6-значному коду ----------
         P("Неверная почта или код входа. Осталось попыток: ", "invalid_pin", "Почта ё рамзи воридшавӣ нодуруст аст. Кӯшишҳои боқимонда: ", "Wrong e-mail or sign-in code. Attempts left: ");
         P("Вход по коду временно заблокирован. Минут до разблокировки: ", "pin_locked", "Воридшавӣ бо рамз муваққатан баста шуд. Дақиқаҳо то кушодашавӣ: ", "Sign-in by code is temporarily blocked. Minutes until unblocked: ");

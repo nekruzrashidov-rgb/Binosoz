@@ -1,4 +1,4 @@
-/* English interface texts (2256 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* English interface texts (2263 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -1495,6 +1495,13 @@
     "a3d.save": "Save",
     "a3d.saved": "Apartments saved: {n}",
     "a3d.back": "← Back to materials",
+    "imp.asUser": "You are signed in as {n} ({r}). Every action is logged under your name.",
+    "imp.back": "Back to my account",
+    "imp.backDone": "You are back in your own account",
+    "imp.startedAs": "You signed in as {n}",
+    "users.impersonate": "Sign in as",
+    "crm.menuFull": "All sections",
+    "crm.menuShort": "Short menu",
     "invite.title": "Invitation to Binosoz",
     "invite.text": "You have been invited as a member of the developer's staff. Press the button to accept the invitation. From then on you will sign in with a code from your email.",
     "invite.accept": "Accept invitation",
