@@ -387,6 +387,26 @@ public static class ErrorCatalog
         E("AI помощник временно недоступен, попробуйте позже", "ai_unavailable", "Ёрдамчии AI муваққатан дастнорас аст, баъдтар кӯшиш кунед", "The AI assistant is temporarily unavailable, try later");
         E("Проверка документов ИИ не настроена", "ai_not_configured", "Санҷиши ҳуҷҷатҳо бо ИИ танзим нашудааст", "AI document check is not set up");
         E("Проверка документов ИИ временно недоступна, попробуйте позже", "ai_unavailable", "Санҷиши ҳуҷҷатҳо бо ИИ муваққатан дастнорас аст, баъдтар кӯшиш кунед", "AI document check is temporarily unavailable, try later");
+        // ---------- 3D-помощник нового дома ----------
+        E("3D-помощник не настроен: нет ключа Claude", "assistant3d_not_configured", "Ёрдамчии 3D танзим нашудааст: калиди Claude нест", "The 3D assistant is not set up: no Claude key");
+        E("3D-помощник временно недоступен, попробуйте позже", "assistant3d_unavailable", "Ёрдамчии 3D муваққатан дастнорас аст, баъдтар кӯшиш кунед", "The 3D assistant is temporarily unavailable, try later");
+        E("Добавьте план, фото фасада или описание дома", "assistant3d_empty", "Нақша, акси намо ё тавсифи биноро илова кунед", "Add a plan, a facade photo or a description of the building");
+        E("Не больше 5 файлов за раз", "assistant3d_too_many_files", "На зиёда аз 5 файл дар як вақт", "No more than 5 files at a time");
+        E("Описание — не длиннее 2000 символов", "assistant3d_description_too_long", "Тавсиф — на дарозтар аз 2000 аломат", "Description — up to 2000 characters");
+        E("Файлы — изображения JPG, PNG, GIF, WebP или PDF", "assistant3d_file_type", "Файлҳо — тасвирҳои JPG, PNG, GIF, WebP ё PDF", "Files — JPG, PNG, GIF, WebP images or PDF");
+        E("Изображение — не больше 5 МБ, PDF — не больше 10 МБ", "assistant3d_file_too_large", "Тасвир — на зиёда аз 5 МБ, PDF — на зиёда аз 10 МБ", "Image — up to 5 MB, PDF — up to 10 MB");
+        E("Все файлы вместе — не больше 20 МБ", "assistant3d_files_too_large", "Ҳамаи файлҳо якҷоя — на зиёда аз 20 МБ", "All files together — up to 20 MB");
+        P("Лимит 3D-помощника на сегодня исчерпан", "assistant3d_daily_limit", "Ҳадди имрӯзаи ёрдамчии 3D тамом шуд", "Today's 3D assistant limit is used up");
+        E("Проверьте данные и подтвердите сохранение", "assistant3d_not_confirmed", "Маълумотро санҷед ва нигоҳ доштанро тасдиқ кунед", "Check the data and confirm saving");
+        E("В доме уже есть квартиры: 3D-помощник заполняет только новый дом", "assistant3d_building_not_empty", "Дар бино аллакай хонаҳо ҳастанд: ёрдамчии 3D танҳо бинои навро пур мекунад", "The building already has apartments: the 3D assistant fills only a new building");
+        E("Этажей — от 1 до 60", "assistant3d_floors_range", "Ошёнаҳо — аз 1 то 60", "Floors — from 1 to 60");
+        E("Первый жилой этаж — от 1 до 5 и не выше последнего", "assistant3d_first_floor_range", "Ошёнаи якуми истиқоматӣ — аз 1 то 5 ва на баландтар аз охирин", "First residential floor — from 1 to 5 and not above the last one");
+        E("Высота этажа — от 2,5 до 4,5 м", "assistant3d_floor_height_range", "Баландии ошёна — аз 2,5 то 4,5 м", "Floor height — from 2.5 to 4.5 m");
+        E("Укажите цену за м²", "assistant3d_price_required", "Нархи як м²-ро нишон диҳед", "Enter the price per m²");
+        E("Квартир на этаже — от 1 до 20", "assistant3d_apartments_range", "Хонаҳо дар ошёна — аз 1 то 20", "Apartments per floor — from 1 to 20");
+        E("Позиции квартир на этаже повторяются", "assistant3d_slots_repeat", "Мавқеъҳои хонаҳо дар ошёна такрор мешаванд", "Apartment positions on the floor repeat");
+        E("Комнат — от 0 (студия) до 6", "assistant3d_rooms_range", "Ҳуҷраҳо — аз 0 (студия) то 6", "Rooms — from 0 (studio) to 6");
+        E("Площадь квартиры — от 15 до 400 м²", "assistant3d_area_range", "Масоҳати хона — аз 15 то 400 м²", "Apartment area — from 15 to 400 m²");
         E("Отчёт не найден", "report_not_found", "Ҳисобот ёфт нашуд", "Report not found");
         E("Админу объекта назначается ровно один дом", "object_admin_one_building", "Ба админи объект маҳз як бино таъин мешавад", "A building admin is given exactly one building");
         E("Владельцу доступны все дома организации", "owner_all_buildings", "Ба соҳиб ҳамаи биноҳои ташкилот дастрасанд", "The owner has access to all buildings of the organization");

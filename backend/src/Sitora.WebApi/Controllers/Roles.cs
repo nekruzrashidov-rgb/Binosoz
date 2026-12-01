@@ -9,6 +9,9 @@ public static class Roles
     public const string SuperAdmin = RoleNames.SuperAdmin;
     public const string Customer = RoleNames.Customer;
 
+    // 3D-помощник нового дома: контент, владелец, админ объекта (без создателя платформы).
+    public const string Assistant3d = RoleNames.Content + "," + RoleNames.Owner + "," + RoleNames.ObjectAdmin;
+
     // Руководители: создатель платформы, владелец (вся организация), админ объекта (один дом).
     public const string Leaders = RoleNames.SuperAdmin + "," + RoleNames.Owner + "," + RoleNames.ObjectAdmin;
 

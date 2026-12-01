@@ -742,6 +742,9 @@
     aiChat(message, history, dealId) { return request('POST', '/ai/chat', { body: { message, history: history || [] }, query: dealId ? { dealId } : undefined }); },
     // AI reading of documents and receipts (Claude); nothing in the deal changes until a person acts on the result.
     verifyDocument(id) { return request('POST', '/documents/' + id + '/verify'); },
+    // 3D-помощник нового дома: разбор материалов в Claude (ничего не сохраняет) и сохранение проверенных человеком данных.
+    assistant3dAnalyze(buildingId, files, description) { const f = new FormData(); (files || []).forEach((x) => f.append('files', x)); if (description) f.append('description', description); return request('POST', '/buildings/' + buildingId + '/assistant-3d/analyze', { form: f }); },
+    assistant3dApply(buildingId, b) { return request('POST', '/buildings/' + buildingId + '/assistant-3d/apply', { body: b }); },
     readReceipt(dealId, file) { const f = new FormData(); f.append('file', file); return request('POST', '/deals/' + dealId + '/payments/read-receipt', { form: f, file }); },
 
     /* Opens a PDF in a tab or downloads Excel: real API -> file from the server; demo -> in-page preview */

@@ -1313,7 +1313,9 @@
       const form = h('form', { class: 'stack', id: 'newbform', novalidate: true }, h('div', { class: 'grid g2' }, S.field(t('cat.nameRu'), nameRu), S.field(t('cat.nameTg'), nameTg)), S.field(t('f.address'), addr), S.field(t('cat.floorsCount'), floors));
       const btn = h('button', { class: 'btn', type: 'submit', form: 'newbform' }, t('common.save'));
       const md = S.modal({ title: t('cat.newBuilding'), body: form, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), btn] });
-      form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try { const b = await S.api.createBuilding({ nameRu: nameRu.value.trim(), nameTg: nameTg.value.trim() || nameRu.value.trim(), address: addr.value.trim(), floorsCount: +floors.value }); await S.api.createFloors(b.id, b.floorsCount || +floors.value); S.crmBuildings = null; S.store.set('sitora.crmBuilding', b.id); S.toast(t('common.saved'), 'ok'); md.close(); done && done(); } catch (er) { S.showErrors(form, er); } }); });
+      form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try { const b = await S.api.createBuilding({ nameRu: nameRu.value.trim(), nameTg: nameTg.value.trim() || nameRu.value.trim(), address: addr.value.trim(), floorsCount: +floors.value }); await S.api.createFloors(b.id, b.floorsCount || +floors.value); S.crmBuildings = null; S.store.set('sitora.crmBuilding', b.id); S.toast(t('common.saved'), 'ok'); md.close(); done && done();
+          // The next step of a new building — the 3D helper: floors and apartments from its plan (close it to fill by hand).
+          if (S.assistant3d && S.assistant3d.allowed()) S.assistant3d.open(b, () => done && done()); } catch (er) { S.showErrors(form, er); } }); });
     }
 
     // The building the catalog and construction sections work on (remembered between visits).
@@ -1322,10 +1324,13 @@
       return (bs.find((b) => String(b.id) === String(saved)) || bs[0]).id;
     }
     function buildingBar(bs, bid, tab) {
-      if (bs.length < 2 && !S.api.isOwner()) return null;
+      // «3D-помощник»: этажность и квартиры нового дома по его материалам (контент, владелец, админ объекта).
+      const cur = bs.find((b) => String(b.id) === String(bid));
+      const a3d = cur && tab === 'catalog' && S.assistant3d && S.assistant3d.allowed() ? h('button', { class: 'btn soft', type: 'button', onclick: () => S.assistant3d.open(cur, () => { S.crmBuildings = null; S.crmGo(tab); }) }, '🧊 ', t('a3d.title')) : null;
+      if (bs.length < 2 && !S.api.isOwner() && !a3d) return null;
       const sel = S.select('building', bs.map((b) => [b.id, b.name + (b.isPublished === false ? ' · ' + t('cat.hiddenShort') : '')]), bid, { 'aria-label': t('cust.building') });
       sel.addEventListener('change', () => { S.store.set('sitora.crmBuilding', sel.value); S.crmGo(tab); });
-      return h('div', { class: 'toolbar' }, bs.length > 1 ? h('div', { style: { minWidth: '240px' } }, S.field(t('cust.building'), sel)) : null, h('span', { class: 'spacer' }),
+      return h('div', { class: 'toolbar' }, bs.length > 1 ? h('div', { style: { minWidth: '240px' } }, S.field(t('cust.building'), sel)) : null, h('span', { class: 'spacer' }), a3d,
         S.api.isOwner() ? h('button', { class: 'btn ghost', onclick: () => buildingForm(() => S.crmGo(tab)) }, t('cat.newBuilding')) : null);
     }
 
