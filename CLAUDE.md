@@ -114,6 +114,7 @@ Binosoz/
         │                                 (state().calm — сцена в покое; на программном WebGL неподвижная сцена не перерисовывается)
         ├── modeli-3d-rejim-script.js  ← «3D на весь экран» (/apartments#3d): ракурсы, время суток, список, карточка цены
         ├── modeli-3d-kvartira-script.js ← квартира изнутри (стены, проёмы, мебель-пример); грузится по «Посмотреть внутри»
+        ├── yordamchii-3d-script.js    ← CRM «3D-помощник» нового дома: материалы → Claude → таблица «проверьте вручную» → 3D-превью → «Сохранить»
         ├── planirovki-data.js         ← планировки: своя у каждой квартиры блока — генератор внутри её контура (S.plans.generate,
         │                                 на сервере тот же — PlanGenerator.cs, эталон plans-golden.json), типовые — для дома без блоков
         ├── galereya-script.js, dar-borai-mo-script.js ← /gallery (фото Душанбе + планировки), /about
@@ -256,6 +257,7 @@ Payments__MockEnabled=false      # true — тестовый банк вне Dev
 Logging__File__Enabled=true      # файлы логов (только VPS; на Render — stdout)
 Claude__ApiKey=                  # ключ Anthropic: AI-помощник в кабинете, CRM и на публичном сайте; пусто — помощника нет (сайт его не показывает)
 Claude__PublicDailyLimit=300     # вопросов гостей к помощнику на сайте в сутки на организацию; на IP — RateLimiting__AiPublicPerMinute/PerDay (6/40)
+Claude__Building3dDailyLimit=20   # разборов 3D-помощника (CRM, новый дом) в сутки на организацию; модель — Claude__Building3dModel (claude-sonnet-5-5)
 Booking__GuestActivePerIp=3      # активных броней с сайта на один IP; 0 — без лимита
 ForwardedHeaders__ClientIpHeader=  # заголовок с IP клиента от доверенного прокси (CF-Connecting-IP); пусто — X-Forwarded-For (docs/DECISIONS.md, A-15)
 ```

@@ -100,6 +100,7 @@ services:
       Email__Gmail__RefreshToken: ${GMAIL_REFRESH_TOKEN:-}
       Claude__ApiKey: ${CLAUDE_API_KEY:-}
       Claude__PublicDailyLimit: ${CLAUDE_PUBLIC_DAILY_LIMIT:-300}
+      Claude__Building3dDailyLimit: ${CLAUDE_BUILDING3D_DAILY_LIMIT:-20}
       # Telegram: чат менеджеров, бот для покупателей (webhook) и коды входа через Telegram Gateway (docs/DEPLOY.md).
       Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:-}
       Telegram__ChatId: ${TELEGRAM_CHAT_ID:-}

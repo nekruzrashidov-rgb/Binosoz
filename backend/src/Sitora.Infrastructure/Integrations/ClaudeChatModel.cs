@@ -31,6 +31,14 @@ public class ClaudeOptions
     public string VisionModel { get; set; } = "claude-haiku-5-5";
 
     public int VisionMaxTokens { get; set; } = 1024;
+
+    // 3D-помощник дома (CRM): чтение поэтажных планов и фасадов. Планы сложнее чеков — модель сильнее и ответ длиннее.
+    // Каждый разбор — один платный вызов; в сутки на организацию не больше Building3dDailyLimit (Claude__Building3dDailyLimit).
+    public string Building3dModel { get; set; } = "claude-sonnet-5-5";
+
+    public int Building3dMaxTokens { get; set; } = 4000;
+
+    public int Building3dDailyLimit { get; set; } = 20;
 }
 
 // Запрос к Claude через официальный SDK. Ключ берётся из настроек, в код и в браузер не попадает.
