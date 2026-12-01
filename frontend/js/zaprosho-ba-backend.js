@@ -736,10 +736,11 @@
 
     // admin
     async users() { return (await all('/users')).map(M.user).filter((u) => !u.roles.length || u.roles.some((r) => STAFF_ROLES.includes(r))); },
-    // Staff are invited by e-mail and sign in with a code; no passwords are set here.
+    // Staff are invited with a sign-in code the leader sets in the form (the letter with it is extra).
     async invitations() { return arr(await request('GET', '/invitations')).map(M.invitation); },
     // The account is created at once; the password (8 letters and digits) reaches the person by e-mail.
-    invite(b) { return withFields(request('POST', '/invitations', { body: { email: b.email, firstName: b.firstName, lastName: b.lastName, role: b.role, buildingIds: b.buildingIds && b.buildingIds.length ? b.buildingIds : null } })).then(M.invitation); },
+    // password — the sign-in code the leader sets and passes on in person; emailSent — whether the letter with it went out.
+    invite(b) { return withFields(request('POST', '/invitations', { body: { email: b.email, firstName: b.firstName, lastName: b.lastName, role: b.role, buildingIds: b.buildingIds && b.buildingIds.length ? b.buildingIds : null, password: b.password } })).then((r) => Object.assign(M.invitation(r), { emailSent: !!(r && r.emailSent) })); },
     revokeInvitation(id) { return request('DELETE', '/invitations/' + id); },
     setUserBuildings(id, buildingIds) { return request('PUT', '/users/' + id + '/buildings', { body: { buildingIds } }).then(M.user); },
     setUserBlocked(id, blocked) { return request('PATCH', '/users/' + id + '/status', { body: { isActive: !blocked, blocked } }); },

@@ -100,7 +100,7 @@ public class TenantIsolationTests(SitoraApiFactory factory) : IClassFixture<Sito
             (HttpMethod.Post, $"/api/v1/buildings/{a.BuildingId}/stages", stage),
             (HttpMethod.Put, $"/api/v1/stages/{a.StageId}", stage),
             (HttpMethod.Post, "/api/v1/deals", new CreateDealRequest(a.ApartmentId, a.Deal.CustomerId, DealStage.Contract, Currency.TJS, null, null)),
-            (HttpMethod.Post, "/api/v1/invitations", new CreateInvitationRequest($"x-{Guid.NewGuid():N}@b.test", "Чужой", "Админ", "ObjectAdmin", a.BuildingId)),
+            (HttpMethod.Post, "/api/v1/invitations", new CreateInvitationRequest($"x-{Guid.NewGuid():N}@b.test", "Чужой", "Админ", "ObjectAdmin", a.BuildingId, Password: "48271593")),
             (HttpMethod.Post, "/api/v1/users", new CreateUserRequest($"y-{Guid.NewGuid():N}@b.test", "Чужой", "Manager", null, null, [a.BuildingId]))
         ];
         foreach (var (method, url, body) in writes)
@@ -205,11 +205,11 @@ public class TenantIsolationTests(SitoraApiFactory factory) : IClassFixture<Sito
             new SaveBuildingRequest("Новый", "Нав", "ул.", 3, null, null))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await objectAdmin.GetAsync("/api/v1/audit")).StatusCode);
         AssertHidden(await objectAdmin.PostAsJsonAsync("/api/v1/invitations",
-            new CreateInvitationRequest($"m-{Guid.NewGuid():N}@sitora.local", "Менеджер", "Чужой", "Manager", neighbour.Id)), "приглашение в чужой дом");
+            new CreateInvitationRequest($"m-{Guid.NewGuid():N}@sitora.local", "Менеджер", "Чужой", "Manager", neighbour.Id, Password: "48271593")), "приглашение в чужой дом");
         var adminId = await factory.WithDbAsync(db => db.Users.Where(u => u.Email == SitoraApiFactory.AdminEmail).Select(u => u.Id).SingleAsync());
         AssertHidden(await objectAdmin.PatchAsJsonAsync($"/api/v1/users/{adminId}/status", new SetUserStatusRequest(false)), "блокировка владельца");
         var ownInvite = await objectAdmin.PostAsJsonAsync("/api/v1/invitations",
-            new CreateInvitationRequest($"m-{Guid.NewGuid():N}@sitora.local", "Менеджер", "Свой", "Manager"));
+            new CreateInvitationRequest($"m-{Guid.NewGuid():N}@sitora.local", "Менеджер", "Свой", "Manager", Password: "48271593"));
         Assert.Equal(HttpStatusCode.Created, ownInvite.StatusCode);
         Assert.Equal([myBuilding], (await ownInvite.Content.ReadFromJsonAsync<InvitationResponse>(TestJson.Options))!.BuildingIds);
     }
@@ -224,16 +224,16 @@ public class TenantIsolationTests(SitoraApiFactory factory) : IClassFixture<Sito
 
         // Админу объекта нужен ровно один дом.
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync("/api/v1/invitations",
-            new CreateInvitationRequest(email, "Без", "Дома", "ObjectAdmin"))).StatusCode);
+            new CreateInvitationRequest(email, "Без", "Дома", "ObjectAdmin", Password: "48271593"))).StatusCode);
         // Владельцев заводит только создатель платформы.
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync("/api/v1/invitations",
-            new CreateInvitationRequest(email, "Второй", "Владелец", "Owner"))).StatusCode);
+            new CreateInvitationRequest(email, "Второй", "Владелец", "Owner", Password: "48271593"))).StatusCode);
         // Имя и фамилия обязательны.
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync("/api/v1/invitations",
-            new CreateInvitationRequest(email, "Только", " ", "ObjectAdmin", building))).StatusCode);
+            new CreateInvitationRequest(email, "Только", " ", "ObjectAdmin", building, Password: "48271593"))).StatusCode);
 
         var invitation = await TestScenarios.ReadAsync<InvitationResponse>(await owner.PostAsJsonAsync("/api/v1/invitations",
-            new CreateInvitationRequest(email, "Приглашённый", "Админ", "ObjectAdmin", building)));
+            new CreateInvitationRequest(email, "Приглашённый", "Админ", "ObjectAdmin", building, Password: "48271593")));
         Assert.Equal((normalized, "Приглашённый Админ"), (invitation.Email, invitation.FullName));
         Assert.NotNull(invitation.AcceptedAt);
 
@@ -252,7 +252,7 @@ public class TenantIsolationTests(SitoraApiFactory factory) : IClassFixture<Sito
 
         // Вторая учётная запись на ту же почту не создаётся; в «ожидающих» приглашение не висит.
         Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsJsonAsync("/api/v1/invitations",
-            new CreateInvitationRequest(email, "Повтор", "Админ", "ObjectAdmin", building))).StatusCode);
+            new CreateInvitationRequest(email, "Повтор", "Админ", "ObjectAdmin", building, Password: "48271593"))).StatusCode);
         Assert.DoesNotContain((await owner.GetFromJsonAsync<List<InvitationResponse>>("/api/v1/invitations", TestJson.Options))!,
             i => i.Id == invitation.Id);
     }

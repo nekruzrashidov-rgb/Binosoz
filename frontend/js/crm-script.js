@@ -45,6 +45,47 @@
   const money = () => has('Accountant');
   const STAFF_POSITIONS = ['ObjectAdmin', 'Manager', 'Accountant', 'Content'];
 
+  // Sign-in code of an invited employee: the owner or building admin sets it in the form and tells it to the person
+  // themselves — mail is not needed for it. 8 digits or Latin letters (the server checks the same: not all the same, not in a row).
+  // The field is visible and editable; a random 8-digit code is offered so the form can be sent at once.
+  const staffCode = {
+    generate() {
+      for (;;) {
+        const b = new Uint32Array(8); crypto.getRandomValues(b);
+        const c = Array.from(b, (x) => String(x % 10)).join('');
+        if (!/^(\d)\1+$/.test(c) && !'0123456789'.includes(c) && !'9876543210'.includes(c)) return c;
+      }
+    },
+    field() {
+      const input = S.input('password', { value: staffCode.generate(), maxlength: 8, minlength: 8, required: true, spellcheck: 'false', autocapitalize: 'off', class: 'inp num staff-code' });
+      const again = h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { input.value = staffCode.generate(); input.focus(); } }, t('inv.codeNew'));
+      const fld = S.field(t('inv.code'), input, t('inv.codeHint'));
+      fld.insertBefore(h('div', { class: 'row staff-code-row' }, input, again), fld.querySelector('.hint'));
+      return { input, field: fld };
+    },
+    // The browser check repeats the server rules so the person sees the problem at once (the server checks again).
+    error(v) {
+      if (!v) return t('inv.codeRequired');
+      if (!/^[A-Za-z0-9]{8}$/.test(v)) return t('inv.codeFormat');
+      if (/^(.)\1+$/i.test(v)) return t('inv.codeSame');
+      if (/^\d+$/.test(v) && ('0123456789'.includes(v) || '9876543210'.includes(v))) return t('inv.codeSeq');
+      return null;
+    },
+    // After the employee is created: the login and the code the leader has just set, to pass on in person.
+    // emailSent false — the mail is not set up or did not arrive; the code works anyway.
+    show(email, code, emailSent) {
+      const copy = h('button', { class: 'btn ghost', type: 'button', onclick: async () => {
+        try { await navigator.clipboard.writeText(t('inv.copyText', { e: email, c: code })); S.toast(t('inv.copied'), 'ok'); } catch (e) { S.toast(t('inv.copyFail'), 'warn'); }
+      } }, t('inv.copy'));
+      const md = S.modal({ title: t('inv.created'), body: h('div', { class: 'stack' },
+        h('p', null, t('inv.createdText')),
+        h('dl', { class: 'kv staff-code-card' }, h('dt', null, t('login.email')), h('dd', null, h('b', null, email)), h('dt', null, t('inv.code')), h('dd', null, h('b', { class: 'num staff-code-value' }, code))),
+        h('p', { class: emailSent ? 'hint' : 'staff-code-warn', role: 'status' }, emailSent ? t('inv.mailSent', { e: email }) : t('inv.mailNotSent'))),
+        actions: [copy, h('button', { class: 'btn', type: 'button', onclick: () => md.close() }, t('common.ok'))] });
+      return md;
+    }
+  };
+
   // Ids are GUIDs in the real API and numbers in the demo: show a short readable part.
   // The API issues UUIDv7 — they start with a timestamp, so the tail is what tells two ids apart.
   const shortId = (id) => (typeof id === 'string' && id.length > 12 ? id.replace(/-/g, '').slice(-8).toUpperCase() : id);
@@ -1425,20 +1466,24 @@
       const roles = (S.api.isOwner() ? STAFF_POSITIONS : STAFF_POSITIONS.filter((r) => r !== 'ObjectAdmin'));
       const first = S.input('firstName', { autocomplete: 'off' }), last = S.input('lastName', { autocomplete: 'off' });
       const email = S.input('email', { type: 'email' }), role = S.select('role', roles.map((r) => [r, t('role.' + r)]), 'Manager');
+      const code = staffCode.field();
       const own = u.buildingIds.length ? bs.filter((b) => u.buildingIds.includes(b.id)) : bs;
       const boxes = h('div', { class: 'stack', style: { gap: '6px' } }, own.map((b) => h('label', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } }, h('input', { type: 'checkbox', value: b.id, checked: own.length === 1 || String(b.id) === String(presetBuilding) }), b.name)));
       const hint = h('div', { class: 'hint' });
       const syncHint = () => { hint.textContent = role.value === 'ObjectAdmin' ? t('inv.oneBuilding') : t('inv.allHint'); };
       role.addEventListener('change', syncHint); syncHint();
       const form = h('form', { class: 'stack', id: 'userform', novalidate: true }, h('div', { class: 'grid g2' }, S.field(t('reg.firstName'), first), S.field(t('reg.lastName'), last)),
-        S.field(t('login.email'), email, t('inv.emailHint')), S.field(t('users.role'), role),
+        S.field(t('login.email'), email, t('inv.emailHint')), code.field, S.field(t('users.role'), role),
         h('div', { class: 'field', dataset: { name: 'buildingIds' } }, h('label', null, t('users.buildings')), boxes, hint, h('div', { class: 'ferr' })));
       const btn = h('button', { class: 'btn', type: 'submit', form: 'userform' }, t('inv.send'));
       const md = S.modal({ title: t('inv.new'), body: form, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), btn] });
-      form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try {
-        const buildingIds = S.$$('input[type=checkbox]:checked', boxes).map((c) => c.value);
-        await S.api.invite({ firstName: first.value.trim(), lastName: last.value.trim(), email: email.value.trim(), role: role.value, buildingIds });
-        S.toast(t('inv.sent', { e: email.value.trim() }), 'ok'); md.close(); done && done(); } catch (er) { S.showErrors(form, er); } }); });
+      form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null);
+        const pw = code.input.value.trim(); const bad = staffCode.error(pw);
+        if (bad) { S.showErrors(form, { message: bad, errors: { password: [bad] } }); code.input.focus(); return; }
+        await S.busy(btn, async () => { try {
+          const buildingIds = S.$$('input[type=checkbox]:checked', boxes).map((c) => c.value);
+          const res = await S.api.invite({ firstName: first.value.trim(), lastName: last.value.trim(), email: email.value.trim(), role: role.value, buildingIds, password: pw });
+          md.close(); staffCode.show(email.value.trim(), pw, res.emailSent); done && done(); } catch (er) { S.showErrors(form, er); } }); });
     }
 
     // Owner only: which buildings a person works in (empty — all). Their sessions end, new rights apply on the next sign-in.
@@ -1736,20 +1781,25 @@
     function inviteStep() {
       const card = (role) => {
         const first = S.input('firstName'), last = S.input('lastName'), email = S.input('email', { type: 'email', placeholder: 'name@company.tj', inputmode: 'email' });
+        const code = staffCode.field();
         const btn = h('button', { class: 'btn', type: 'submit' }, t('wiz.invite'));
         const f = h('form', { class: 'card flat stack wiz-inv', novalidate: true }, h('h3', null, t('role.' + role)), h('p', { class: 'hint' }, t('wiz.inv.' + role)),
-          S.field(t('reg.firstName'), first), S.field(t('reg.lastName'), last), S.field(t('login.email'), email), btn);
+          S.field(t('reg.firstName'), first), S.field(t('reg.lastName'), last), S.field(t('login.email'), email), code.field, btn);
         f.addEventListener('submit', async (e) => {
           e.preventDefault(); S.showErrors(f, null);
           const errors = {};
           if (!first.value.trim()) errors.firstName = [t('wiz.errPerson')];
           if (!last.value.trim()) errors.lastName = [t('wiz.errPerson')];
           if (!/^\S+@\S+\.\S+$/.test(email.value.trim())) errors.email = [t('val.email')];
+          const pw = code.input.value.trim(); const bad = staffCode.error(pw);
+          if (bad) errors.password = [bad];
           if (Object.keys(errors).length) { S.showErrors(f, { message: t('wiz.errForm'), errors }); return; }
           await S.busy(btn, async () => {
             try {
-              await S.api.invite({ firstName: first.value.trim(), lastName: last.value.trim(), email: email.value.trim(), role, buildingIds: [building.id] });
-              f.replaceChildren(h('h3', null, t('role.' + role)), h('div', { class: 'wiz-sent', role: 'status' }, '✓ ' + t('wiz.sent', { e: email.value.trim() })));
+              const res = await S.api.invite({ firstName: first.value.trim(), lastName: last.value.trim(), email: email.value.trim(), role, buildingIds: [building.id], password: pw });
+              f.replaceChildren(h('h3', null, t('role.' + role)), h('div', { class: 'wiz-sent', role: 'status' }, '✓ ' + t('inv.createdShort', { e: email.value.trim() })),
+                h('dl', { class: 'kv staff-code-card' }, h('dt', null, t('login.email')), h('dd', null, h('b', null, email.value.trim())), h('dt', null, t('inv.code')), h('dd', null, h('b', { class: 'num staff-code-value' }, pw))),
+                h('p', { class: res.emailSent ? 'hint' : 'staff-code-warn' }, res.emailSent ? t('inv.mailSent', { e: email.value.trim() }) : t('inv.mailNotSent')));
             } catch (er) { S.showErrors(f, er); }
           });
         });

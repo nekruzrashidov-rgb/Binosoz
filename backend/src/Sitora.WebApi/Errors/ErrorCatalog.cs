@@ -170,6 +170,10 @@ public static class ErrorCatalog
         E("Код входа — ровно 6 цифр", "pin_format", "Рамзи воридшавӣ — маҳз 6 рақам", "The sign-in code is exactly 6 digits");
         E("Код слишком простой: не используйте одинаковые цифры", "pin_weak", "Рамз хеле содда аст: рақамҳои якхеларо истифода набаред", "The code is too simple: do not use the same digits");
         E("Код слишком простой: не используйте цифры подряд, как 123456 или 654321", "pin_weak", "Рамз хеле содда аст: рақамҳои пай дар паиро, ба монанди 123456 ё 654321, истифода набаред", "The code is too simple: do not use digits in a row, like 123456 or 654321");
+        E("Укажите код входа сотрудника", "staff_code_required", "Рамзи воридшавии кормандро нишон диҳед", "Enter the employee's sign-in code");
+        E("Код входа сотрудника — ровно 8 цифр или латинских букв", "staff_code_format", "Рамзи воридшавии корманд — маҳз 8 рақам ё ҳарфи лотинӣ", "The employee's sign-in code is exactly 8 digits or Latin letters");
+        E("Код слишком простой: не используйте одинаковые символы", "staff_code_weak", "Рамз хеле содда аст: аломатҳои якхеларо истифода набаред", "The code is too simple: do not use the same characters");
+        E("Код слишком простой: не используйте цифры подряд, как 12345678 или 87654321", "staff_code_weak", "Рамз хеле содда аст: рақамҳои пай дар паиро, ба монанди 12345678 ё 87654321, истифода набаред", "The code is too simple: do not use digits in a row, like 12345678 or 87654321");
         E("Придумайте код входа", "pin_required", "Рамзи воридшавиро фикр карда бароред", "Make up a sign-in code");
         E("Введите код входа", "pin_required", "Рамзи воридшавиро ворид кунед", "Enter the sign-in code");
         E("Введите код из письма", "code_required", "Рамзи мактубро ворид кунед", "Enter the code from the e-mail");

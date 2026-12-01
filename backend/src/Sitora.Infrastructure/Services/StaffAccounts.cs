@@ -41,8 +41,11 @@ public class StaffAccounts(
     }
 
     // Создаёт сотрудника с ролью. Generated = true — пароль придуман здесь, и его нужно отправить письмом.
+    // manualCode = true — код входа задал руководитель в приглашении и уже проверил по StaffCodeRules (может быть
+    // из одних цифр): хешируется тем же хешером, но без общих правил пароля Identity, которые остаются для остальных путей.
     public async Task<(AppUser User, string Password, bool Generated)> CreateAsync(
-        string address, string fullName, string role, Guid? organizationId, string? phone, string? password)
+        string address, string fullName, string role, Guid? organizationId, string? phone, string? password,
+        bool manualCode = false)
     {
         var generated = string.IsNullOrEmpty(password);
         var actual = generated ? GeneratePassword() : password!;
@@ -55,7 +58,14 @@ public class StaffAccounts(
             PhoneNumber = phone,
             OrganizationId = organizationId
         };
-        var result = await userManager.CreateAsync(user, actual);
+        IdentityResult result;
+        if (manualCode && !generated)
+        {
+            user.PasswordHash = userManager.PasswordHasher.HashPassword(user, actual);
+            result = await userManager.CreateAsync(user);
+        }
+        else
+            result = await userManager.CreateAsync(user, actual);
         if (!result.Succeeded)
             throw new BusinessRuleException(string.Join("; ", result.Errors.Select(e => e.Description)));
         await userManager.AddToRoleAsync(user, role);
@@ -82,8 +92,8 @@ public class StaffAccounts(
     }
 
     // Письмо «Вы приглашены в Binosoz» с логином и паролем. Сбой почты не отменяет создание:
-    // сотрудник задаст новый пароль через «Забыли пароль?».
-    public async Task SendCredentialsAsync(AppUser user, string password, string? organizationName, CancellationToken ct)
+    // сотрудник задаст новый пароль через «Забыли пароль?». true — письмо ушло.
+    public async Task<bool> SendCredentialsAsync(AppUser user, string password, string? organizationName, CancellationToken ct)
     {
         var where = string.IsNullOrEmpty(organizationName) ? "Binosoz" : $"«{organizationName}» на платформе Binosoz";
         try
@@ -93,10 +103,12 @@ public class StaffAccounts(
                 $"Страница входа: {emailOptions.Value.LoginUrl}\nЛогин: {user.Email}\nПароль: {password}\n\n" +
                 "Входите на вкладке «Сотрудник». Пароль никому не сообщайте; сменить его можно через «Забыли пароль?».",
                 FromName: string.IsNullOrEmpty(organizationName) ? null : organizationName), ct);
+            return true;
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             logger.LogError(e, "Письмо с паролем сотруднику {UserId} не отправлено", user.Id);
+            return false;
         }
     }
 }

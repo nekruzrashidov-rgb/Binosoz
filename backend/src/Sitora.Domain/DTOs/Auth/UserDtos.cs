@@ -28,7 +28,8 @@ public record SetUserStatusRequest(bool IsActive);
 // Дома сотрудника: пусто — все дома организации; у админа объекта ровно один.
 public record SetUserBuildingsRequest(IReadOnlyList<Guid> BuildingIds);
 
-// Приглашение сотрудника: учётная запись создаётся сразу, пароль (8 символов) приходит письмом.
+// Приглашение сотрудника: учётная запись создаётся сразу. Код входа (Password, 8 цифр или латинских букв —
+// StaffCodeRules) руководитель задаёт сам и сообщает сотруднику лично; письмо с ним — дополнительно, если почта работает.
 // BuildingId — один дом (обязателен админу объекта); BuildingIds — несколько; ничего — все дома организации.
 public record CreateInvitationRequest(
     string Email,
@@ -36,7 +37,8 @@ public record CreateInvitationRequest(
     string LastName,
     string Role,
     Guid? BuildingId = null,
-    IReadOnlyList<Guid>? BuildingIds = null);
+    IReadOnlyList<Guid>? BuildingIds = null,
+    string? Password = null);
 
 public record InvitationResponse(
     Guid Id,
@@ -46,7 +48,9 @@ public record InvitationResponse(
     IReadOnlyList<Guid> BuildingIds,
     DateTime ExpiresAt,
     DateTime? AcceptedAt,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    // Только в ответе на создание: ушло ли письмо с логином и кодом (false — почта не настроена или не дошла).
+    bool? EmailSent = null);
 
 // Приглашения по ссылке из старых писем: пароль обязателен — сотрудники входят только по паролю.
 public record AcceptInvitationRequest(string Token, string? Password = null);
