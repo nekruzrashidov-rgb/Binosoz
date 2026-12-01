@@ -1,4 +1,5 @@
 using FluentValidation;
+using Sitora.Domain.Common;
 using Sitora.Domain.DTOs.Auth;
 using Sitora.WebApi.Validators.Sales;
 
@@ -34,5 +35,16 @@ public class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
         RuleFor(x => x.Password).MaximumLength(128);
         RuleFor(x => x.Phone).Must(PhoneRules.IsValid).WithMessage(PhoneRules.Message)
             .When(x => !string.IsNullOrWhiteSpace(x.Phone));
+    }
+}
+
+// Приглашение сотрудника: код входа (Password) обязателен — руководитель задаёт его сам и сообщает сотруднику лично.
+// Правила кода — только для этого экрана (StaffCodeRules), общие правила пароля Identity не меняются.
+public class CreateInvitationRequestValidator : AbstractValidator<CreateInvitationRequest>
+{
+    public CreateInvitationRequestValidator()
+    {
+        RuleFor(x => x.Password).Must(p => StaffCodeRules.Check(p) is null)
+            .WithMessage(x => StaffCodeRules.Check(x.Password)!);
     }
 }

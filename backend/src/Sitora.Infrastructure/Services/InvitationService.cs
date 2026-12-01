@@ -11,8 +11,8 @@ using Sitora.Infrastructure.Security;
 
 namespace Sitora.Infrastructure.Services;
 
-// Приглашение сотрудника. Свободной регистрации сотрудников нет: учётную запись сразу заводит руководитель,
-// а логин и сгенерированный пароль уходят сотруднику письмом. Запись приглашения остаётся для истории (уже принятой).
+// Приглашение сотрудника. Свободной регистрации сотрудников нет: учётную запись сразу заводит руководитель
+// с кодом входа, который задаёт сам и сообщает сотруднику лично; логин и код дополнительно уходят письмом. Запись приглашения остаётся для истории (уже принятой).
 public class InvitationService(
     AppDbContext db,
     UserManager<AppUser> userManager,
@@ -34,6 +34,8 @@ public class InvitationService(
         var fullName = $"{request.FirstName?.Trim()} {request.LastName?.Trim()}".Trim();
         if (string.IsNullOrWhiteSpace(request.FirstName) || string.IsNullOrWhiteSpace(request.LastName) || fullName.Length > 200)
             throw new BusinessRuleException("Укажите имя и фамилию (вместе до 200 символов)");
+        if (StaffCodeRules.Check(request.Password) is { } codeError)
+            throw new BusinessRuleException(codeError);
         if (await userManager.FindByEmailAsync(address) is not null)
             throw new ConflictException("Пользователь с такой почтой уже есть");
         await tariffs.EnsureCanAddUserAsync(organizationId, ct);
@@ -45,7 +47,9 @@ public class InvitationService(
             .ToListAsync(ct);
         previous.ForEach(i => i.RevokedAt = now);
 
-        var (user, password, _) = await accounts.CreateAsync(address, fullName, request.Role, organizationId, null, null);
+        // Код задал руководитель — по правилам кода (StaffCodeRules), а не общим правилам пароля Identity.
+        var (user, password, _) = await accounts.CreateAsync(address, fullName, request.Role, organizationId, null, request.Password,
+            manualCode: true);
         foreach (var buildingId in buildings)
             db.UserBuildings.Add(new UserBuilding { UserId = user.Id, BuildingId = buildingId });
 
@@ -68,8 +72,9 @@ public class InvitationService(
         await db.SaveChangesAsync(ct);
 
         var organizationName = await db.Organizations.Where(o => o.Id == organizationId).Select(o => o.Name).SingleAsync(ct);
-        await accounts.SendCredentialsAsync(user, password, organizationName, ct);
-        return ToResponse(invitation);
+        // Сотрудник уже создан: письмо — только дополнительно, его сбой ничего не откатывает (код руководитель знает сам).
+        var sent = await accounts.SendCredentialsAsync(user, password, organizationName, ct);
+        return ToResponse(invitation) with { EmailSent = sent };
     }
 
     public async Task<IReadOnlyList<InvitationResponse>> GetPendingAsync(CancellationToken ct = default)

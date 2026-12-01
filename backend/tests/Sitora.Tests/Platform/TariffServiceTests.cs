@@ -101,9 +101,9 @@ public class TariffServiceTests(SitoraApiFactory factory) : IClassFixture<Sitora
 
         // Владелец — первый из 5 сотрудников: ещё четверо, шестой — 402.
         for (var i = 0; i < 4; i++)
-            (await owner.PostAsJsonAsync("/api/v1/invitations", new CreateInvitationRequest($"s{i}-{Guid.NewGuid():N}@limit.test", "Сотрудник", $"Номер{i}", "Manager"))).EnsureSuccessStatusCode();
+            (await owner.PostAsJsonAsync("/api/v1/invitations", new CreateInvitationRequest($"s{i}-{Guid.NewGuid():N}@limit.test", "Сотрудник", $"Номер{i}", "Manager", Password: "48271593"))).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.PaymentRequired, (await owner.PostAsJsonAsync("/api/v1/invitations",
-            new CreateInvitationRequest($"extra-{Guid.NewGuid():N}@limit.test", "Лишний", "Сотрудник", "Manager"))).StatusCode);
+            new CreateInvitationRequest($"extra-{Guid.NewGuid():N}@limit.test", "Лишний", "Сотрудник", "Manager", Password: "48271593"))).StatusCode);
         Assert.Equal(HttpStatusCode.PaymentRequired, (await owner.PostAsJsonAsync("/api/v1/users",
             new CreateUserRequest($"extra2-{Guid.NewGuid():N}@limit.test", "Лишний Два", "Manager", null, null))).StatusCode);
 

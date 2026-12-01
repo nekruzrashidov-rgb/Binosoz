@@ -3449,3 +3449,10 @@ tr.wk-inactive > * { color: var(--muted); }
 .proj-tile-btn { cursor: pointer; font: inherit; text-align: left; color: inherit; }
 .proj-tile-btn:hover, .proj-tile-btn:focus-visible { border-color: var(--accent); }
 @media (max-width: 600px) { .p3d-stage { height: 280px; } }
+
+/* Код входа сотрудника в приглашении: поле с кнопкой «Другой код» и карточка с кодом после создания. */
+.staff-code-row { gap: 8px; flex-wrap: nowrap; align-items: center; }
+.staff-code-row .inp { flex: 1; min-width: 0; letter-spacing: .12em; font-variant-numeric: lining-nums tabular-nums; }
+.staff-code-card { padding: 12px 14px; border: 1px solid var(--line); border-radius: 2px; background: var(--surface-2); }
+.staff-code-value { font-size: 20px; letter-spacing: .14em; font-variant-numeric: lining-nums tabular-nums; }
+.staff-code-warn { margin: 0; padding: 10px 12px; border-radius: 2px; background: var(--warn-soft); color: var(--warn); font-weight: 600; font-size: 14px; }
