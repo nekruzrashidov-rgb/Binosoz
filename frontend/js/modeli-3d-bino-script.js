@@ -846,7 +846,7 @@
       // Rebuilt only when the shape of the data changes (blocks, floors, units per floor); a new status just repaints.
       const sig = JSON.stringify(m.blocks.map((b) => [b.code, b.floors, JSON.stringify(b.footprint), JSON.stringify(b.position), JSON.stringify(b.setbacks),
         b.parkingLevels, Array.from({ length: b.floors + 3 }, (_, k) => k - 2).map((f) => b.unitsOf(f).map((u) => (u.planSlot || 0) + ':' + Math.round((u.area || 0) * 10)).join(','))]));
-      if (!glass || sig !== lastSig) { lastSig = sig; build(m); }
+      if (!glass || sig !== lastSig) { lastSig = sig; build(m); drawProgress(); }
       apartmentInst.forEach((a) => { a.id = null; a.status = 'sold'; a.data = null; });
       aptMap = {};
       m.blocks.forEach((b, bi) => {
@@ -862,6 +862,26 @@
         });
       });
       applyFilter();
+    }
+    // CRM «3D-прогресс»: a translucent fill rising over each block to the overall construction percent (one number for the
+    // whole building, not per floor), with a bright rim at its top. null — no fill (no stages: nothing is made up).
+    const progressGrp = new T.Group(); scene.add(progressGrp);
+    let progressPct = null;
+    const progressMats = {
+      fill: new T.MeshBasicMaterial({ color: lin(0x3fae6a), transparent: true, opacity: 0.32, depthWrite: false, side: T.DoubleSide }),
+      rim: new T.MeshBasicMaterial({ color: lin(0x7ee2a0), transparent: true, opacity: 0.95, depthWrite: false })
+    };
+    function drawProgress() {
+      progressGrp.children.slice().forEach((c) => { progressGrp.remove(c); c.geometry && c.geometry.dispose(); });
+      if (progressPct == null) { resume(); return; }
+      blocks.forEach((b) => {
+        let ring = b.ring;
+        try { const g = grow(b.ring, 0.5); if (g && g.length >= 3) ring = g; } catch (e) { /* the plain outline */ }
+        const top = Math.max(0.3, b.H * progressPct / 100);
+        progressGrp.add(new T.Mesh(extrude(ring, 0.05, top - 0.05), progressMats.fill));
+        progressGrp.add(new T.Mesh(extrude(ring, top - 0.12, 0.24), progressMats.rim));
+      });
+      resume();
     }
     // Catalog filters in the model: fn(apartment) === false — its windows are dimmed. null — every window as usual.
     let filterFn = null;
@@ -1689,6 +1709,9 @@
       focusBlock, setParking, setXray: (v) => { setXray(v); }, get parking() { return parkingOn; },
       get blocks() { return blocks.map((b) => ({ code: b.code, name: b.name, floors: b.floors, H: b.H })); },
       setOverlay(v) { overlay = !!v; applyApartments(); },
+      // The overall construction percent over the model (0–100), null — none. The height: the share of the block's height.
+      setProgress(p) { progressPct = p == null || isNaN(+p) ? null : Math.max(0, Math.min(100, +p)); drawProgress(); },
+      get progress() { return progressPct; },
       get overlay() { return overlay; },
       setAutoRotate(v) { autoRotate = !!v; },
       setFilter(fn) { filterFn = fn || null; applyFilter(); },

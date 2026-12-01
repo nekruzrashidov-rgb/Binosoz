@@ -129,6 +129,7 @@ public static class DependencyInjection
         services.AddScoped<IDocumentService, DocumentService>();
         services.AddScoped<IContractService, ContractService>();
         services.AddScoped<IConstructionService, ConstructionService>();
+        services.AddScoped<IWorkerService, WorkerService>();
         services.AddSingleton<FileLinkSigner>();
         services.AddScoped<IFileLinkService, FileLinkService>();
         services.AddScoped<IReportService, ReportService>();

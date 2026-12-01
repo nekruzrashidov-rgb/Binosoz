@@ -89,18 +89,20 @@
     add('plan', t('fplan.title'), 'grid', t('crm.g.catalog'), (S.api.isLeader() || has('Manager')) && !S.isDemo());
     add('catalog', t('crm.catalog'), 'building', t('crm.g.catalog'), has('Content'));
     add('construction', t('crm.construction'), 'hammer', t('crm.g.catalog'), has('Content'));
+    // Workers (усто) on site and their daily attendance: the owner and the building admin only (not people who sign in).
+    add('workers', t('crm.workers'), 'users', t('crm.g.catalog'), (S.api.user.roles || []).some((r) => r === 'Owner' || r === 'ObjectAdmin') && !S.isDemo());
     add('users', t('crm.users'), 'users', t('crm.g.system'), S.api.isLeader());
     add('audit', t('crm.audit'), 'shield', t('crm.g.system'), S.api.isOwner());
     add('contracts', t('ctr.title'), 'file', t('crm.g.system'), S.api.isOwner() && !S.isDemo());
     add('settings', t('set.title'), 'gear', t('crm.g.system'), S.api.isOwner());
     // Emoji of the top tab bar.
     const EMOJI = { dashboard: '📊', pipeline: '🧭', leads: '👥', deals: '📋', customers: '👤', templates: '✉️', chats: '💬', payments: '💰', debts: '⏰', cash: '🏦', rate: '💱',
-      project: '🏗️', objects: '🏠', plan: '🗺️', catalog: '🏢', construction: '🧱', users: '🧑‍💼', audit: '🛡️', contracts: '📜', settings: '⚙️' };
+      project: '🏗️', objects: '🏠', plan: '🗺️', catalog: '🏢', construction: '🧱', workers: '👷', users: '🧑‍💼', audit: '🛡️', contracts: '📜', settings: '⚙️' };
     items.forEach((it) => { it.emoji = EMOJI[it.key]; });
-    // The owner runs the business, not the daily work: a short menu by default (overview, project, buildings, debts,
+    // The owner runs the business, not the daily work: a short menu by default (overview, project, buildings, workers, debts,
     // people, audit, contracts, settings). The rest stays reachable — «Все разделы» or «Войти как» a staff member;
     // server rights do not change. A link to a hidden section (/crm#leads) opens the full menu.
-    const OWNER_CORE = ['dashboard', 'project', 'objects', 'debts', 'users', 'audit', 'contracts', 'settings'];
+    const OWNER_CORE = ['dashboard', 'project', 'objects', 'workers', 'debts', 'users', 'audit', 'contracts', 'settings'];
     const FULL_KEY = 'binosoz.crm.fullMenu';
     const shortable = S.api.isOwner() && !S.api.impersonating && items.some((i) => !OWNER_CORE.includes(i.key));
     const fromHash = decodeURIComponent(location.hash.slice(1));
@@ -385,6 +387,8 @@
                 h('div', null, h('dt', null, t('proj.plan')), h('dd', null, S.fmt.money(c.plan, c.currency), ' ', h('small', null, revPct + '%'))))),
             h('div', { class: 'proj-tiles' },
               h('div', { class: 'card proj-tile' }, h('span', { 'aria-hidden': 'true' }, '📅'), h('small', null, t('proj.next')), h('b', null, c.nextStage || (c.completionYear ? t('proj.delivery', { y: c.completionYear }) : '—'))),
+              // The building in 3D with the overall construction percent — to look from anywhere, without going to the site.
+              S.progress3d && S.progress3d.allowed() ? h('button', { class: 'card proj-tile proj-tile-btn', type: 'button', onclick: () => S.progress3d.open({ id: c.buildingId, name: c.name }) }, h('span', { 'aria-hidden': 'true' }, '🧊'), h('small', null, t('p3d.title')), h('b', null, t('p3d.open'))) : null,
               // Crews and open tasks are not tracked: no tiles with made-up numbers (CLAUDE.md, «Честные данные»).
               ));
         }));
@@ -663,7 +667,126 @@
           holder.replaceChildren(S.skeleton(4, 60)); const st = await S.api.stages(bid);
           holder.replaceChildren(S.tbl([{ label: t('con.stage'), render: (s) => h('b', null, s.title) }, { label: t('con.progress'), render: (s) => h('div', { style: { minWidth: '160px' } }, S.bar(s.percent)) }, { label: '%', r: true, num: true, render: (s) => s.percent + '%' }, { label: t('doc.date'), render: (s) => S.fmt.date(s.date) }, { label: t('con.photos'), r: true, num: true, render: (s) => s.photos.length }, { label: '', r: true, render: (s) => h('button', { class: 'btn ghost sm', onclick: () => stageForm(s, bid, load) }, t('common.edit')) }], st, { empty: t('con.none') }));
         };
-        body.replaceChildren(buildingBar(bs, bid, 'construction'), h('div', { class: 'toolbar' }, h('span', { class: 'spacer' }), h('button', { class: 'btn', onclick: () => stageForm(null, bid, load) }, t('con.add'))), holder); load();
+        // The 3D model with the overall percent: loaded on request (Three.js is heavy on a phone).
+        const p3dBox = h('div'); let p3d = null;
+        const p3dBtn = S.progress3d && S.progress3d.allowed() ? h('button', { class: 'btn soft', type: 'button', 'aria-pressed': 'false', onclick: () => {
+          if (p3d) { p3d.destroy(); p3d = null; p3dBox.replaceChildren(); p3dBtn.setAttribute('aria-pressed', 'false'); return; }
+          p3d = S.progress3d.view(bid); p3dBox.replaceChildren(h('div', { class: 'card' }, p3d.el)); p3dBtn.setAttribute('aria-pressed', 'true');
+        } }, '🧊 ', t('p3d.title')) : null;
+        body.replaceChildren(buildingBar(bs, bid, 'construction'), h('div', { class: 'toolbar' }, p3dBtn, h('span', { class: 'spacer' }), h('button', { class: 'btn', onclick: () => stageForm(null, bid, load) }, t('con.add'))), p3dBox, holder); load();
+      },
+
+      // Workers (усто) of a building: a plain list of people (no accounts) and the attendance table «worker × days».
+      // Today's cell: a click marks the arrival, a second click the departure (the current Dushanbe time); any cell — the
+      // ✎ opens the day to correct the times by hand. The server checks the rights again (owner, building admin).
+      async workers(body) {
+        const bs = await S.api.buildings();
+        if (!bs.length) { body.replaceChildren(S.empty(t('cat.noBuildings'), 'building')); return; }
+        const bid = pickBuilding(bs);
+        // Days in Dushanbe (UTC+5): the server marks by its time, not by the browser's zone.
+        const dushanbeDay = (shift) => new Date(Date.now() + 5 * 3600e3 + (shift || 0) * 864e5).toISOString().slice(0, 10);
+        const today = dushanbeDay(0);
+        const from = S.input('from', { type: 'date', value: dushanbeDay(-6), max: today }), to = S.input('to', { type: 'date', value: today, max: today });
+        const hm = (v) => (v ? String(v).slice(0, 5) : '');
+        const sec = (v) => (v ? v + ':00' : null);
+        const pane = h('div', { class: 'stack' });
+        let tab = 'att';
+        const seg = h('div', { class: 'seg', role: 'tablist' }, [['att', 'wk.attendance'], ['list', 'wk.list']].map(([k, key]) =>
+          h('button', { class: tab === k ? 'on' : '', role: 'tab', 'aria-selected': String(tab === k), 'data-k': k, onclick: () => { tab = k; S.$$('button', seg).forEach((x) => { x.classList.toggle('on', x.dataset.k === k); x.setAttribute('aria-selected', String(x.dataset.k === k)); }); show(); } }, t(key))));
+        const show = () => (tab === 'att' ? attendance() : list());
+
+        function workerForm(w) {
+          const name = S.input('fullName', { value: w ? w.fullName : '', maxlength: 200, required: true });
+          const phone = S.input('phone', { value: w ? w.phone || '' : '', maxlength: 32, type: 'tel', inputmode: 'tel' });
+          const spec = S.input('specialty', { value: w ? w.specialty || '' : '', maxlength: 100, placeholder: t('wk.specialtyPh') });
+          const err = h('div', { class: 'form-err', hidden: true });
+          const save = h('button', { class: 'btn', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => {
+            err.hidden = true;
+            if (!name.value.trim()) { err.textContent = t('wk.nameRequired'); err.hidden = false; return; }
+            try { await S.api.saveWorker(bid, w && w.id, { fullName: name.value.trim(), phone: phone.value.trim() || null, specialty: spec.value.trim() || null }); md.close(); S.toast(t('common.saved'), 'ok'); show(); }
+            catch (ex) { err.textContent = ex.message; err.hidden = false; }
+          }) }, t('common.save'));
+          const md = S.modal({ title: w ? t('wk.edit') : t('wk.new'), body: h('div', { class: 'stack' }, S.field(t('wk.name'), name), S.field(t('wk.specialty'), spec), S.field(t('wk.phone'), phone, t('wk.phoneHint')), err), actions: [save] });
+        }
+
+        async function remove(w) {
+          if (!(await S.confirm(t('wk.removeConfirm', { name: w.fullName }), t('wk.remove'), true))) return;
+          try { await S.api.deleteWorker(w.id); S.toast(t('wk.removed'), 'ok'); show(); } catch (e) { S.err(e); }
+        }
+
+        async function list() {
+          pane.replaceChildren(S.skeleton(4, 38));
+          try {
+            const ws = await S.api.workers(bid, true);
+            pane.replaceChildren(h('div', { class: 'toolbar' }, h('span', { class: 'spacer' }), h('button', { class: 'btn', type: 'button', onclick: () => workerForm(null) }, t('wk.add'))),
+              S.tbl([{ label: t('wk.name'), render: (w) => h('span', null, h('b', null, w.fullName), w.isActive ? null : h('span', null, ' ', S.chip('muted', t('wk.inactive')))) },
+                { label: t('wk.specialty'), render: (w) => w.specialty }, { label: t('wk.phone'), render: (w) => w.phone },
+                { label: '', r: true, render: (w) => h('span', { class: 'row', style: { justifyContent: 'flex-end', gap: '6px', flexWrap: 'nowrap' } },
+                  h('button', { class: 'btn ghost sm', type: 'button', onclick: () => workerForm(w) }, t('common.edit')),
+                  w.isActive ? h('button', { class: 'btn ghost sm', type: 'button', onclick: () => remove(w) }, t('wk.remove'))
+                    : h('button', { class: 'btn soft sm', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.saveWorker(bid, w.id, { fullName: w.fullName, phone: w.phone, specialty: w.specialty, isActive: true }); show(); } catch (er) { S.err(er); } }) }, t('wk.return'))) }],
+              ws, { empty: t('wk.none'), rowClass: (w) => (w.isActive ? '' : 'wk-inactive') }));
+          } catch (e) { pane.replaceChildren(h('div', { class: 'form-err' }, e.message)); }
+        }
+
+        // One day of one worker: the times by hand and a note.
+        function dayForm(w, date, rec, done) {
+          const cin = S.input('checkIn', { type: 'time', value: hm(rec && rec.checkInTime) });
+          const cout = S.input('checkOut', { type: 'time', value: hm(rec && rec.checkOutTime) });
+          const note = S.input('note', { value: rec && rec.note ? rec.note : '', maxlength: 500, placeholder: t('wk.notePh') });
+          const err = h('div', { class: 'form-err', hidden: true });
+          const save = h('button', { class: 'btn', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => {
+            err.hidden = true;
+            if (!cin.value) { err.textContent = t('wk.inRequired'); err.hidden = false; return; }
+            try { await S.api.markAttendance(w.id, { date, checkIn: sec(cin.value), checkOut: sec(cout.value), note: note.value.trim() }); md.close(); done(); }
+            catch (ex) { err.textContent = ex.message; err.hidden = false; }
+          }) }, t('common.save'));
+          const md = S.modal({ title: t('wk.day', { name: w.fullName, d: S.fmt.date(date) }), body: h('div', { class: 'stack' },
+            h('div', { class: 'grid g2' }, S.field(t('wk.checkIn'), cin), S.field(t('wk.checkOut'), cout)), S.field(t('wk.note'), note), h('p', { class: 'muted' }, t('wk.timesLocal')), err), actions: [save] });
+        }
+
+        async function attendance() {
+          const go = h('button', { class: 'btn ghost', type: 'button', onclick: (e) => S.busy(e.currentTarget, draw) }, t('rep.show'));
+          const holder = h('div');
+          pane.replaceChildren(h('div', { class: 'toolbar' }, S.field(t('rep.from'), from), S.field(t('rep.to'), to), h('div', { style: { alignSelf: 'flex-end', display: 'flex', gap: '8px' } }, go), h('span', { class: 'spacer' }),
+            h('button', { class: 'btn', type: 'button', style: { alignSelf: 'flex-end' }, onclick: () => workerForm(null) }, t('wk.add'))), holder);
+          async function draw() {
+            holder.replaceChildren(S.skeleton(4, 38));
+            let r;
+            try { r = await S.api.buildingAttendance(bid, from.value, to.value); } catch (e) { holder.replaceChildren(h('div', { class: 'form-err' }, e.message)); return; }
+            if (!r.workers.length) { holder.replaceChildren(S.empty(t('wk.none'), 'users')); return; }
+            const days = [];
+            for (let d = new Date(r.from + 'T00:00:00Z'); d <= new Date(r.to + 'T00:00:00Z'); d = new Date(+d + 864e5)) days.push(d.toISOString().slice(0, 10));
+            const rec = {}; r.records.forEach((x) => { rec[x.workerId + '|' + x.date] = x; });
+            const present = r.workers.filter((w) => rec[w.id + '|' + today]).length;
+            const quick = (w, x, btn) => S.busy(btn, async () => {
+              try {
+                const res = await S.api.markAttendance(w.id, { mark: x ? 'out' : 'in' });
+                S.toast(t(x ? 'wk.markedOut' : 'wk.markedIn', { name: w.fullName, time: hm(x ? res.checkOutTime : res.checkInTime) }), 'ok'); draw();
+              } catch (e) { S.err(e); }
+            });
+            const cell = (w, d) => {
+              const x = rec[w.id + '|' + d];
+              const text = x ? hm(x.checkInTime) + '–' + (x.checkOutTime ? hm(x.checkOutTime) : '…') : '—';
+              const edit = w.isActive || x ? h('button', { class: 'wk-edit', type: 'button', title: t('wk.fix'), 'aria-label': t('wk.fix') + ': ' + w.fullName + ', ' + S.fmt.date(d), onclick: () => dayForm(w, d, x, draw) }, '✎') : null;
+              // Today: one click — the arrival, then the departure (the current time); a closed day is corrected with ✎.
+              const tap = d === today && w.isActive && !(x && x.checkOutTime)
+                ? h('button', { class: 'btn sm' + (x ? ' soft' : ''), type: 'button', 'aria-label': t(x ? 'wk.out' : 'wk.in') + ': ' + w.fullName, onclick: (e) => quick(w, x, e.currentTarget) }, x ? hm(x.checkInTime) + ' · ' + t('wk.out') : t('wk.in'))
+                : h('span', { class: 'num', title: x && x.note ? x.note : null }, text, x && x.note ? ' 📝' : '');
+              return h('td', { class: 'wk-cell' + (x ? ' on' : '') + (d === today ? ' today' : '') }, h('span', { class: 'wk-cell-in' }, tap, edit));
+            };
+            holder.replaceChildren(
+              h('p', { class: 'muted' }, t('wk.present', { n: present, m: r.workers.filter((w) => w.isActive).length }), ' · ', t('wk.cellHint')),
+              h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl wk-table' },
+                h('thead', null, h('tr', null, h('th', { scope: 'col' }, t('wk.name')), days.map((d) => h('th', { scope: 'col', class: d === today ? 'today' : '' }, d === today ? t('wk.today') : S.fmt.date(d).slice(0, 5))))),
+                h('tbody', null, r.workers.map((w) => h('tr', { class: w.isActive ? '' : 'wk-inactive' },
+                  h('th', { scope: 'row' }, h('b', null, w.fullName), w.specialty ? h('small', { class: 'muted' }, ' · ' + w.specialty) : null, w.isActive ? null : h('small', { class: 'muted' }, ' · ' + t('wk.inactive'))),
+                  days.map((d) => cell(w, d))))))));
+          }
+          draw();
+        }
+
+        body.replaceChildren(buildingBar(bs, bid, 'workers'), seg, pane); show();
       },
 
       async users(body) {

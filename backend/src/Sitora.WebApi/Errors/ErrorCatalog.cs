@@ -276,6 +276,23 @@ public static class ErrorCatalog
         E("Этап стройки не найден", "stage_not_found", "Марҳилаи сохтмон ёфт нашуд", "Construction stage not found");
         E("Процент готовности должен быть от 0 до 100", "invalid_progress", "Фоизи омодагӣ бояд аз 0 то 100 бошад", "The completion percentage must be from 0 to 100");
 
+        // ---------- рабочие (усто) и явка ----------
+        E("Рабочий не найден", "worker_not_found", "Коргар ёфт нашуд", "Worker not found");
+        E("Укажите имя рабочего", "worker_name_required", "Номи коргарро нишон диҳед", "Enter the worker's name");
+        E("Имя рабочего — не длиннее 200 символов", "worker_name_too_long", "Номи коргар — на зиёда аз 200 аломат", "The worker's name must be at most 200 characters");
+        E("Телефон — не длиннее 32 символов", "worker_phone_too_long", "Телефон — на зиёда аз 32 аломат", "The phone must be at most 32 characters");
+        E("Специальность — не длиннее 100 символов", "worker_specialty_too_long", "Ихтисос — на зиёда аз 100 аломат", "The specialty must be at most 100 characters");
+        E("Нельзя отметить явку на будущую дату", "attendance_future_date", "Ҳозиршавиро ба санаи оянда қайд кардан мумкин нест", "Attendance cannot be marked for a future date");
+        E("Явку можно отметить не раньше чем за год", "attendance_too_old", "Ҳозиршавиро на пештар аз як сол қайд кардан мумкин аст", "Attendance can be marked at most a year back");
+        E("Отметка: in — приход, out — уход", "attendance_invalid_mark", "Қайд: in — омадан, out — рафтан", "Mark: in — arrival, out — departure");
+        E("Текущее время ставится только за сегодня. За другой день укажите время вручную", "attendance_now_only_today", "Вақти ҷорӣ танҳо барои имрӯз гузошта мешавад. Барои рӯзи дигар вақтро дастӣ нишон диҳед", "The current time is set only for today. For another day, enter the time by hand");
+        E("Рабочий неактивен. Сначала верните его в список", "worker_inactive", "Коргар ғайрифаъол аст. Аввал ӯро ба рӯйхат баргардонед", "The worker is inactive. Return them to the list first");
+        E("Сначала отметьте приход", "attendance_checkin_required", "Аввал омаданро қайд кунед", "Mark the arrival first");
+        E("Время ухода раньше времени прихода", "attendance_checkout_before_checkin", "Вақти рафтан пеш аз вақти омадан аст", "The departure time is earlier than the arrival time");
+        E("Примечание — не длиннее 500 символов", "attendance_note_too_long", "Эзоҳ — на зиёда аз 500 аломат", "The note must be at most 500 characters");
+        E("Явка за этот день уже отмечена. Обновите страницу", "attendance_conflict", "Ҳозиршавӣ барои ин рӯз аллакай қайд шудааст. Саҳифаро нав кунед", "Attendance for this day is already marked. Refresh the page");
+        P("Период — не больше ", "invalid_period", "Давра — на зиёда аз ", "The period is at most ");
+
         // ---------- заявки, клиенты, брони ----------
         E("Заявка принята. Мы свяжемся с вами в ближайшее время.", "lead_accepted", "Дархост қабул шуд. Мо ба наздикӣ бо шумо тамос мегирем.", "Request received. We will contact you shortly.");
         E("Клиент не найден", "customer_not_found", "Мизоҷ ёфт нашуд", "Customer not found");
