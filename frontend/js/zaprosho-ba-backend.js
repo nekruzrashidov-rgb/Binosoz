@@ -756,6 +756,13 @@
     // 3D-помощник нового дома: разбор материалов в Claude (ничего не сохраняет) и сохранение проверенных человеком данных.
     assistant3dAnalyze(buildingId, files, description) { const f = new FormData(); (files || []).forEach((x) => f.append('files', x)); if (description) f.append('description', description); return request('POST', '/buildings/' + buildingId + '/assistant-3d/analyze', { form: f }); },
     assistant3dApply(buildingId, b) { return request('POST', '/buildings/' + buildingId + '/assistant-3d/apply', { body: b }); },
+    // Workers (усто) of a building and their attendance: owner and building admin only.
+    async workers(buildingId, includeInactive) { return arr(await request('GET', '/buildings/' + buildingId + '/workers', { query: includeInactive ? { includeInactive: true } : undefined })); },
+    saveWorker(buildingId, id, b) { return id ? request('PUT', '/workers/' + id, { body: b }) : request('POST', '/buildings/' + buildingId + '/workers', { body: b }); },
+    deleteWorker(id) { return request('DELETE', '/workers/' + id); },
+    // mark: 'in' | 'out' — the current Dushanbe time (today only); checkIn/checkOut 'HH:mm' — by hand.
+    markAttendance(workerId, b) { return request('POST', '/workers/' + workerId + '/attendance', { body: b }); },
+    buildingAttendance(buildingId, from, to) { return request('GET', '/buildings/' + buildingId + '/attendance', { query: { from, to } }); },
     readReceipt(dealId, file) { const f = new FormData(); f.append('file', file); return request('POST', '/deals/' + dealId + '/payments/read-receipt', { form: f, file }); },
 
     /* Opens a PDF in a tab or downloads Excel: real API -> file from the server; demo -> in-page preview */

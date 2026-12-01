@@ -2323,6 +2323,84 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.ToTable("WeeklyReports", (string)null);
                 });
 
+            modelBuilder.Entity("Sitora.Domain.Entities.Worker", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BuildingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Specialty")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BuildingId", "IsActive");
+
+                    b.ToTable("Workers", (string)null);
+                });
+
+            modelBuilder.Entity("Sitora.Domain.Entities.WorkerAttendance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<TimeOnly>("CheckInTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<TimeOnly?>("CheckOutTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WorkerId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkerId", "Date")
+                        .IsUnique()
+                        .HasDatabaseName("IX_WorkerAttendance_WorkerId_Date");
+
+                    b.ToTable("WorkerAttendance", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkerAttendance_CheckOut", "\"CheckOutTime\" IS NULL OR \"CheckOutTime\" >= \"CheckInTime\"");
+                        });
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -3090,6 +3168,28 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Navigation("Building");
                 });
 
+            modelBuilder.Entity("Sitora.Domain.Entities.Worker", b =>
+                {
+                    b.HasOne("Sitora.Domain.Entities.Building", "Building")
+                        .WithMany()
+                        .HasForeignKey("BuildingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Building");
+                });
+
+            modelBuilder.Entity("Sitora.Domain.Entities.WorkerAttendance", b =>
+                {
+                    b.HasOne("Sitora.Domain.Entities.Worker", "Worker")
+                        .WithMany("Attendance")
+                        .HasForeignKey("WorkerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Worker");
+                });
+
             modelBuilder.Entity("Sitora.Domain.Entities.AppUser", b =>
                 {
                     b.Navigation("Buildings");
@@ -3125,6 +3225,11 @@ namespace Sitora.Infrastructure.Data.Migrations
             modelBuilder.Entity("Sitora.Domain.Entities.PaymentPlan", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Sitora.Domain.Entities.Worker", b =>
+                {
+                    b.Navigation("Attendance");
                 });
 #pragma warning restore 612, 618
         }

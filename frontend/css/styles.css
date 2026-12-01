@@ -3428,3 +3428,24 @@ button.userchip:hover, button.userchip[aria-expanded='true'] { border-color: var
 .a3d-stage { position: relative; height: 340px; border-radius: 2px; overflow: hidden; background: var(--surface-2); }
 .a3d-stage canvas { display: block; width: 100%; height: 100%; }
 @media (max-width: 600px) { .a3d-stage { height: 260px; } }
+
+/* CRM «Усто»: таблица явки «рабочий × даты» */
+.wk-table th[scope='row'] { white-space: nowrap; text-align: left; font-weight: 400; }
+.wk-table th.today, .wk-table td.today { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.wk-cell { white-space: nowrap; }
+.wk-cell.on .num { color: var(--good); font-weight: 600; }
+.wk-cell-in { display: inline-flex; align-items: center; gap: 4px; }
+.wk-edit { min-width: 32px; min-height: 32px; border: 1px solid transparent; border-radius: 2px; background: none; color: var(--muted); cursor: pointer; font: inherit; }
+.wk-edit:hover, .wk-edit:focus-visible { border-color: var(--field-line); color: var(--accent-text); }
+tr.wk-inactive > * { color: var(--muted); }
+
+/* CRM «3D-прогресс стройки»: модель дома с заливкой до общего процента */
+.p3d-wrap { position: relative; }
+.p3d-stage { position: relative; height: 380px; border-radius: 2px; overflow: hidden; background: var(--surface-2); }
+.p3d-stage canvas { display: block; width: 100%; height: 100%; }
+.p3d-badge { position: absolute; top: 12px; left: 12px; padding: 6px 12px; border-radius: 2px; background: color-mix(in srgb, var(--bg) 88%, transparent);
+  color: var(--ink); font-size: 22px; font-weight: 700; font-variant-numeric: lining-nums; pointer-events: none; }
+.p3d-note { font-size: 13px; margin: 0; }
+.proj-tile-btn { cursor: pointer; font: inherit; text-align: left; color: inherit; }
+.proj-tile-btn:hover, .proj-tile-btn:focus-visible { border-color: var(--accent); }
+@media (max-width: 600px) { .p3d-stage { height: 280px; } }

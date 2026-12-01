@@ -216,6 +216,14 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 | code | Русский текст (примеры) |
 | --- | --- |
 | `account_blocked` | Учётная запись заблокирована |
+| `attendance_checkin_required` | Сначала отметьте приход |
+| `attendance_checkout_before_checkin` | Время ухода раньше времени прихода |
+| `attendance_conflict` | Явка за этот день уже отмечена. Обновите страницу (409) |
+| `attendance_future_date` | Нельзя отметить явку на будущую дату |
+| `attendance_invalid_mark` | Отметка: in — приход, out — уход |
+| `attendance_note_too_long` | Примечание — не длиннее 500 символов |
+| `attendance_now_only_today` | Текущее время ставится только за сегодня. За другой день укажите время вручную |
+| `attendance_too_old` | Явку можно отметить не раньше чем за год |
 | `telegram_not_configured` | Бот Telegram не настроен: уведомления в Telegram пока недоступны (503) |
 | `telegram_no_account` | На этот номер нет Telegram — войдите по почте (422) |
 | `telegram_gateway_limit` | Коды в Telegram на сегодня закончились. Войдите по почте (503) |
@@ -417,6 +425,12 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 | `user_not_found` | Пользователь не найден |
 | `user_without_email` | У пользователя нет почты: новый пароль некуда отправить |
 | `validation_failed` | Проверьте введённые данные; Заполните обязательное поле … |
+| `worker_inactive` | Рабочий неактивен. Сначала верните его в список |
+| `worker_name_required` | Укажите имя рабочего |
+| `worker_name_too_long` | Имя рабочего — не длиннее 200 символов |
+| `worker_not_found` | Рабочий не найден |
+| `worker_phone_too_long` | Телефон — не длиннее 32 символов |
+| `worker_specialty_too_long` | Специальность — не длиннее 100 символов |
 
 ## Каталог (без входа)
 
@@ -607,6 +621,20 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 | GET | `/buildings/{id}/stages` | покупатель с неотменённой сделкой, сотрудники | `{ overallPercent, stages[{ id, name, percent, sortOrder, updatedAt, photos[{ url, caption, takenAt }] }] }`. Ссылки на фото подписаны на 15 минут |
 | POST | `/buildings/{id}/stages`, PUT `/stages/{id}` | Content, руководители | `{ name, percent, sortOrder }` |
 | POST | `/stages/{id}/photos` | Content, руководители | form-data: `file` (PNG или JPG до 10 МБ), `caption?`, `takenAt?` |
+
+**Рабочие (усто) и явка** — только Owner и ObjectAdmin (остальные роли — 403). Рабочие — не пользователи системы: без входа и ролей.
+Чужой дом, рабочий чужого дома или чужой организации — 404. Добавление, правка, удаление рабочего и отметка явки пишутся в аудит
+(`Worker` Created/Updated/Deleted/Deactivated, `WorkerAttendance` Created/Updated).
+
+| Метод | Путь | Тело / параметры | Ответ |
+|---|---|---|---|
+| GET | `/buildings/{id}/workers` | `includeInactive?` | `[{ id, buildingId, fullName, phone, specialty, isActive, createdAt }]` — активные (с `includeInactive=true` — все) |
+| POST | `/buildings/{id}/workers` | `{ fullName, phone?, specialty?, isActive? }` | 201, рабочий. Имя до 200, телефон до 32, специальность до 100 — свободный текст |
+| PUT | `/workers/{id}` | `{ fullName, phone?, specialty?, isActive? }` | рабочий; `isActive: true` — вернуть в список |
+| DELETE | `/workers/{id}` | — | 204. Без отметок явки — удаляется; с отметками — деактивируется (журнал явки остаётся) |
+| GET | `/workers/{id}/attendance` | `from?`, `to?` (по умолчанию — последние 7 дней, не больше 62) | `[{ id, workerId, date, checkInTime, checkOutTime, note }]`, время `HH:mm:ss` по Душанбе |
+| POST | `/workers/{id}/attendance` | `{ date?, mark?: "in"\|"out", checkIn?, checkOut?, note? }` | Одна запись на рабочего и дату (уникальный индекс `WorkerId + Date`): повторная отметка того же дня правит её. `date` по умолчанию — сегодня по Душанбе; `mark` ставит текущее время (только за сегодня), `checkIn`/`checkOut` — вручную; `note: ""` — убрать примечание. Будущая дата, уход без прихода или раньше прихода, неактивный рабочий — 422; одновременная отметка того же дня — 409 `attendance_conflict` |
+| GET | `/buildings/{id}/attendance` | `from?`, `to?` | `{ from, to, workers, records }` — таблица «рабочий × даты»: активные рабочие и неактивные, у кого есть отметки за период |
 
 **Хаб чата** `/hubs/chat` (SignalR):
 - токен передаётся в `accessTokenFactory`;

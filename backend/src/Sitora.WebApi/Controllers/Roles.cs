@@ -13,6 +13,9 @@ public static class Roles
     // 3D-помощник нового дома: контент, владелец, админ объекта (без создателя платформы).
     public const string Assistant3d = RoleNames.Content + "," + RoleNames.Owner + "," + RoleNames.ObjectAdmin;
 
+    // Рабочие (усто) и их явка: владелец и админ объекта (без создателя платформы и остальных ролей).
+    public const string Workforce = RoleNames.Owner + "," + RoleNames.ObjectAdmin;
+
     // Руководители: создатель платформы, владелец (вся организация), админ объекта (один дом).
     public const string Leaders = RoleNames.SuperAdmin + "," + RoleNames.Owner + "," + RoleNames.ObjectAdmin;
 

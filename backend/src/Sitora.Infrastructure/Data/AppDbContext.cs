@@ -52,6 +52,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
     public DbSet<IssuedPdf> IssuedPdfs => Set<IssuedPdf>();
     public DbSet<SmsCode> SmsCodes => Set<SmsCode>();
     public DbSet<ConstructionStage> ConstructionStages => Set<ConstructionStage>();
+    public DbSet<Worker> Workers => Set<Worker>();
+    public DbSet<WorkerAttendance> WorkerAttendance => Set<WorkerAttendance>();
     public DbSet<ConstructionPhoto> ConstructionPhotos => Set<ConstructionPhoto>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
@@ -97,6 +99,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
         ByBuilding<ChatMessage>(builder, x => x.Deal.Apartment.Floor.Building.OrganizationId, x => x.Deal.Apartment.Floor.BuildingId);
         ByBuilding<ConstructionStage>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
         ByBuilding<ConstructionPhoto>(builder, x => x.Stage.Building.OrganizationId, x => x.Stage.BuildingId);
+        ByBuilding<Worker>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
+        ByBuilding<WorkerAttendance>(builder, x => x.Worker.Building.OrganizationId, x => x.Worker.BuildingId);
 
         // Заявка без дома видна только тем, у кого доступ ко всем домам организации.
         builder.Entity<Lead>().HasQueryFilter(x => ScopeAll || (x.OrganizationId == ScopeOrganizationId
