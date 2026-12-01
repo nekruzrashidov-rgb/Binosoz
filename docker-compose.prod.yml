@@ -54,6 +54,19 @@ services:
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # Необязательные сидеры (по умолчанию выключены): демо-доступ для жюри и сотрудники SEED_STAFF_*_EMAIL/_PASSWORD.
+      # Пароли синхронизируются при каждом migrate, поэтому задавайте их, только когда это нужно (docs/DEPLOY.md).
+      SEED_DEMO_ACCOUNTS: ${SEED_DEMO_ACCOUNTS:-false}
+      SEED_DEMO_BUYER_PASSWORD: ${SEED_DEMO_BUYER_PASSWORD:-}
+      SEED_DEMO_MANAGER_PASSWORD: ${SEED_DEMO_MANAGER_PASSWORD:-}
+      SEED_STAFF_OBJECTADMIN_EMAIL: ${SEED_STAFF_OBJECTADMIN_EMAIL:-}
+      SEED_STAFF_OBJECTADMIN_PASSWORD: ${SEED_STAFF_OBJECTADMIN_PASSWORD:-}
+      SEED_STAFF_MANAGER_EMAIL: ${SEED_STAFF_MANAGER_EMAIL:-}
+      SEED_STAFF_MANAGER_PASSWORD: ${SEED_STAFF_MANAGER_PASSWORD:-}
+      SEED_STAFF_ACCOUNTANT_EMAIL: ${SEED_STAFF_ACCOUNTANT_EMAIL:-}
+      SEED_STAFF_ACCOUNTANT_PASSWORD: ${SEED_STAFF_ACCOUNTANT_PASSWORD:-}
+      SEED_STAFF_CONTENT_EMAIL: ${SEED_STAFF_CONTENT_EMAIL:-}
+      SEED_STAFF_CONTENT_PASSWORD: ${SEED_STAFF_CONTENT_PASSWORD:-}
     depends_on:
       db:
         condition: service_healthy
@@ -103,6 +116,11 @@ services:
       Auth__DemoPasswordLogin: ${DEMO_PASSWORD_LOGIN:-false}
       Booking__GuestActivePerIp: ${BOOKING_GUEST_ACTIVE_PER_IP:-3}
       Auth__RefreshCookie__Mode: ${AUTH_REFRESH_COOKIE_MODE:-Dual}
+      Auth__SmsLoginEnabled: ${AUTH_SMS_LOGIN_ENABLED:-false}
+      # Фоновые задачи (напоминания, курс НБТ, снятие броней). false — пока работает другой прод, чтобы письма не ушли дважды.
+      Hangfire__ServerEnabled: ${HANGFIRE_SERVER_ENABLED:-true}
+      # Ключ Google Maps Embed для карты на сайте; пусто — только ссылки на Google Карты.
+      Maps__EmbedKey: ${MAPS_EMBED_KEY:-}
       # Хранилище файлов: Local — том files ниже; S3 — RustFS / MinIO / Cloudflare R2 / Backblaze B2 / AWS (docs/DEPLOY.md, «Файлы»).
       Storage__Provider: ${STORAGE_PROVIDER:-Local}
       Storage__RootPath: /app/storage

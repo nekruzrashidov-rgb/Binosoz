@@ -19,10 +19,11 @@ window.SITORA_CONFIG = {
   },
   // Numbers of the house, prices and the installment terms are not set here: they come only from the API
   // (the catalog, GET /buildings → installment, set by the developer in the CRM).
-  // Sites without their own API (the static copy on Vercel) use the API on Render. The site served by the API itself
+  // Sites without their own API (the static copy on Vercel) use the production API on the VPS (AlphaVPS; docs/DECISIONS.md,
+  // «Прод на AlphaVPS»: own domain = API_DOMAIN in .env + this one line). The site served by the API itself
   // (localhost, Docker) keeps its own /api/v1: its Content-Security-Policy (connect-src 'self') would block another host.
-  // The API must allow the site in Cors:AllowedOrigins (on Render: Cors__AllowedOrigins__0=https://binosoz.vercel.app).
-  API_BASE_BY_HOST: { 'binosoz.vercel.app': 'https://binosoz-1.onrender.com/api/v1' },
+  // The API must allow the site in Cors:AllowedOrigins (on the VPS: SITE_ORIGIN=https://binosoz.vercel.app in .env).
+  API_BASE_BY_HOST: { 'binosoz.vercel.app': 'https://13-140-25-141.sslip.io/api/v1' },
 };
 // The web fonts are linked with media="print" so they never hold up the first paint (index.html etc.); this first deferred
 // script turns them on. They are preloaded, so they apply at once; until then the fallback fonts show (display=swap).
