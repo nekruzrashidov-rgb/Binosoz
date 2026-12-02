@@ -122,6 +122,8 @@
     add('debts', t('crm.debts'), 'shield', t('crm.g.finance'), has('Accountant'));
     add('cash', t('cash.title'), 'wallet', t('crm.g.finance'), has('Accountant') && !S.isDemo());
     add('rate', t('crm.rate'), 'chart', t('crm.g.finance'), has('Accountant'));
+    // Buyers' demo wallets (mask and balance): the accountant, the owner and the building admin.
+    add('wallets', t('wal.crmTitle'), 'wallet', t('crm.g.finance'), S.wallet.canSee());
     // The developer's view of a building: construction, sales and money on one card (owner and building admin).
     add('project', t('proj.title'), 'building', t('crm.g.catalog'), S.api.isLeader() && !S.isDemo());
     // Leaders manage buildings; a manager uses the apartment lists to book and sell.
@@ -139,7 +141,7 @@
     add('contracts', t('ctr.title'), 'file', t('crm.g.system'), S.api.isOwner() && !S.isDemo());
     add('settings', t('set.title'), 'gear', t('crm.g.system'), S.api.isOwner());
     // Emoji of the top tab bar.
-    const EMOJI = { dashboard: '📊', pipeline: '🧭', leads: '👥', deals: '📋', customers: '👤', templates: '✉️', chats: '💬', payments: '💰', debts: '⏰', cash: '🏦', rate: '💱',
+    const EMOJI = { dashboard: '📊', pipeline: '🧭', leads: '👥', deals: '📋', customers: '👤', templates: '✉️', chats: '💬', payments: '💰', debts: '⏰', cash: '🏦', rate: '💱', wallets: '👛',
       project: '🏗️', objects: '🏠', plan: '🗺️', catalog: '🏢', construction: '🧱', materials: '🧰', workers: '👷', users: '🧑‍💼', audit: '🛡️', contracts: '📜', settings: '⚙️' };
     items.forEach((it) => { it.emoji = EMOJI[it.key]; });
     // The owner runs the business, not the daily work: a short menu by default (overview, project, buildings, workers, debts,
@@ -468,6 +470,8 @@
         }
         load();
       },
+
+      wallets(body) { S.wallet.crm(body); },
 
       // Cash book: income and expenses of a building; entries are never edited, a mistake is reversed.
       async plan(body) {

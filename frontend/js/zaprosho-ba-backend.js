@@ -714,6 +714,13 @@
     chatUnread(id) { return request('GET', '/deals/' + id + '/messages/unread'); },
     // Buyer cabinet: whether there are deals, the developer's contacts and a summary of each apartment (with one's own review).
     cabinetOverview() { return request('GET', '/cabinet/overview'); },
+    // Demo wallet of the buyer (created at the first call); the full card only with the wallet's own 4-digit code.
+    wallet() { return request('GET', '/cabinet/wallet'); },
+    walletSetPin(pin) { return request('POST', '/cabinet/wallet/pin', { body: { pin } }); },
+    walletReveal(pin) { return request('POST', '/cabinet/wallet/reveal', { body: { pin } }); },
+    walletPay(dealId, pin, amount) { return request('POST', '/cabinet/wallet/pay', { body: { dealId, pin, amount } }); },
+    // CRM «Кошельки»: mask and balance.
+    wallets(search) { return all('/wallets', { search: search || undefined }); },
     // One's own review of a building: a new one, or a change while it is not published yet.
     saveReview(buildingId, reviewId, b) { return request(reviewId ? 'PUT' : 'POST', '/buildings/' + buildingId + '/reviews' + (reviewId ? '/' + reviewId : ''), { body: { rating: b.rating, text: b.text } }); },
     // Online card payment: the bank's page (paymentUrl) takes the card; the payment appears in the schedule

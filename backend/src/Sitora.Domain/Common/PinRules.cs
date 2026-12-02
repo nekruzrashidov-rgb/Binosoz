@@ -16,10 +16,10 @@ public static class PinRules
             return FormatMessage;
         if (pin.All(c => c == pin[0]))
             return SameDigitsMessage;
-        if (IsStep(pin, 1) || IsStep(pin, -1))
-            return SequenceMessage;
-        return null;
+        return IsSequence(pin) ? SequenceMessage : null;
     }
+
+    public static bool IsSequence(string pin) => IsStep(pin, 1) || IsStep(pin, -1);
 
     public static bool IsValid(string? pin) => Check(pin) is null;
 

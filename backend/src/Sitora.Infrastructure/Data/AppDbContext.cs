@@ -38,6 +38,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
     public DbSet<BuyerMessage> BuyerMessages => Set<BuyerMessage>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<Deal> Deals => Set<Deal>();
     public DbSet<PaymentPlan> PaymentPlans => Set<PaymentPlan>();
@@ -113,6 +114,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
             && (ScopeAllBuildings
                 || (x.HomeBuildingId != null && ScopeBuildingIds.Contains(x.HomeBuildingId.Value))
                 || x.Deals.Any(d => ScopeBuildingIds.Contains(d.Apartment.Floor.BuildingId)))));
+
+        // Кошелёк виден там же, где его покупатель.
+        builder.Entity<Wallet>().HasQueryFilter(x => ScopeAll || (x.OrganizationId == ScopeOrganizationId
+            && (ScopeAllBuildings
+                || (x.Customer.HomeBuildingId != null && ScopeBuildingIds.Contains(x.Customer.HomeBuildingId.Value))
+                || x.Customer.Deals.Any(d => ScopeBuildingIds.Contains(d.Apartment.Floor.BuildingId)))));
 
         builder.Entity<AuditLog>().HasQueryFilter(x => ScopeAll || x.OrganizationId == ScopeOrganizationId);
         builder.Entity<Invitation>().HasQueryFilter(x => ScopeAll || x.OrganizationId == ScopeOrganizationId);

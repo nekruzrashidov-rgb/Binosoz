@@ -3468,3 +3468,17 @@ tr.wk-inactive > * { color: var(--muted); }
 .mat-apt { border-top: 1px solid var(--line); }
 .mat-total th, .mat-total td { padding: 11px 14px; border-top: 2px solid var(--line); border-bottom: 0; background: var(--surface-2); color: var(--ink); font-weight: 700; }
 .mat-total th { text-transform: none; letter-spacing: 0; font-size: 14px; }
+
+/* Buyer's demo wallet: a card in the dark style of the payment card (no bank's logo or brand). */
+.wal-note { margin: 0; padding: 10px 12px; border-radius: 2px; background: var(--info-soft); color: var(--info); font-weight: 600; font-size: 14px; }
+.wal-card { position: relative; overflow: hidden; width: 400px; max-width: 100%; min-height: 230px; padding: 22px 26px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; border-radius: var(--r-lg); color: var(--info-pale);
+  background: linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 50%, var(--navy-3) 100%); border: 1px solid color-mix(in srgb, var(--accent-2) 40%, transparent); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+.wal-top, .wal-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; }
+.wal-top { align-items: center; font-family: var(--display); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--on-media); }
+.wal-chip { width: 42px; height: 30px; border-radius: 2px; background: linear-gradient(135deg, var(--accent-2), var(--gold)); }
+.wal-number { font-size: clamp(19px, 5.6vw, 25px); font-weight: 600; letter-spacing: 0.06em; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; color: var(--on-media); }
+.wal-bottom > div { min-width: 0; }
+.wal-bottom small { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; }
+.wal-bottom b { color: var(--on-media); font-size: 14px; font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; }
+.wal-balance { font-family: var(--display); font-size: 28px; font-weight: 600; font-variant-numeric: lining-nums; }
+.pin-cells.pin-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 280px; }
