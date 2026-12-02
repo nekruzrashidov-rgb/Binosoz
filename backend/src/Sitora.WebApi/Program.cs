@@ -186,9 +186,11 @@ if (app.Environment.IsProduction() && string.IsNullOrWhiteSpace(app.Configuratio
                           "Для внешнего мониторинга задайте Health__Key и передавайте его в заголовке X-Health-Key");
 
 var migrateOnly = args.Contains(DatabaseInitializer.MigrateCommand);
-// Разовая команда: график и оплата для завершённых демо-сделок (FixDemoPaymentsCommand). Настройки — как у --migrate.
+// Разовые команды на демо-данных: график и оплата для завершённых демо-сделок (FixDemoPaymentsCommand) и
+// договоры для демо-сделок без документов (FixDemoContractsCommand). Настройки — как у --migrate.
 var fixDemoPayments = args.Contains(FixDemoPaymentsCommand.Name);
-var missingSettings = RequiredSettings.Missing(app.Configuration, migrateOnly || fixDemoPayments, app.Environment.IsDevelopment());
+var fixDemoContracts = args.Contains(FixDemoContractsCommand.Name);
+var missingSettings = RequiredSettings.Missing(app.Configuration, migrateOnly || fixDemoPayments || fixDemoContracts, app.Environment.IsDevelopment());
 if (missingSettings.Count > 0)
 {
     app.Logger.LogCritical("{Reason}", RequiredSettings.Message(missingSettings));
@@ -203,12 +205,17 @@ if (migrateOnly)
     return 0;
 }
 
-// Разовая команда на проде (не часть деплоя): docker compose -f docker-compose.prod.yml run --rm migrate --fix-demo-payments.
-// Схема должна быть уже применена (--migrate); сервер не поднимается.
+// Разовые команды на проде (не часть деплоя): docker compose -f docker-compose.prod.yml run --rm webapi --fix-demo-payments
+// или --fix-demo-contracts. Схема должна быть уже применена (--migrate); сервер не поднимается.
 if (fixDemoPayments)
 {
     await app.Services.EnsureDatabaseUpToDateAsync();
     return await FixDemoPaymentsCommand.RunAsync(app.Services, Console.Out);
+}
+if (fixDemoContracts)
+{
+    await app.Services.EnsureDatabaseUpToDateAsync();
+    return await FixDemoContractsCommand.RunAsync(app.Services, Console.Out);
 }
 
 // У каждого запроса — W3C Activity: её TraceId попадает в запись лога (Serilog) и в traceId ответа-ошибки.
