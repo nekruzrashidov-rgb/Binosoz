@@ -544,3 +544,17 @@ Gmail с личного ящика годится для начала (лими�
 
 CSP: сайт открывает только `frame-src https://www.google.com` — в `frontend/vercel.json` и в `SecurityHeadersMiddleware`.
 
+
+## Разовые команды на проде
+
+**Договоры для демо-сделок** (`--fix-demo-contracts`, `backend/src/Sitora.WebApi/Maintenance/FixDemoContractsCommand.cs`) —
+ДКП для демо-сделок организации по умолчанию (Rich Tower), у которых ещё нет договора: тем же сервисом, что и кнопка
+«Сформировать договор» в CRM, по активному русскому шаблону вида «Купли-продажи (ДКП)». Повторный запуск ничего не
+дублирует. Не часть деплоя — один раз, после того как шаблон создан в CRM:
+
+```
+docker compose -f docker-compose.prod.yml run --rm webapi --fix-demo-contracts
+```
+
+Именно через сервис `webapi`: у него том `files` и настройки `Storage__*`. У сервиса `migrate` хранилище временное —
+команда там откажется работать (код выхода 1), иначе PDF пропали бы вместе с контейнером.
