@@ -16,6 +16,12 @@ public static class Roles
     // Рабочие (усто) и их явка: владелец и админ объекта (без создателя платформы и остальных ролей).
     public const string Workforce = RoleNames.Owner + "," + RoleNames.ObjectAdmin;
 
+    // Стройматериалы: пишут контент, владелец и админ объекта; итоги по этажу и дому — владелец, админ объекта, бухгалтер;
+    // список по квартире — все они и покупатель этой квартиры (без цены). Менеджеру и создателю платформы раздел закрыт.
+    public const string MaterialEditors = RoleNames.Content + "," + Workforce;
+    public const string MaterialReports = RoleNames.Accountant + "," + Workforce;
+    public const string MaterialViewers = Customer + "," + RoleNames.Content + "," + MaterialReports;
+
     // Руководители: создатель платформы, владелец (вся организация), админ объекта (один дом).
     public const string Leaders = RoleNames.SuperAdmin + "," + RoleNames.Owner + "," + RoleNames.ObjectAdmin;
 

@@ -442,7 +442,7 @@
   /* ---------- buyer cabinet ---------- */
   // GET /cabinet/overview: no deals → a welcome card with the developer's contacts; otherwise the deal picker and six tabs.
   // Each tab loads its own data from the shared deal addresses (schedule, documents, stages, messages, reviews).
-  const CAB_TABS = [['apt', '🏠', 'cab.t.apt'], ['pay', '💰', 'cab.t.pay'], ['docs', '📄', 'cab.t.docs'], ['build', '🏗️', 'cab.t.build'], ['chat', '💬', 'cab.t.chat'], ['review', '⭐', 'cab.t.review'], ['settings', '⚙️', 'cab.t.settings']];
+  const CAB_TABS = [['apt', '🏠', 'cab.t.apt'], ['pay', '💰', 'cab.t.pay'], ['docs', '📄', 'cab.t.docs'], ['mat', '🧰', 'mat.title'], ['build', '🏗️', 'cab.t.build'], ['chat', '💬', 'cab.t.chat'], ['review', '⭐', 'cab.t.review'], ['settings', '⚙️', 'cab.t.settings']];
   // Deal stages as the buyer sees them: booking → contract → ownership.
   const CAB_STEPS = [['booking', ['Lead', 'Showing', 'Booking']], ['deal', ['Contract', 'Payment']], ['own', ['Completed']]];
   const NEW_DAYS = 3;
@@ -563,7 +563,7 @@
       panel.classList.remove('cab-fade'); void panel.offsetWidth; panel.classList.add('cab-fade');
       panel.replaceChildren(S.skeleton(3, 70));
       try {
-        const body = k === 'apt' ? aptTab() : k === 'pay' ? await payTab() : k === 'docs' ? await docsTab() : k === 'build' ? await buildTab() : k === 'chat' ? chatTab() : k === 'settings' ? await settingsTab() : reviewTab();
+        const body = k === 'apt' ? aptTab() : k === 'pay' ? await payTab() : k === 'docs' ? await docsTab() : k === 'mat' ? await matTab() : k === 'build' ? await buildTab() : k === 'chat' ? chatTab() : k === 'settings' ? await settingsTab() : reviewTab();
         if (tab === k && !stopped) panel.replaceChildren(body);
       } catch (e) { if (tab === k) panel.replaceChildren(S.errorCard(e)); }
     }
@@ -702,6 +702,16 @@
         h('div', { class: 'cab-doc-txt' }, h('b', null, d.name, new Date(d.createdAt).getTime() > fresh ? h('span', { class: 'cab-new' }, t('cab.new')) : null),
           h('small', { class: 'muted' }, [t('cab.dt.' + d.type, null, ''), S.fmt.date(d.createdAt), S.fmt.size(d.size)].filter(Boolean).join(' · '))),
         h('button', { class: 'btn soft sm', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.openSigned(d.id, d.name); } catch (er) { S.err(er); } }) }, '⬇ ' + t('cab.download')))));
+    }
+
+    /* ---- 🧰 materials of the apartment: photo, name, quantity — the server sends no prices ---- */
+    async function matTab() {
+      if (deal.stage === 'Cancelled') return h('div', { class: 'card' }, S.empty(t('mat.cancelled'), 'hammer'));
+      const list = await S.api.apartmentMaterials(deal.apartmentId);
+      if (!list.length) return h('div', { class: 'card' }, S.empty(t('mat.none'), 'hammer'));
+      return h('div', { class: 'card cab-docs' }, list.map((m) => h('div', { class: 'cab-doc' },
+        m.photoUrl ? h('a', { class: 'mat-photo', href: S.fileSrc(m.photoUrl), target: '_blank', rel: 'noopener' }, h('img', { src: S.fileSrc(m.photoUrl), alt: m.name, loading: 'lazy' })) : h('span', { class: 'mat-photo', 'aria-hidden': 'true' }, '🧰'),
+        h('div', { class: 'cab-doc-txt' }, h('b', null, m.name), h('small', { class: 'muted num' }, S.fmt.dec(m.quantity, 3) + ' ' + t('mat.unit.' + m.unit))))));
     }
 
     /* ---- 🏗️ construction ---- */

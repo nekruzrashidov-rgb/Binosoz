@@ -54,6 +54,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
     public DbSet<ConstructionStage> ConstructionStages => Set<ConstructionStage>();
     public DbSet<Worker> Workers => Set<Worker>();
     public DbSet<WorkerAttendance> WorkerAttendance => Set<WorkerAttendance>();
+    public DbSet<ConstructionMaterial> ConstructionMaterials => Set<ConstructionMaterial>();
     public DbSet<ConstructionPhoto> ConstructionPhotos => Set<ConstructionPhoto>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
@@ -99,6 +100,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
         ByBuilding<ChatMessage>(builder, x => x.Deal.Apartment.Floor.Building.OrganizationId, x => x.Deal.Apartment.Floor.BuildingId);
         ByBuilding<ConstructionStage>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
         ByBuilding<ConstructionPhoto>(builder, x => x.Stage.Building.OrganizationId, x => x.Stage.BuildingId);
+        ByBuilding<ConstructionMaterial>(builder, x => x.Apartment.Floor.Building.OrganizationId, x => x.Apartment.Floor.BuildingId);
         ByBuilding<Worker>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
         ByBuilding<WorkerAttendance>(builder, x => x.Worker.Building.OrganizationId, x => x.Worker.BuildingId);
 
@@ -154,6 +156,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
         configurationBuilder.Properties<DocumentType>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<CashDirection>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<CashCategory>().HaveConversion<string>().HaveMaxLength(32);
+        configurationBuilder.Properties<MaterialUnit>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<ContractKind>().HaveConversion<string>().HaveMaxLength(32);
     }
 

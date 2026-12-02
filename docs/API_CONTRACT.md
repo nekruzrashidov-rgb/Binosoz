@@ -351,6 +351,12 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 | `logo_not_found` | Логотип не найден |
 | `malformed_request` | Некорректный формат запроса |
 | `manager_only` | Бронировать на клиента может только менеджер |
+| `material_name_required` | Укажите название материала |
+| `material_name_too_long` | Название материала — не длиннее 200 символов |
+| `material_not_found` | Материал не найден |
+| `material_price_invalid` | Цена за единицу — от 0 до 1 000 000 000 |
+| `material_quantity_invalid` | Количество — больше нуля и не больше 1 000 000 |
+| `material_unit_invalid` | Неизвестная единица измерения |
 | `message_required` | Напишите сообщение |
 | `method_not_allowed` | Метод не поддерживается для этого адреса; Метод не поддерживается |
 | `name_required` | Укажите имя и фамилию (вместе до 200 символов); Укажите имя |
@@ -606,7 +612,7 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 
 | Метод | Путь | Роли | Примечание |
 | --- | --- | --- | --- |
-| GET | `/cabinet/overview` | Customer | Первый экран кабинета: `{ hasDeals, customerName, contacts { organizationName, phone, email, telegram, address }, deals[] }`. `hasDeals = false` — сделок нет (приветствие и контакты). `deals[]` — свои сделки, новые сверху: `{ dealId, buildingId, buildingName (по Accept-Language), apartmentNumber, floor, rooms, area, stage, finalPrice, currency, paid (за вычетом сторно), remaining, paidPercent, managerName, createdAt, myReview }`; `myReview` — свой отзыв о доме (`ReviewResponse`) или `null`. Сотрудник — 403 |
+| GET | `/cabinet/overview` | Customer | Первый экран кабинета: `{ hasDeals, customerName, contacts { organizationName, phone, email, telegram, address }, deals[] }`. `hasDeals = false` — сделок нет (приветствие и контакты). `deals[]` — свои сделки, новые сверху: `{ dealId, apartmentId, buildingId, buildingName (по Accept-Language), apartmentNumber, floor, rooms, area, stage, finalPrice, currency, paid (за вычетом сторно), remaining, paidPercent, managerName, createdAt, myReview }`; `myReview` — свой отзыв о доме (`ReviewResponse`) или `null`. Сотрудник — 403 |
 | GET | `/deals/{id}/documents` | владелец, сотрудник сделки | `{ id, type, fileName, contentType, sizeBytes, signedAt, createdAt, contractNumber?, version? }` — у договора из шаблона номер и версия файла |
 | POST | `/deals/{id}/documents` | Manager, Accountant, руководители | form-data: `file`, `type` (Contract, Annex, Act, Invoice, Receipt, Other), `signedAt?`; PDF, PNG, JPG, DOCX до 20 МБ |
 | GET | `/documents/{id}/download` | владелец, сотрудник сделки | `{ url, expiresAt }` — подписанная ссылка на 15 минут. `url` относительный (`/api/v1/files?token=…`), фронтенд добавляет адрес сервера |
@@ -638,6 +644,19 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 | GET | `/workers/{id}/attendance` | `from?`, `to?` (по умолчанию — последние 7 дней, не больше 62) | `[{ id, workerId, date, checkInTime, checkOutTime, note }]`, время `HH:mm:ss` по Душанбе |
 | POST | `/workers/{id}/attendance` | `{ date?, mark?: "in"\|"out", checkIn?, checkOut?, note? }` | Одна запись на рабочего и дату (уникальный индекс `WorkerId + Date`): повторная отметка того же дня правит её. `date` по умолчанию — сегодня по Душанбе; `mark` ставит текущее время (только за сегодня), `checkIn`/`checkOut` — вручную; `note: ""` — убрать примечание. Будущая дата, уход без прихода или раньше прихода, неактивный рабочий — 422; одновременная отметка того же дня — 409 `attendance_conflict` |
 | GET | `/buildings/{id}/attendance` | `from?`, `to?` | `{ from, to, workers, records }` — таблица «рабочий × даты»: активные рабочие и неактивные, у кого есть отметки за период |
+
+**Стройматериалы квартир.** Чужая квартира, дом или организация — 404. Manager и SuperAdmin — 403. Создание, правка, фото и удаление
+пишутся в аудит (`ConstructionMaterial` Created/Updated/Uploaded/Deleted). `unit`: `Piece` \| `SquareMeter` \| `CubicMeter` \| `Kilogram`;
+количество — до 3 знаков, цена — `decimal(18,2)` + `currency` (TJS \| USD); `amount = quantity × pricePerUnit` считается в ответе. Валюты не складываются.
+
+| Метод | Путь | Роли | Тело / ответ |
+|---|---|---|---|
+| GET | `/apartments/{id}/materials` | Content, Owner, ObjectAdmin, Accountant, Customer | Сотрудникам: `[{ id, apartmentId, name, unit, quantity, pricePerUnit, currency, amount, photoUrl, createdAt }]`. Покупателю — только квартира его неотменённой сделки и без цены: `[{ id, name, unit, quantity, photoUrl }]`. `photoUrl` — подписанная ссылка на 15 минут или null |
+| POST | `/apartments/{id}/materials` | Content, Owner, ObjectAdmin | `{ name, unit, quantity, pricePerUnit, currency? }` → 201, материал |
+| PUT, DELETE | `/apartments/{id}/materials/{materialId}` | Content, Owner, ObjectAdmin | то же тело → материал; DELETE → 204 (фото удаляется) |
+| POST | `/apartments/{id}/materials/{materialId}/photo` | Content, Owner, ObjectAdmin | form-data `file` (PNG или JPG до 10 МБ) — заменяет прежнее → материал |
+| GET | `/buildings/{id}/materials` | Owner, ObjectAdmin, Accountant | `apartmentId?` → `{ buildingId, floors: [{ floorId, number, apartments: [{ apartmentId, number, kind, blockCode, materials, cost }], totals, cost }], totals: [{ name, unit, quantity, currency, amount }], cost: [{ currency, amount }] }`; только этажи и квартиры с материалами |
+| GET | `/floors/{id}/materials` | Owner, ObjectAdmin, Accountant | `apartmentId?` → один этаж в том же виде |
 
 **Хаб чата** `/hubs/chat` (SignalR):
 - токен передаётся в `accessTokenFactory`;

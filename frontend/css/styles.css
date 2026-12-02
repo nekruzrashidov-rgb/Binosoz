@@ -3456,3 +3456,15 @@ tr.wk-inactive > * { color: var(--muted); }
 .staff-code-card { padding: 12px 14px; border: 1px solid var(--line); border-radius: 2px; background: var(--surface-2); }
 .staff-code-value { font-size: 20px; letter-spacing: .14em; font-variant-numeric: lining-nums tabular-nums; }
 .staff-code-warn { margin: 0; padding: 10px 12px; border-radius: 2px; background: var(--warn-soft); color: var(--warn); font-weight: 600; font-size: 14px; }
+
+/* «Материалы» (CRM и кабинет): миниатюра фото, этажи и квартиры раскрываются, строка итога. */
+.mat-photo { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 56px; height: 56px; border-radius: var(--r-md); overflow: hidden; background: var(--surface-2); font-size: 24px; }
+.mat-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mat-floor summary, .mat-apt summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; }
+.mat-floor summary::before, .mat-apt summary::before { content: '▸'; color: var(--muted); }
+.mat-floor[open] > summary::before, .mat-apt[open] > summary::before { content: '▾'; }
+.mat-floor summary > :first-child, .mat-apt summary > :first-child { flex: 1; }
+.mat-floor td.num, .mat-apt td.num, .mat-total td { white-space: nowrap; }
+.mat-apt { border-top: 1px solid var(--line); }
+.mat-total th, .mat-total td { padding: 11px 14px; border-top: 2px solid var(--line); border-bottom: 0; background: var(--surface-2); color: var(--ink); font-weight: 700; }
+.mat-total th { text-transform: none; letter-spacing: 0; font-size: 14px; }

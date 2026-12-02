@@ -1,4 +1,4 @@
-/* Russian interface texts (2318 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Russian interface texts (2351 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -1304,7 +1304,7 @@
     "crm.sub.debts": "Сделки с просроченными платежами.",
     "crm.sub.rate": "Курс доллара для пересчёта платежей.",
     "crm.sub.catalog": "Дом, этажи и квартиры.",
-    "crm.sub.construction": "Этапы стройки, которые видят покупатели.",
+    "crm.sub.construction": "Этапы стройки, которые видят покупатели, и материалы по квартирам.",
     "crm.sub.users": "Доступ сотрудников.",
     "crm.sub.audit": "Кто и что менял в системе.",
     "dash.leads": "Открытые заявки",
@@ -2334,5 +2334,38 @@
     "p3d.overall": "готовность {p}% — среднее по этапам ({n})",
     "p3d.noStages": "Этапов стройки пока нет — 3D-прогресс появится, когда их добавят в разделе «Стройка».",
     "p3d.note": "Визуализация 3D-модели. Заливка поднимается по высоте дома до общего процента готовности — среднего по этапам «Стройки». Это не готовность конкретных этажей.",
+    "mat.title": "Материалы",
+    "mat.open": "Открыть",
+    "mat.add": "Добавить материал",
+    "mat.new": "Новый материал",
+    "mat.edit": "Материал",
+    "mat.name": "Название",
+    "mat.namePh": "например, кирпич",
+    "mat.nameRequired": "Укажите название материала",
+    "mat.qty": "Количество",
+    "mat.qtyRequired": "Укажите количество больше нуля",
+    "mat.unit": "Единица",
+    "mat.unit.Piece": "шт.",
+    "mat.unit.SquareMeter": "м²",
+    "mat.unit.CubicMeter": "м³",
+    "mat.unit.Kilogram": "кг",
+    "mat.price": "Цена за единицу",
+    "mat.priceRequired": "Укажите цену за единицу",
+    "mat.currency": "Валюта",
+    "mat.sum": "Сумма",
+    "mat.photo": "Фото",
+    "mat.photoReplace": "Заменит прежнее фото. PNG или JPG до 10 МБ",
+    "mat.none": "Данные о материалах пока не внесены",
+    "mat.noApts": "В доме пока нет квартир",
+    "mat.cancelled": "Сделка отменена — материалы квартиры не показываются",
+    "mat.allFloors": "Все этажи",
+    "mat.totalBuilding": "Итого по дому",
+    "mat.totalFloor": "Итого по этажу",
+    "mat.totalApt": "Итого по квартире",
+    "mat.deleted": "Материал удалён",
+    "mat.deleteConfirm": "Удалить материал «{name}»?",
+    "con.stages": "Этапы",
+    "crm.sub.materials": "Стройматериалы по этажам и квартирам: сколько использовано и на какую сумму.",
+    "audit.ent.ConstructionMaterial": "Стройматериал",
   };
 })();

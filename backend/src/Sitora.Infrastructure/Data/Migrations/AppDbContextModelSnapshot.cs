@@ -803,6 +803,62 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.ToTable("ChatMessages", (string)null);
                 });
 
+            modelBuilder.Entity("Sitora.Domain.Entities.ConstructionMaterial", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ApartmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("PhotoContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PhotoPath")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<decimal>("PricePerUnit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApartmentId");
+
+                    b.ToTable("ConstructionMaterials", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ConstructionMaterials_Amounts", "\"Quantity\" > 0 AND \"PricePerUnit\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Sitora.Domain.Entities.ConstructionPhoto", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2669,6 +2725,17 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Navigation("Deal");
 
                     b.Navigation("Sender");
+                });
+
+            modelBuilder.Entity("Sitora.Domain.Entities.ConstructionMaterial", b =>
+                {
+                    b.HasOne("Sitora.Domain.Entities.Apartment", "Apartment")
+                        .WithMany()
+                        .HasForeignKey("ApartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Apartment");
                 });
 
             modelBuilder.Entity("Sitora.Domain.Entities.ConstructionPhoto", b =>

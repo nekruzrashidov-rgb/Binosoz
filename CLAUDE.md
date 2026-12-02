@@ -48,7 +48,8 @@ Binosoz/
 │   │   │   │                         ChatMessage, ConstructionStage, Customer, Deal,
 │   │   │   │                         Document, EmailCode, ExchangeRate, Floor, Lead,
 │   │   │   │                         Notification, Organization, Payment, PaymentPlan,
-│   │   │   │                         RefreshToken, SmsCode, Worker (усто) + WorkerAttendance (явка)
+│   │   │   │                         RefreshToken, SmsCode, Worker (усто) + WorkerAttendance (явка),
+│   │   │   │                         ConstructionMaterial (материалы квартиры)
 │   │   │   ├── Enums/             ← ApartmentStatus, BookingStatus, DealStage,
 │   │   │   │                         LeadStatus, Currency, UserRole
 │   │   │   ├── DTOs/              ← запросы и ответы API
@@ -116,6 +117,7 @@ Binosoz/
         ├── modeli-3d-kvartira-script.js ← квартира изнутри (стены, проёмы, мебель-пример); грузится по «Посмотреть внутри»
         ├── yordamchii-3d-script.js    ← CRM «3D-помощник» нового дома: материалы → Claude → таблица «проверьте вручную» → 3D-превью → «Сохранить»
         ├── pishrafti-3d-script.js     ← CRM «3D-прогресс стройки»: модель дома + заливка до общего процента (среднее по этапам), не по этажам
+        ├── masolehho-crm-script.js    ← CRM «Материалы»: по этажам и квартирам, итоги, форма (вкладка «Стройки»; у бухгалтера — свой пункт)
         ├── planirovki-data.js         ← планировки: своя у каждой квартиры блока — генератор внутри её контура (S.plans.generate,
         │                                 на сервере тот же — PlanGenerator.cs, эталон plans-golden.json), типовые — для дома без блоков
         ├── galereya-script.js, dar-borai-mo-script.js ← /gallery (фото Душанбе + планировки), /about
@@ -171,9 +173,9 @@ Binosoz/
 |------|--------|
 | Owner (владелец), ObjectAdmin (руководитель дома) | Всё в своей организации / своём доме, включая пользователей, аудит, настройки; только они — раздел «Усто» (рабочие и явка) |
 | Manager | Лиды, брони, сделки, клиенты, документы, чат |
-| Accountant | Платежи, сторно, акты сверки, курсы, отчёты |
-| Content | Каталог (дома/этажи/квартиры), ход стройки, фото |
-| Customer | Только свои сделки, платежи, документы, чат |
+| Accountant | Платежи, сторно, акты сверки, курсы, отчёты; материалы по этажам и дому (просмотр) |
+| Content | Каталог (дома/этажи/квартиры), ход стройки, фото, материалы квартир |
+| Customer | Только свои сделки, платежи, документы, чат; материалы своей квартиры без цен |
 | SuperAdmin | Платформа: организации, тарифы, пользователи всех организаций (мультиарендность) |
 | Гость | Каталог (read-only) + отправка заявки |
 

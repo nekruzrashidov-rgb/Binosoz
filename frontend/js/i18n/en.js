@@ -1,4 +1,4 @@
-/* English interface texts (2318 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* English interface texts (2351 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -1304,7 +1304,7 @@
     "crm.sub.debts": "Deals with overdue payments.",
     "crm.sub.rate": "The dollar rate used to convert payments.",
     "crm.sub.catalog": "Building, floors and apartments.",
-    "crm.sub.construction": "Construction stages that buyers can see.",
+    "crm.sub.construction": "Construction stages that buyers can see, and materials by apartment.",
     "crm.sub.users": "Staff access.",
     "crm.sub.audit": "Who changed what in the system.",
     "dash.leads": "Open requests",
@@ -2334,5 +2334,38 @@
     "p3d.overall": "{p}% complete — the average of the stages ({n})",
     "p3d.noStages": "No construction stages yet — the 3D progress appears once they are added in «Construction».",
     "p3d.note": "3D model visualization. The fill rises up the building to the overall completion percent — the average of the «Construction» stages. It is not the completion of particular floors.",
+    "mat.title": "Materials",
+    "mat.open": "Open",
+    "mat.add": "Add material",
+    "mat.new": "New material",
+    "mat.edit": "Material",
+    "mat.name": "Name",
+    "mat.namePh": "e.g. brick",
+    "mat.nameRequired": "Enter the material name",
+    "mat.qty": "Quantity",
+    "mat.qtyRequired": "Enter a quantity above zero",
+    "mat.unit": "Unit",
+    "mat.unit.Piece": "pcs",
+    "mat.unit.SquareMeter": "m²",
+    "mat.unit.CubicMeter": "m³",
+    "mat.unit.Kilogram": "kg",
+    "mat.price": "Unit price",
+    "mat.priceRequired": "Enter the unit price",
+    "mat.currency": "Currency",
+    "mat.sum": "Amount",
+    "mat.photo": "Photo",
+    "mat.photoReplace": "Replaces the current photo. PNG or JPG up to 10 MB",
+    "mat.none": "No material data has been entered yet",
+    "mat.noApts": "The building has no apartments yet",
+    "mat.cancelled": "The deal is cancelled, so the apartment materials are not shown",
+    "mat.allFloors": "All floors",
+    "mat.totalBuilding": "Building total",
+    "mat.totalFloor": "Floor total",
+    "mat.totalApt": "Apartment total",
+    "mat.deleted": "Material deleted",
+    "mat.deleteConfirm": "Delete the material “{name}”?",
+    "con.stages": "Stages",
+    "crm.sub.materials": "Building materials by floor and apartment: how much was used and at what cost.",
+    "audit.ent.ConstructionMaterial": "Building material",
   };
 })();

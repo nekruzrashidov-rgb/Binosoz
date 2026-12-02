@@ -130,6 +130,8 @@
     add('plan', t('fplan.title'), 'grid', t('crm.g.catalog'), (S.api.isLeader() || has('Manager')) && !S.isDemo());
     add('catalog', t('crm.catalog'), 'building', t('crm.g.catalog'), has('Content'));
     add('construction', t('crm.construction'), 'hammer', t('crm.g.catalog'), has('Content'));
+    // Materials live inside «Стройка»; an accountant has no such section, so a separate item (not in the owner's menu).
+    add('materials', t('mat.title'), 'hammer', t('crm.g.finance'), S.materials.canSee() && !has('Content'));
     // Workers (усто) on site and their daily attendance: the owner and the building admin only (not people who sign in).
     add('workers', t('crm.workers'), 'users', t('crm.g.catalog'), (S.api.user.roles || []).some((r) => r === 'Owner' || r === 'ObjectAdmin') && !S.isDemo());
     add('users', t('crm.users'), 'users', t('crm.g.system'), S.api.isLeader());
@@ -138,7 +140,7 @@
     add('settings', t('set.title'), 'gear', t('crm.g.system'), S.api.isOwner());
     // Emoji of the top tab bar.
     const EMOJI = { dashboard: '📊', pipeline: '🧭', leads: '👥', deals: '📋', customers: '👤', templates: '✉️', chats: '💬', payments: '💰', debts: '⏰', cash: '🏦', rate: '💱',
-      project: '🏗️', objects: '🏠', plan: '🗺️', catalog: '🏢', construction: '🧱', workers: '👷', users: '🧑‍💼', audit: '🛡️', contracts: '📜', settings: '⚙️' };
+      project: '🏗️', objects: '🏠', plan: '🗺️', catalog: '🏢', construction: '🧱', materials: '🧰', workers: '👷', users: '🧑‍💼', audit: '🛡️', contracts: '📜', settings: '⚙️' };
     items.forEach((it) => { it.emoji = EMOJI[it.key]; });
     // The owner runs the business, not the daily work: a short menu by default (overview, project, buildings, workers, debts,
     // people, audit, contracts, settings). The rest stays reachable — «Все разделы» or «Войти как» a staff member;
@@ -430,6 +432,8 @@
               h('div', { class: 'card proj-tile' }, h('span', { 'aria-hidden': 'true' }, '📅'), h('small', null, t('proj.next')), h('b', null, c.nextStage || (c.completionYear ? t('proj.delivery', { y: c.completionYear }) : '—'))),
               // The building in 3D with the overall construction percent — to look from anywhere, without going to the site.
               S.progress3d && S.progress3d.allowed() ? h('button', { class: 'card proj-tile proj-tile-btn', type: 'button', onclick: () => S.progress3d.open({ id: c.buildingId, name: c.name }) }, h('span', { 'aria-hidden': 'true' }, '🧊'), h('small', null, t('p3d.title')), h('b', null, t('p3d.open'))) : null,
+              // Materials of this building (the owner's short menu has no «Стройка»).
+              S.materials.canSee() ? h('button', { class: 'card proj-tile proj-tile-btn', type: 'button', onclick: () => { S.store.set('sitora.crmBuilding', c.buildingId); S.materials.tab = 'materials'; S.crmGo('construction'); } }, h('span', { 'aria-hidden': 'true' }, '🧰'), h('small', null, t('mat.title')), h('b', null, t('mat.open'))) : null,
               // Crews and open tasks are not tracked: no tiles with made-up numbers (CLAUDE.md, «Честные данные»).
               ));
         }));
@@ -704,6 +708,10 @@
         const holder = h('div', { class: 'stack' }); const bs = await S.api.buildings();
         if (!bs.length) { body.replaceChildren(S.empty(t('cat.noBuildings'), 'building')); return; }
         const bid = pickBuilding(bs);
+        // «Этапы» and «Материалы» of the building: one section, so the menu does not grow.
+        const seg = S.materials.canSee() ? h('div', { class: 'seg', role: 'tablist', style: { alignSelf: 'flex-start' } }, [['stages', 'con.stages'], ['materials', 'mat.title']].map(([k, key]) =>
+          h('button', { class: S.materials.tab === k ? 'on' : '', type: 'button', role: 'tab', 'aria-selected': String(S.materials.tab === k), onclick: () => { S.materials.tab = k; S.crmGo('construction'); } }, t(key)))) : null;
+        if (seg && S.materials.tab === 'materials') { body.replaceChildren(...[buildingBar(bs, bid, 'construction'), seg, S.materials.pane(bid)].filter(Boolean)); return; }
         const load = async () => {
           holder.replaceChildren(S.skeleton(4, 60)); const st = await S.api.stages(bid);
           holder.replaceChildren(S.tbl([{ label: t('con.stage'), render: (s) => h('b', null, s.title) }, { label: t('con.progress'), render: (s) => h('div', { style: { minWidth: '160px' } }, S.bar(s.percent)) }, { label: '%', r: true, num: true, render: (s) => s.percent + '%' }, { label: t('doc.date'), render: (s) => S.fmt.date(s.date) }, { label: t('con.photos'), r: true, num: true, render: (s) => s.photos.length }, { label: '', r: true, render: (s) => h('button', { class: 'btn ghost sm', onclick: () => stageForm(s, bid, load) }, t('common.edit')) }], st, { empty: t('con.none') }));
@@ -714,7 +722,15 @@
           if (p3d) { p3d.destroy(); p3d = null; p3dBox.replaceChildren(); p3dBtn.setAttribute('aria-pressed', 'false'); return; }
           p3d = S.progress3d.view(bid); p3dBox.replaceChildren(h('div', { class: 'card' }, p3d.el)); p3dBtn.setAttribute('aria-pressed', 'true');
         } }, '🧊 ', t('p3d.title')) : null;
-        body.replaceChildren(buildingBar(bs, bid, 'construction'), h('div', { class: 'toolbar' }, p3dBtn, h('span', { class: 'spacer' }), h('button', { class: 'btn', onclick: () => stageForm(null, bid, load) }, t('con.add'))), p3dBox, holder); load();
+        body.replaceChildren(...[buildingBar(bs, bid, 'construction'), seg].filter(Boolean), h('div', { class: 'toolbar' }, p3dBtn, h('span', { class: 'spacer' }), h('button', { class: 'btn', onclick: () => stageForm(null, bid, load) }, t('con.add'))), p3dBox, holder); load();
+      },
+
+      // Materials for an accountant (others open them in «Стройка»).
+      async materials(body) {
+        const bs = await S.api.buildings();
+        if (!bs.length) { body.replaceChildren(S.empty(t('cat.noBuildings'), 'building')); return; }
+        const bid = pickBuilding(bs);
+        body.replaceChildren(...[buildingBar(bs, bid, 'materials'), S.materials.pane(bid)].filter(Boolean));
       },
 
       // Workers (усто) of a building: a plain list of people (no accounts) and the attendance table «worker × days».

@@ -10,7 +10,8 @@ namespace Sitora.Infrastructure.Security;
 public enum FileLinkKind
 {
     Document = 'd',
-    Photo = 'p'
+    Photo = 'p',
+    Material = 'm'
 }
 
 // Подписанные ссылки на файлы: «тип.id.срок» + HMAC-SHA256. Ключ выводится из ключа JWT,
