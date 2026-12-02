@@ -40,6 +40,10 @@
     {
       "source": "/platform",
       "destination": "/platform.html"
+    },
+    {
+      "source": "/payment/mock-card",
+      "destination": "/payment.html"
     }
   ],
   "headers": [
