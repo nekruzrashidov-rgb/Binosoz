@@ -22,6 +22,9 @@ public static class Roles
     public const string MaterialReports = RoleNames.Accountant + "," + Workforce;
     public const string MaterialViewers = Customer + "," + RoleNames.Content + "," + MaterialReports;
 
+    // Кошельки покупателей (маска и баланс): бухгалтер, владелец, админ объекта. Менеджеру и остальным раздел закрыт.
+    public const string WalletViewers = RoleNames.Accountant + "," + Workforce;
+
     // Руководители: создатель платформы, владелец (вся организация), админ объекта (один дом).
     public const string Leaders = RoleNames.SuperAdmin + "," + RoleNames.Owner + "," + RoleNames.ObjectAdmin;
 

@@ -434,6 +434,16 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 | `user_not_found` | Пользователь не найден |
 | `user_without_email` | У пользователя нет почты: новый пароль некуда отправить |
 | `validation_failed` | Проверьте введённые данные; Заполните обязательное поле … |
+| `wallet_currency_mismatch` | Валюта договора не совпадает с валютой кошелька |
+| `wallet_insufficient_funds` | На кошельке недостаточно средств |
+| `wallet_not_found` | Кошелёк не найден |
+| `wallet_payment_failed` | Оплата с кошелька не прошла. Средства возвращены на кошелёк |
+| `wallet_pin_already_set` | Код кошелька уже задан |
+| `wallet_pin_format` | Код кошелька — ровно 4 цифры |
+| `wallet_pin_invalid` | Неверный код кошелька. Осталось попыток: … |
+| `wallet_pin_locked` | Кошелёк временно заблокирован. Минут до разблокировки: … |
+| `wallet_pin_not_set` | Сначала задайте код кошелька |
+| `wallet_pin_weak` | Код слишком простой: не используйте цифры подряд, как 1234 или 4321 |
 | `worker_inactive` | Рабочий неактивен. Сначала верните его в список |
 | `worker_name_required` | Укажите имя рабочего |
 | `worker_name_too_long` | Имя рабочего — не длиннее 200 символов |
@@ -657,6 +667,19 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 | POST | `/apartments/{id}/materials/{materialId}/photo` | Content, Owner, ObjectAdmin | form-data `file` (PNG или JPG до 10 МБ) — заменяет прежнее → материал |
 | GET | `/buildings/{id}/materials` | Owner, ObjectAdmin, Accountant | `apartmentId?` → `{ buildingId, floors: [{ floorId, number, apartments: [{ apartmentId, number, kind, blockCode, materials, cost }], totals, cost }], totals: [{ name, unit, quantity, currency, amount }], cost: [{ currency, amount }] }`; только этажи и квартиры с материалами |
 | GET | `/floors/{id}/materials` | Owner, ObjectAdmin, Accountant | `apartmentId?` → один этаж в том же виде |
+
+**Демонстрационный кошелёк покупателя.** Номер карты, срок и CVV сгенерированы сервером (номер с неверной контрольной цифрой — не
+настоящая карта), реальные деньги не списываются. Кошелёк создаётся при первом обращении; у покупателя нескольких застройщиков — один.
+`Cache-Control: no-store`. В аудит (`Wallet`): `Created`, `WalletPinSet`, `WalletPinFailed`, `WalletPinLocked`, `WalletCardViewed`,
+`WalletDebited`, `WalletReturned` — без номера, CVV и кода.
+
+| Метод | Путь | Роли | Тело / ответ |
+|---|---|---|---|
+| GET | `/cabinet/wallet` | Customer | `{ cardMask, expiryMonth, expiryYear, holderName, balance, currency, hasPin, lockedUntil, lastOperationAt, canPay }`; `canPay` — включён тестовый банк |
+| POST | `/cabinet/wallet/pin` | Customer | `{ pin }` — 4 цифры, не одинаковые и не подряд, один раз (уже задан — 409 `wallet_pin_already_set`) → кошелёк |
+| POST | `/cabinet/wallet/reveal` | Customer | `{ pin }` → `{ cardNumber, expiryMonth, expiryYear, cvv }`. Неверный код — 422 `wallet_pin_invalid` (`attemptsLeft`); 5 ошибок — 429 `wallet_pin_locked` (`lockedUntil`, `retryAfterSeconds`) на 15 минут; код не задан — 409 `wallet_pin_not_set` |
+| POST | `/cabinet/wallet/pay` | Customer | `{ dealId, pin, amount? }` → `OnlinePaymentStatusResponse`: платёж графика через тестовый банк, списание с баланса. Тестовый банк выключен или сделка чужая — 404; мало средств — 422 `wallet_insufficient_funds`; договор не в валюте кошелька — 422 `wallet_currency_mismatch` |
+| GET | `/wallets` | Accountant, Owner, ObjectAdmin | `search?`, `page`, `pageSize` → `{ items: [{ id, customerId, customerName, cardMask, balance, currency, lastOperationAt, createdAt, deals: [{ dealId, buildingName, apartmentNumber, blockCode, kind }] }], … }`. Своя организация, ObjectAdmin — свой дом; полного номера, CVV и кода в ответе нет |
 
 **Хаб чата** `/hubs/chat` (SignalR):
 - токен передаётся в `accessTokenFactory`;

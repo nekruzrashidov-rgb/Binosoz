@@ -39,50 +39,51 @@
     return step(1) || step(-1) ? 'pin.weakSeq' : '';
   };
 
-  // Six cells for a 6-digit code: digits only, a typed digit moves to the next cell, Backspace in an empty cell goes back,
-  // pasting (or the phone's autofill of) 6 digits fills them all. secret — the buyer's own code: hidden, with
+  // Cells for a code of o.length digits (6 by default, the wallet's code has 4): digits only, a typed digit moves to the next cell, Backspace in an empty cell goes back,
+  // pasting (or the phone's autofill of) the whole code fills them all. secret — the buyer's own code: hidden, with
   // a «Показать код» button; otherwise the code from the e-mail. Returns { field, value(), clear(), focus() }.
   S.pinCells = function (name, label, o) {
     o = o || {};
+    const N = o.length || 6;
     const id = 'f-' + name + '-' + Math.random().toString(36).slice(2, 6);
-    const cells = Array.from({ length: 6 }, (_, i) => h('input', {
+    const cells = Array.from({ length: N }, (_, i) => h('input', {
       class: 'pin-cell', id: i ? id + '-' + i : id, type: o.secret ? 'password' : 'text', inputmode: 'numeric', pattern: '[0-9]*',
-      autocomplete: i ? 'off' : o.autocomplete || 'off', 'aria-label': t('pin.digit', { n: i + 1 }), 'data-pin': name, enterkeyhint: i === 5 ? 'done' : 'next',
+      autocomplete: i ? 'off' : o.autocomplete || 'off', 'aria-label': t('pin.digit', { n: i + 1, c: N }), 'data-pin': name, enterkeyhint: i === N - 1 ? 'done' : 'next',
     }));
     const value = () => cells.map((c) => c.value).join('');
     const changed = () => {
       const v = value();
       if (o.onChange) o.onChange(v);
-      if (v.length === 6 && o.onComplete) o.onComplete(v);
+      if (v.length === N && o.onComplete) o.onComplete(v);
     };
     const fill = (from, digits) => {
       let i = from;
-      for (const d of digits) { if (i > 5) break; cells[i].value = d; i++; }
-      cells[Math.min(i, 5)].focus();
+      for (const d of digits) { if (i >= N) break; cells[i].value = d; i++; }
+      cells[Math.min(i, N - 1)].focus();
       changed();
     };
     cells.forEach((c, i) => {
       c.addEventListener('input', () => {
         const d = c.value.replace(/\D/g, '');
-        if (d.length > 1) { c.value = ''; fill(d.length >= 6 ? 0 : i, d.slice(0, 6)); return; }
+        if (d.length > 1) { c.value = ''; fill(d.length >= N ? 0 : i, d.slice(0, N)); return; }
         c.value = d;
-        if (d && i < 5) cells[i + 1].focus();
+        if (d && i < N - 1) cells[i + 1].focus();
         changed();
       });
       c.addEventListener('keydown', (e) => {
         if (e.key === 'Backspace' && !c.value && i > 0) { e.preventDefault(); cells[i - 1].value = ''; cells[i - 1].focus(); changed(); }
         else if (e.key === 'ArrowLeft' && i > 0) { e.preventDefault(); cells[i - 1].focus(); }
-        else if (e.key === 'ArrowRight' && i < 5) { e.preventDefault(); cells[i + 1].focus(); }
+        else if (e.key === 'ArrowRight' && i < N - 1) { e.preventDefault(); cells[i + 1].focus(); }
         else if (e.key.length === 1 && !/\d/.test(e.key) && !e.ctrlKey && !e.metaKey) e.preventDefault();
       });
       c.addEventListener('paste', (e) => {
         e.preventDefault();
         const d = ((e.clipboardData || window.clipboardData).getData('text') || '').replace(/\D/g, '');
-        if (d) fill(d.length >= 6 ? 0 : i, d.slice(0, 6));
+        if (d) fill(d.length >= N ? 0 : i, d.slice(0, N));
       });
       c.addEventListener('focus', () => c.select());
     });
-    const row = h('div', { class: 'pin-cells', role: 'group', 'aria-label': label }, cells);
+    const row = h('div', { class: 'pin-cells' + (N === 4 ? ' pin-4' : ''), role: 'group', 'aria-label': label }, cells);
     let eye = null;
     if (o.secret) {
       eye = h('button', { type: 'button', class: 'pin-eye', 'aria-pressed': 'false' }, t('pin.show'));
@@ -99,7 +100,7 @@
       field, cells, value,
       hint: (text, bad) => { hint.textContent = text || o.hint || ''; hint.classList.toggle('bad', !!bad); },
       clear: () => { cells.forEach((c) => { c.value = ''; }); changed(); },
-      focus: () => (cells.find((c) => !c.value) || cells[5]).focus(),
+      focus: () => (cells.find((c) => !c.value) || cells[N - 1]).focus(),
     };
   };
 
@@ -442,7 +443,7 @@
   /* ---------- buyer cabinet ---------- */
   // GET /cabinet/overview: no deals → a welcome card with the developer's contacts; otherwise the deal picker and six tabs.
   // Each tab loads its own data from the shared deal addresses (schedule, documents, stages, messages, reviews).
-  const CAB_TABS = [['apt', '🏠', 'cab.t.apt'], ['pay', '💰', 'cab.t.pay'], ['docs', '📄', 'cab.t.docs'], ['mat', '🧰', 'mat.title'], ['build', '🏗️', 'cab.t.build'], ['chat', '💬', 'cab.t.chat'], ['review', '⭐', 'cab.t.review'], ['settings', '⚙️', 'cab.t.settings']];
+  const CAB_TABS = [['apt', '🏠', 'cab.t.apt'], ['pay', '💰', 'cab.t.pay'], ['wallet', '👛', 'wal.title'], ['docs', '📄', 'cab.t.docs'], ['mat', '🧰', 'mat.title'], ['build', '🏗️', 'cab.t.build'], ['chat', '💬', 'cab.t.chat'], ['review', '⭐', 'cab.t.review'], ['settings', '⚙️', 'cab.t.settings']];
   // Deal stages as the buyer sees them: booking → contract → ownership.
   const CAB_STEPS = [['booking', ['Lead', 'Showing', 'Booking']], ['deal', ['Contract', 'Payment']], ['own', ['Completed']]];
   const NEW_DAYS = 3;
@@ -563,7 +564,7 @@
       panel.classList.remove('cab-fade'); void panel.offsetWidth; panel.classList.add('cab-fade');
       panel.replaceChildren(S.skeleton(3, 70));
       try {
-        const body = k === 'apt' ? aptTab() : k === 'pay' ? await payTab() : k === 'docs' ? await docsTab() : k === 'mat' ? await matTab() : k === 'build' ? await buildTab() : k === 'chat' ? chatTab() : k === 'settings' ? await settingsTab() : reviewTab();
+        const body = k === 'apt' ? aptTab() : k === 'pay' ? await payTab() : k === 'wallet' ? await S.wallet.tab() : k === 'docs' ? await docsTab() : k === 'mat' ? await matTab() : k === 'build' ? await buildTab() : k === 'chat' ? chatTab() : k === 'settings' ? await settingsTab() : reviewTab();
         if (tab === k && !stopped) panel.replaceChildren(body);
       } catch (e) { if (tab === k) panel.replaceChildren(S.errorCard(e)); }
     }
@@ -641,10 +642,11 @@
       const head = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('b', null, t('cab.paidTotal')), h('b', { class: 'num' }, pct + '%')), progress(pct),
         h('div', { class: 'row between muted cab-small' }, h('span', null, t('cab.paidSum') + ': ' + S.fmt.money(s.paid, s.currency)), h('span', null, t('cab.left') + ': ' + S.fmt.money(s.remaining, s.currency))));
       const due = next ? Math.min(next.amountDue - next.amountPaid, s.remaining) : 0;
+      const walletBtn = due > 0 ? await S.wallet.payButton(deal, due, s.currency, () => refreshDeal(deal.dealId), () => go('wallet')) : null;
       const nextCard = next && s.remaining > 0 ? h('div', { class: 'card cab-next' + (next.status === 'Overdue' ? ' overdue' : '') },
         h('div', null, h('div', { class: 'cab-next-t' }, '🔔 ' + t('cab.nextDue', { d: longDate(next.dueDate) })), h('div', { class: 'cab-next-sum' }, t('cab.amount') + ': ', h('b', null, S.fmt.money(due, s.currency))),
           next.status === 'Overdue' ? S.chip('Overdue', t('pay.Overdue')) : null),
-        h('button', { class: 'btn gold', type: 'button', onclick: (e) => startPayment(e.currentTarget) }, t('cab.payCard'))) : null;
+        h('div', { class: 'row' }, h('button', { class: 'btn gold', type: 'button', onclick: (e) => startPayment(e.currentTarget) }, t('cab.payCard')), walletBtn)) : null;
       const history = s.payments.filter((p) => !p.reversal && !p.isReversed);
       const paidList = history.length ? h('div', { class: 'cab-paid' }, history.slice().reverse().map((p) => h('div', { class: 'cab-paid-i' }, h('span', { 'aria-hidden': 'true' }, '✅'),
         h('div', null, h('b', null, S.fmt.money(p.amountDeal || p.amount, s.currency)), h('small', { class: 'muted' }, S.fmt.date(p.date) + (p.method ? ' · ' + t('cab.m.' + p.method, null, '') : ''))),
@@ -687,9 +689,13 @@
         const r = await S.api.paymentStatus(p.dealId, p.id);
         if (r.status === 'Paid') S.toast(t('cab.payDone'), 'ok'); else if (r.status === 'Pending') S.toast(t('cab.payPending'), 'warn'); else S.toast(t('cab.payFailed'), 'bad');
       } catch (e) { S.err(e); return; }
-      // The paid amount changed: take fresh numbers and open the payments.
+      refreshDeal(p.dealId);
+    }
+
+    // The paid amount changed: take fresh numbers and open the payments.
+    async function refreshDeal(id) {
       try { ov = await S.api.cabinetOverview(); } catch (e) { /* keep the old numbers */ }
-      deal = ov.deals.find((d) => d.dealId === p.dealId) || deal; sched = null; tab = 'pay'; drawShell();
+      deal = ov.deals.find((d) => d.dealId === id) || deal; sched = null; tab = 'pay'; drawShell();
     }
 
     /* ---- 📄 documents ---- */

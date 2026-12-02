@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Sitora.Domain.DTOs.Payments;
 using Sitora.Domain.Interfaces;
+using Sitora.Infrastructure.Services;
 using Sitora.WebApi.Extensions;
 
 namespace Sitora.WebApi.Controllers;
@@ -13,8 +14,7 @@ namespace Sitora.WebApi.Controllers;
 [Produces("application/json")]
 public class PaymentGatewayController(IOnlinePaymentService online, IHostEnvironment environment, IConfiguration configuration) : ControllerBase
 {
-    // Тестовый банк: в Development всегда, в других окружениях — только с флагом Payments__MockEnabled=true (показ жюри).
-    private bool MockAllowed => environment.IsDevelopment() || configuration.GetValue("Payments:MockEnabled", false);
+    private bool MockAllowed => TestBank.IsEnabled(environment, configuration);
 
     /// <summary>
     /// Начать оплату картой: покупатель — по своей сделке (чужая — 404), сотрудники — по сделкам своих домов.

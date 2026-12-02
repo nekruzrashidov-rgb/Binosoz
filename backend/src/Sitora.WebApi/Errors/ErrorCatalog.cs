@@ -305,6 +305,18 @@ public static class ErrorCatalog
         E("Количество — больше нуля и не больше 1 000 000", "material_quantity_invalid", "Миқдор — аз сифр зиёд ва на зиёда аз 1 000 000", "The quantity must be above zero and at most 1,000,000");
         E("Цена за единицу — от 0 до 1 000 000 000", "material_price_invalid", "Нархи воҳид — аз 0 то 1 000 000 000", "The unit price must be from 0 to 1,000,000,000");
 
+        // ---------- кошелёк покупателя (демо) ----------
+        E("Кошелёк не найден", "wallet_not_found", "Ҳамён ёфт нашуд", "Wallet not found");
+        E("Код кошелька — ровно 4 цифры", "wallet_pin_format", "Рамзи ҳамён — маҳз 4 рақам", "The wallet code is exactly 4 digits");
+        E("Код слишком простой: не используйте цифры подряд, как 1234 или 4321", "wallet_pin_weak", "Рамз хеле содда аст: рақамҳои пай дар паиро, ба монанди 1234 ё 4321, истифода набаред", "The code is too simple: do not use digits in a row, like 1234 or 4321");
+        E("Сначала задайте код кошелька", "wallet_pin_not_set", "Аввал рамзи ҳамёнро гузоред", "Set the wallet code first");
+        E("Код кошелька уже задан", "wallet_pin_already_set", "Рамзи ҳамён аллакай гузошта шудааст", "The wallet code has already been set");
+        P("Неверный код кошелька. Осталось попыток: ", "wallet_pin_invalid", "Рамзи ҳамён нодуруст аст. Кӯшишҳои боқимонда: ", "Wrong wallet code. Attempts left: ");
+        P("Кошелёк временно заблокирован. Минут до разблокировки: ", "wallet_pin_locked", "Ҳамён муваққатан баста шуд. Дақиқаҳо то кушодашавӣ: ", "The wallet is temporarily blocked. Minutes until unblocked: ");
+        E("На кошельке недостаточно средств", "wallet_insufficient_funds", "Дар ҳамён маблағ кофӣ нест", "Not enough money in the wallet");
+        E("Валюта договора не совпадает с валютой кошелька", "wallet_currency_mismatch", "Асъори шартнома бо асъори ҳамён мувофиқ нест", "The contract currency does not match the wallet currency");
+        E("Оплата с кошелька не прошла. Средства возвращены на кошелёк", "wallet_payment_failed", "Пардохт аз ҳамён нагузашт. Маблағ ба ҳамён баргардонида шуд", "The wallet payment failed. The money was returned to the wallet");
+
         // ---------- заявки, клиенты, брони ----------
         E("Заявка принята. Мы свяжемся с вами в ближайшее время.", "lead_accepted", "Дархост қабул шуд. Мо ба наздикӣ бо шумо тамос мегирем.", "Request received. We will contact you shortly.");
         E("Клиент не найден", "customer_not_found", "Мизоҷ ёфт нашуд", "Customer not found");

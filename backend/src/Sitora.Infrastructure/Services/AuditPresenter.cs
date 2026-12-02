@@ -82,6 +82,10 @@ public static class AuditPresenter
         if (leadIds.Length > 0)
             foreach (var l in await db.Leads.AsNoTracking().Where(l => leadIds.Contains(l.Id)).Select(l => new { l.Id, l.Name }).ToListAsync(ct))
                 names[l.Id] = l.Name;
+        var walletIds = Ids(nameof(Wallet));
+        if (walletIds.Length > 0)
+            foreach (var w in await db.Wallets.AsNoTracking().Where(w => walletIds.Contains(w.Id)).Select(w => new { w.Id, w.Customer.FullName }).ToListAsync(ct))
+                names[w.Id] = w.FullName;
         var customerIds = Ids(nameof(Customer));
         if (customerIds.Length > 0)
             foreach (var c in await db.Customers.AsNoTracking().Where(c => customerIds.Contains(c.Id)).Select(c => new { c.Id, c.FullName }).ToListAsync(ct))
