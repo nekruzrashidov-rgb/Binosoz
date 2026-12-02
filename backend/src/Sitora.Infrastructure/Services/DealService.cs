@@ -222,5 +222,6 @@ public class DealService(
         d.CreatedAt,
         d.UpdatedAt,
         d.Apartment.Floor.Building.BlockCode,
-        d.Apartment.Kind);
+        d.Apartment.Kind,
+        d.Manager.FullName);
 }

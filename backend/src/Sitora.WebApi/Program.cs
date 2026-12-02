@@ -21,6 +21,7 @@ using Sitora.Infrastructure.Security;
 using Sitora.WebApi.Errors;
 using Sitora.WebApi.Extensions;
 using Sitora.WebApi.Hubs;
+using Sitora.WebApi.Maintenance;
 using Sitora.WebApi.Middleware;
 using Sitora.WebApi.Validators;
 
@@ -185,7 +186,9 @@ if (app.Environment.IsProduction() && string.IsNullOrWhiteSpace(app.Configuratio
                           "Для внешнего мониторинга задайте Health__Key и передавайте его в заголовке X-Health-Key");
 
 var migrateOnly = args.Contains(DatabaseInitializer.MigrateCommand);
-var missingSettings = RequiredSettings.Missing(app.Configuration, migrateOnly, app.Environment.IsDevelopment());
+// Разовая команда: график и оплата для завершённых демо-сделок (FixDemoPaymentsCommand). Настройки — как у --migrate.
+var fixDemoPayments = args.Contains(FixDemoPaymentsCommand.Name);
+var missingSettings = RequiredSettings.Missing(app.Configuration, migrateOnly || fixDemoPayments, app.Environment.IsDevelopment());
 if (missingSettings.Count > 0)
 {
     app.Logger.LogCritical("{Reason}", RequiredSettings.Message(missingSettings));
@@ -198,6 +201,14 @@ if (migrateOnly)
     await app.Services.InitializeDatabaseAsync();
     app.Logger.LogInformation("Миграции применены, база готова");
     return 0;
+}
+
+// Разовая команда на проде (не часть деплоя): docker compose -f docker-compose.prod.yml run --rm migrate --fix-demo-payments.
+// Схема должна быть уже применена (--migrate); сервер не поднимается.
+if (fixDemoPayments)
+{
+    await app.Services.EnsureDatabaseUpToDateAsync();
+    return await FixDemoPaymentsCommand.RunAsync(app.Services, Console.Out);
 }
 
 // У каждого запроса — W3C Activity: её TraceId попадает в запись лога (Serilog) и в traceId ответа-ошибки.
