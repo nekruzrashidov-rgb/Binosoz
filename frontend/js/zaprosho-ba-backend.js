@@ -764,6 +764,13 @@
     // mark: 'in' | 'out' — the current Dushanbe time (today only); checkIn/checkOut 'HH:mm' — by hand.
     markAttendance(workerId, b) { return request('POST', '/workers/' + workerId + '/attendance', { body: b }); },
     buildingAttendance(buildingId, from, to) { return request('GET', '/buildings/' + buildingId + '/attendance', { query: { from, to } }); },
+    // Building materials (масолеҳ): a buyer gets the list of the own apartment without prices.
+    async apartmentMaterials(aptId) { return arr(await request('GET', '/apartments/' + aptId + '/materials')); },
+    buildingMaterials(buildingId, apartmentId) { return request('GET', '/buildings/' + buildingId + '/materials', { query: apartmentId ? { apartmentId } : undefined }); },
+    floorMaterials(floorId, apartmentId) { return request('GET', '/floors/' + floorId + '/materials', { query: apartmentId ? { apartmentId } : undefined }); },
+    saveMaterial(aptId, id, b) { return request(id ? 'PUT' : 'POST', '/apartments/' + aptId + '/materials' + (id ? '/' + id : ''), { body: b }); },
+    uploadMaterialPhoto(aptId, id, file) { const f = new FormData(); f.append('file', file); return request('POST', '/apartments/' + aptId + '/materials/' + id + '/photo', { form: f, file }); },
+    deleteMaterial(aptId, id) { return request('DELETE', '/apartments/' + aptId + '/materials/' + id); },
     readReceipt(dealId, file) { const f = new FormData(); f.append('file', file); return request('POST', '/deals/' + dealId + '/payments/read-receipt', { form: f, file }); },
 
     /* Opens a PDF in a tab or downloads Excel: real API -> file from the server; demo -> in-page preview */

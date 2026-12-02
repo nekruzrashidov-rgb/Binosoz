@@ -297,6 +297,14 @@ public static class ErrorCatalog
         E("Явка за этот день уже отмечена. Обновите страницу", "attendance_conflict", "Ҳозиршавӣ барои ин рӯз аллакай қайд шудааст. Саҳифаро нав кунед", "Attendance for this day is already marked. Refresh the page");
         P("Период — не больше ", "invalid_period", "Давра — на зиёда аз ", "The period is at most ");
 
+        // ---------- стройматериалы ----------
+        E("Материал не найден", "material_not_found", "Масолеҳ ёфт нашуд", "Material not found");
+        E("Укажите название материала", "material_name_required", "Номи масолеҳро нишон диҳед", "Enter the material name");
+        E("Название материала — не длиннее 200 символов", "material_name_too_long", "Номи масолеҳ — на зиёда аз 200 аломат", "The material name must be at most 200 characters");
+        E("Неизвестная единица измерения", "material_unit_invalid", "Воҳиди ченак номаълум аст", "Unknown unit of measure");
+        E("Количество — больше нуля и не больше 1 000 000", "material_quantity_invalid", "Миқдор — аз сифр зиёд ва на зиёда аз 1 000 000", "The quantity must be above zero and at most 1,000,000");
+        E("Цена за единицу — от 0 до 1 000 000 000", "material_price_invalid", "Нархи воҳид — аз 0 то 1 000 000 000", "The unit price must be from 0 to 1,000,000,000");
+
         // ---------- заявки, клиенты, брони ----------
         E("Заявка принята. Мы свяжемся с вами в ближайшее время.", "lead_accepted", "Дархост қабул шуд. Мо ба наздикӣ бо шумо тамос мегирем.", "Request received. We will contact you shortly.");
         E("Клиент не найден", "customer_not_found", "Мизоҷ ёфт нашуд", "Customer not found");

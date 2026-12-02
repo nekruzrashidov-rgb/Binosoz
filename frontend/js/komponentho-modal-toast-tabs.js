@@ -125,6 +125,8 @@
   const nf = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
   S.fmt = {
     n: (v) => (v === null || v === undefined || v === '' || Number.isNaN(+v) ? '—' : nf.format(Math.round(+v)).replace(/ /g, ' ')),
+    // With decimals (quantities and unit prices of materials): up to d digits, no trailing zeros.
+    dec: (v, d) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: d }).format(+v || 0).replace(/\u00a0/g, ' '),
     money(v, cur) { if (v === null || v === undefined || v === '') return '—'; const s = S.fmt.n(v); return (cur || 'TJS') === 'USD' ? '$' + s : s + ' TJS'; },
     date(d) { if (!d) return '—'; const x = new Date(d); if (Number.isNaN(x.getTime())) return String(d); return x.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' }); },
     dt(d) { if (!d) return '—'; const x = new Date(d); if (Number.isNaN(x.getTime())) return String(d); return x.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); },

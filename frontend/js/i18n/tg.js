@@ -1,4 +1,4 @@
-/* Tajik interface texts (2318 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Tajik interface texts (2351 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. Tajik strings should be proof-read by a native speaker before launch. */
 (function () {
   const S = (window.S = window.S || {});
@@ -1304,7 +1304,7 @@
     "crm.sub.debts": "Муомилаҳо бо пардохтҳои дермонда.",
     "crm.sub.rate": "Курси доллар барои ҳисоби пардохтҳо.",
     "crm.sub.catalog": "Бино, ошёнаҳо ва манзилҳо.",
-    "crm.sub.construction": "Марҳилаҳои сохтмон, ки харидорон мебинанд.",
+    "crm.sub.construction": "Марҳилаҳои сохтмон, ки харидорон мебинанд, ва масолеҳ аз рӯи манзилҳо.",
     "crm.sub.users": "Дастрасии кормандон.",
     "crm.sub.audit": "Кӣ ва чӣ тағйир додааст.",
     "dash.leads": "Дархостҳои кушода",
@@ -2334,5 +2334,38 @@
     "p3d.overall": "омодагӣ {p}% — миёна аз рӯи марҳилаҳо ({n})",
     "p3d.noStages": "Ҳоло марҳилаҳои сохтмон нестанд — пешрафти 3D пас аз илова кардани онҳо дар бахши «Сохтмон» пайдо мешавад.",
     "p3d.note": "Тасвири модели 3D. Пуркунӣ аз рӯи баландии бино то фоизи умумии омодагӣ — миёнаи марҳилаҳои «Сохтмон» — баланд мешавад. Ин омодагии ошёнаҳои алоҳида нест.",
+    "mat.title": "Масолеҳ",
+    "mat.open": "Кушодан",
+    "mat.add": "Илова кардани масолеҳ",
+    "mat.new": "Масолеҳи нав",
+    "mat.edit": "Масолеҳ",
+    "mat.name": "Ном",
+    "mat.namePh": "масалан, хишт",
+    "mat.nameRequired": "Номи масолеҳро нишон диҳед",
+    "mat.qty": "Миқдор",
+    "mat.qtyRequired": "Миқдори аз сифр зиёдро нишон диҳед",
+    "mat.unit": "Воҳид",
+    "mat.unit.Piece": "дона",
+    "mat.unit.SquareMeter": "м²",
+    "mat.unit.CubicMeter": "м³",
+    "mat.unit.Kilogram": "кг",
+    "mat.price": "Нархи воҳид",
+    "mat.priceRequired": "Нархи воҳидро нишон диҳед",
+    "mat.currency": "Асъор",
+    "mat.sum": "Маблағ",
+    "mat.photo": "Акс",
+    "mat.photoReplace": "Ба ҷои акси пештара мегузорад. PNG ё JPG то 10 МБ",
+    "mat.none": "Маълумот дар бораи масолеҳ ҳоло ворид нашудааст",
+    "mat.noApts": "Дар бино ҳоло манзил нест",
+    "mat.cancelled": "Муомила бекор шудааст — масолеҳи манзил нишон дода намешавад",
+    "mat.allFloors": "Ҳамаи ошёнаҳо",
+    "mat.totalBuilding": "Ҷамъ аз рӯи бино",
+    "mat.totalFloor": "Ҷамъ аз рӯи ошёна",
+    "mat.totalApt": "Ҷамъ аз рӯи манзил",
+    "mat.deleted": "Масолеҳ нест карда шуд",
+    "mat.deleteConfirm": "Масолеҳи «{name}» нест карда шавад?",
+    "con.stages": "Марҳилаҳо",
+    "crm.sub.materials": "Масолеҳи сохтмонӣ аз рӯи ошёна ва манзил: чӣ қадар ва ба чанд маблағ истифода шудааст.",
+    "audit.ent.ConstructionMaterial": "Масолеҳи сохтмонӣ",
   };
 })();

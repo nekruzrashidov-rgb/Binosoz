@@ -35,6 +35,14 @@ public class FileLinkService(AppDbContext db, FileLinkSigner signer, IFileStorag
                     ?? throw new NotFoundException(InvalidLink);
                 return new StoredFile(null, photo.ContentType, await storage.OpenReadAsync(photo.FileKey, ct), Inline: true);
 
+            case FileLinkKind.Material:
+                var material = await db.ConstructionMaterials.AsNoTracking()
+                    .Where(m => m.Id == id && m.PhotoPath != null)
+                    .Select(m => new { m.PhotoPath, m.PhotoContentType })
+                    .FirstOrDefaultAsync(ct)
+                    ?? throw new NotFoundException(InvalidLink);
+                return new StoredFile(null, material.PhotoContentType ?? "image/jpeg", await storage.OpenReadAsync(material.PhotoPath!, ct), Inline: true);
+
             default:
                 throw new NotFoundException(InvalidLink);
         }
