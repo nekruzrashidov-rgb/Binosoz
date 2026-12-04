@@ -31,4 +31,12 @@ public class CustomersController(ICustomerService customers) : ControllerBase
         var customer = await customers.CreateAsync(request, ct);
         return CreatedAtAction(nameof(Get), new { id = customer.Id }, customer);
     }
+
+    /// <summary>Изменить карточку клиента: имя, телефон, почта, паспорт (у покупателя с кабинетом — без почты и телефона).</summary>
+    [HttpPut("{id:guid}")]
+    [ProducesResponseType<CustomerResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<CustomerResponse> Update(Guid id, UpdateCustomerRequest request, CancellationToken ct) =>
+        customers.UpdateAsync(id, request, ct);
 }

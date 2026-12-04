@@ -477,6 +477,11 @@
     resetUserPassword(id) { return request('POST', '/platform/users/' + id + '/reset-password'); },
     platformReviews(page) { return request('GET', '/platform/reviews', { query: { page: page || 1, pageSize: 50 } }); },
     deleteReview(id) { return request('DELETE', '/platform/reviews/' + id); },
+    platformReviewPublish(id, on) { return request('POST', '/platform/reviews/' + id + (on ? '/publish' : '/hide')); },
+    // Reviews of a building in the CRM (audit 03.12, item 37): all of them, publish / hide, the developer's reply.
+    buildingReviews(buildingId) { return request('GET', '/buildings/' + buildingId + '/reviews/all').then(arr); },
+    reviewPublish(buildingId, id, on) { return request('POST', '/buildings/' + buildingId + '/reviews/' + id + (on ? '/publish' : '/hide')); },
+    reviewReply(buildingId, id, text) { return request('POST', '/buildings/' + buildingId + '/reviews/' + id + '/reply', { body: { text } }); },
     tariffs() { return request('GET', '/platform/tariffs'); },
     saveTariff(id, b) { return withFields(request(id ? 'PUT' : 'POST', '/platform/tariffs' + (id ? '/' + id : ''), { body: b })); },
     assignTariff(organizationId, b) { return withFields(request('POST', '/platform/organizations/' + organizationId + '/tariff', { body: b })); },
@@ -610,6 +615,7 @@
     // customers & deals
     // telegram — only buyers with Telegram linked and turned on (the «Отправить в Telegram» dialog).
     async customers(search, telegram) { return (await all('/customers', { search: search || undefined, telegram: telegram ? 'true' : undefined })).map(M.customer); },
+    updateCustomer(id, b) { return withFields(request('PUT', '/customers/' + id, { body: b })); },
     async customer(id) {
       const c = M.customer(await request('GET', '/customers/' + id));
       if (real() && !c.deals.length) c.deals = (await all('/deals', { customerId: id })).map(M.deal);
@@ -687,6 +693,7 @@
     readAllNotifications() { return request('POST', '/notifications/read-all'); },
     reversePayment(id, reason) { return request('POST', '/payments/' + id + '/reverse', { body: { reason } }); },
     // Cash book of a building (the real API only).
+    floorOccupancy(id, floor) { return request('GET', '/buildings/' + id + '/floorplan/' + floor + '/occupancy').then(arr); },
     floorPlanFloors(buildingId) { return request('GET', '/buildings/' + buildingId + '/floorplan'); },
     async floorPlan(buildingId, floor) { return (await request('GET', '/buildings/' + buildingId + '/floorplan/' + floor, { raw: true })).text(); },
     cashBook(buildingId, from, to) { return request('GET', '/buildings/' + buildingId + '/cash', { query: { from, to } }); },

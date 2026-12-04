@@ -31,7 +31,8 @@
     const kpi = (label, value, color, sub) => h('div', { class: 'card kpi', style: { '--k': color } }, h('span', null, label),
       h('b', { style: String(value).length > 8 ? { fontSize: '22px' } : null }, value), sub ? h('div', { class: 'muted' }, sub) : null, h('i'));
     const fail = (holder, e) => holder.replaceChildren(h('div', { class: 'form-err' }, e.message));
-    const stars = (n) => h('span', { class: 'stars', title: n + '/5', 'aria-label': n + '/5' }, '★'.repeat(n) + '☆'.repeat(5 - n));
+    // Audit 03.12, item 37: «.stars» is also the hidden night-sky decoration (display: none) — the rating has its own class.
+    const stars = (n) => { const v = Math.max(0, Math.min(5, Math.round(+n || 0))); return h('span', { class: 'rating-stars', title: v + '/5', 'aria-label': v + '/5' }, '★'.repeat(v), h('span', { class: 'rating-off' }, '☆'.repeat(5 - v))); };
     const tariffChip = (tr) => (tr ? S.chip(tr.isPaid ? 'good' : 'warn', tr.tariffName + (tr.isPaid ? '' : ' · ' + t('plat.unpaid'))) : h('span', { class: 'muted' }, t('plat.noTariff')));
     let chart = null;
 
@@ -169,11 +170,14 @@
               { label: t('plat.author'), render: (v) => v.customerFullName || v.authorName },
               { label: t('deal.stage'), render: (v) => S.chip(v.isPublished ? 'good' : 'warn', t(v.isPublished ? 'plat.published' : 'plat.hidden')) },
               { label: t('plat.createdAt'), render: (v) => S.fmt.date(v.createdAt) },
-              { label: '', r: true, render: (v) => h('button', { class: 'btn ghost sm', onclick: async (e) => {
-                const btn = e.currentTarget;
-                if (!(await S.confirm(t('plat.deleteReviewText'), t('plat.deleteReview'), true))) return;
-                await S.busy(btn, async () => { try { await S.api.deleteReview(v.id); S.toast(t('plat.reviewDeleted'), 'ok'); load(); } catch (er) { S.err(er); } });
-              } }, t('plat.deleteReview')) },
+              // Moderation (item 37): publish or hide; delete stays for spam.
+              { label: '', r: true, render: (v) => h('div', { class: 'row', style: { gap: '6px', justifyContent: 'flex-end', flexWrap: 'nowrap' } },
+                h('button', { class: 'btn sm ' + (v.isPublished ? 'ghost' : 'gold'), type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.platformReviewPublish(v.id, !v.isPublished); S.toast(t('common.saved'), 'ok'); load(); } catch (er) { S.err(er); } }) }, t(v.isPublished ? 'rev.hide' : 'rev.publish')),
+                h('button', { class: 'btn ghost sm', onclick: async (e) => {
+                  const btn = e.currentTarget;
+                  if (!(await S.confirm(t('plat.deleteReviewText'), t('plat.deleteReview'), true))) return;
+                  await S.busy(btn, async () => { try { await S.api.deleteReview(v.id); S.toast(t('plat.reviewDeleted'), 'ok'); load(); } catch (er) { S.err(er); } });
+                } }, t('plat.deleteReview'))) },
             ], r.items, { empty: t('plat.noReviews') }));
           } catch (e) { fail(holder, e); }
         };
@@ -395,7 +399,7 @@
           labels: rows.map((r) => months[+r.month.slice(5) - 1] + ' ' + r.month.slice(2, 4)),
           datasets: [
             { type: 'bar', label: t('plat.dealsCount'), data: rows.map((r) => r.count), backgroundColor: gold, borderRadius: 6, yAxisID: 'y' },
-            { type: 'line', label: t('plat.dealsSum'), data: rows.map((r) => r.sum), borderColor: info, backgroundColor: info, tension: 0.3, yAxisID: 'sum' }],
+            { type: 'line', label: t('plat.dealsSum'), data: rows.map((r) => r.sum), borderColor: info, backgroundColor: info, tension: 0, yAxisID: 'sum' }], // straight segments: no invented rises between months (audit 03.12, item 39)
         },
         options: {
           responsive: true, maintainAspectRatio: false,

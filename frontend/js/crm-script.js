@@ -129,6 +129,8 @@
     add('deals', t('crm.deals'), 'file', t('crm.g.sales'), has('Manager', 'Accountant'));
     add('customers', t('crm.customers'), 'users', t('crm.g.sales'), has('Manager'));
     add('templates', t('tpl.title'), 'send', t('crm.g.sales'), has('Manager') && !S.isDemo());
+    // Buyers' reviews: publish on the site, hide, reply (audit 03.12, item 37).
+    add('reviews', t('rev.crmTitle'), 'star', t('crm.g.sales'), has('Manager') && !S.isDemo());
     add('chats', t('chats.title'), 'send', t('crm.g.sales'), has('Manager', 'Accountant'));
     add('payments', t('crm.payments'), 'wallet', t('crm.g.finance'), has('Accountant'));
     add('debts', t('crm.debts'), 'shield', t('crm.g.finance'), has('Accountant'));
@@ -154,12 +156,12 @@
     add('settings', t('set.title'), 'gear', t('crm.g.system'), S.api.isOwner());
     // Emoji of the top tab bar.
     const EMOJI = { dashboard: '📊', pipeline: '🧭', leads: '👥', deals: '📋', customers: '👤', templates: '✉️', chats: '💬', payments: '💰', debts: '⏰', cash: '🏦', rate: '💱', wallets: '👛',
-      project: '🏗️', objects: '🏠', plan: '🗺️', catalog: '🏢', construction: '🧱', materials: '🧰', workers: '👷', users: '🧑‍💼', audit: '🛡️', contracts: '📜', settings: '⚙️' };
+      reviews: '⭐', project: '🏗️', objects: '🏠', plan: '🗺️', catalog: '🏢', construction: '🧱', materials: '🧰', workers: '👷', users: '🧑‍💼', audit: '🛡️', contracts: '📜', settings: '⚙️' };
     items.forEach((it) => { it.emoji = EMOJI[it.key]; });
     // The owner runs the business, not the daily work: a short menu by default (overview, project, buildings, workers, debts,
     // people, audit, contracts, settings). The rest stays reachable — «Все разделы» or «Войти как» a staff member;
     // server rights do not change. A link to a hidden section (/crm#leads) opens the full menu.
-    const OWNER_CORE = ['dashboard', 'project', 'objects', 'workers', 'debts', 'users', 'audit', 'contracts', 'settings'];
+    const OWNER_CORE = ['dashboard', 'project', 'objects', 'workers', 'debts', 'reviews', 'users', 'audit', 'contracts', 'settings'];
     const FULL_KEY = 'binosoz.crm.fullMenu';
     const shortable = S.api.isOwner() && !S.api.impersonating && items.some((i) => !OWNER_CORE.includes(i.key));
     const fromHash = decodeURIComponent(location.hash.slice(1));
@@ -250,18 +252,24 @@
       },
 
       async deals(body) {
-        let stage = 'all', q = ''; const holder = h('div'); let list = [];
+        let stage = 'all', q = '', bfilter = ''; const holder = h('div'); let list = [];
+        // Audit 03.12, item 33: which building — a column and a filter (several buildings only).
+        const bsAll = orderBuildings(S.crmBuildings || (await S.api.buildings().catch(() => [])));
+        const bpick = bsAll.length > 1 ? S.select('building', [['', t('crm.allBuildings')]].concat(bsAll.map((b) => [b.name, b.name])), '', { 'aria-label': t('cust.building') }) : null;
+        if (bpick) bpick.addEventListener('change', () => { bfilter = bpick.value; draw(); });
         const search = S.input('q', { type: 'search', placeholder: t('common.search'), 'aria-label': t('common.search') }); search.addEventListener('input', S.debounce(() => { q = search.value.toLowerCase(); draw(); }, 150));
         const bar = h('div', { class: 'toolbar' }, search, h('div', { class: 'pill-group' }, ['all', ...STAGES].map((s) => h('button', { class: 'pill' + (stage === s ? ' on' : ''), onclick: (e) => { stage = s; S.$$('.pill', bar).forEach((p) => p.classList.remove('on')); e.currentTarget.classList.add('on'); draw(); } }, s === 'all' ? t('filter.all') : t('stage.' + s)))), h('span', { class: 'spacer' }), sales() ? h('button', { class: 'btn', onclick: () => newDealModal(load) }, S.icon('plus'), t('deal.new')) : null);
         S.$$('.btn svg', bar).forEach((s) => { s.style.cssText = 'width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2'; });
+        if (bpick) bar.insertBefore(h('div', { style: { minWidth: '200px' } }, bpick), bar.children[1] || null);
         body.replaceChildren(bar, holder);
         const draw = () => holder.replaceChildren(S.tbl([
-          { label: '#', render: (d) => shortId(d.id) }, { label: t('deal.apt'), render: (d) => h('b', null, S.aptShort(d)) }, { label: t('deal.customer'), render: (d) => d.customerName }, { label: t('deal.stage'), render: (d) => S.stageChip(d.stage) },
+          { label: '#', render: (d) => shortId(d.id) }, bsAll.length > 1 || list.some((d) => d.buildingName) ? { label: t('cust.building'), render: (d) => d.buildingName || '' } : null,
+          { label: t('deal.apt'), render: (d) => h('b', null, S.aptShort(d)) }, { label: t('deal.customer'), render: (d) => d.customerName }, { label: t('deal.stage'), render: (d) => S.stageChip(d.stage) },
           { label: t('deal.price'), r: true, num: true, render: (d) => S.fmt.money(d.price - d.discount, d.currency) },
           // The real API's list has no paid sum (it is in each deal's schedule): the column shows only when it is known.
           list.some((d) => d.paid !== null) ? { label: t('sch.paid'), r: true, num: true, render: (d) => S.fmt.money(d.paid, d.currency) } : null,
           { label: t('deal.manager'), render: (d) => d.managerName || managers[d.managerId] || '' }].filter(Boolean),
-          list.filter((d) => (stage === 'all' || d.stage === stage) && (!q || (d.customerName + ' ' + d.apartmentNumber + ' ' + S.aptNum(d) + ' ' + d.id).toLowerCase().includes(q))), { onRow: (d) => dealDrawer(d.id, load), empty: t('deal.none') }));
+          list.filter((d) => (stage === 'all' || d.stage === stage) && (!bfilter || d.buildingName === bfilter) && (!q || (d.customerName + ' ' + d.apartmentNumber + ' ' + S.aptNum(d) + ' ' + (d.buildingName || '') + ' ' + d.id).toLowerCase().includes(q))), { onRow: (d) => dealDrawer(d.id, load), empty: t('deal.none') }));
         // The list carries the manager's id only: names come from the staff list (leaders may read it) and from the signed-in user.
         let managers = {};
         const loadManagers = async () => {
@@ -275,7 +283,7 @@
 
       async customers(body) {
         const holder = h('div'); const search = S.input('q', { type: 'search', placeholder: t('cust.search'), 'aria-label': t('cust.search') });
-        const load = async () => { holder.replaceChildren(S.skeleton(5, 38)); const l = await S.api.customers(search.value.trim()); holder.replaceChildren(S.tbl([{ label: t('f.fullName'), render: (c) => h('b', null, c.fullName) }, { label: t('f.phone'), render: (c) => c.phone }, { label: t('f.email'), render: (c) => c.email }, { label: t('crm.deals'), r: true, render: (c) => c.dealsCount }, { label: t('lead.date'), render: (c) => S.fmt.date(c.createdAt) }], l, { onRow: (c) => customerModal(c.id), empty: t('cust.none') })); };
+        const load = async () => { holder.replaceChildren(S.skeleton(5, 38)); const l = await S.api.customers(search.value.trim()); holder.replaceChildren(S.tbl([{ label: t('f.fullName'), render: (c) => h('b', null, c.fullName) }, { label: t('f.phone'), render: (c) => c.phone }, { label: t('f.email'), render: (c) => c.email }, { label: t('crm.deals'), r: true, render: (c) => c.dealsCount }, { label: t('lead.date'), render: (c) => S.fmt.date(c.createdAt) }], l, { onRow: (c) => customerModal(c.id, load), empty: t('cust.none') })); };
         search.addEventListener('input', S.debounce(load, 250));
         body.replaceChildren(h('div', { class: 'toolbar' }, search, h('span', { class: 'spacer' }),
           S.isDemo() || ro() ? null : h('button', { class: 'btn ghost', type: 'button', onclick: () => importClientsModal(load) }, '📥 ', t('cimp.btn')),
@@ -487,6 +495,39 @@
 
       wallets(body) { S.wallet.crm(body); },
 
+      // Reviews of a building: the stars, the text, the buyer; publish / hide and the developer's reply.
+      async reviews(body) {
+        const bs = S.crmBuildings || (await S.api.buildings());
+        if (!bs.length) { body.replaceChildren(S.empty(t('cat.noBuildings'), 'building')); return; }
+        const bsel = buildingSelect(bs, () => load());
+        const holder = h('div');
+        const starsOf = (n) => { const v = Math.max(0, Math.min(5, Math.round(+n || 0))); return h('span', { class: 'rating-stars', title: v + '/5', 'aria-label': v + '/5' }, '★'.repeat(v), h('span', { class: 'rating-off' }, '☆'.repeat(5 - v))); };
+        const reply = (v) => {
+          const text = h('textarea', { class: 'inp', name: 'text', rows: 4, maxlength: 2000 }, v.ownerReply || v.aiReply || '');
+          const btn = h('button', { class: 'btn', type: 'submit', form: 'revreply' }, t('common.save'));
+          const form = h('form', { class: 'stack', id: 'revreply', novalidate: true }, h('p', { class: 'muted' }, v.text), S.field(t('rev.reply'), text));
+          const md = S.modal({ title: t('rev.reply'), body: form, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), btn] });
+          form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try { await S.api.reviewReply(bsel.value, v.id, text.value.trim()); S.toast(t('common.saved'), 'ok'); md.close(); load(); } catch (er) { S.showErrors(form, er); } }); });
+        };
+        async function load() {
+          holder.replaceChildren(S.skeleton(4, 38));
+          try {
+            const list = await S.api.buildingReviews(bsel.value);
+            holder.replaceChildren(S.tbl([
+              { label: t('plat.rating'), render: (v) => starsOf(v.rating) },
+              { label: t('plat.reviewText'), render: (v) => h('div', { class: 'review-cell' }, h('div', null, v.text), v.ownerReply ? h('div', { class: 'hint' }, '↳ ' + v.ownerReply) : null) },
+              { label: t('plat.author'), render: (v) => v.customerFullName || v.authorName },
+              { label: t('deal.stage'), render: (v) => S.chip(v.isPublished ? 'good' : 'warn', t(v.isPublished ? 'plat.published' : 'rev.onCheck')) },
+              { label: t('plat.createdAt'), render: (v) => S.fmt.date(v.createdAt) },
+              { label: '', r: true, render: (v) => ro() ? null : h('div', { class: 'row', style: { gap: '6px', justifyContent: 'flex-end', flexWrap: 'nowrap' } },
+                h('button', { class: 'btn sm ' + (v.isPublished ? 'ghost' : 'gold'), type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.reviewPublish(bsel.value, v.id, !v.isPublished); S.toast(t('common.saved'), 'ok'); load(); } catch (er) { S.err(er); } }) }, t(v.isPublished ? 'rev.hide' : 'rev.publish')),
+                h('button', { class: 'btn ghost sm', type: 'button', onclick: () => reply(v) }, t('rev.reply'))) }], list, { empty: t('plat.noReviews') }));
+          } catch (e) { holder.replaceChildren(h('div', { class: 'form-err' }, e.message)); }
+        }
+        body.replaceChildren(h('div', { class: 'toolbar' }, bs.length > 1 ? h('div', { style: { minWidth: '240px' } }, S.field(t('cust.building'), bsel)) : null, h('p', { class: 'hint', style: { margin: 0 } }, t('rev.crmHint'))), holder);
+        load();
+      },
+
       // Cash book: income and expenses of a building; entries are never edited, a mistake is reversed.
       async plan(body) {
         const bs = S.crmBuildings || (await S.api.buildings());
@@ -496,13 +537,18 @@
         const stage = h('div', { class: 'fp-stage card flat' });
         const tip = h('div', { class: 'fp-tip', hidden: true, role: 'tooltip' });
         const legend = h('div', { class: 'fp-legend' }, [['free', '🟢'], ['booked', '🟡'], ['sold', '🔴'], ['onrequest', '⚫']].map(([k, dot]) => h('span', null, dot + ' ' + t('fplan.st.' + k))));
-        let floor = null, withPlan = [];
+        let floor = null, withPlan = [], floors = [], occ = {};
         const building = () => bs.find((b) => String(b.id) === String(bsel.value));
+        // Audit 03.12, item 31: the floors as the public catalog has them — parking (−2, −1), commercial and residential,
+        // from the API (not 1…floorsCount); a floor with an uploaded plan is marked.
         async function loadFloors() {
-          withPlan = await S.api.floorPlanFloors(bsel.value).catch(() => []);
-          const n = Math.max(building().floorsCount || 0, ...withPlan, 1);
-          floor = withPlan[0] || 1;
-          floorsRow.replaceChildren(...Array.from({ length: n }, (_, i) => i + 1).map((f) => h('button', { type: 'button', class: 'btn sm ' + (withPlan.includes(f) ? 'ghost has-plan' : 'ghost'), 'data-floor': f, onclick: () => { floor = f; draw(); } }, String(f))));
+          [withPlan, floors] = await Promise.all([S.api.floorPlanFloors(bsel.value).catch(() => []), S.api.floors(bsel.value).catch(() => [])]);
+          const nums = Array.from(new Set(floors.map((f) => f.number).concat(withPlan))).sort((a, b) => a - b);
+          if (!nums.length) nums.push(...Array.from({ length: Math.max(building().floorsCount || 0, 1) }, (_, i) => i + 1));
+          const of = (n) => floors.find((f) => f.number === n);
+          floor = withPlan[0] || nums.find((n) => n > 0 && !(of(n) || {}).commercial) || nums[0];
+          floorsRow.replaceChildren(...nums.map((n) => { const f = of(n) || { number: n };
+            return h('button', { type: 'button', class: 'btn sm ghost' + (withPlan.includes(n) ? ' has-plan' : '') + (f.parking ? ' is-parking' : '') + (f.commercial ? ' is-commercial' : ''), 'data-floor': n, title: f.commercial ? t('floor.commercial') : S.floorName(f), onclick: () => { floor = n; draw(); } }, S.floorNo(n)); }));
           draw();
         }
         async function draw() {
@@ -526,11 +572,24 @@
           stage.replaceChildren(S.skeleton(1, 120));
           let apts = [];
           try {
-            const f = (await S.api.floors(bsel.value)).find((x) => x.number === floor);
-            apts = f ? await S.api.floorApartments(f) : [];
+            const f = floors.find((x) => x.number === floor);
+            const [list, busy] = await Promise.all([f ? S.api.floorApartments(f) : [], S.api.floorOccupancy(bsel.value, floor).catch(() => [])]);
+            apts = list; occ = Object.fromEntries(busy.map((x) => [x.apartmentId, x]));
           } catch (e) { stage.replaceChildren(h('div', { class: 'form-err' }, e.message)); return; }
           if (!apts.length || !S.plans) { stage.replaceChildren(h('p', { class: 'muted' }, t('fplan.none'))); return; }
           apts.sort((a, b) => (a.planSlot ?? 1e6) - (b.planSlot ?? 1e6) || String(a.number).localeCompare(String(b.number), undefined, { numeric: true }));
+          // A block of the complex: the floor drawn by the block's outline, as on the site (S.site.drawBlockFloor).
+          const b = building();
+          if (b && b.footprint && floor > 0 && S.site && S.site.drawBlockFloor) {
+            const cv = h('canvas', { class: 'nr-block-floor fp-block', width: 360, height: 220, role: 'img', tabindex: 0, 'aria-label': t('plans.blockFloor', { b: b.name, n: floor }) });
+            const list = h('div', { class: 'fp-units' }, apts.map((a) => h('button', { type: 'button', class: 'btn sm ghost fp-unit st-' + a.status, onclick: () => openApt(a) }, S.aptShort(a) + ' · ' + unitLabel(a))));
+            stage.replaceChildren(h('p', { class: 'fp-scheme-note' }, t('plans.blockFloorNote')), cv, list);
+            requestAnimationFrame(() => {
+              const hit = S.site.drawBlockFloor(cv, b, floor, apts, null);
+              if (hit) cv.addEventListener('click', (e) => { const r = cv.getBoundingClientRect(); const a = hit((e.clientX - r.left) * (360 / r.width), (e.clientY - r.top) * (220 / r.height)); if (a) openApt(a); });
+            });
+            return;
+          }
           const NS = 'http://www.w3.org/2000/svg', SCALE = 14, GAP = 0.3, CORRIDOR = 2;
           const el = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, String(v))); if (text != null) n.textContent = text; return n; };
           const sized = apts.map((a) => ({ a, p: S.plans.layout(S.roomsKind.group(a.rooms), a.area) }));
@@ -547,22 +606,33 @@
             row.forEach(({ a, p }) => {
               const y = ri === 0 ? GAP + D0 - p.d : GAP + D0 + CORRIDOR;
               const g = el('g', { class: 'fp-apt st-' + a.status, tabindex: 0, role: 'button', 'data-apartment-id': a.id, 'data-number': a.number, 'data-status': a.status, 'data-scheme': '1' });
-              const label = t('fplan.aptTitle', { n: a.number, r: S.fmt.rooms(a.rooms), s: a.area, st: t('fplan.st.' + a.status, null, a.status) });
+              const label = t('fplan.unitTitle', { n: S.aptShort(a), r: unitLabel(a), s: a.area, st: t('fplan.st.' + a.status, null, a.status) });
               g.setAttribute('aria-label', label);
               g.append(el('title', {}, label), el('rect', { x: x * SCALE, y: y * SCALE, width: p.w * SCALE, height: p.d * SCALE, rx: 2 }),
-                el('text', { x: (x + p.w / 2) * SCALE, y: (y + p.d / 2) * SCALE, 'text-anchor': 'middle', class: 'fp-num' }, String(a.number)),
-                el('text', { x: (x + p.w / 2) * SCALE, y: (y + p.d / 2) * SCALE + 16, 'text-anchor': 'middle', class: 'fp-label' }, t('fplan.aptShort', { r: S.fmt.rooms(a.rooms), s: a.area })));
+                el('text', { x: (x + p.w / 2) * SCALE, y: (y + p.d / 2) * SCALE, 'text-anchor': 'middle', class: 'fp-num' }, S.aptNum(a)),
+                el('text', { x: (x + p.w / 2) * SCALE, y: (y + p.d / 2) * SCALE + 16, 'text-anchor': 'middle', class: 'fp-label' }, t('fplan.aptShort', { r: unitLabel(a), s: a.area })));
               svg.append(g);
               x += p.w + GAP;
             });
           });
           stage.replaceChildren(h('p', { class: 'fp-scheme-note' }, t('fplan.schemeNote')), svg);
         }
+        // A commercial unit or a parking space is named so, not «Студия» (item 31); homes — by rooms.
+        function unitLabel(a) { return S.isHome && !S.isHome(a) ? S.unitType(a) : S.fmt.rooms(a.rooms); }
+        // Item 32: a sold or booked apartment opens its deal (or its booking), not just a hint.
+        function openApt(a) {
+          const o = occ[a.id] || {};
+          if (a.status === 'free') { if (sales()) bookForm({ id: a.id, number: a.number }, draw); else S.toast(t('ro.banner'), 'info'); }
+          else if (o.dealId) dealDrawer(o.dealId, draw);
+          else if (o.bookingId) bookingModal({ id: o.bookingId, title: S.aptShort(a) }, draw);
+          else S.toast(a.status === 'booked' ? t('fplan.noDeal') : t('fplan.unavailable'), 'info');
+        }
         function open(r) {
-          const st = r.dataset.status, dealId = r.dataset.dealId;
+          const st = r.dataset.status, dealId = r.dataset.dealId || (occ[r.dataset.apartmentId] || {}).dealId, bookingId = (occ[r.dataset.apartmentId] || {}).bookingId;
           if (st === 'free' && !sales()) S.toast(t('ro.banner'), 'info');
           else if (st === 'free') bookForm({ id: r.dataset.apartmentId, number: r.dataset.number }, draw);
           else if (dealId) dealDrawer(dealId, draw);
+          else if (bookingId) bookingModal({ id: bookingId, title: '№ ' + r.dataset.number }, draw);
           else if (r.dataset.scheme) S.toast(t('fplan.schemeBusy', { n: r.dataset.number, st: t('fplan.st.' + st, null, st) }), 'info');
           else S.toast(st === 'booked' ? t('fplan.noDeal') : t('fplan.unavailable'), 'info');
         }
@@ -1158,13 +1228,28 @@
       form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try { await S.api.createCustomer({ fullName: name.value.trim(), phone: phone.value.replace(/[\s()-]/g, ''), email: email.value.trim(), passport: pass.value.trim(), leadId: pre.leadId, buildingId: building ? building.value || null : null }); S.toast(t('common.saved'), 'ok'); md.close(); done && done(); } catch (er) { S.showErrors(form, er); } }); });
     }
 
-    async function customerModal(id) {
-      const holder = h('div', null, S.skeleton(3)); S.modal({ title: t('cust.card'), body: holder, wide: false });
+    // Audit 03.12, item 34: the client card can be edited, a deal row opens the deal (the card closes first — it covered
+    // the drawer), and each deal has a way to its chat; the wallet opens in «Кошельки» found by the name.
+    async function customerModal(id, done) {
+      const holder = h('div', null, S.skeleton(3));
+      const md = S.modal({ title: t('cust.card'), body: holder, wide: false });
+      const openDeal = (d, tab) => { md.close(); dealDrawer(d.id, null, null, tab); };
       try {
         const c = await S.api.customer(id);
+        const edit = ro() ? null : h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { md.close(); customerEdit(c, () => { done && done(); customerModal(id, done); }); } }, '✏️ ' + t('common.edit'));
+        const wallet = S.wallet && S.wallet.canSee() ? h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { md.close(); S.walletSearch = c.fullName; S.crmGo('wallets'); } }, '👛 ' + t('wal.crmTitle')) : null;
         holder.replaceChildren(h('dl', { class: 'kv' }, h('dt', null, t('f.fullName')), h('dd', null, c.fullName), h('dt', null, t('f.phone')), h('dd', null, c.phone), h('dt', null, t('f.email')), h('dd', null, c.email || '—'), h('dt', null, t('f.passport')), h('dd', null, c.passport || '—')),
-          h('h3', { style: { margin: '16px 0 8px' } }, t('crm.deals')), S.tbl([{ label: t('deal.apt'), render: (d) => S.aptShort(d) }, { label: t('deal.stage'), render: (d) => S.stageChip(d.stage) }, { label: t('deal.price'), r: true, num: true, render: (d) => S.fmt.money(d.price - d.discount, d.currency) }], c.deals, { onRow: (d) => dealDrawer(d.id, null), empty: t('deal.none') }));
+          edit || wallet ? h('div', { class: 'row', style: { gap: '8px', marginTop: '10px' } }, edit, wallet) : null,
+          h('h3', { style: { margin: '16px 0 8px' } }, t('crm.deals')), S.tbl([{ label: t('deal.apt'), render: (d) => [d.buildingName, S.aptShort(d)].filter(Boolean).join(' · ') }, { label: t('deal.stage'), render: (d) => S.stageChip(d.stage) }, { label: t('deal.price'), r: true, num: true, render: (d) => S.fmt.money(d.price - d.discount, d.currency) },
+            { label: '', r: true, render: (d) => h('button', { class: 'btn ghost sm', type: 'button', onclick: (e) => { e.stopPropagation(); openDeal(d, 'chat'); } }, '💬 ' + t('deal.tab.chat')) }], c.deals, { onRow: (d) => openDeal(d), empty: t('deal.none') }));
       } catch (e) { holder.replaceChildren(h('div', { class: 'form-err' }, e.message)); }
+    }
+    function customerEdit(c, done) {
+      const name = S.input('fullName', { value: c.fullName || '' }), phone = S.input('phone', { type: 'tel', value: c.phone || '' }), email = S.input('email', { type: 'email', value: c.email || '' }), pass = S.input('passportData', { value: c.passport || '' });
+      const form = h('form', { class: 'stack', id: 'custedit', novalidate: true }, S.field(t('f.fullName'), name), S.field(t('f.phone'), phone, t('f.phoneHint')), S.field(t('f.email'), email), S.field(t('f.passport'), pass, t('f.passportHint')), h('p', { class: 'hint' }, t('cust.editNote')));
+      const btn = h('button', { class: 'btn', type: 'submit', form: 'custedit' }, t('common.save'));
+      const md = S.modal({ title: t('cust.edit'), body: form, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), btn] });
+      form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try { await S.api.updateCustomer(c.id, { fullName: name.value.trim(), phone: phone.value.replace(/[\s()-]/g, ''), email: email.value.trim() || null, passportData: pass.value.trim() || null }); S.toast(t('common.saved'), 'ok'); md.close(); done && done(); } catch (er) { S.showErrors(form, er); } }); });
     }
 
     // An apartment from a building's list: its data, the booking or deal on it, and the next step for sales.
@@ -1668,7 +1753,7 @@
       const tabsDef = () => [['overview', t('deal.tab.overview')], ['schedule', t('deal.tab.schedule')], ['payments', t('deal.tab.payments')], ['docs', t('deal.tab.docs')], ['chat', t('deal.tab.chat')], ['ai', t('deal.tab.ai')]].filter(([k]) => k !== 'ai' || !ro());
       function draw() {
         const content = h('div', { class: 'stack' });
-        body.replaceChildren(h('div', { class: 'row between', style: { paddingRight: '40px', marginBottom: '14px' } }, h('div', null, h('h2', { style: { margin: 0, padding: 0 } }, (d.blockCode ? S.unitName(d) : t('deal.title', { n: d.apartmentNumber }))), h('div', { class: 'muted', style: { fontWeight: 600 } }, (d.customerName || '—') + ' · #' + shortId(d.id))), d.readOnly ? null : S.stageChip(d.stage)),
+        body.replaceChildren(h('div', { class: 'row between', style: { paddingRight: '40px', marginBottom: '14px' } }, h('div', null, h('h2', { style: { margin: 0, padding: 0 } }, (d.blockCode ? S.unitName(d) : t('deal.title', { n: d.apartmentNumber }))), h('div', { class: 'muted', style: { fontWeight: 600 } }, [d.buildingName, d.customerName || '—', '#' + shortId(d.id)].filter(Boolean).join(' · '))), d.readOnly ? null : S.stageChip(d.stage)),
           h('div', { class: 'tabs' }, tabsDef().map(([k, l]) => h('button', { class: tab === k ? 'on' : '', onclick: () => { tab = k; draw(); } }, l))), content);
         panes[tab](content);
       }

@@ -152,9 +152,11 @@
       msgs.forEach((m) => {
         const k = dayKey(m.createdAt);
         if (k !== prevDay) { nodes.push(h('div', { class: 'chat-day', role: 'separator' }, h('span', null, dayLabel(m.createdAt)))); prevDay = k; }
-        const me = mine(m);
+        // Audit 03.12, item 35: in the CRM every staff message is on the right — one's own in the accent colour, a
+        // colleague's in another colour with the name; the buyer's on the left. In the cabinet — the buyer's own on the right.
+        const own = mine(m), me = side === 'staff' ? own || m.sender === 'staff' : own, colleague = me && !own;
         nodes.push(h('div', { class: 'msg-row' + (me ? ' me' : '') }, h('span', { class: 'avatar sm', 'aria-hidden': 'true' }, S.fmt.initials(m.senderName)),
-          h('div', { class: 'msg' + (me ? ' me' : '') }, m.text, h('small', null, me ? '' : (m.senderName || '') + ' · ', time(m.createdAt),
+          h('div', { class: 'msg' + (me ? ' me' : '') + (colleague ? ' colleague' : '') }, m.text, h('small', null, own ? '' : (m.senderName || '') + ' · ', time(m.createdAt),
             me ? h('span', { class: 'msg-tick' + (m.read ? ' read' : ''), title: t(m.read ? 'chat.read' : 'chat.sent'), 'aria-label': t(m.read ? 'chat.read' : 'chat.sent') }, m.read ? '✓✓' : '✓') : null))));
       });
       log.replaceChildren(...(nodes.length ? nodes : [h('div', { class: 'muted', style: { textAlign: 'center', padding: '24px' } }, t('chat.empty'))]));

@@ -130,7 +130,9 @@
   // CRM «Кошельки»: the server sends no number, CVV or code.
   function crm(body) {
     const holder = h('div');
-    const search = S.input('q', { type: 'search', placeholder: t('wal.search'), 'aria-label': t('wal.search') });
+    // From a client card (audit 03.12, item 34): the list opens found by the client's name.
+    const search = S.input('q', { type: 'search', placeholder: t('wal.search'), 'aria-label': t('wal.search'), value: S.walletSearch || '' });
+    S.walletSearch = '';
     const load = async () => {
       holder.replaceChildren(S.skeleton(5, 38));
       try {

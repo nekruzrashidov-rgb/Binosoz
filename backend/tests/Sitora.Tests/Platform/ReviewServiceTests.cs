@@ -128,6 +128,24 @@ public class ReviewServiceTests(AiFactory factory) : IClassFixture<AiFactory>
         Assert.True(await factory.WithDbAsync(db => db.AuditLogs.IgnoreQueryFilters().AnyAsync(l => l.EntityId == review.Id && l.Action == "Deleted")));
     }
 
+    // Аудит 03.12, п. 37: суперадмин публикует и скрывает отзыв; оценка в ответе есть; владелец этого не может.
+    [Fact]
+    public async Task SuperAdmin_PublishesAndHides_RatingReturned()
+    {
+        var (customer, building) = await CustomerWithDealAsync();
+        var review = await TestScenarios.ReadAsync<ReviewResponse>(await customer.PostAsJsonAsync($"/api/v1/buildings/{building}/reviews", new SaveReviewRequest(5, "Отлично")));
+        var platform = await factory.CreateSuperAdminClientAsync();
+        var published = await TestScenarios.ReadAsync<ReviewResponse>(await platform.PostAsync($"/api/v1/platform/reviews/{review.Id}/publish", null));
+        Assert.Equal((true, 5), (published.IsPublished, published.Rating));
+        Assert.Contains(await Public(building), r => r.Id == review.Id);
+        var hidden = await TestScenarios.ReadAsync<ReviewResponse>(await platform.PostAsync($"/api/v1/platform/reviews/{review.Id}/hide", null));
+        Assert.False(hidden.IsPublished);
+        Assert.DoesNotContain(await Public(building), r => r.Id == review.Id);
+        var owner = await factory.CreateAdminClientAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsync($"/api/v1/platform/reviews/{review.Id}/publish", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await platform.PostAsync($"/api/v1/platform/reviews/{Guid.NewGuid()}/hide", null)).StatusCode);
+    }
+
     private async Task<List<ReviewResponse>> Public(Guid building) =>
         (await factory.CreateClient().GetFromJsonAsync<List<ReviewResponse>>($"/api/v1/buildings/{building}/reviews", TestJson.Options))!;
 

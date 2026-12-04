@@ -74,4 +74,27 @@ public class CustomerTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFa
         Assert.Equal(10, seededCustomers);
         Assert.Equal(5, stages);
     }
+
+    // Аудит 03.12, п. 34: карточку клиента можно изменить; паспорт шифруется, в аудите — только факт; у покупателя
+    // с кабинетом почту и телефон CRM не меняет.
+    [Fact]
+    public async Task Update_ChangesCard_PassportEncrypted_LoginFieldsOfBuyerLocked()
+    {
+        var manager = await factory.CreateManagerClientAsync();
+        var created = await BookingTests.CreateCustomerAsync(manager, SitoraApiFactory.RandomPhone());
+        var phone = SitoraApiFactory.RandomPhone();
+        var saved = await TestScenarios.ReadAsync<CustomerResponse>(await manager.PutAsJsonAsync($"/api/v1/customers/{created.Id}",
+            new UpdateCustomerRequest("Новое Имя", phone, "new-mail@example.test", "B1234567")));
+        Assert.Equal(("Новое Имя", phone, "new-mail@example.test", "B1234567"), (saved.FullName, saved.Phone, saved.Email, saved.PassportData));
+        var audit = await factory.WithDbAsync(db => db.AuditLogs.IgnoreQueryFilters().Where(a => a.EntityId == created.Id && a.Action == "Updated").Select(a => a.After).SingleAsync());
+        Assert.DoesNotContain("B1234567", audit);
+
+        await factory.WithDbAsync(async db => { var c = await db.Customers.IgnoreQueryFilters().SingleAsync(x => x.Id == created.Id); c.UserId = (await db.Users.FirstAsync()).Id; await db.SaveChangesAsync(); });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await manager.PutAsJsonAsync($"/api/v1/customers/{created.Id}",
+            new UpdateCustomerRequest("Новое Имя", SitoraApiFactory.RandomPhone(), "new-mail@example.test", null))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await manager.PutAsJsonAsync($"/api/v1/customers/{created.Id}",
+            new UpdateCustomerRequest("Имя Покупателя", phone, "new-mail@example.test", null))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await manager.PutAsJsonAsync($"/api/v1/customers/{Guid.NewGuid()}",
+            new UpdateCustomerRequest("X", phone, null, null))).StatusCode);
+    }
 }

@@ -1,4 +1,4 @@
-/* Russian interface texts (2537 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Russian interface texts (2547 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -2553,5 +2553,15 @@
     "wal.noOps": "Операций пока нет",
     "cab.more": "Ещё",
     "foot.platform": "Платформа Binosoz",
+    "fplan.unitTitle": "{n}: {r}, {s} м² — {st}",
+    "cust.edit": "Изменить клиента",
+    "cust.editNote": "У покупателя с личным кабинетом почту и телефон меняет он сам.",
+    "rev.crmTitle": "Отзывы",
+    "crm.sub.reviews": "Отзывы покупателей о доме: опубликуйте на сайте, скройте или ответьте от имени застройщика.",
+    "rev.crmHint": "Новый отзыв появляется на сайте только после публикации.",
+    "rev.publish": "Опубликовать",
+    "rev.hide": "Скрыть",
+    "rev.reply": "Ответить",
+    "rev.onCheck": "На проверке",
   };
 })();

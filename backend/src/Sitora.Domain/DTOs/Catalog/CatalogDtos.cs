@@ -198,3 +198,7 @@ public record ImportResult(int Created, int Updated, IReadOnlyList<ImportError> 
 
 // План этажа: SVG, где каждая квартира — <rect id="apt-{apartmentId}">.
 public record SaveFloorPlanRequest(string SvgTemplate);
+
+// Занятые квартиры этажа для схемы «План» без загруженного чертежа (аудит 03.12, п. 32): сделка (не отменённая, последняя)
+// и активная бронь — чтобы клик по проданной или забронированной квартире открывал карточку.
+public record FloorOccupancyItem(Guid ApartmentId, Guid? DealId, Guid? BookingId);

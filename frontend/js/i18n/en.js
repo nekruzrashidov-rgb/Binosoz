@@ -1,4 +1,4 @@
-/* English interface texts (2537 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* English interface texts (2547 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -2553,5 +2553,15 @@
     "wal.noOps": "No operations yet",
     "cab.more": "More",
     "foot.platform": "Binosoz platform",
+    "fplan.unitTitle": "{n}: {r}, {s} m² — {st}",
+    "cust.edit": "Edit the client",
+    "cust.editNote": "A buyer with an account changes their email and phone themselves.",
+    "rev.crmTitle": "Reviews",
+    "crm.sub.reviews": "Buyers' reviews of the building: publish on the site, hide or reply on behalf of the developer.",
+    "rev.crmHint": "A new review appears on the site only after it is published.",
+    "rev.publish": "Publish",
+    "rev.hide": "Hide",
+    "rev.reply": "Reply",
+    "rev.onCheck": "Awaiting review",
   };
 })();

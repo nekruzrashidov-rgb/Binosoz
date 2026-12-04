@@ -336,6 +336,7 @@ public static class ErrorCatalog
         // ---------- сделки, графики, платежи ----------
         E("Сделка не найдена", "deal_not_found", "Аҳд ёфт нашуд", "Deal not found");
         E("Сделка не найдена в этом доме", "deal_not_found", "Аҳд дар ин бино ёфт нашуд", "Deal not found in this building");
+        E("У покупателя с кабинетом почту и телефон меняет он сам", "customer_login_owned", "Почта ва телефони харидори дорои кабинетро худи ӯ иваз мекунад", "A buyer with an account changes their email and phone themselves");
         E("Свою роль изменить нельзя", "own_role", "Нақши худро иваз кардан мумкин нест", "You cannot change your own role");
         E("Роль владельца не меняется", "owner_role", "Нақши соҳиб иваз намешавад", "The owner's role cannot be changed");
         E("Не удалось изменить роль", "role_change_failed", "Нақшро иваз кардан нашуд", "Could not change the role");
@@ -460,6 +461,7 @@ public static class ErrorCatalog
         E("Владельцу доступны все дома организации", "owner_all_buildings", "Ба соҳиб ҳамаи биноҳои ташкилот дастрасанд", "The owner has access to all buildings of the organization");
         E("Админ объекта назначает сотрудников только в свой дом", "object_admin_scope", "Админи объект кормандонро танҳо ба бинои худ таъин мекунад", "A building admin assigns staff only to their own building");
         E("Админ объекта управляет только сотрудниками своего дома", "object_admin_scope", "Админи объект танҳо кормандони бинои худро идора мекунад", "A building admin manages only the staff of their own building");
+        E("Имя — от 1 до 200 символов", "invalid_name", "Ном — аз 1 то 200 аломат", "The name must be 1 to 200 characters");
         E("Неверный адрес почты", "invalid_email", "Суроғаи почта нодуруст аст", "Wrong e-mail address");
         E("Неверный номер телефона", "invalid_phone", "Рақами телефон нодуруст аст", "Wrong phone number");
         E("Укажите имя и фамилию (вместе до 200 символов)", "name_required", "Ном ва насабро нишон диҳед (якҷоя то 200 аломат)", "Enter first and last name (up to 200 characters together)");

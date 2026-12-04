@@ -3537,3 +3537,16 @@ tr.wk-inactive > * { color: var(--muted); }
 .app-foot { padding: 14px 16px 22px; text-align: center; color: var(--muted); font-size: 12px; letter-spacing: 0.04em; }
 .brand-org .brand-org-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 760px) { body[data-page='cabinet'] .app-foot { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } body[data-page='cabinet'] .cab { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } }
+/* CRM «План» (audit 03.12, items 31–32): a block floor by its outline, the units under it as buttons; parking and
+   commercial floors marked in the floor row. */
+.fp-stage .fp-block { max-width: 900px; margin: 0 auto 12px; }
+.fp-units { display: flex; flex-wrap: wrap; gap: 6px; }
+.fp-unit.st-free { border-color: var(--good); }
+.fp-unit.st-booked { border-color: var(--warn); }
+.fp-unit.st-sold { border-color: var(--bad); }
+.fp-floors .is-parking, .fp-floors .is-commercial { font-style: italic; }
+/* Item 37: the rating of a review (not «.stars» — that one is the hidden night-sky decoration). */
+.rating-stars { color: var(--accent-text); letter-spacing: 2px; white-space: nowrap; font-size: 15px; }
+.rating-stars .rating-off { color: var(--muted); }
+/* Item 35: a colleague's message in the deal chat — on the staff side, in the info colour. */
+.msg.me.colleague { background: var(--info-soft); color: var(--ink); }
