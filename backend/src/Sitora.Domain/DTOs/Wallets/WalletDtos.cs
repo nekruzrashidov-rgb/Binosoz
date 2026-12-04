@@ -16,6 +16,10 @@ public record WalletResponse(
     bool CanPay);
 
 // Полные данные карты — только самому покупателю и только после верного кода кошелька.
+// Операция кошелька для истории в кабинете (аудит 03.12, п. 24): списание (Amount < 0) или возврат (Amount > 0),
+// баланс после неё. Источник — записи AuditLog «WalletDebited» и «WalletReturned» этого кошелька.
+public record WalletOperation(DateTime At, string Kind, decimal Amount, decimal BalanceAfter, Currency Currency);
+
 public record WalletCardResponse(string CardNumber, int ExpiryMonth, int ExpiryYear, string Cvv);
 
 public record WalletPinRequest(string? Pin);

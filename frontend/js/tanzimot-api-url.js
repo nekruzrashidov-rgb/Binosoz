@@ -1,6 +1,6 @@
 /* Sitora front-end settings.
    API_BASE: address of the Sitora API, e.g. 'http://localhost:5194/api/v1'.
-   '/api/v1' — the API on the same address as the site; on Vercel API_BASE_BY_HOST below points to Render.
+   '/api/v1' — the API on the same address as the site; on Vercel API_BASE_BY_HOST below points to the VPS.
    (The old in-browser demo backend is no longer loaded: frontend/tools/namunavi-malumot-mock.js.)
    ORG_SLUG: short name of the developer whose buildings and USD rate the public site shows
    ('nekruz' is the short name of the default organization; the complex's name comes from the API). Empty — buildings of all developers on the platform. */

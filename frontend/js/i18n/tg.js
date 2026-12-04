@@ -1,4 +1,4 @@
-/* Tajik interface texts (2527 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Tajik interface texts (2537 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. Tajik strings should be proof-read by a native speaker before launch. */
 (function () {
   const S = (window.S = window.S || {});
@@ -2543,5 +2543,15 @@
     "crm.ctxBuildings": "Биноҳо:",
     "cab.late": "Пардохти мӯҳлатгузашта",
     "cab.nextAfter": "Навбатӣ:",
+    "ctr.gen.fillRequisites": "Пур кардани реквизитҳои ширкат",
+    "ctr.gen.askOwner": "Реквизитҳои ширкатро соҳиб пур мекунад: «Шартномаҳо → Реквизитҳо».",
+    "wal.history": "Таърихи амалиётҳо",
+    "wal.opWhen": "Кай",
+    "wal.opKind": "Амалиёт",
+    "wal.opDebit": "Пардохт аз рӯи ҷадвал",
+    "wal.opReturn": "Баргардонидан ба ҳамён",
+    "wal.noOps": "Ҳоло амалиёт нест",
+    "cab.more": "Боз",
+    "foot.platform": "Платформаи Binosoz",
   };
 })();

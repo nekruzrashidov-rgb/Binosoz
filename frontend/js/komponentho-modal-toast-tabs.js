@@ -229,9 +229,18 @@
         h('span', { class: 'bell-ic', 'aria-hidden': 'true' }, icon(n)),
         h('span', { class: 'bell-txt' }, n.title ? h('b', null, n.title) : null, h('span', null, n.text), h('small', { class: 'muted' }, S.fmt.date(n.createdAt))))) : [h('p', { class: 'muted bell-empty' }, t('notif.empty'))]));
     }
-    async function refresh() {
+    async function refresh(opened) {
       if (!box.isConnected && bellTimer) { clearInterval(bellTimer); return; }
-      try { draw(await S.api.notifications()); } catch (e) { /* the bell is optional: a failed poll leaves the old list */ }
+      try {
+        const r = await S.api.notifications();
+        draw(r);
+        // Audit 03.12, item 30: opening the list means the person has seen it — the server marks everything read, so the
+        // counter does not come back after a reload. The items opened now keep their «new» mark until the next look.
+        if (opened && r.unreadCount > 0) {
+          await S.api.readAllNotifications();
+          badge.hidden = true; btn.setAttribute('aria-label', t('notif.title'));
+        }
+      } catch (e) { /* the bell is optional: a failed poll leaves the old list */ }
     }
     async function open(n) {
       if (!n.isRead) await S.api.readNotification(n.id).catch(() => {});
@@ -243,7 +252,7 @@
     function close() { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', onDoc); document.removeEventListener('keydown', onKey); }
     function toggle() {
       if (!panel.hidden) { close(); return; }
-      panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); refresh();
+      panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); refresh(true);
       document.addEventListener('click', onDoc); document.addEventListener('keydown', onKey);
     }
     refresh();

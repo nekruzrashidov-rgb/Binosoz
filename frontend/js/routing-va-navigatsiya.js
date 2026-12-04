@@ -392,6 +392,8 @@
     // Login and invitation pages draw no top bar (drawHeader skips them): an empty <header> left a blank 68px strip.
     if (page === 'login' || page === 'accept-invite') app.replaceChildren(main);
     else app.replaceChildren(...[skip, header, main].filter(Boolean));
+    // Audit 03.12, item 29: the cabinet and the CRM carry the developer's brand in the top bar; the platform is named small here.
+    if (page === 'cabinet' || page === 'crm') app.appendChild(h('footer', { class: 'app-foot' }, h('small', null, t('foot.platform'))));
     // The real height of the top bar (taller with the "as owner" banner): sticky bars under it (CRM tabs) start there.
     if ('ResizeObserver' in window) new ResizeObserver(() => document.documentElement.style.setProperty('--hdr-h', header.offsetHeight + 'px')).observe(header);
     // The complex's name from the API (not awaited: the page draws with «Rich Tower» and is redrawn if the name differs).

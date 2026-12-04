@@ -3504,3 +3504,36 @@ tr.wk-inactive > * { color: var(--muted); }
 .wal-bottom b { color: var(--on-media); font-size: 14px; font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; }
 .wal-balance { font-family: var(--display); font-size: 28px; font-weight: 600; font-variant-numeric: lining-nums; }
 .pin-cells.pin-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 280px; }
+
+/* Wallet history (audit 03.12, item 24): debits in red, returns in green. */
+.wal-history .wal-minus { color: var(--bad); }
+.wal-history .wal-plus { color: var(--good); }
+/* Item 26: the payment card's PDF button under the card. */
+.ptrack-foot { gap: 10px 16px; flex-wrap: wrap; margin-top: 10px; }
+.ptrack-foot p { margin: 0; flex: 1 1 220px; }
+/* Audit 03.12, items 27–28: the cabinet's tabs. Desktop — they wrap to a second row; the «Ещё» button is for phones only.
+   Phone — a bottom bar of the four main tabs and «Ещё» (a menu of the rest); the chat is in the bar, so the floating 💬
+   is gone and only ✦ floats, above the bar; the page ends above both. */
+.cab-tab-more, .cab-more-menu { display: none; }
+@media (min-width: 761px) {
+  .cab-tabs { flex-wrap: wrap; overflow: visible; }
+  .cab-tab { flex: 1 0 auto; }
+}
+@media (max-width: 760px) {
+  .cab-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-fab); margin: 0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px)); border-radius: 0; border-width: 1px 0 0; overflow: visible; gap: 2px; box-shadow: 0 -4px 18px color-mix(in srgb, var(--ink) 10%, transparent); }
+  .cab-tabs .cab-tab { display: none; }
+  .cab-tabs .cab-tab.cab-tab-main, .cab-tabs .cab-tab-more { display: inline-flex; flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 11px; min-height: 52px; }
+  .cab-tabs .cab-tab > span:not(.cab-tab-i):not(.cab-badge) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cab-more-menu:not([hidden]) { display: flex; flex-direction: column; position: fixed; right: 8px; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-panel); min-width: 210px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+  .cab-more-menu button { text-align: left; padding: 12px 14px; min-height: 44px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; border-radius: var(--r-md); }
+  .cab-more-menu button.on { background: var(--surface-2); color: var(--accent-text); }
+  body[data-page='cabinet'] .cab-fab { display: none; }
+  /* The bottom bar is position: fixed inside the page: no entrance transform on the page while it would move the bar. */
+  .cab.page-in { animation: none; }
+  body[data-page='cabinet'] .ai-fab { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  body[data-page='cabinet'] .cab { padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px)); }
+}
+/* Item 29: «Платформа Binosoz» — small, under the cabinet and the CRM. */
+.app-foot { padding: 14px 16px 22px; text-align: center; color: var(--muted); font-size: 12px; letter-spacing: 0.04em; }
+.brand-org .brand-org-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) { body[data-page='cabinet'] .app-foot { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } body[data-page='cabinet'] .cab { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } }

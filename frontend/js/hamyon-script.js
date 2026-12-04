@@ -6,7 +6,8 @@
   const t = (...a) => S.t(...a);
   const REVEAL_SECONDS = 15;
 
-  const money = (v, cur) => (cur === 'USD' ? '$' + S.fmt.dec(v, 2) : S.fmt.dec(v, 2) + ' TJS');
+  // The same money format as the rest of the site (audit 03.12, item 25).
+  const money = (v, cur) => S.fmt.money(v, cur);
   const expiry = (w) => String(w.expiryMonth).padStart(2, '0') + '/' + String(w.expiryYear % 100).padStart(2, '0');
   const groups = (n) => n.replace(/(\d{4})(?=\d)/g, '$1 ');
   const demoNote = () => h('p', { class: 'wal-note', role: 'note' }, 'ℹ️ ' + t('wal.demo'));
@@ -76,8 +77,17 @@
       box.replaceChildren(demoNote(), card.el,
         h('div', { class: 'card row between' }, h('div', null, h('small', { class: 'muted' }, t('wal.balance')), h('div', { class: 'wal-balance num' }, money(w.balance, w.currency))),
           w.hasPin ? h('button', { class: 'btn', type: 'button', onclick: () => askPin(t('wal.show'), t('wal.showText', { n: REVEAL_SECONDS }), t('wal.showBtn'), async (code) => card.reveal(await S.api.walletReveal(code))) }, t('wal.show')) : null),
-        ...(w.hasPin ? [] : [pinForm(draw)]));
+        ...(w.hasPin ? [] : [pinForm(draw)]), history);
     };
+    // Audit 03.12, item 24: the wallet's operations — debits for payments and returns, the balance after each.
+    const history = h('div', { class: 'card stack wal-history' }, h('h3', null, t('wal.history')), S.skeleton(2, 30));
+    S.api.walletOperations().then((ops) => {
+      history.replaceChildren(history.firstChild, ops.length ? S.tbl([
+        { label: t('wal.opWhen'), render: (o) => S.fmt.dt(o.at) },
+        { label: t('wal.opKind'), render: (o) => (o.kind === 'Debit' ? t('wal.opDebit') : t('wal.opReturn')) },
+        { label: t('pay.amount'), r: true, num: true, render: (o) => h('b', { class: o.amount < 0 ? 'wal-minus' : 'wal-plus' }, (o.amount < 0 ? '− ' : '+ ') + money(Math.abs(o.amount), o.currency)) },
+        { label: t('wal.balance'), r: true, num: true, render: (o) => money(o.balanceAfter, o.currency) }], ops) : h('p', { class: 'muted' }, t('wal.noOps')));
+    }).catch((e) => history.replaceChildren(history.firstChild, h('div', { class: 'form-err' }, e.message)));
     draw(await S.api.wallet());
     return box;
   }

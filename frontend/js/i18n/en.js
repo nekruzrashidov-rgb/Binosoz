@@ -1,4 +1,4 @@
-/* English interface texts (2527 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* English interface texts (2537 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -2543,5 +2543,15 @@
     "crm.ctxBuildings": "Buildings:",
     "cab.late": "Overdue payment",
     "cab.nextAfter": "Next:",
+    "ctr.gen.fillRequisites": "Fill in the company's requisites",
+    "ctr.gen.askOwner": "The owner fills in the company's requisites: «Contracts → Requisites».",
+    "wal.history": "Operations",
+    "wal.opWhen": "When",
+    "wal.opKind": "Operation",
+    "wal.opDebit": "Scheduled payment",
+    "wal.opReturn": "Returned to the wallet",
+    "wal.noOps": "No operations yet",
+    "cab.more": "More",
+    "foot.platform": "Binosoz platform",
   };
 })();

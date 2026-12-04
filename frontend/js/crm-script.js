@@ -20,7 +20,12 @@
     const sel = S.select('template', list.map((tp) => [tp.id, tp.name + ' · ' + t('ctr.kind.' + tp.kind) + ' · ' + tp.lang.toUpperCase() + (tp.isActive ? '' : ' · ' + t('ctr.gen.inactive'))]), list[0].id);
     const info = h('div', { class: 'stack ctr-check', 'aria-live': 'polite' });
     const go = h('button', { class: 'btn', type: 'button', disabled: true }, t('ctr.gen.do'));
-    const missingBox = (items) => h('div', { class: 'form-err ctr-missing' }, h('b', null, t('ctr.gen.missing')), h('ul', null, items.map((m) => h('li', null, m.label))));
+    // Audit 03.12, item 20: the company's requisites (org.*) are filled in «Договоры → Реквизиты» — say where, with a link
+    // for the owner (others ask the owner); no PDF with blank lines is formed (the server refuses it too).
+    const orgMissing = (items) => items.some((m) => String(m.key || '').startsWith('org.'));
+    const toRequisites = () => { md.close(); S.crmGo('contracts'); setTimeout(() => { const c = document.querySelector('.ctr-req'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 500); };
+    const missingBox = (items) => h('div', { class: 'form-err ctr-missing' }, h('b', null, t('ctr.gen.missing')), h('ul', null, items.map((m) => h('li', null, m.label))),
+      orgMissing(items) ? (S.api.isOwner() ? h('p', null, h('button', { class: 'btn ghost sm', type: 'button', onclick: toRequisites }, t('ctr.gen.fillRequisites'))) : h('p', null, t('ctr.gen.askOwner'))) : null);
     const check = async () => {
       go.disabled = true; info.replaceChildren(S.skeleton(2, 24));
       try {
@@ -362,7 +367,7 @@
       // the PDF in the deal («Документы» → «Сформировать договор»).
       async contracts(body) {
         const KINDS = ['Sale', 'Installment', 'Booking', 'Annex', 'Acceptance'];
-        const req = h('div', { class: 'card stack' }, S.skeleton(3, 40));
+        const req = h('div', { class: 'card stack ctr-req' }, S.skeleton(3, 40));
         const holder = h('div');
         const fields = await S.api.contractFields(S.lang).catch(() => []);
         const loadReq = async () => {
