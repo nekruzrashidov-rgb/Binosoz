@@ -1,4 +1,4 @@
-/* Russian interface texts (2388 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Russian interface texts (2410 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -136,8 +136,8 @@
     "cimp.st.invalid": "Ошибка",
     "cimp.empty": "В файле нет строк с клиентами.",
     "cimp.done": "Добавлено: {a}, пропущено: {s}",
-    "an.months": "Продажи по месяцам",
-    "an.funnel": "Конверсия воронки",
+    "an.months": "Новые сделки и поступления по месяцам",
+    "an.funnel": "Воронка за всё время",
     "an.signed": "Заключены",
     "an.completed": "Завершены",
     "an.step.leads": "Заявки",
@@ -819,7 +819,7 @@
     "stats.salesHint": "Высота столбика — поступления за месяц, число над ним — новые сделки.",
     "stats.barTitle": "{m}: сделок {d}, поступило {s}",
     "stats.months": "янв,фев,мар,апр,май,июн,июл,авг,сен,окт,ноя,дек",
-    "stats.funnel": "Воронка продаж",
+    "stats.funnel": "Сейчас в работе",
     "stats.occupancy": "занято",
     "stats.moneyLeaders": "Деньги по дому видят владелец и администратор объекта.",
     "deal.tab.ai": "ИИ-помощник",
@@ -2404,5 +2404,27 @@
     "audit.act.WalletCardViewed": "Просмотр данных карты",
     "audit.act.WalletDebited": "Списание с кошелька",
     "audit.act.WalletReturned": "Возврат на кошелёк",
+    "an.legendDeals": "новые сделки — столбики",
+    "an.legendMoney": "поступления, TJS — линия",
+    "an.funnelHint": "Сколько дошло до каждого этапа: сделка без брони считается и как бронь, бронь без заявки — как заявка. Что в работе сейчас — в карточках выше.",
+    "green.siteDiff": "На сайте считаются только дома, опубликованные на сайте: {p} листов, {a} действий онлайн.",
+    "fin.upcoming": "Ближайшие платежи · 14 дней",
+    "fin.noUpcoming": "В ближайшие 14 дней платежей по графику нет",
+    "fin.due": "Срок",
+    "fin.toPayments": "Платежи",
+    "fin.cash": "Касса за месяц",
+    "fin.toCash": "Открыть кассу",
+    "fin.in": "Приход",
+    "fin.out": "Расход",
+    "fin.balance": "Сальдо",
+    "fin.cashNote": "Касса — журнал денег дома. Оплаты покупателей считаются в «Поступлениях» только как платежи в сделке.",
+    "fin.allTime": "за всё время",
+    "fin.byContracts": "по действующим договорам",
+    "fin.overdue": "Просроченных платежей",
+    "fin.overdueDeals": "в сделках: {n}",
+    "fin.byMonth": "Поступления по месяцам",
+    "fin.byMonthHint": "Высота столбика и число над ним — поступления за месяц в сомони за вычетом сторно.",
+    "cash.noDeal": "без сделки — не в «Поступлениях»",
+    "cash.dealRequired": "Номер сделки — обязательно для оплаты покупателя",
   };
 })();

@@ -2059,6 +2059,8 @@ body.menu-open { overflow: hidden; }
   background: var(--modal-bg); border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--line)); box-shadow: var(--shadow); font-size: 12.5px; color: var(--ink-2); }
 .chart-tip b { color: var(--ink); }
 .chart-legend i.lg-b { background: var(--muted); opacity: 0.45; }
+.chart-legend i:first-child { margin-left: 0; }
+.chart-legend i.lg-line { width: 16px; height: 3px; border-radius: var(--r-pill); background: var(--gold); }
 
 /* ── Global polish ── */
 ::-webkit-scrollbar { width: 6px; height: 6px; }

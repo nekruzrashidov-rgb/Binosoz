@@ -254,7 +254,11 @@
           g.co2KgSaved !== undefined && g.co2KgSaved !== null ? kpi(weight(g.co2KgSaved), t('green.co2')) : null,
           kpi(S.fmt.n(g.onlineActions), S.plural(g.onlineActions, 'green.actions'))),
         svg,
-        h('p', { class: 'hint' }, t('green.cardNote', { b: s.onlineBookings, p: s.onlinePayments, c: s.chatMessages }), g.co2Source ? ' ' + t('green.co2Source', { s: sourceText(g.co2Source) }) : ''));
+        h('p', { class: 'hint' }, t('green.cardNote', { b: s.onlineBookings, p: s.onlinePayments, c: s.chatMessages }), g.co2Source ? ' ' + t('green.co2Source', { s: sourceText(g.co2Source) }) : ''),
+        // The site counts only the buildings published on it (the same calculation, GET /public/green-impact): say so
+        // when the numbers differ, so that the CRM and the site do not look like two sources (audit 03.12, item 4).
+        s.site && (s.site.pagesSaved !== g.pagesSaved || s.site.onlineActions !== g.onlineActions)
+          ? h('p', { class: 'hint green-site-diff' }, t('green.siteDiff', { p: S.fmt.n(s.site.pagesSaved), a: S.fmt.n(s.site.onlineActions) })) : null);
       card.hidden = false;
     }).catch(() => {});
     return card;

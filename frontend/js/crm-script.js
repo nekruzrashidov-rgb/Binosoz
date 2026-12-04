@@ -180,10 +180,11 @@
     const views = {
       async dashboard(body) {
         body.replaceChildren(S.skeleton(4, 80));
-        // Statistics for everyone who sees the overview; the sales funnel below only for sales (an accountant has no access to it).
+        // Statistics for everyone who sees the overview; the sales funnel below only for sales. An accountant gets a financial
+        // overview instead (audit 03.12, item 40): receipts, debts, cash, upcoming payments — no leads or conversion.
         const [st, salesRows] = await Promise.all([S.api.stats(), S.api.statsSales().catch(() => [])]);
+        if (!has('Manager')) { body.replaceChildren(...financeOverview(st, salesRows)); return; }
         const statsPart = statsBlock(st, salesRows);
-        if (!has('Manager')) { body.replaceChildren(...statsPart); return; }
         const [sumRaw, rate] = await Promise.all([S.api.summary(), S.api.rate().catch(() => null)]);
         const r = sumRaw || {};
         const stages = toObj(S.pick(r, ['dealsByStage', 'stages', 'deals'], {}));
@@ -193,10 +194,11 @@
         body.replaceChildren(...statsPart,
           h('h3', { class: 'dash-section' }, t('stats.funnel')),
           h('div', { class: 'kpis' }, kp.map(([l, v, c]) => h('div', { class: 'card kpi', style: { '--k': c } }, h('span', null, l), h('b', null, v), h('i')))),
-          h('div', { class: 'card' }, h('h3', null, t('dash.byStage')), STAGES.map((s) => { const n = +stages[s] || 0; return h('div', { class: 'hbar' }, S.stageChip(s), S.bar((n / total) * 100), h('b', { class: 'num', style: { textAlign: 'right' } }, n)); }),
-            rate && rate.rate ? h('p', { class: 'hint', style: { marginTop: '14px' } }, t('dash.rate', { r: rate.rate, d: S.fmt.date(rate.date) })) : h('p', { class: 'hint', style: { marginTop: '14px' } }, t('dash.noRate')),
-            r.salesNote === 'usdWithoutRate' ? h('p', { class: 'hint' }, t('dash.usdNoRate')) : null),
-          S.isDemo() ? null : salesCharts(salesRows),
+          h('div', { class: 'grid g2' }, moneyCard(st),
+            h('div', { class: 'card' }, h('h3', null, t('dash.byStage')), STAGES.map((s) => { const n = +stages[s] || 0; return h('div', { class: 'hbar' }, S.stageChip(s), S.bar((n / total) * 100), h('b', { class: 'num', style: { textAlign: 'right' } }, n)); }),
+              rate && rate.rate ? h('p', { class: 'hint', style: { marginTop: '14px' } }, t('dash.rate', { r: rate.rate, d: S.fmt.date(rate.date) })) : h('p', { class: 'hint', style: { marginTop: '14px' } }, t('dash.noRate')),
+              r.salesNote === 'usdWithoutRate' ? h('p', { class: 'hint' }, t('dash.usdNoRate')) : null)),
+          S.isDemo() ? null : salesCharts(),
           // «Сэкономлено бумаги»: pages of the PDFs issued online and uploaded, by month (GET /stats/green).
           S.eco && !S.isDemo() ? S.eco.paperCard() : null);
       },
@@ -477,7 +479,7 @@
       async plan(body) {
         const bs = S.crmBuildings || (await S.api.buildings());
         if (!bs.length) { body.replaceChildren(h('p', { class: 'muted' }, t('cash.noBuildings'))); return; }
-        const bsel = S.select('building', bs.map((b) => [b.id, b.name]), bs[0].id);
+        const bsel = buildingSelect(bs);
         const floorsRow = h('div', { class: 'fp-floors', role: 'group', 'aria-label': t('fplan.floor') });
         const stage = h('div', { class: 'fp-stage card flat' });
         const tip = h('div', { class: 'fp-tip', hidden: true, role: 'tooltip' });
@@ -570,7 +572,7 @@
       async cash(body) {
         const bs = S.crmBuildings || (await S.api.buildings());
         if (!bs.length) { body.replaceChildren(h('p', { class: 'muted' }, t('cash.noBuildings'))); return; }
-        const bsel = S.select('building', bs.map((b) => [b.id, b.name]), bs[0].id);
+        const bsel = buildingSelect(bs);
         const from = S.input('from', { type: 'date', value: S.today().slice(0, 8) + '01' }), to = S.input('to', { type: 'date', value: S.today() });
         const holder = h('div');
         const range = () => ({ from: from.value || undefined, to: to.value || undefined });
@@ -592,13 +594,15 @@
               S.tbl([
                 { label: t('doc.date'), render: (x) => S.fmt.date(x.operationDate) },
                 { label: t('cash.direction'), render: (x) => (x.direction === 'Income' ? '🟢 ' + t('cash.income') : '🔴 ' + t('cash.expense')) },
-                { label: t('cash.category'), render: (x) => t('cash.cat.' + x.category) },
+                // A buyer's payment in the cash book without a deal is not a payment of the deal (not in «Поступления»).
+                { label: t('cash.category'), render: (x) => (x.category === 'ApartmentPayment' && !x.dealId ? h('span', null, t('cash.cat.' + x.category), ' ', S.chip('warn', t('cash.noDeal'))) : t('cash.cat.' + x.category)) },
                 { label: t('cash.description'), render: (x) => h('span', null, x.isReversal ? h('b', null, t('cash.reverse') + ': ') : null, x.description) },
                 { label: t('pay.amount'), r: true, num: true, render: (x) => h('span', { title: x.currency !== 'TJS' ? S.fmt.money(x.amountTjs, 'TJS') : null }, signed(x)) },
                 { label: '', r: true, render: (x) => h('div', { class: 'row', style: { gap: '6px', justifyContent: 'flex-end', flexWrap: 'nowrap' } },
                   h('button', { class: 'btn ghost sm', onclick: (e) => S.busy(e.currentTarget, () => S.api.openDoc('/buildings/' + bsel.value + '/cash/' + x.id + '/receipt.pdf', null, 'PDF').catch(S.err)) }, '📄 ' + t('cash.receipt')),
                   !x.isReversal && !x.isReversed ? h('button', { class: 'btn danger sm', onclick: () => reverse(x) }, '↩ ' + t('cash.reverse')) : null) },
-              ], r.transactions, { rowClass: (x) => (x.isReversal || x.isReversed ? 'rev cash-rev' : ''), empty: t('cash.none') }));
+              ], r.transactions, { rowClass: (x) => (x.isReversal || x.isReversed ? 'rev cash-rev' : ''), empty: t('cash.none') }),
+              h('p', { class: 'hint' }, t('fin.cashNote')));
           } catch (e) { holder.replaceChildren(h('div', { class: 'form-err' }, e.message)); }
         }
 
@@ -614,11 +618,15 @@
           const cat = S.select('category', [], undefined);
           const fillCats = () => cat.replaceChildren(...(dir.value === 'Income' ? INCOME : EXPENSE).map((c) => h('option', { value: c }, t('cash.cat.' + c))));
           dir.addEventListener('change', fillCats); fillCats();
+          // «Оплата покупателя» needs its deal (the server answers cash_deal_required otherwise).
+          const dealHint = () => { deal.required = cat.value === 'ApartmentPayment'; deal.placeholder = t(deal.required ? 'cash.dealRequired' : 'cash.dealHint'); };
+          cat.addEventListener('change', () => dealHint()); dir.addEventListener('change', () => dealHint());
           const amount = S.input('amount', { type: 'number', step: '0.01', min: '0.01', inputmode: 'decimal' });
           const cur = S.select('currency', [['TJS', 'TJS'], ['USD', 'USD']], 'TJS');
           const date = S.input('operationDate', { type: 'date', value: S.today(), max: S.today() });
           const desc = h('textarea', { class: 'inp', name: 'description', maxlength: 500, rows: 3 });
           const deal = S.input('dealId', { placeholder: t('cash.dealHint') });
+          dealHint();
           const btn = h('button', { class: 'btn', type: 'submit' }, t('common.save'));
           const form = h('form', { class: 'stack', novalidate: true },
             h('div', { class: 'grid g2' }, S.field(t('cash.direction'), dir), S.field(t('cash.category'), cat), S.field(t('pay.amount'), amount), S.field(t('cash.currency'), cur)),
@@ -1319,17 +1327,17 @@
       const [lx, ly] = pts[pts.length - 1]; ctx.beginPath(); ctx.arc(lx, ly, 3, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
     }
 
-    // Sales analytics on the dashboard (Canvas 2D, no chart library): deals per month — bars grow in turn, the current month
-    // in gold, a tooltip with the month, deals, completed and money; the funnel leads → bookings → deals → completed.
-    // `money` — rows of /stats/sales (month, deals, revenue) for the tooltip's sums.
-    function salesCharts(money) {
+    // Sales analytics on the dashboard (Canvas 2D, no chart library): the one «by month» chart (audit 03.12, item 1) — bars of
+    // new deals grow in turn (left axis), the gold line is the month's receipts in TJS (right axis), a tooltip with the month,
+    // deals, completed and money; the funnel leads → bookings → deals → completed, «reached the step».
+    function salesCharts() {
       const months = h('canvas', { class: 'chart-canvas', role: 'img', 'aria-label': t('an.months') });
       const funnel = h('canvas', { class: 'chart-canvas', role: 'img', 'aria-label': t('an.funnel') });
       const tip = h('div', { class: 'chart-tip', hidden: true });
       const box = h('div', { class: 'grid g2 an-grid' },
         h('div', { class: 'card' }, h('h3', null, t('an.months')), h('div', { class: 'chart-box' }, months, tip),
-          h('p', { class: 'hint chart-legend' }, h('i', { class: 'lg-a' }), t('wow.an.current'), h('i', { class: 'lg-b' }), t('wow.an.past'))),
-        h('div', { class: 'card' }, h('h3', null, t('an.funnel')), h('div', { class: 'chart-box' }, funnel)));
+          h('p', { class: 'hint chart-legend' }, h('i', { class: 'lg-b' }), t('an.legendDeals'), h('i', { class: 'lg-line' }), t('an.legendMoney'))),
+        h('div', { class: 'card' }, h('h3', null, t('an.funnel')), h('div', { class: 'chart-box' }, funnel), h('p', { class: 'hint' }, t('an.funnelHint'))));
       S.api.salesAnalytics().then((data) => {
         let animated = false;
         const draw = (animate) => {
@@ -1340,17 +1348,15 @@
         window.addEventListener('resize', onResize);
         requestAnimationFrame(() => { draw(!animated); animated = true; });
         // Tooltip: the month under the pointer.
-        const byMonth = {}; (money || []).forEach((r) => { byMonth[r.month] = r; });
         const names = t('top.months').split(',');
         months.addEventListener('pointermove', (e) => {
           const r = months.getBoundingClientRect(), slot = (r.width - 34) / data.months.length;
           const i = Math.floor((e.clientX - r.left - 28) / slot);
           const row = data.months[i];
           if (!row) { tip.hidden = true; return; }
-          const m = byMonth[row.month];
           tip.replaceChildren(h('b', null, names[+row.month.slice(5) - 1] + ' ' + row.month.slice(0, 4)),
             h('span', null, t('an.signed') + ': ' + row.deals), h('span', null, t('an.completed') + ': ' + row.completed),
-            m ? h('span', null, t('wow.an.money') + ': ' + statMoney(m.revenue)) : null);
+            h('span', null, t('wow.an.money') + ': ' + S.fmt.money(+row.collected || 0, 'TJS')));
           tip.hidden = false;
           const x = Math.min(r.width - 150, Math.max(0, e.clientX - r.left + 12));
           tip.style.left = x + 'px'; tip.style.top = Math.max(0, e.clientY - r.top - 70) + 'px';
@@ -1372,27 +1378,39 @@
       const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const t0 = performance.now(), D = 600, GAP = 50, total = D + GAP * rows.length;
       const frame = () => {
-        const c = prepare(canvas, 220), g = c.g, padL = 28, padB = 26, top = 12;
+        const c = prepare(canvas, 220), g = c.g, padL = 28, padR = 48, padB = 26, top = 16;
         const max = Math.max(1, ...rows.map((r) => r.deals));
-        const plotW = c.w - padL - 6, plotH = c.h - padB - top, slot = plotW / rows.length, bw = Math.max(6, slot * 0.56);
+        const money = rows.map((r) => Math.max(0, +r.collected || 0)), maxMoney = Math.max(1, ...money);
+        const compact = new Intl.NumberFormat(S.lang === 'tg' ? 'ru' : S.lang || 'ru', { notation: 'compact', maximumFractionDigits: 1 });
+        const plotW = c.w - padL - padR, plotH = c.h - padB - top, slot = plotW / rows.length, bw = Math.max(6, slot * 0.56);
         g.font = '11px Inter, system-ui, sans-serif'; g.fillStyle = c.muted; g.strokeStyle = c.line; g.lineWidth = 1;
-        [0, 0.5, 1].forEach((f) => { const y = top + plotH * (1 - f); g.beginPath(); g.moveTo(padL, y); g.lineTo(c.w - 6, y); g.stroke(); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(String(Math.round(max * f)), padL - 6, y); });
+        [0, 0.5, 1].forEach((f) => {
+          const y = top + plotH * (1 - f); g.beginPath(); g.moveTo(padL, y); g.lineTo(c.w - padR, y); g.stroke(); g.textBaseline = 'middle';
+          g.fillStyle = c.muted; g.textAlign = 'right'; g.fillText(String(Math.round(max * f)), padL - 6, y);
+          g.fillStyle = c.gold; g.textAlign = 'left'; g.fillText(compact.format(maxMoney * f), c.w - padR + 6, y);
+        });
         const names = t('top.months').split(',');
         const el = performance.now() - t0;
+        const grow = (i) => { const p = !animate || reduce ? 1 : Math.max(0, Math.min(1, (el - i * GAP) / D)); return 1 - Math.pow(1 - p, 3); };
         rows.forEach((r, i) => {
           const x = padL + slot * i + slot / 2;
-          const p = !animate || reduce ? 1 : Math.max(0, Math.min(1, (el - i * GAP) / D));
-          const k = 1 - Math.pow(1 - p, 3);
-          const hh = (r.deals / max) * plotH * k;
+          const hh = (r.deals / max) * plotH * grow(i);
           const last = i === rows.length - 1;
-          g.fillStyle = last ? c.gold : c.muted; g.globalAlpha = last ? 1 : 0.45;
+          g.fillStyle = last ? c.ink : c.muted; g.globalAlpha = last ? 0.75 : 0.4;
           const y = top + plotH - hh, rad = Math.min(4, bw / 2, hh);
           g.beginPath(); g.moveTo(x - bw / 2, top + plotH); g.lineTo(x - bw / 2, y + rad); g.quadraticCurveTo(x - bw / 2, y, x - bw / 2 + rad, y);
           g.lineTo(x + bw / 2 - rad, y); g.quadraticCurveTo(x + bw / 2, y, x + bw / 2, y + rad); g.lineTo(x + bw / 2, top + plotH); g.closePath(); g.fill();
           g.globalAlpha = 1;
+          // The number above a bar is the same thing as its height: new deals.
+          if (r.deals > 0 && hh > 0) { g.fillStyle = c.ink; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(String(r.deals), x, y - 2); }
           // Narrow chart: every other month, counted from the current one so that it always has its label.
-          if (slot > 26 || (rows.length - 1 - i) % 2 === 0) { g.fillStyle = last ? c.gold : c.muted; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(names[+r.month.slice(5) - 1] || r.month.slice(5), x, top + plotH + 6); }
+          if (slot > 26 || (rows.length - 1 - i) % 2 === 0) { g.fillStyle = last ? c.ink : c.muted; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(names[+r.month.slice(5) - 1] || r.month.slice(5), x, top + plotH + 6); }
         });
+        // Receipts: straight segments between the months (no smoothing that invents rises), a dot on each month.
+        g.strokeStyle = c.gold; g.fillStyle = c.gold; g.lineWidth = 2; g.lineJoin = 'round';
+        const pts = money.map((v, i) => [padL + slot * i + slot / 2, top + plotH - (v / maxMoney) * plotH * grow(i)]);
+        g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+        pts.forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill(); });
         if (animate && !reduce && el < total && canvas.isConnected) requestAnimationFrame(frame);
       };
       frame();
@@ -1422,19 +1440,29 @@
       });
     }
 
-    function statsBlock(st, rows) {
+    // «Деньги по договорам»: the ring of the collected share, contracts, collected and remaining.
+    function moneyCard(st) {
       const total = statTjs(st.totalRevenue), got = statTjs(st.collectedRevenue);
       const pct = total ? Math.min(100, Math.round(((got || 0) * 100) / total)) : 0;
       const ring = h('div', { class: 'money-ring', style: { '--p': pct }, role: 'img', 'aria-label': t('stats.collectedPct', { p: pct }) }, h('b', null, pct + '%'), h('small', null, t('stats.collected')));
-      const months = t('stats.months').split(',');
-      const value = (row) => statTjs(row.revenue) || 0;
-      const max = Math.max(...rows.map(value), 0);
-      const bars = h('div', { class: 'sales-bars', role: 'list' }, rows.map((row) => {
-        const [y, m] = row.month.split('-').map(Number);
-        const height = max ? Math.max(4, Math.round((value(row) * 100) / max)) : 4;
-        return h('div', { class: 'sales-bar', role: 'listitem', title: t('stats.barTitle', { m: months[m - 1] + ' ' + y, d: row.deals, s: statMoney(row.revenue) }) },
-          h('span', { class: 'sales-bar-n' }, row.deals), h('i', { style: { height: height + '%' } }), h('small', null, months[m - 1]));
-      }));
+      return h('div', { class: 'card' }, h('h3', null, t('stats.money')), h('div', { class: 'money-wrap' }, ring,
+        h('dl', { class: 'kv money-legend' }, h('dt', null, t('stats.contracts')), h('dd', null, statMoney(st.totalRevenue)),
+          h('dt', null, h('i', { class: 'dot gold' }), t('stats.collected')), h('dd', null, statMoney(st.collectedRevenue)),
+          h('dt', null, h('i', { class: 'dot' }), t('stats.remaining')), h('dd', null, statMoney(st.remaining)))),
+        total === null ? h('p', { class: 'hint' }, t('dash.usdNoRate')) : null);
+    }
+    const kpiChange = (series) => {
+      if (series.length < 2) return null;
+      const cur = series[series.length - 1], prev = series[series.length - 2];
+      if (!prev) return null;
+      const p = Math.round(((cur - prev) * 100) / prev);
+      return { up: p >= 0, text: (p >= 0 ? '↑ +' : '↓ ') + p + '% ' + t('wow.kpi.month') };
+    };
+    const rowTjs = (row) => statTjs(row.revenue) || 0;
+
+    // The sales overview's top: apartments by status and this month's deals, receipts, leads and conversion. The one
+    // chart «by month» is salesCharts() below (audit 03.12, item 1); the money card goes next to «Сделки по этапам».
+    function statsBlock(st, rows) {
       const head = h('div', { class: 'toolbar' },
         st.overduePayments > 0 ? S.chip('Overdue', t('stats.overdue', { n: st.overduePayments })) : S.chip('Active ok', t('stats.noOverdue')),
         h('span', { class: 'hint' }, t('stats.week', { l: st.newLeadsThisWeek, d: st.newDealsThisMonth, c: Math.round((+st.conversionRate || 0) * 100) })),
@@ -1444,14 +1472,7 @@
       // previous month and a sparkline of the last 7 months. Apartment statuses have no history: their note is the share of all.
       const share = (n) => (st.totalApartments ? t('wow.kpi.share', { p: Math.round((n * 100) / st.totalApartments) }) : null);
       const last7 = rows.slice(-7);
-      const dealsSeries = last7.map((r) => r.deals), moneySeries = last7.map(value);
-      const change = (series) => {
-        if (series.length < 2) return null;
-        const cur = series[series.length - 1], prev = series[series.length - 2];
-        if (!prev) return null;
-        const p = Math.round(((cur - prev) * 100) / prev);
-        return { up: p >= 0, text: (p >= 0 ? '↑ +' : '↓ ') + p + '% ' + t('wow.kpi.month') };
-      };
+      const dealsSeries = last7.map((r) => r.deals), moneySeries = last7.map(rowTjs);
       const thisMonth = rows.length ? rows[rows.length - 1] : null;
       return [head,
         h('div', { class: 'kpis' },
@@ -1460,17 +1481,60 @@
           kpiCard('🟡', t('status.booked'), st.booked, { note: share(st.booked) }),
           kpiCard('🔑', t('status.sold'), st.sold, { gold: true, note: share(st.sold) })),
         rows.length ? h('div', { class: 'kpis' },
-          kpiCard('📋', t('wow.kpi.deals'), thisMonth ? thisMonth.deals : 0, { delta: change(dealsSeries), series: dealsSeries }),
-          kpiCard('💰', t('wow.kpi.money'), thisMonth ? value(thisMonth) : 0, { gold: true, fmt: (v) => S.fmt.money(v, 'TJS'), delta: change(moneySeries), series: moneySeries }),
+          kpiCard('📋', t('wow.kpi.deals'), thisMonth ? thisMonth.deals : 0, { delta: kpiChange(dealsSeries), series: dealsSeries }),
+          kpiCard('💰', t('wow.kpi.money'), thisMonth ? rowTjs(thisMonth) : 0, { gold: true, fmt: (v) => S.fmt.money(v, 'TJS'), delta: kpiChange(moneySeries), series: moneySeries }),
           kpiCard('📥', t('wow.kpi.leads'), st.newLeadsThisWeek || 0, { note: t('wow.kpi.week') }),
-          kpiCard('🎯', t('wow.kpi.conversion'), Math.round((+st.conversionRate || 0) * 100), { fmt: (v) => v + '%', note: t('wow.kpi.convNote') })) : null,
-        h('div', { class: 'grid g2' },
-          h('div', { class: 'card' }, h('h3', null, t('stats.money')), h('div', { class: 'money-wrap' }, ring,
-            h('dl', { class: 'kv money-legend' }, h('dt', null, t('stats.contracts')), h('dd', null, statMoney(st.totalRevenue)),
-              h('dt', null, h('i', { class: 'dot gold' }), t('stats.collected')), h('dd', null, statMoney(st.collectedRevenue)),
-              h('dt', null, h('i', { class: 'dot' }), t('stats.remaining')), h('dd', null, statMoney(st.remaining)))),
-            total === null ? h('p', { class: 'hint' }, t('dash.usdNoRate')) : null),
-          h('div', { class: 'card' }, h('h3', null, t('stats.sales')), rows.length ? bars : S.empty(t('stats.noSales'), 'chart'), h('p', { class: 'hint' }, t('stats.salesHint'))))];
+          kpiCard('🎯', t('wow.kpi.conversion'), Math.round((+st.conversionRate || 0) * 100), { fmt: (v) => v + '%', note: t('wow.kpi.convNote') })) : null];
+    }
+
+    // The accountant's overview (audit 03.12, item 40): money only — receipts this month, collected, remaining, overdue;
+    // receipts by month (the one chart «by month»), upcoming payments for 14 days and this month's cash book of each building.
+    function financeOverview(st, rows) {
+      const months = t('stats.months').split(',');
+      const max = Math.max(...rows.map(rowTjs), 0);
+      const compact = new Intl.NumberFormat(S.lang === 'tg' ? 'ru' : S.lang || 'ru', { notation: 'compact', maximumFractionDigits: 1 });
+      const bars = h('div', { class: 'sales-bars', role: 'list' }, rows.map((row) => {
+        const [y, m] = row.month.split('-').map(Number);
+        const height = max ? Math.max(4, Math.round((rowTjs(row) * 100) / max)) : 4;
+        return h('div', { class: 'sales-bar', role: 'listitem', title: t('stats.barTitle', { m: months[m - 1] + ' ' + y, d: row.deals, s: statMoney(row.revenue) }) },
+          h('span', { class: 'sales-bar-n' }, compact.format(rowTjs(row))), h('i', { style: { height: height + '%' } }), h('small', null, months[m - 1]));
+      }));
+      const moneySeries = rows.slice(-7).map(rowTjs);
+      const thisMonth = rows.length ? rows[rows.length - 1] : null;
+      const go = (k) => () => S.crmGo(k);
+      const upcoming = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h3', null, t('fin.upcoming')), h('button', { class: 'btn ghost sm', type: 'button', onclick: go('payments') }, t('fin.toPayments'))), S.skeleton(3, 30));
+      S.api.reportUpcoming(14).then((list) => {
+        upcoming.replaceChildren(upcoming.firstChild, list.length ? S.tbl([
+          { label: t('fin.due'), render: (x) => S.fmt.date(x.dueDate) },
+          { label: t('deal.customer'), render: (x) => h('b', null, x.customerName) },
+          { label: t('deal.apt'), render: (x) => h('span', null, x.buildingName ? x.buildingName + ' · ' : '', S.aptShort(x)) },
+          { label: t('pay.amount'), render: (x) => h('span', { class: 'num' }, S.fmt.money(x.due, x.currency)) }], list.slice(0, 8), { empty: t('fin.noUpcoming') }) : S.empty(t('fin.noUpcoming'), 'calendar'));
+      }).catch((e) => upcoming.replaceChildren(upcoming.firstChild, h('div', { class: 'form-err' }, e.message)));
+      // Cash: income, expense and balance of the current month for each building the accountant sees (not more than 6).
+      const cash = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h3', null, t('fin.cash')), S.isDemo() ? null : h('button', { class: 'btn ghost sm', type: 'button', onclick: go('cash') }, t('fin.toCash'))), S.skeleton(2, 30));
+      (async () => {
+        const bs = orderBuildings(S.crmBuildings || (await S.api.buildings())).slice(0, 6);
+        const from = S.today().slice(0, 8) + '01', to = S.today();
+        const books = await Promise.all(bs.map((b) => S.api.cashBook(b.id, from, to).then((x) => ({ b, x })).catch(() => null)));
+        const ok = books.filter(Boolean);
+        cash.replaceChildren(cash.firstChild, ok.length ? S.tbl([
+          { label: t('cust.building'), render: (r) => h('b', null, r.b.name) },
+          { label: t('fin.in'), render: (r) => h('span', { class: 'num' }, S.fmt.money(r.x.totalIncomeTjs, 'TJS')) },
+          { label: t('fin.out'), render: (r) => h('span', { class: 'num' }, S.fmt.money(Math.abs(r.x.totalExpenseTjs), 'TJS')) },
+          { label: t('fin.balance'), render: (r) => h('b', { class: 'num' }, S.fmt.money(r.x.balanceTjs, 'TJS')) }], ok) : S.empty(t('cash.noBuildings'), 'wallet'),
+          h('p', { class: 'hint' }, t('fin.cashNote')));
+      })().catch((e) => cash.replaceChildren(cash.firstChild, h('div', { class: 'form-err' }, e.message)));
+      return [h('div', { class: 'toolbar' },
+          st.overduePayments > 0 ? S.chip('Overdue', t('stats.overdue', { n: st.overduePayments })) : S.chip('Active ok', t('stats.noOverdue')),
+          h('span', { class: 'spacer' }), canExport() ? exportRange() : null),
+        h('div', { class: 'kpis' },
+          kpiCard('💰', t('wow.kpi.money'), thisMonth ? rowTjs(thisMonth) : 0, { gold: true, fmt: (v) => S.fmt.money(v, 'TJS'), delta: kpiChange(moneySeries), series: moneySeries.length > 1 ? moneySeries : undefined }),
+          kpiCard('✅', t('stats.collected'), statTjs(st.collectedRevenue) || 0, { fmt: (v) => S.fmt.money(v, 'TJS'), note: t('fin.allTime') }),
+          kpiCard('📄', t('stats.remaining'), statTjs(st.remaining) || 0, { fmt: (v) => S.fmt.money(v, 'TJS'), note: t('fin.byContracts') }),
+          kpiCard('⏰', t('fin.overdue'), st.overduePayments || 0, { note: t('fin.overdueDeals', { n: st.overdueDeals || 0 }) })),
+        h('div', { class: 'grid g2' }, moneyCard(st),
+          h('div', { class: 'card' }, h('h3', null, t('fin.byMonth')), rows.length ? bars : S.empty(t('stats.noSales'), 'chart'), h('p', { class: 'hint' }, t('fin.byMonthHint')))),
+        h('div', { class: 'grid g2' }, upcoming, cash)];
     }
 
     // A building without floors (created before floors were made automatically): offer to create 1..N in one go.
@@ -1528,18 +1592,28 @@
           if (S.assistant3d && S.assistant3d.allowed()) S.assistant3d.open(b, () => done && done()); } catch (er) { S.showErrors(form, er); } }); });
     }
 
-    // The building the catalog and construction sections work on (remembered between visits).
+    // Buildings for the «Дом» selectors (audit 03.12, item 6): those published on the site first, by SortOrder (the API's
+    // order), then the hidden ones — a selector no longer opens a building hidden from the site by default.
+    function orderBuildings(bs) {
+      return (bs || []).map((b, i) => ({ b, i })).sort((x, y) => (x.b.isPublished === false) - (y.b.isPublished === false) || x.i - y.i).map((x) => x.b);
+    }
+    // The building the CRM sections work on: the last choice (sitora.crmBuilding), else the first published one.
     function pickBuilding(bs) {
       const saved = S.store.get('sitora.crmBuilding');
-      return (bs.find((b) => String(b.id) === String(saved)) || bs[0]).id;
+      return (bs.find((b) => String(b.id) === String(saved)) || orderBuildings(bs)[0]).id;
+    }
+    // A «Дом» selector: published first, the hidden ones marked; the choice is remembered for every section.
+    function buildingSelect(bs, onChange) {
+      const sel = S.select('building', orderBuildings(bs).map((b) => [b.id, b.name + (b.isPublished === false ? ' · ' + t('cat.hiddenShort') : '')]), pickBuilding(bs), { 'aria-label': t('cust.building') });
+      sel.addEventListener('change', () => { S.store.set('sitora.crmBuilding', sel.value); if (onChange) onChange(); });
+      return sel;
     }
     function buildingBar(bs, bid, tab) {
       // «3D-помощник»: этажность и квартиры нового дома по его материалам (контент, владелец, админ объекта).
       const cur = bs.find((b) => String(b.id) === String(bid));
       const a3d = cur && tab === 'catalog' && S.assistant3d && S.assistant3d.allowed() ? h('button', { class: 'btn soft', type: 'button', onclick: () => S.assistant3d.open(cur, () => { S.crmBuildings = null; S.crmGo(tab); }) }, '🧊 ', t('a3d.title')) : null;
       if (bs.length < 2 && !S.api.isOwner() && !a3d) return null;
-      const sel = S.select('building', bs.map((b) => [b.id, b.name + (b.isPublished === false ? ' · ' + t('cat.hiddenShort') : '')]), bid, { 'aria-label': t('cust.building') });
-      sel.addEventListener('change', () => { S.store.set('sitora.crmBuilding', sel.value); S.crmGo(tab); });
+      const sel = buildingSelect(bs, () => S.crmGo(tab)); sel.value = bid;
       return h('div', { class: 'toolbar' }, bs.length > 1 ? h('div', { style: { minWidth: '240px' } }, S.field(t('cust.building'), sel)) : null, h('span', { class: 'spacer' }), a3d,
         S.api.isOwner() ? h('button', { class: 'btn ghost', onclick: () => buildingForm(() => S.crmGo(tab)) }, t('cat.newBuilding')) : null);
     }

@@ -1,4 +1,4 @@
-/* Tajik interface texts (2388 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Tajik interface texts (2410 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. Tajik strings should be proof-read by a native speaker before launch. */
 (function () {
   const S = (window.S = window.S || {});
@@ -136,8 +136,8 @@
     "cimp.st.invalid": "Хато",
     "cimp.empty": "Дар файл сатри мизоҷон нест.",
     "cimp.done": "Илова шуд: {a}, гузаронида шуд: {s}",
-    "an.months": "Фурӯш аз рӯи моҳҳо",
-    "an.funnel": "Табдили қиф",
+    "an.months": "Аҳдҳои нав ва пардохтҳо аз рӯи моҳҳо",
+    "an.funnel": "Қиф дар тамоми давр",
     "an.signed": "Баста шуд",
     "an.completed": "Анҷом ёфт",
     "an.step.leads": "Дархостҳо",
@@ -819,7 +819,7 @@
     "stats.salesHint": "Баландии сутун — пардохтҳои моҳ, рақами болои он — аҳдҳои нав.",
     "stats.barTitle": "{m}: аҳдҳо {d}, пардохт {s}",
     "stats.months": "янв,фев,мар,апр,май,июн,июл,авг,сен,окт,ноя,дек",
-    "stats.funnel": "Воронкаи фурӯш",
+    "stats.funnel": "Ҳоло дар кор",
     "stats.occupancy": "банд",
     "stats.moneyLeaders": "Пулро аз рӯи бино соҳиб ва маъмури объект мебинанд.",
     "deal.tab.ai": "Ёрдамчии ИИ",
@@ -2404,5 +2404,27 @@
     "audit.act.WalletCardViewed": "Дидани маълумоти корт",
     "audit.act.WalletDebited": "Гирифтан аз ҳамён",
     "audit.act.WalletReturned": "Баргардонидан ба ҳамён",
+    "an.legendDeals": "аҳдҳои нав — сутунҳо",
+    "an.legendMoney": "пардохтҳо, TJS — хат",
+    "an.funnelHint": "Чанд нафар то ҳар марҳила расид: аҳд бе банд ҳамчун банд ҳам ҳисоб мешавад, банд бе дархост — ҳамчун дархост. Он чи ҳоло дар кор аст — дар кортҳои боло.",
+    "green.siteDiff": "Дар сайт танҳо биноҳое ҳисоб мешаванд, ки дар сайт нашр шудаанд: {p} варақ, {a} амали онлайн.",
+    "fin.upcoming": "Пардохтҳои наздик · 14 рӯз",
+    "fin.noUpcoming": "Дар 14 рӯзи наздик аз рӯи ҷадвал пардохт нест",
+    "fin.due": "Мӯҳлат",
+    "fin.toPayments": "Пардохтҳо",
+    "fin.cash": "Касса дар моҳ",
+    "fin.toCash": "Кушодани касса",
+    "fin.in": "Даромад",
+    "fin.out": "Хароҷот",
+    "fin.balance": "Бақия",
+    "fin.cashNote": "Касса — дафтари пули бино. Пардохтҳои харидорон дар «Пардохтҳо» танҳо ҳамчун пардохт дар аҳд ҳисоб мешаванд.",
+    "fin.allTime": "дар тамоми давр",
+    "fin.byContracts": "аз рӯи шартномаҳои амалкунанда",
+    "fin.overdue": "Пардохтҳои мӯҳлатгузашта",
+    "fin.overdueDeals": "дар аҳдҳо: {n}",
+    "fin.byMonth": "Пардохтҳо аз рӯи моҳҳо",
+    "fin.byMonthHint": "Баландии сутун ва рақами болои он — пардохтҳои моҳ ба сомонӣ бе сторно.",
+    "cash.noDeal": "бе аҳд — дар «Пардохтҳо» нест",
+    "cash.dealRequired": "Рақами аҳд — барои пардохти харидор ҳатмист",
   };
 })();

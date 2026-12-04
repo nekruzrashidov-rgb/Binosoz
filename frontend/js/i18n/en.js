@@ -1,4 +1,4 @@
-/* English interface texts (2388 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* English interface texts (2410 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -136,8 +136,8 @@
     "cimp.st.invalid": "Error",
     "cimp.empty": "The file has no customer rows.",
     "cimp.done": "Added: {a}, skipped: {s}",
-    "an.months": "Sales by month",
-    "an.funnel": "Funnel conversion",
+    "an.months": "New deals and receipts by month",
+    "an.funnel": "All-time funnel",
     "an.signed": "Signed",
     "an.completed": "Completed",
     "an.step.leads": "Leads",
@@ -819,7 +819,7 @@
     "stats.salesHint": "Bar height is the month's receipts; the number above it is new deals.",
     "stats.barTitle": "{m}: {d} deals, {s} received",
     "stats.months": "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec",
-    "stats.funnel": "Sales funnel",
+    "stats.funnel": "In progress now",
     "stats.occupancy": "occupied",
     "stats.moneyLeaders": "The building's money figures are visible to the owner and the property administrator.",
     "deal.tab.ai": "AI assistant",
@@ -2404,5 +2404,27 @@
     "audit.act.WalletCardViewed": "Card details viewed",
     "audit.act.WalletDebited": "Wallet debited",
     "audit.act.WalletReturned": "Returned to wallet",
+    "an.legendDeals": "new deals — bars",
+    "an.legendMoney": "receipts, TJS — line",
+    "an.funnelHint": "How many reached each step: a deal without a booking also counts as a booking, a booking without a request as a request. What is in progress now is in the cards above.",
+    "green.siteDiff": "The site counts only buildings published on it: {p} sheets, {a} online actions.",
+    "fin.upcoming": "Upcoming payments · 14 days",
+    "fin.noUpcoming": "No scheduled payments in the next 14 days",
+    "fin.due": "Due",
+    "fin.toPayments": "Payments",
+    "fin.cash": "Cash book this month",
+    "fin.toCash": "Open cash book",
+    "fin.in": "Income",
+    "fin.out": "Expense",
+    "fin.balance": "Balance",
+    "fin.cashNote": "The cash book is the building's money journal. Buyers' payments count as receipts only when posted to the deal.",
+    "fin.allTime": "all time",
+    "fin.byContracts": "on active contracts",
+    "fin.overdue": "Overdue payments",
+    "fin.overdueDeals": "in deals: {n}",
+    "fin.byMonth": "Receipts by month",
+    "fin.byMonthHint": "Bar height and the number above it are the month's receipts in TJS, net of reversals.",
+    "cash.noDeal": "no deal — not in receipts",
+    "cash.dealRequired": "Deal ID — required for a buyer payment",
   };
 })();

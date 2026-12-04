@@ -114,6 +114,31 @@ public class ReportTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFact
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync(url)).StatusCode);
     }
 
+    // Аудит 03.12, п. 40: ближайшие платежи для финансового «Обзора» бухгалтера — от сегодня до +N дней, без оплаченных
+    // и без отменённых сделок; менеджеру — 403.
+    [Fact]
+    public async Task Upcoming_ListsUnpaidItemsInWindow_ForAccountantOnly()
+    {
+        var deal = await TestScenarios.CreateDealAsync(factory);
+        var schedule = await TestScenarios.CreatePlanAsync(factory, deal.DealId, start: Today);
+        var accountant = await factory.CreateAccountantClientAsync();
+        var rows = (await accountant.GetFromJsonAsync<List<UpcomingPaymentRow>>("/api/v1/reports/upcoming?days=45", TestJson.Options))!;
+        var mine = rows.Where(r => r.DealId == deal.DealId).ToList();
+        Assert.NotEmpty(mine);
+        Assert.All(rows, r => Assert.InRange(r.DueDate, Today, Today.AddDays(45)));
+        Assert.All(mine, r => Assert.True(r.Due > 0));
+        Assert.Equal(mine.Select(r => r.DueDate).OrderBy(d => d), mine.Select(r => r.DueDate));
+
+        // Первый пункт оплачен полностью — его в списке больше нет.
+        var first = schedule.Items.OrderBy(i => i.DueDate).First();
+        Assert.True((await TestScenarios.PayAsync(accountant, deal.DealId, first.AmountDue)).IsSuccessStatusCode);
+        var after = (await accountant.GetFromJsonAsync<List<UpcomingPaymentRow>>("/api/v1/reports/upcoming?days=45", TestJson.Options))!;
+        Assert.DoesNotContain(after, r => r.DealId == deal.DealId && r.DueDate == first.DueDate);
+
+        var manager = await factory.CreateManagerClientAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync("/api/v1/reports/upcoming")).StatusCode);
+    }
+
     private static async Task<DebtsReportResponse> Debts(HttpClient client, DateOnly? asOf) =>
         (await client.GetFromJsonAsync<DebtsReportResponse>(
             "/api/v1/reports/debts" + (asOf is { } d ? $"?asOf={d:yyyy-MM-dd}" : ""), TestJson.Options))!;

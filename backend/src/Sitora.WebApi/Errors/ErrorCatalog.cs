@@ -336,6 +336,7 @@ public static class ErrorCatalog
         // ---------- сделки, графики, платежи ----------
         E("Сделка не найдена", "deal_not_found", "Аҳд ёфт нашуд", "Deal not found");
         E("Сделка не найдена в этом доме", "deal_not_found", "Аҳд дар ин бино ёфт нашуд", "Deal not found in this building");
+        E("Для статьи «Оплата покупателя» укажите сделку", "cash_deal_required", "Барои моддаи «Пардохти харидор» аҳдро нишон диҳед", "Select the deal for a «Buyer payment» entry");
         E("По этой квартире уже есть открытая сделка", "deal_exists", "Барои ин манзил аллакай аҳди кушода ҳаст", "There is already an open deal for this apartment");
         E("Сделка закрыта, этап менять нельзя", "deal_closed", "Аҳд баста шудааст, марҳиларо иваз кардан мумкин нест", "The deal is closed, the stage cannot be changed");
         E("Сделка отменена", "deal_cancelled", "Аҳд бекор шудааст", "The deal is cancelled");

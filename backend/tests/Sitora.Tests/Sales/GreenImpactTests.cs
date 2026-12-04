@@ -80,6 +80,11 @@ public class GreenImpactTests(SitoraApiFactory factory) : IClassFixture<SitoraAp
         var pub = await guest.GetFromJsonAsync<JsonElement>("/api/v1/public/green-impact?organization=nekruz&v=2");
         Assert.Equal(pages, pub.GetProperty("pagesSaved").GetInt32());
         Assert.True(pub.TryGetProperty("co2KgSaved", out _));
+        // Аудит 03.12, п. 4: CRM получает и цифры сайта — один расчёт (опубликованные дома), а не два разных источника.
+        var site = stats.GetProperty("site");
+        Assert.Equal(pub.GetProperty("pagesSaved").GetInt32(), site.GetProperty("pagesSaved").GetInt32());
+        Assert.Equal(pub.GetProperty("onlineActions").GetInt32(), site.GetProperty("onlineActions").GetInt32());
+        Assert.Equal(pub.GetProperty("documentsDigital").GetInt32(), site.GetProperty("documentsDigital").GetInt32());
     }
 
     [Fact]

@@ -45,6 +45,19 @@ public record DebtReportRow(
     ApartmentKind ApartmentKind = ApartmentKind.Residential);
 
 // Задолженность на дату: сделки, где по графику на эту дату оплачено меньше, чем начислено.
+// Ближайший платёж по графику (финансовый «Обзор» бухгалтера): пункт со сроком от сегодня до +N дней, ещё не оплаченный
+// полностью, по неотменённой сделке. Due — сколько осталось заплатить по пункту, в валюте сделки.
+public record UpcomingPaymentRow(
+    Guid DealId,
+    string CustomerName,
+    string BuildingName,
+    int ApartmentNumber,
+    DateOnly DueDate,
+    decimal Due,
+    Currency Currency,
+    string? BlockCode = null,
+    ApartmentKind ApartmentKind = ApartmentKind.Residential);
+
 public record DebtsReportResponse(
     DateOnly AsOf,
     IReadOnlyList<DebtReportRow> Rows,

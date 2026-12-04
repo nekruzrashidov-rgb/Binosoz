@@ -703,6 +703,8 @@
       const totals = Array.isArray(t) ? t.reduce((o, m) => { o[m.currency] = num(m.amount); return o; }, {}) : t;
       return { from: r.from, to: r.to, rows: arr(r.rows || r.payments || r.items).map(M.payment), totalTjs: pick(r, ['totalTjs', 'total'], null), totals };
     },
+    // Upcoming schedule items (from today to +days) for the accountant's overview.
+    async reportUpcoming(days) { return arr(await request('GET', '/reports/upcoming', { query: { days } })); },
     async reportDebts(asOf) { const r = await request('GET', '/reports/debts', { query: { asOf } }); return { asOf: r.asOf, rows: arr(r.rows || r.items || r.debts).map((x) => ({ dealId: x.dealId, customerName: pick(x, ['customerName'], ''), phone: pick(x, ['phone', 'customerPhone'], ''), apartmentNumber: pick(x, ['apartmentNumber'], ''), blockCode: pick(x, ['blockCode'], null), apartmentKind: pick(x, ['apartmentKind'], null), currency: pick(x, ['currency'], 'TJS'), overdue: num(pick(x, ['overdue', 'overdueAmount', 'amount'], 0)), since: day(pick(x, ['oldestOverdueDate', 'since', 'overdueSince'], '')), days: num(pick(x, ['daysOverdue', 'days', 'overdueDays'], 0)), remaining: num(pick(x, ['remaining'], 0)) })) }; },
 
     // documents, files, chat, construction

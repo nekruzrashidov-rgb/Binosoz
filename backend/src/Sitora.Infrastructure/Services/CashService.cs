@@ -33,6 +33,10 @@ public class CashService(
                 : "Эта статья — приходная, а операция — расход");
         if (request.OperationDate > Today)
             throw new BusinessRuleException("Дата операции не может быть в будущем");
+        // Касса — журнал денег дома, «Поступления» — платежи по сделкам (docs/DECISIONS.md). Приход «Оплата покупателя»
+        // без сделки выглядел бы как оплата, которой нет ни в графике, ни в «Поступлениях».
+        if (request.Category == CashCategory.ApartmentPayment && request.DealId is null)
+            throw new BusinessRuleException("Для статьи «Оплата покупателя» укажите сделку");
         if (request.DealId is { } dealId
             && !await db.Deals.AnyAsync(d => d.Id == dealId && d.Apartment.Floor.BuildingId == buildingId, ct))
             throw new BusinessRuleException("Сделка не найдена в этом доме");
