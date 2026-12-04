@@ -477,10 +477,10 @@
     resetUserPassword(id) { return request('POST', '/platform/users/' + id + '/reset-password'); },
     platformReviews(page) { return request('GET', '/platform/reviews', { query: { page: page || 1, pageSize: 50 } }); },
     deleteReview(id) { return request('DELETE', '/platform/reviews/' + id); },
-    platformReviewPublish(id, on) { return request('POST', '/platform/reviews/' + id + (on ? '/publish' : '/hide')); },
+    platformReviewPublish(id, on) { return on ? request('POST', '/platform/reviews/' + id + '/publish') : request('POST', '/platform/reviews/' + id + '/hide'); },
     // Reviews of a building in the CRM (audit 03.12, item 37): all of them, publish / hide, the developer's reply.
     buildingReviews(buildingId) { return request('GET', '/buildings/' + buildingId + '/reviews/all').then(arr); },
-    reviewPublish(buildingId, id, on) { return request('POST', '/buildings/' + buildingId + '/reviews/' + id + (on ? '/publish' : '/hide')); },
+    reviewPublish(buildingId, id, on) { return on ? request('POST', '/buildings/' + buildingId + '/reviews/' + id + '/publish') : request('POST', '/buildings/' + buildingId + '/reviews/' + id + '/hide'); },
     reviewReply(buildingId, id, text) { return request('POST', '/buildings/' + buildingId + '/reviews/' + id + '/reply', { body: { text } }); },
     tariffs() { return request('GET', '/platform/tariffs'); },
     saveTariff(id, b) { return withFields(request(id ? 'PUT' : 'POST', '/platform/tariffs' + (id ? '/' + id : ''), { body: b })); },

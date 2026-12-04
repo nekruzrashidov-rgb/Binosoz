@@ -1,3 +1,6 @@
+/* Audit 03.12, item 7: Manrope draws «ъ» almost like «ь» at menu sizes — «Объекты» read as «Обьекты» (the text itself is
+   right). Only Ъ and ъ come from the system sans-serif; every other letter stays Manrope. */
+@font-face { font-family: 'Nr Hard Sign'; src: local('Segoe UI'), local('SegoeUI'), local('Roboto'), local('Helvetica Neue'), local('Arial'); unicode-range: U+042A, U+044A; }
 /* Design «Некруз Резиденс» (docs/design/): cream base #F4EFE7, espresso dark sections #14110F, copper accent #8A4E2A.
    Headings — Cormorant Garamond (thin serif), text — Manrope. The same tokens drive the CRM and the cabinet. */
 :root {
@@ -31,7 +34,7 @@
   --shadow: 0 1px 2px rgba(26, 21, 16, 0.06), 0 8px 28px rgba(26, 21, 16, 0.09);
   --shadow-lg: 0 24px 70px rgba(26, 21, 16, 0.22);
   --glow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent), 0 8px 26px color-mix(in srgb, var(--accent) 32%, transparent);
-  --font: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font: 'Nr Hard Sign', 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
   --display: 'Cormorant Garamond', 'Playfair Display', Georgia, 'Times New Roman', serif;
   --accent-hover: #6f3d1f;  /* pressed / hovered copper button */
   --espresso: #14110f;      /* the dark sections of the design */
@@ -538,6 +541,8 @@ body.has-demo-bar .settings-fab { bottom: calc(52px + env(safe-area-inset-bottom
 /* The workspace header (language, theme, bell, user, logout, menu) is wider than a small phone: the logo stays, the word goes. */
 @media (max-width: 440px) {
   header:not(.lux-top) .top-in .brand span { display: none; }
+  /* With the CRM sections button in the bar (audit 03.12, item 13) the languages move to the ☰ menu (it has them). */
+  header:not(.lux-top) .top-in > .seg { display: none; }
 }
 /* Public header of a signed-in person ("Управление", "Кабинет" instead of "Войти") on a narrow phone: the complex's name
    stays next to the logo (audit 03.12, item 15) — the account button gets smaller instead. */

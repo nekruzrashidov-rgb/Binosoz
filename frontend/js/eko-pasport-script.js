@@ -258,7 +258,7 @@
         // The site counts only the buildings published on it (the same calculation, GET /public/green-impact): say so
         // when the numbers differ, so that the CRM and the site do not look like two sources (audit 03.12, item 4).
         s.site && (s.site.pagesSaved !== g.pagesSaved || s.site.onlineActions !== g.onlineActions)
-          ? h('p', { class: 'hint green-site-diff' }, t('green.siteDiff', { p: S.fmt.n(s.site.pagesSaved), a: S.fmt.n(s.site.onlineActions) })) : null);
+          ? h('p', { class: 'hint green-site-diff' }, t('green.siteDiff', { p: S.fmt.n(s.site.pagesSaved) + ' ' + S.plural(s.site.pagesSaved, 'green.pages'), a: S.fmt.n(s.site.onlineActions) + ' ' + S.plural(s.site.onlineActions, 'green.actions') })) : null);
       card.hidden = false;
     }).catch(() => {});
     return card;

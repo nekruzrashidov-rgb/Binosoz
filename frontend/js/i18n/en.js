@@ -2407,7 +2407,7 @@
     "an.legendDeals": "new deals — bars",
     "an.legendMoney": "receipts, TJS — line",
     "an.funnelHint": "How many reached each step: a deal without a booking also counts as a booking, a booking without a request as a request. What is in progress now is in the cards above.",
-    "green.siteDiff": "The site counts only buildings published on it: {p} sheets, {a} online actions.",
+    "green.siteDiff": "The site counts only buildings published on it: {p}, {a}.",
     "fin.upcoming": "Upcoming payments · 14 days",
     "fin.noUpcoming": "No scheduled payments in the next 14 days",
     "fin.due": "Due",
