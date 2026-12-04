@@ -28,15 +28,19 @@
       // The active tab stays visible in a bar that scrolls sideways (a phone, many sections).
       if (top) requestAnimationFrame(() => { const on = tabs.querySelector('.crm-tab.on'); if (on && tabs.scrollWidth > tabs.clientWidth) on.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); });
     };
-    // Phones: the side menu is a drawer, opened by a round button bottom-left over a dim backdrop.
-    // Both live on <body> (position: fixed breaks inside a transformed ancestor); a redrawn page replaces them.
-    document.querySelectorAll('body > .mob-sidebar-toggle, body > .mob-backdrop').forEach((n) => n.remove());
+    // Phones: the side menu is a drawer over a dim backdrop, opened by the «Разделы» button in the top bar (audit 03.12,
+    // item 13: no second round button floating bottom-left over the cards). The backdrop lives on <body>; a redrawn page
+    // replaces both.
+    document.querySelectorAll('.mob-sidebar-toggle, body > .mob-backdrop').forEach((n) => n.remove());
     const closeDrawer = () => { side.classList.remove('mob-open'); backdrop.classList.remove('open'); toggleBtn.setAttribute('aria-expanded', 'false'); };
     const backdrop = h('div', { class: 'mob-backdrop', onclick: closeDrawer });
     const toggleBtn = h('button', { class: 'mob-sidebar-toggle mob-only', type: 'button', 'aria-label': t('nav.sections'), 'aria-expanded': 'false',
-      onclick: () => { const open = side.classList.toggle('mob-open'); backdrop.classList.toggle('open', open); toggleBtn.setAttribute('aria-expanded', String(open)); } }, S.icon('menu'));
+      onclick: () => { const open = side.classList.toggle('mob-open'); backdrop.classList.toggle('open', open); toggleBtn.setAttribute('aria-expanded', String(open)); } }, S.icon('grid'));
     side.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
-    document.body.append(toggleBtn, backdrop);
+    document.body.append(backdrop);
+    S.wsToggle = toggleBtn;
+    const topIn = document.querySelector('header .top-in');
+    if (topIn) topIn.insertBefore(toggleBtn, topIn.querySelector('.menu-btn'));
     const go = (k) => {
       cur = k; closeDrawer(); draw(); onSelect(k, main);
       // replaceState: the address can be bookmarked, but every click is not a step of the Back button.

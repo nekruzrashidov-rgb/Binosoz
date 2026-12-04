@@ -107,7 +107,14 @@
     const ctx = h('div', { class: 'wrap ctx-line' });
     page.appendChild(ctx);
     if (ro()) page.appendChild(h('div', { class: 'wrap' }, h('p', { class: 'ro-banner', role: 'status' }, '👁 ', t('ro.banner'))));
-    S.api.buildings().then((bs) => { S.crmBuildings = bs; const u = S.api.user; ctx.replaceChildren(h('b', null, u.organizationName || ''), h('span', { class: 'muted' }, ' · ' + t('role.' + u.role, null, u.role) + ' · ' + (u.buildingIds.length ? bs.filter((b) => u.buildingIds.includes(b.id)).map((b) => b.name).join(', ') : t('crm.allBuildings'))), menuBtn || ''); }).catch(() => {});
+    // Audit 03.12, item 42: the organization and the building(s) are labelled — «Организация: Rich Tower · Дом: Rich Towers».
+    S.api.buildings().then((bs) => {
+      S.crmBuildings = bs; const u = S.api.user;
+      const mine = u.buildingIds.length ? bs.filter((b) => u.buildingIds.includes(b.id)).map((b) => b.name) : [];
+      ctx.replaceChildren(h('span', { class: 'muted' }, t('crm.ctxOrg') + ' '), h('b', null, u.organizationName || ''),
+        h('span', { class: 'muted' }, ' · ' + t('role.' + u.role, null, u.role) + ' · ' + (mine.length ? t(mine.length > 1 ? 'crm.ctxBuildings' : 'crm.ctxBuilding') + ' ' : '')),
+        mine.length ? h('b', null, mine.join(', ')) : h('span', { class: 'muted' }, t('crm.allBuildings')), menuBtn || '');
+    }).catch(() => {});
     const items = [];
     const add = (key, label, icon, group, ok) => { if (ok) items.push({ key, label, icon, group }); };
     add('dashboard', t('crm.dashboard'), 'chart', t('crm.g.sales'), has('Manager', 'Accountant'));
@@ -864,7 +871,7 @@
         const bname = (ids) => (ids.length ? ids.map((id) => ((S.crmBuildings || []).find((b) => b.id === id) || { name: '…' }).name).join(', ') : t('crm.allBuildings'));
         const load = async () => { holder.replaceChildren(S.skeleton(4, 38)); const [l, inv] = await Promise.all([S.api.users(), S.api.invitations().catch(() => [])]); S.crmBuildings = S.crmBuildings || (await S.api.buildings());
           pending.replaceChildren(...(inv.length ? [h('h3', { style: { margin: '18px 0 8px' } }, t('inv.pending')), S.tbl([{ label: t('login.email'), render: (i) => h('b', null, i.email) }, { label: t('f.fullName'), render: (i) => i.name }, { label: t('users.role'), render: (i) => t('role.' + i.role, null, i.role) }, { label: t('users.buildings'), render: (i) => bname(i.buildingIds) }, { label: t('inv.until'), render: (i) => S.fmt.date(i.expiresAt) }, { label: '', r: true, render: (i) => h('button', { class: 'btn ghost sm', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.revokeInvitation(i.id); S.toast(t('inv.revoked'), 'ok'); load(); } catch (er) { S.err(er); } }) }, t('inv.revoke')) }], inv)] : []));
-          holder.replaceChildren(S.tbl([{ label: t('f.fullName'), render: (u) => h('b', null, u.name) }, { label: t('login.email'), render: (u) => u.email }, { label: t('users.role'), render: (u) => u.roles.map((r) => t('role.' + r)).join(', ') }, { label: t('users.buildings'), render: (u) => (S.api.isOwner() && u.id !== S.api.user.id && !u.roles.includes('Owner') ? h('button', { class: 'btn ghost sm', title: t('users.setBuildings'), onclick: () => buildingsForm(u, load) }, bname(u.buildingIds)) : bname(u.buildingIds)) }, { label: t('deal.stage'), render: (u) => S.chip(u.blocked ? 'Blocked' : 'Active ok', t(u.blocked ? 'users.blocked' : 'users.active')) }, { label: '', r: true, render: (u) => (u.id === (S.api.user && S.api.user.id) ? '' : [canActAs(u) ? h('button', { class: 'btn soft sm', style: { marginRight: '6px' }, onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.impersonateUser(u.id); S.toast(t('imp.startedAs', { n: u.name || u.email }), 'ok'); history.replaceState(null, '', '/crm'); location.reload(); } catch (er) { S.err(er); } }) }, t('users.impersonate')) : null, h('button', { class: 'btn ghost sm', onclick: async (e) => { await S.busy(e.currentTarget, async () => { try { await S.api.setUserBlocked(u.id, !u.blocked); S.toast(t('common.saved'), 'ok'); load(); } catch (er) { S.err(er); } }); } }, u.blocked ? t('users.unblock') : t('users.block'))]) }], l)); };
+          holder.replaceChildren(S.tbl([{ label: t('f.fullName'), render: (u) => h('b', null, u.name) }, { label: t('login.email'), render: (u) => u.email }, { label: t('users.role'), render: (u) => (u.roles.length ? u.roles.map((r) => t('role.' + r)).join(', ') : h('span', { class: 'row', style: { gap: '8px' } }, S.chip('warn', t('users.noRole')), u.id !== S.api.user.id ? h('button', { class: 'btn ghost sm', type: 'button', onclick: () => roleForm(u, load) }, t('users.assignRole')) : null)) }, { label: t('users.buildings'), render: (u) => (S.api.isOwner() && u.id !== S.api.user.id && !u.roles.includes('Owner') ? h('button', { class: 'btn ghost sm', title: t('users.setBuildings'), onclick: () => buildingsForm(u, load) }, bname(u.buildingIds)) : bname(u.buildingIds)) }, { label: t('deal.stage'), render: (u) => S.chip(u.blocked ? 'Blocked' : 'Active ok', t(u.blocked ? 'users.blocked' : 'users.active')) }, { label: '', r: true, render: (u) => (u.id === (S.api.user && S.api.user.id) ? '' : [canActAs(u) ? h('button', { class: 'btn soft sm', style: { marginRight: '6px' }, onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.impersonateUser(u.id); S.toast(t('imp.startedAs', { n: u.name || u.email }), 'ok'); history.replaceState(null, '', '/crm'); location.reload(); } catch (er) { S.err(er); } }) }, t('users.impersonate')) : null, h('button', { class: 'btn ghost sm', onclick: async (e) => { await S.busy(e.currentTarget, async () => { try { await S.api.setUserBlocked(u.id, !u.blocked); S.toast(t('common.saved'), 'ok'); load(); } catch (er) { S.err(er); } }); } }, u.blocked ? t('users.unblock') : t('users.block'))]) }], l)); };
         // «Войти как»: only the owner (not already in that mode), only an active accountant or building admin; the server checks again.
         const canActAs = (u) => S.api.isOwner() && !S.api.impersonating && !S.isDemo() && !u.blocked && !u.roles.includes('Owner') && u.roles.some((r) => r === 'Accountant' || r === 'ObjectAdmin');
         body.replaceChildren(h('div', { class: 'toolbar' }, h('p', { class: 'hint' }, t('inv.hint')), h('span', { class: 'spacer' }), h('button', { class: 'btn', onclick: () => userForm(load) }, t('inv.new'))), holder, pending); load();
@@ -1025,6 +1032,9 @@
         const tariff = await S.api.ownTariff().catch(() => null);
         const inp = (n, v, o) => S.input(n, Object.assign({ value: v || '' }, o || {}));
         const name = inp('name', br.name), slug = inp('slug', br.slug), phone = inp('phone', br.phone, { type: 'tel', placeholder: '+992 …' }), tg = inp('telegram', br.telegram, { placeholder: '@company' }), addr = inp('address', br.address), email = inp('email', br.email, { type: 'email' });
+        // The address in Tajik and English for the site in those languages (audit 03.12, item 11); empty — the site shows the
+        // Russian one (in English, in Latin letters).
+        const addrTg = inp('addressTg', br.addressTg, { placeholder: S.addressIn(br.address, 'tg') }), addrEn = inp('addressEn', br.addressEn, { placeholder: S.addressIn(br.address, 'en') });
         const color = h('input', { type: 'color', class: 'color-inp', name: 'primaryColor', id: 'set-color', value: br.primaryColor || '#c9a227' });
         const noColor = h('input', { type: 'checkbox', id: 'set-nocolor', checked: !br.primaryColor });
         color.addEventListener('input', () => { noColor.checked = false; });
@@ -1033,10 +1043,11 @@
           h('div', { class: 'grid g2' }, S.field(t('set.name'), name), S.field(t('plat.slug'), slug, t('set.slugHint'))),
           h('div', { class: 'grid g2' }, S.field(t('f.phone'), phone), S.field('Telegram', tg)),
           h('div', { class: 'grid g2' }, S.field(t('set.address'), addr), S.field(t('set.email'), email)),
+          h('div', { class: 'grid g2' }, S.field(t('set.addressTg'), addrTg, t('set.addressTrHint')), S.field(t('set.addressEn'), addrEn, t('set.addressTrHint'))),
           h('div', { class: 'field', dataset: { name: 'primaryColor' } }, h('label', { for: 'set-color' }, t('set.color')), h('div', { class: 'row', style: { gap: '14px' } }, color, h('label', { class: 'row', style: { gap: '6px', fontWeight: 600 }, for: 'set-nocolor' }, noColor, t('set.noColor'))), h('div', { class: 'ferr' })),
           h('div', null, btn));
         form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try {
-          br = await S.api.saveOwnerBrand({ name: name.value.trim(), slug: slug.value.trim(), primaryColor: noColor.checked ? null : color.value, phone: phone.value.trim() || null, telegram: tg.value.trim() || null, address: addr.value.trim() || null, email: email.value.trim() || null });
+          br = await S.api.saveOwnerBrand({ name: name.value.trim(), slug: slug.value.trim(), primaryColor: noColor.checked ? null : color.value, phone: phone.value.trim() || null, telegram: tg.value.trim() || null, address: addr.value.trim() || null, addressTg: addrTg.value.trim() || null, addressEn: addrEn.value.trim() || null, email: email.value.trim() || null });
           S.toast(t('common.saved'), 'ok');
         } catch (er) { S.showErrors(form, er); } }); });
 
@@ -1571,6 +1582,23 @@
     }
 
     // Owner only: which buildings a person works in (empty — all). Their sessions end, new rights apply on the next sign-in.
+    // Audit 03.12, item 10: a staff member without a role gets one here (the same roles and buildings as an invitation).
+    function roleForm(u, done) {
+      const roles = S.api.isOwner() ? ['ObjectAdmin', 'Manager', 'Accountant', 'Content'] : ['Manager', 'Accountant', 'Content'];
+      const role = S.select('role', roles.map((r) => [r, t('role.' + r)]), 'Manager');
+      const bs = S.crmBuildings || [];
+      const boxes = h('div', { class: 'stack', style: { gap: '6px' } }, bs.map((b) => h('label', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } }, h('input', { type: 'checkbox', value: b.id }), b.name)));
+      const hint = h('div', { class: 'hint' });
+      const sync = () => { hint.textContent = role.value === 'ObjectAdmin' ? t('inv.oneBuilding') : t('inv.allHint'); };
+      role.addEventListener('change', sync); sync();
+      const form = h('form', { class: 'stack', id: 'roleform', novalidate: true }, h('p', { class: 'muted' }, u.name + ' · ' + u.email), S.field(t('users.role'), role),
+        S.api.isOwner() && bs.length ? h('div', { class: 'field', dataset: { name: 'buildingIds' } }, h('label', null, t('users.buildings')), boxes, hint, h('div', { class: 'ferr' })) : null,
+        h('p', { class: 'hint' }, t('users.roleNote')));
+      const btn = h('button', { class: 'btn', type: 'submit', form: 'roleform' }, t('common.save'));
+      const md = S.modal({ title: t('users.assignRole'), body: form, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), btn] });
+      form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try { await S.api.setUserRole(u.id, role.value, S.$$('input:checked', boxes).map((c) => c.value)); S.toast(t('common.saved'), 'ok'); md.close(); done && done(); } catch (er) { S.showErrors(form, er); } }); });
+    }
+
     function buildingsForm(u, done) {
       const bs = S.crmBuildings || [];
       const boxes = h('div', { class: 'stack', style: { gap: '6px' } }, bs.map((b) => h('label', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } }, h('input', { type: 'checkbox', value: b.id, checked: u.buildingIds.includes(b.id) }), b.name)));

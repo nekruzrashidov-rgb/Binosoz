@@ -21,6 +21,8 @@ public class OrganizationConfiguration : IEntityTypeConfiguration<Organization>
         builder.Property(o => o.Phone).HasMaxLength(32);
         builder.Property(o => o.Telegram).HasMaxLength(64);
         builder.Property(o => o.Address).HasMaxLength(300);
+        builder.Property(o => o.AddressTg).HasMaxLength(300);
+        builder.Property(o => o.AddressEn).HasMaxLength(300);
         builder.Property(o => o.Latitude).HasPrecision(9, 6);
         builder.Property(o => o.Longitude).HasPrecision(9, 6);
         builder.Property(o => o.Email).HasMaxLength(256);

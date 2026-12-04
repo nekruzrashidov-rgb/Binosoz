@@ -1369,10 +1369,13 @@
     if (!S.geom || !block || !block.footprint) return null;
     // The size in CSS px is kept in data-w/h: canvas.width grows with the pixel ratio, a redraw must not grow it again.
     if (!canvas.dataset.w) { canvas.dataset.w = canvas.getAttribute('width'); canvas.dataset.h = canvas.getAttribute('height'); }
+    // Audit 03.12, item 17: the scheme fills its column (CSS) with its proportions; the bitmap follows the shown width,
+    // so a wide column does not blur it. Drawing stays in W × H units.
     const W = +canvas.dataset.w, H = +canvas.dataset.h, dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = W * dpr; canvas.height = H * dpr;
+    const k = Math.min(6, dpr * Math.max(1, (canvas.clientWidth || W) / W));
+    canvas.width = Math.round(W * k); canvas.height = Math.round(H * k);
     const g = canvas.getContext('2d'); if (!g) return null;
-    g.scale(dpr, dpr);
+    g.scale(k, k);
     const css = getComputedStyle(canvas.isConnected ? canvas : document.documentElement);
     const tok = (k, f) => (css.getPropertyValue(k) || '').trim() || f;
     const col = { free: tok('--good', '#2e7d5b'), booked: tok('--warn', '#b7791f'), sold: tok('--muted', '#6b6258'), onrequest: tok('--info', '#3b6ea8') };

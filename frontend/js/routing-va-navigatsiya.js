@@ -147,8 +147,16 @@
       : h('div', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } },
         userMenu(u),
         h('button', { class: 'icon-btn', title: t('nav.logout'), 'aria-label': t('nav.logout'), onclick: async () => { S.leaving = true; await S.api.logout(); location.href = '/'; } }, S.icon('out')));
-    header.replaceChildren(impBanner(), h('div', { class: 'wrap top-in' }, h('a', { class: 'brand', href: '/', 'aria-label': 'Binosoz' }, S.logo(), h('span', null, 'BINOSOZ')), menu, h('span', { class: 'spacer' }),
-      S.api.isCustomer() ? null : liveClock(), lang, theme, u && !S.isDemo() ? S.notifBell() : null, who, menuBtn));
+    // Audit 03.12, item 29: the buyer's cabinet and the developer's CRM carry the developer's brand (the cabinet — the site's
+    // name from /public/brand, the CRM — the organization's name); «Binosoz» stays for the platform and small in the footer.
+    const orgName = !u || S.api.isPlatform() ? '' : String((S.api.isCustomer() ? S.brandName() : u.organizationName || S.brandName()) || '').trim();
+    const brand = orgName
+      ? h('a', { class: 'brand brand-org', href: '/', 'aria-label': orgName }, S.towerLogo(), h('span', { class: 'brand-org-name' }, orgName))
+      : h('a', { class: 'brand', href: '/', 'aria-label': 'Binosoz' }, S.logo(), h('span', null, 'BINOSOZ'));
+    // Audit 03.12, item 13: on a phone the CRM sections open from the top bar (S.wsToggle of the workspace), not from a
+    // second round button floating over the cards.
+    header.replaceChildren(impBanner(), h('div', { class: 'wrap top-in' }, brand, menu, h('span', { class: 'spacer' }),
+      S.api.isCustomer() ? null : liveClock(), lang, theme, u && !S.isDemo() ? S.notifBell() : null, who, S.wsToggle || null, menuBtn));
   }
 
   // K-02: the name in the top bar opens a menu — «Профиль и настройки» (the settings that exist: the buyer's cabinet tab,
@@ -168,7 +176,7 @@
     const chip = h('button', { class: 'userchip', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
       title: [u.email || u.phone, t('role.' + u.role, null, u.role), u.organizationName].filter(Boolean).join(' · '),
       onclick: () => (list.hidden ? open() : close()) },
-      h('span', { class: 'avatar' }, S.fmt.initials(u.name)), h('span', { class: 'nm' }, u.name, u.organizationName ? h('small', { class: 'org' }, u.organizationName) : null));
+      h('span', { class: 'avatar' }, S.fmt.initials(u.name)), h('span', { class: 'nm' }, u.name, u.organizationName ? h('small', { class: 'org' }, t('crm.ctxOrg') + ' ' + u.organizationName) : null));
     const box = h('div', { class: 'user-menu-box' }, chip, list);
     const outside = (e) => { if (!box.contains(e.target)) close(); };
     const esc = (e) => { if (e.key === 'Escape') { close(); chip.focus(); } };

@@ -28,6 +28,12 @@ public class UsersController(IUserService users) : ControllerBase
     public Task<UserResponse> SetStatus(Guid id, SetUserStatusRequest request, CancellationToken ct) =>
         users.SetStatusAsync(id, request, ct);
 
+    /// <summary>Назначить роль сотруднику (например, без роли). Правила — как у приглашения; его сессии отзываются.</summary>
+    [HttpPut("{id:guid}/role")]
+    [ProducesResponseType<UserResponse>(StatusCodes.Status200OK)]
+    public Task<UserResponse> SetRole(Guid id, SetUserRoleRequest request, CancellationToken ct) =>
+        users.SetRoleAsync(id, request, ct);
+
     /// <summary>Дома сотрудника (пусто — все дома организации, у админа объекта ровно один). Его сессии отзываются.</summary>
     [HttpPut("{id:guid}/buildings")]
     [Authorize(Roles = Roles.OrganizationLeaders)]

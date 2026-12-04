@@ -751,6 +751,7 @@
     // password — the sign-in code the leader sets and passes on in person; emailSent — whether the letter with it went out.
     invite(b) { return withFields(request('POST', '/invitations', { body: { email: b.email, firstName: b.firstName, lastName: b.lastName, role: b.role, buildingIds: b.buildingIds && b.buildingIds.length ? b.buildingIds : null, password: b.password } })).then((r) => Object.assign(M.invitation(r), { emailSent: !!(r && r.emailSent) })); },
     revokeInvitation(id) { return request('DELETE', '/invitations/' + id); },
+    setUserRole(id, role, buildingIds) { return request('PUT', '/users/' + id + '/role', { body: { role, buildingIds } }).then(M.user); },
     setUserBuildings(id, buildingIds) { return request('PUT', '/users/' + id + '/buildings', { body: { buildingIds } }).then(M.user); },
     setUserBlocked(id, blocked) { return request('PATCH', '/users/' + id + '/status', { body: { isActive: !blocked, blocked } }); },
     async audit(entity) { return (await all('/audit', { entity: entity || undefined }, 1)).map(M.audit); },

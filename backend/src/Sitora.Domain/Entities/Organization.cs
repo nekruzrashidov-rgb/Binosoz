@@ -23,6 +23,10 @@ public class Organization : BaseEntity
     public string? Phone { get; set; }
     public string? Telegram { get; set; }
     public string? Address { get; set; }
+    // Адрес на таджикском и английском для сайта на этих языках (аудит 03.12, п. 11); пусто — сайт берёт русский
+    // (на английском — латиницей, транслитом).
+    public string? AddressTg { get; set; }
+    public string? AddressEn { get; set; }
     // Точка ЖК на карте (общая для блоков): задаёт владелец в CRM; нет — сайт берёт центр блоков с координатами.
     public decimal? Latitude { get; set; }
     public decimal? Longitude { get; set; }

@@ -64,10 +64,12 @@ public class BrandService(
         else if (lat is null || lon is null)
             (lat, lon) = (null, null);
         var key = string.IsNullOrWhiteSpace(maps.Value.EmbedKey) ? null : maps.Value.EmbedKey.Trim();
-        var address = string.IsNullOrWhiteSpace(organization.Address) ? SharedAddress(buildings) : organization.Address;
+        var own = !string.IsNullOrWhiteSpace(organization.Address);
+        var address = own ? organization.Address : SharedAddress(buildings);
         return new PublicBrandResponse(organization.Id, organization.Name, organization.Slug, organization.LogoUrl,
             organization.PrimaryColor, organization.Phone, organization.Telegram, address, buildings, organization.Email,
-            organization.SitePlan is { Boundary.Count: >= 3 } plan ? plan : null, lat, lon, key);
+            organization.SitePlan is { Boundary.Count: >= 3 } plan ? plan : null, lat, lon, key,
+            own ? organization.AddressTg : null, own ? organization.AddressEn : null);
     }
 
     // Адрес ЖК для сайта и карты, когда у организации он не задан: общий адрес опубликованных домов (блоков). Берётся,
@@ -141,6 +143,8 @@ public class BrandService(
         organization.Phone = Clean(request.Phone, 32, "Телефон");
         organization.Telegram = Clean(request.Telegram, 64, "Telegram");
         organization.Address = Clean(request.Address, 300, "Адрес");
+        organization.AddressTg = Clean(request.AddressTg, 300, "Адрес");
+        organization.AddressEn = Clean(request.AddressEn, 300, "Адрес");
         organization.Email = string.IsNullOrWhiteSpace(request.Email)
             ? null
             : EmailAddress.Normalize(request.Email) ?? throw new BusinessRuleException("Неверный адрес почты для связи");
@@ -289,5 +293,6 @@ public class BrandService(
     }
 
     private static BrandResponse ToResponse(Organization o) =>
-        new(o.Id, o.Name, o.Slug, o.LogoUrl, o.PrimaryColor, o.Phone, o.Telegram, o.Address, o.CustomDomain, o.Email, o.Latitude, o.Longitude);
+        new(o.Id, o.Name, o.Slug, o.LogoUrl, o.PrimaryColor, o.Phone, o.Telegram, o.Address, o.CustomDomain, o.Email, o.Latitude, o.Longitude,
+            o.AddressTg, o.AddressEn);
 }
