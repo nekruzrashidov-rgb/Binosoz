@@ -13,6 +13,12 @@ public static class CatalogSeeder
     public const string BuildingName = "Rich Tower";
     public static readonly string[] LegacyBuildingNames = ["Sitora Residence", "Некруз Резиденс"];
     public static readonly string[] BuildingNames = [BuildingName, .. LegacyBuildingNames];
+
+    // Дом демо-доступа и руководителя дома: прежний «Rich Tower» (по имени), а после scripts/demo-consolidate.sql, который
+    // удаляет дома без блока (декабрь 2026), — Блок A организации по умолчанию.
+    public static IQueryable<Building> DemoBuildings(IQueryable<Building> buildings) =>
+        buildings.Where(b => b.OrganizationId == Organization.DefaultId && (BuildingNames.Contains(b.NameRu) || b.BlockCode == "A"))
+            .OrderBy(b => b.BlockCode != null).ThenBy(b => b.CreatedAt);
     public const string OrganizationName = "Rich Tower";
     // Прежние имена организации по умолчанию: «Sitora» (имя проекта, миграция MultiTenancy) и «Некруз Резиденс».
     public static readonly string[] LegacyOrganizationNames = ["Sitora", "Некруз Резиденс"];
