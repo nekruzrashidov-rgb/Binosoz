@@ -125,6 +125,9 @@ public class UserService(
         var role = (request.Role ?? string.Empty).Trim();
         var buildings = await policy.ValidateAsync(role, request.BuildingIds, ct);
 
+        // Снятие ролей, новая роль, дома, аудит и отзыв сессий — одной транзакцией: при сбое сотрудник не остаётся
+        // без роли (UserManager пишет через тот же AppDbContext).
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         if (before.Count > 0)
         {
             var removed = await userManager.RemoveFromRolesAsync(user, before);
@@ -144,6 +147,7 @@ public class UserService(
         await db.SaveChangesAsync(ct);
         // Права в токене — по старой роли: сессии отзываются, сотрудник входит заново.
         await RevokeSessionsAsync(id, ct);
+        await transaction.CommitAsync(ct);
 
         return await ToResponseAsync(user, ct);
     }

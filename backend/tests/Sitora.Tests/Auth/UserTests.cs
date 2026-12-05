@@ -71,6 +71,10 @@ public class UserTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFactor
 
         // Чужая для правил роль — 422; своя роль — 422; менеджер — 403.
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await admin.PutAsJsonAsync($"/api/v1/users/{user.Id}/role", new SetUserRoleRequest("Owner"))).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await admin.PutAsJsonAsync($"/api/v1/users/{user.Id}/role", new SetUserRoleRequest("SuperAdmin"))).StatusCode);
+        // Отказы ничего не меняют: роль та, что назначили, дома не тронуты.
+        var after = (await admin.GetFromJsonAsync<PagedResult<UserResponse>>("/api/v1/users?pageSize=100", TestJson.Options))!.Items.Single(x => x.Id == user.Id);
+        Assert.Equal(["Accountant"], after.Roles);
         var me = (await admin.GetFromJsonAsync<CurrentUserResponse>("/api/v1/auth/me", TestJson.Options))!;
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await admin.PutAsJsonAsync($"/api/v1/users/{me.Id}/role", new SetUserRoleRequest("Manager"))).StatusCode);
         var manager = await factory.CreateManagerClientAsync();
