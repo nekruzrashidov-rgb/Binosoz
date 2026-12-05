@@ -122,3 +122,42 @@ test.describe('audit 03.12', () => {
     expect(bg).toMatch(/^rgb\(/);
   });
 });
+
+// Hotfix: «График» of a deal stayed a skeleton for the owner, the building admin and the accountant —
+// remindersCard was declared inside the apartment panel and called from the deal drawer (ReferenceError).
+for (const role of ['Manager', 'Accountant']) {
+  test(`deal «График»: the schedule table and the reminders show, no console errors (${role})`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'the same drawer on a phone');
+    const user = Object.assign({}, OWNER, { id: 'u-' + role, roles: [role], role, fullName: role + ' Тестов' });
+    const DEAL = { id: 'd1', apartmentId: 'a1', apartmentNumber: 45, buildingName: 'Rich Towers', customerId: 'c1', customerName: 'Покупатель Тестов', stage: 'Payment', price: 120000, discount: 0, finalPrice: 120000, currency: 'TJS', createdAt: '2026-11-20T08:00:00Z' };
+    const items = [0, 1, 2].map((k) => ({ id: 'i' + k, kind: k ? 'Monthly' : 'DownPayment', dueDate: ym(1 - k) + '-10', amountDue: 40000, amountPaid: k ? 0 : 40000, status: k ? 'Pending' : 'Paid', isOverdue: false }));
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.route('**/health/live', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"Healthy"}' }));
+    await page.route('**/api/v1/**', (route) => {
+      const p = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '');
+      const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+      if (p === '/auth/me') return json(user);
+      if (p === '/buildings') return json({ items: BUILDINGS, page: 1, pageSize: 100, totalCount: BUILDINGS.length });
+      if (p === '/deals') return json({ items: [DEAL], page: 1, pageSize: 100, totalCount: 1 });
+      if (p === '/deals/d1') return json(DEAL);
+      if (p === '/deals/d1/schedule') return json({ dealId: 'd1', currency: 'TJS', total: 120000, paid: 40000, remaining: 80000, overdue: 0, downPaymentPct: 33, months: 2, paymentDay: 10, startDate: items[0].dueDate, items, payments: [] });
+      if (p === '/deals/d1/reminders') return json([{ id: 'm1', event: 'payment_due_soon', channel: 'InApp', status: 'Sent', createdAt: '2026-12-01T05:00:00Z', dueDate: items[1].dueDate, createdBy: null }]);
+      if (p.startsWith('/notifications')) return json({ unreadCount: 0, items: [] });
+      if (/count|summary|stats|dashboard|status|tariff|brand|settings|rates/.test(p)) return json({});
+      return json([]);
+    });
+    await page.addInitScript((u) => {
+      const t = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 900 })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+      localStorage.setItem('sitora.auth', JSON.stringify({ accessToken: 'h.' + t + '.s', refreshToken: 'r1', user: Object.assign({ name: u.fullName }, u) }));
+    }, user);
+    await page.goto('/crm#deals');
+    await page.getByText('Покупатель Тестов').first().click();
+    await page.getByRole('button', { name: 'График', exact: true }).click();
+    await expect(page.locator('.rem-card h3')).toHaveText('Напоминания покупателю');
+    await expect(page.locator('.rem-card .rem-log')).toHaveCount(1);
+    await expect(page.locator('.drawer table, .modal table').first()).toBeVisible();
+    expect(errors.filter((e) => /ReferenceError|is not defined/.test(e))).toEqual([]);
+  });
+}
