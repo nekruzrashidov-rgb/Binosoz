@@ -23,11 +23,11 @@
   --gold-soft: #f1e3d3;
   --good: #276b48;
   --good-soft: #e0f0e8;
-  --warn: #a06020;
+  --warn: #8f5518;
   --warn-soft: #faebd0;
-  --bad: #c0392b;
+  --bad: #b0332a;
   --bad-soft: #fbe3df;
-  --info: #3b6cb0;
+  --info: #335fa0;
   --info-soft: #e3eaf8;
   --glass: rgba(253, 250, 245, 0.85);
   --glass-line: color-mix(in srgb, var(--accent) 18%, transparent);
@@ -2068,10 +2068,9 @@ body.menu-open { overflow: hidden; }
 .kpi-label { font-size: 13px; color: var(--muted); margin-top: 6px; font-weight: 600; }
 .kpi-note { font-size: 12px; color: var(--muted); margin-top: 10px; }
 .kpi-delta { font-size: 12px; font-weight: 600; margin-top: 10px; display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: var(--r-lg); }
-.kpi-delta.up { background: rgba(34, 197, 94, 0.12); color: #16a34a; }
-.kpi-delta.down { background: rgba(239, 68, 68, 0.1); color: #dc2626; }
-:root[data-theme='dark'] .kpi-delta.up { color: #4ade80; } :root[data-theme='dark'] .kpi-delta.down { color: #f87171; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .kpi-delta.up { color: #4ade80; } :root:not([data-theme='light']) .kpi-delta.down { color: #f87171; } }
+/* Status tokens on their soft backgrounds (≥ 4.5:1 in both themes; the hard-coded greens and reds were 2.8:1). */
+.kpi-delta.up { background: var(--good-soft); color: var(--good); }
+.kpi-delta.down { background: var(--bad-soft); color: var(--bad); }
 .kpi-spark { display: block; margin-top: 12px; max-width: 100%; }
 .chart-box { position: relative; }
 .chart-tip { position: absolute; z-index: 2; display: flex; flex-direction: column; gap: 2px; min-width: 140px; padding: 8px 12px; border-radius: var(--r-md); pointer-events: none;
