@@ -10,8 +10,17 @@ public class CreateLeadRequestValidator : AbstractValidator<CreateLeadRequest>
     {
         RuleFor(x => x.Name).NotEmpty().WithMessage("Укажите имя").MaximumLength(200);
         RuleFor(x => x.Phone).Must(PhoneRules.IsValid).WithMessage(PhoneRules.Message);
-        RuleFor(x => x.Source).IsInEnum();
+        RuleFor(x => x.Source).IsInEnum()
+            .NotEqual(Sitora.Domain.Enums.LeadSource.Cabinet).WithMessage("Источник «Кабинет» — только у обращений из кабинета покупателя");
         RuleFor(x => x.Comment).MaximumLength(1000);
+    }
+}
+
+public class CabinetRequestValidator : AbstractValidator<CabinetRequestCreate>
+{
+    public CabinetRequestValidator()
+    {
+        RuleFor(x => x.Text).NotEmpty().WithMessage("Напишите сообщение").MaximumLength(1000);
     }
 }
 

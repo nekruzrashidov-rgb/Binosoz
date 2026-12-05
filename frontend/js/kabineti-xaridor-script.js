@@ -8,7 +8,8 @@
   /* ---------- login ---------- */
   // Where each role works: the platform section, the management workspace or the buyer cabinet.
   S.homeFor = (u) => (!u ? 'cabinet' : u.role === 'SuperAdmin' ? 'platform' : u.role === 'Customer' ? 'cabinet' : 'crm');
-  const enter = (r) => { S.toast(t('login.welcome'), 'ok'); S.go(S.homeFor(r.user)); };
+  // A buyer lands on the cabinet's «Квартира» tab after the e-mail code and after every sign-in.
+  const enter = (r) => { S.toast(t('login.welcome'), 'ok'); if (S.homeFor(r.user) === 'cabinet') S.store.set('sitora.cab.tab', 'apt'); S.go(S.homeFor(r.user)); };
 
   // The login pages have no site header: the logo above the card leads back to the site.
   const loginBrand = () => h('a', { class: 'login-brand', href: '/', 'aria-label': S.brandName() }, S.logo(), h('span', null, S.brandName()));
@@ -441,8 +442,10 @@
   };
 
   /* ---------- buyer cabinet ---------- */
-  // GET /cabinet/overview: no deals → a welcome card with the developer's contacts; otherwise the deal picker and six tabs.
-  // Each tab loads its own data from the shared deal addresses (schedule, documents, stages, messages, reviews).
+  // GET /cabinet/overview → the same cabinet with or without a deal: the greeting with three numbers and the tabs. Without a
+  // deal every tab says honestly what will appear there and what to do now (a booking from the site is shown; «Ход стройки»
+  // shows the developer's published buildings; the chat becomes «Написать менеджеру» — a request; no «Отзыв»).
+  // With a deal each tab loads its own data from the shared deal addresses (schedule, documents, stages, messages, reviews).
   const CAB_TABS = [['apt', '🏠', 'cab.t.apt'], ['pay', '💰', 'cab.t.pay'], ['wallet', '👛', 'wal.title'], ['docs', '📄', 'cab.t.docs'], ['mat', '🧰', 'mat.title'], ['build', '🏗️', 'cab.t.build'], ['chat', '💬', 'cab.t.chat'], ['review', '⭐', 'cab.t.review'], ['settings', '⚙️', 'cab.t.settings']];
   // Deal stages as the buyer sees them: booking → contract → ownership.
   const CAB_STEPS = [['booking', ['Lead', 'Showing', 'Booking']], ['deal', ['Contract', 'Payment']], ['own', ['Completed']]];
@@ -455,13 +458,15 @@
       root.appendChild(w); return () => {};
     }
     const page = h('div', { class: 'wrap cab page-in' }); root.appendChild(page);
-    let ov = null, deal = null, sched = null, stopped = false, chat = { unread: 0 };
+    let ov = null, deal = null, booking = null, sched = null, stopped = false, chat = { unread: 0 }, timer = 0;
     let tab = CAB_TABS.some((x) => x[0] === S.store.get('sitora.cab.tab')) ? S.store.get('sitora.cab.tab') : 'apt';
+    // Without a deal there is nothing to review: the review tab appears with the first deal.
+    const tabsNow = () => (deal ? CAB_TABS : CAB_TABS.filter(([k]) => k !== 'review'));
     const tabsBar = h('div', { class: 'cab-tabs', role: 'tablist', 'aria-label': t('cab.tabs') });
     const panel = h('section', { class: 'cab-panel', role: 'tabpanel' });
     // Phones: a swipe left or right on the tab's content goes to the next or previous tab; dots under the tabs show where you are.
     const dots = h('div', { class: 'swipe-dots mob-only', 'aria-hidden': 'true' });
-    const step = (d) => { const i = CAB_TABS.findIndex((x) => x[0] === tab); const n = CAB_TABS[i + d]; if (n) go(n[0]); };
+    const step = (d) => { const list = tabsNow(); const i = list.findIndex((x) => x[0] === tab); const n = list[i + d]; if (n) go(n[0]); };
     let sx = 0, sy = 0, skip = false;
     panel.addEventListener('touchstart', (e) => {
       sx = e.touches[0].clientX; sy = e.touches[0].clientY;
@@ -479,37 +484,63 @@
       page.appendChild(S.skeleton(4, 60));
       try { ov = await S.api.cabinetOverview(); } catch (e) { page.replaceChildren(S.errorCard(e)); return; }
       if (stopped) return;
-      // No deal yet: the welcome card, and below it the same settings (notifications, Telegram, devices) — a buyer
-      // without a deal still signs in, links Telegram and closes sessions on other devices.
-      if (!ov.hasDeals) {
-        page.replaceChildren(onboarding());
-        try { const st = await settingsTab(); if (!stopped) page.appendChild(h('div', { class: 'cab-onboard-settings' }, h('h2', null, '⚙️ ' + t('cab.t.settings')), st)); }
-        catch (e) { /* settings are optional here: the welcome card is enough */ }
-        return;
+      booking = (ov.bookings || [])[0] || null;
+      if (ov.hasDeals) {
+        // The remembered apartment, else the newest deal that is not cancelled.
+        const saved = S.store.get('sitora.cab.deal');
+        deal = ov.deals.find((d) => d.dealId === saved) || ov.deals.find((d) => d.stage !== 'Cancelled') || ov.deals[0];
       }
-      // The remembered apartment, else the newest deal that is not cancelled.
-      const saved = S.store.get('sitora.cab.deal');
-      deal = ov.deals.find((d) => d.dealId === saved) || ov.deals.find((d) => d.stage !== 'Cancelled') || ov.deals[0];
+      if (!tabsNow().some(([k]) => k === tab)) tab = 'apt';
       drawShell();
       const back = new URLSearchParams(location.search);
-      if (back.has('success') || back.has('payment')) payReturn(back);
+      if (deal && (back.has('success') || back.has('payment'))) payReturn(back);
     })();
 
-    function onboarding() {
-      const c = ov.contacts || {}, cfg = window.SITORA_CONFIG || {}, cc = cfg.CONTACT || {};
-      const phone = c.phone || cc.phone, email = c.email || cc.email;
-      return h('div', { class: 'card cab-onboard' },
-        h('div', { class: 'cab-wave', 'aria-hidden': 'true' }, '👋'),
-        h('h1', null, t('cab.welcome', { name: firstName(ov.customerName) })),
-        h('p', { class: 'muted' }, t('cab.noBooking')),
-        h('div', { class: 'cab-contacts' }, h('b', null, '📞 ' + t('cab.contactUs')),
-          phone ? h('a', { href: 'tel:' + phone.replace(/[^\d+]/g, '') }, phone) : null,
-          email ? h('a', { href: 'mailto:' + email }, email) : null),
-        h('a', { class: 'btn gold lg', href: '/apartments' }, t('cab.seeObjects')));
+    // A booking from the site without a deal yet: «Блок A, кв. 45» (or «Дом, кв. 12»), until when, and a live countdown.
+    const bookingName = (b) => (b.blockCode ? S.unitName(b) : b.buildingName + ', ' + t('cab.aptNo', { n: b.apartmentNumber }));
+    const bookingUntil = (b) => S.fmt.dt(b.expiresAt);
+    function countdown(b, el) {
+      const draw = () => {
+        const ms = new Date(b.expiresAt).getTime() - Date.now();
+        if (ms <= 0) { el.textContent = t('cab.nb.expired'); clearInterval(timer); return; }
+        const hh = Math.floor(ms / 3600000), mm = Math.floor((ms % 3600000) / 60000);
+        el.textContent = t('cab.nb.left', { h: hh, m: String(mm).padStart(2, '0') });
+      };
+      clearInterval(timer); draw(); timer = setInterval(draw, 30000);
+      return el;
+    }
+
+    // Greeting without a deal: the same card and the same three numbers, honest values.
+    function welcomeEmpty() {
+      const stat = (val, lbl) => h('div', { class: 'cab-stat' }, h('div', { class: 'cab-stat-val' }, val), h('div', { class: 'cab-stat-lbl' }, lbl));
+      const sub = booking ? t('cab.nb.bookedSub', { apt: bookingName(booking), d: bookingUntil(booking) }) : t('cab.nb.noApt');
+      const action = booking
+        ? h('button', { class: 'btn gold', type: 'button', onclick: () => go('chat') }, '💬 ' + t('cab.nb.write'))
+        : h('a', { class: 'btn gold', href: '/apartments' }, t('cab.nb.choose'));
+      return h('section', { class: 'cab-welcome cab-welcome-empty' },
+        h('div', { class: 'cab-welcome-top' },
+          h('div', null, h('h1', { class: 'cab-welcome-name' }, t('cab.hi', { name: firstName(ov.customerName) })), h('p', { class: 'cab-welcome-sub' }, sub),
+            booking ? countdown(booking, h('p', { class: 'cab-countdown', role: 'timer', 'aria-live': 'off' })) : null,
+            h('div', { class: 'cab-welcome-action' }, action))),
+        h('div', { class: 'cab-welcome-stats' },
+          stat(booking ? S.aptShort(booking) : t('cab.nb.notChosen'), t('wow.cab.apt')),
+          stat('0 %', t('wow.cab.paid')),
+          stat(h('span', { class: 'cab-stat-soft' }, t('cab.nb.nextAfter')), t('wow.cab.next'))));
+    }
+
+    // One short hint on the first visit without a deal: three steps to a purchase. Closing it is remembered in this browser.
+    function tour() {
+      if (deal || S.store.get('sitora.cab.tour.done')) return null;
+      const box = h('section', { class: 'card cab-tour', 'aria-labelledby': 'cab-tour-t' },
+        h('h2', { id: 'cab-tour-t' }, t('cab.nb.tourTitle')),
+        h('ol', { class: 'cab-tour-steps' }, ['1', '2', '3'].map((n) => h('li', null, h('b', { 'aria-hidden': 'true' }, n), h('span', null, t('cab.nb.tour' + n))))),
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { S.store.set('sitora.cab.tour.done', '1'); box.remove(); } }, t('cab.nb.tourOk')));
+      return box;
     }
 
     // Greeting card: the name, the apartment, three numbers (apartment, paid share, next payment) and the paid bar.
     function welcome() {
+      if (!deal) return welcomeEmpty();
       const stat = (val, lbl) => h('div', { class: 'cab-stat' }, val, h('div', { class: 'cab-stat-lbl' }, lbl));
       const next = h('div', { class: 'cab-stat-val cab-next' }, '…');
       const nextLbl = h('span', null, t('wow.cab.next'));
@@ -543,16 +574,16 @@
     }
 
     function drawShell() {
-      page.replaceChildren(welcome(), tabsBar, dots, panel);
+      page.replaceChildren(...[welcome(), tour(), tabsBar, dots, panel].filter(Boolean));
       // On the body: the page's entrance animation leaves a transform, and position: fixed would follow the page.
       if (!fab.isConnected) document.body.appendChild(fab);
       drawTabs(); show();
-      refreshChat();
+      if (deal) refreshChat();
     }
 
     // Several apartments: the choice is remembered in this browser.
     function picker() {
-      if (ov.deals.length < 2) return null;
+      if (!deal || ov.deals.length < 2) return null;
       const sel = S.select('deal', ov.deals.map((d) => [d.dealId, '🏠 ' + aptTitle(d) + (d.stage === 'Cancelled' ? ' · ' + t('stage.Cancelled') : '')]), deal.dealId, { 'aria-label': t('cab.deal'), class: 'inp cab-picker' });
       sel.addEventListener('change', () => { deal = ov.deals.find((d) => d.dealId === sel.value); S.store.set('sitora.cab.deal', deal.dealId); sched = null; chat = { unread: 0 }; drawShell(); });
       return sel;
@@ -565,14 +596,15 @@
     const closeMore = () => { moreMenu.hidden = true; };
     function drawTabs() {
       const inMore = !MAIN_TABS.includes(tab);
-      tabsBar.replaceChildren(...CAB_TABS.map(([k, icon, key]) => h('button', { type: 'button', role: 'tab', id: 'cab-tab-' + k, class: 'cab-tab' + (MAIN_TABS.includes(k) ? ' cab-tab-main' : '') + (tab === k ? ' on' : ''), 'aria-selected': String(tab === k), onclick: () => go(k) },
+      const list = tabsNow();
+      tabsBar.replaceChildren(...list.map(([k, icon, key]) => h('button', { type: 'button', role: 'tab', id: 'cab-tab-' + k, class: 'cab-tab' + (MAIN_TABS.includes(k) ? ' cab-tab-main' : '') + (tab === k ? ' on' : ''), 'aria-selected': String(tab === k), onclick: () => go(k) },
         h('span', { class: 'cab-tab-i', 'aria-hidden': 'true' }, icon), h('span', null, t(key)), k === 'chat' && chat.unread ? h('span', { class: 'cab-badge' }, chat.unread) : null)),
         h('button', { type: 'button', class: 'cab-tab cab-tab-more' + (inMore ? ' on' : ''), 'aria-haspopup': 'menu', 'aria-expanded': String(!moreMenu.hidden), onclick: (e) => { e.stopPropagation(); moreMenu.hidden = !moreMenu.hidden; e.currentTarget.setAttribute('aria-expanded', String(!moreMenu.hidden)); } },
           h('span', { class: 'cab-tab-i', 'aria-hidden': 'true' }, '⋯'), h('span', null, inMore ? t(CAB_TABS.find((x) => x[0] === tab)[2]) : t('cab.more'))));
-      moreMenu.replaceChildren(...CAB_TABS.filter(([k]) => !MAIN_TABS.includes(k)).map(([k, icon, key]) => h('button', { type: 'button', role: 'menuitem', class: tab === k ? 'on' : '', onclick: () => { closeMore(); go(k); } }, icon + ' ' + t(key))));
+      moreMenu.replaceChildren(...list.filter(([k]) => !MAIN_TABS.includes(k)).map(([k, icon, key]) => h('button', { type: 'button', role: 'menuitem', class: tab === k ? 'on' : '', onclick: () => { closeMore(); go(k); } }, icon + ' ' + t(key))));
       if (!moreMenu.isConnected) { document.body.appendChild(moreMenu); document.addEventListener('click', (e) => { if (!moreMenu.contains(e.target)) closeMore(); }); }
       panel.setAttribute('aria-labelledby', 'cab-tab-' + tab);
-      dots.replaceChildren(...CAB_TABS.map(([k]) => h('i', { class: 'swipe-dot' + (tab === k ? ' on' : '') })));
+      dots.replaceChildren(...list.map(([k]) => h('i', { class: 'swipe-dot' + (tab === k ? ' on' : '') })));
       const badge = S.$('.cab-fab-badge', fab); badge.hidden = !chat.unread; badge.textContent = chat.unread || '';
       fab.hidden = tab === 'chat';
       const on = S.$('.cab-tab.on', tabsBar);
@@ -586,9 +618,77 @@
       panel.classList.remove('cab-fade'); void panel.offsetWidth; panel.classList.add('cab-fade');
       panel.replaceChildren(S.skeleton(3, 70));
       try {
-        const body = k === 'apt' ? aptTab() : k === 'pay' ? await payTab() : k === 'wallet' ? await S.wallet.tab() : k === 'docs' ? await docsTab() : k === 'mat' ? await matTab() : k === 'build' ? await buildTab() : k === 'chat' ? chatTab() : k === 'settings' ? await settingsTab() : reviewTab();
+        const body = !deal ? await emptyTab(k) : k === 'apt' ? aptTab() : k === 'pay' ? await payTab() : k === 'wallet' ? await S.wallet.tab() : k === 'docs' ? await docsTab() : k === 'mat' ? await matTab() : k === 'build' ? await buildTab() : k === 'chat' ? chatTab() : k === 'settings' ? await settingsTab() : reviewTab();
         if (tab === k && !stopped) panel.replaceChildren(body);
       } catch (e) { if (tab === k) panel.replaceChildren(S.errorCard(e)); }
+    }
+
+    // Without a deal: what will be here, what to do now (rule «честные данные»: nothing invented).
+    async function emptyTab(k) {
+      const card = (title, icon, ...rest) => h('div', { class: 'card cab-empty' }, S.empty(title, icon), ...rest);
+      const links = (...a) => h('div', { class: 'row cab-empty-actions' }, ...a);
+      if (k === 'apt') {
+        if (booking) {
+          return h('div', { class: 'card cab-apt cab-booking' },
+            h('div', { class: 'row between' }, h('h2', null, '🏠 ' + bookingName(booking)), S.chip('Booking', t('stage.Booking'))),
+            h('div', { class: 'cab-meta' }, h('span', null, t('cab.area') + ': ' + S.fmt.area(booking.area)), h('span', null, S.fmt.rooms(booking.rooms)), h('span', null, t('cab.floor') + ': ' + booking.floor)),
+            h('dl', { class: 'cab-money' }, h('div', null, h('dt', null, t('cab.price')), h('dd', null, S.fmt.money(booking.price, booking.currency)))),
+            h('p', { class: 'cab-booking-note' }, t('cab.nb.bookedSub', { apt: bookingName(booking), d: bookingUntil(booking) })),
+            countdown(booking, h('p', { class: 'cab-countdown', role: 'timer', 'aria-live': 'off' })),
+            h('div', { class: 'row' }, h('button', { class: 'btn gold', type: 'button', onclick: () => go('chat') }, '💬 ' + t('cab.nb.write')), h('a', { class: 'btn ghost', href: '/apartments' }, '🗺️ ' + t('cab.plan'))));
+        }
+        return card(t('cab.nb.aptTitle'), 'home', h('p', { class: 'muted' }, t('cab.nb.aptText')),
+          links(h('a', { class: 'btn gold', href: '/apartments#3d' }, t('cab.nb.on3d')), h('a', { class: 'btn ghost', href: '/apartments' }, t('cab.nb.catalog'))));
+      }
+      if (k === 'pay') return card(t('cab.nb.payTitle'), 'wallet', h('p', { class: 'muted' }, t('cab.nb.payText')), links(h('a', { class: 'btn ghost', href: '/apartments#calc' }, t('cab.nb.calc'))));
+      if (k === 'wallet') return S.wallet.tab();
+      if (k === 'docs') return card(t('cab.nb.docs'), 'file');
+      if (k === 'mat') return card(t('cab.nb.mat'), 'hammer');
+      if (k === 'build') return orgBuildTab();
+      if (k === 'chat') return requestsTab();
+      return settingsTab();
+    }
+
+    // «Ход стройки» before a purchase: the developer's published buildings, the same stages as on the site.
+    async function orgBuildTab() {
+      const list = ov.buildings || [];
+      if (!list.length) return h('div', { class: 'card' }, S.empty(t('con.none'), 'hammer'));
+      const parts = await Promise.all(list.map((b) => S.api.publicProgress(b.id).then((p) => ({ b, p })).catch(() => ({ b, p: null }))));
+      const cards = parts.filter((x) => x.p && x.p.stages && x.p.stages.length).map(({ b, p }) => h('div', { class: 'card' },
+        h('div', { class: 'row between' }, h('h3', null, b.name), h('b', { class: 'num cab-big' }, p.overallPercent + '%')), progress(p.overallPercent),
+        h('ul', { class: 'cab-stages' }, p.stages.map((x) => {
+          const state = x.percent >= 100 ? 'done' : x.percent > 0 ? 'now' : 'wait';
+          return h('li', { class: state }, h('span', { 'aria-hidden': 'true' }, state === 'done' ? '✅' : state === 'now' ? '🔄' : '⏳'),
+            h('div', null, h('b', null, x.name), h('small', { class: 'muted' }, t('cab.stage.' + state) + (state === 'now' ? ' · ' + x.percent + '%' : '') + (x.updatedAt ? ' · ' + longDate(x.updatedAt) : ''))));
+        }))));
+      return cards.length ? h('div', { class: 'stack' }, cards) : h('div', { class: 'card' }, S.empty(t('con.none'), 'hammer'));
+    }
+
+    // «Чат» without a deal: the chat needs a deal, so the message goes to the managers as a request (source «Кабинет»).
+    async function requestsTab() {
+      const text = h('textarea', { class: 'inp', name: 'text', id: 'cab-req-text', rows: 4, maxlength: 1000, placeholder: t('cab.nb.msgPh') });
+      const btn = h('button', { class: 'btn gold', type: 'submit' }, t('cab.nb.send'));
+      const sentBox = h('div');
+      const listBox = h('div', { class: 'card cab-reqs' });
+      const drawList = (items) => listBox.replaceChildren(h('h3', null, t('cab.nb.myReqs')), items.length
+        ? h('ul', { class: 'cab-req-list' }, items.map((r) => h('li', null, h('p', null, r.text), h('small', { class: 'muted' }, S.fmt.dt(r.createdAt) + ' · ' + t('cab.nb.reqSt.' + r.status, null, r.status)))))
+        : h('p', { class: 'muted' }, t('cab.nb.noReqs')));
+      const form = h('form', { class: 'card stack cab-req-form', novalidate: true },
+        h('h2', null, '💬 ' + t('cab.nb.write')), h('p', { class: 'muted' }, t('cab.nb.chatText')), S.field(t('cab.nb.msg'), text), h('div', { class: 'row' }, btn), sentBox);
+      form.addEventListener('submit', (e) => {
+        e.preventDefault(); S.showErrors(form, null);
+        if (!text.value.trim()) { S.showErrors(form, { message: t('cab.nb.needText'), errors: { text: [t('cab.nb.needText')] } }); text.focus(); return; }
+        S.busy(btn, async () => {
+          try {
+            await S.api.cabinetRequest(text.value.trim());
+            text.value = '';
+            sentBox.replaceChildren(h('p', { class: 'cab-sent', role: 'status' }, '✓ ' + t('cab.nb.sent')));
+            drawList(await S.api.cabinetRequests());
+          } catch (er) { S.showErrors(form, er); }
+        });
+      });
+      drawList(await S.api.cabinetRequests().catch(() => []));
+      return h('div', { class: 'stack' }, form, listBox);
     }
 
     const refreshChat = () => S.api.chatUnread(deal.dealId).then((u) => { chat = u; if (!stopped) drawTabs(); return u; }).catch(() => chat);
@@ -919,6 +1019,6 @@
     function aptTitle(d) { return (d.blockCode ? S.unitName(d) : d.buildingName + ' — ' + t('cab.aptNo', { n: d.apartmentNumber })) + ', ' + S.fmt.rooms(d.rooms); }
     // In the CRM the name is often written surname first, so the whole name is safer than a guessed "first name".
     function firstName(n) { return n || (S.api.user && S.api.user.name) || ''; }
-    return () => { stopped = true; fab.remove(); };
+    return () => { stopped = true; clearInterval(timer); fab.remove(); };
   };
 })();

@@ -723,6 +723,9 @@
     chatUnread(id) { return request('GET', '/deals/' + id + '/messages/unread'); },
     // Buyer cabinet: whether there are deals, the developer's contacts and a summary of each apartment (with one's own review).
     cabinetOverview() { return request('GET', '/cabinet/overview'); },
+    // «Написать менеджеру» without a deal: a request (lead, source «Кабинет»); the buyer's own requests, newest first.
+    cabinetRequest(text) { return request('POST', '/cabinet/requests', { body: { text } }); },
+    cabinetRequests() { return request('GET', '/cabinet/requests').then(arr); },
     // Demo wallet of the buyer (created at the first call); the full card only with the wallet's own 4-digit code.
     wallet() { return request('GET', '/cabinet/wallet'); },
     walletSetPin(pin) { return request('POST', '/cabinet/wallet/pin', { body: { pin } }); },
