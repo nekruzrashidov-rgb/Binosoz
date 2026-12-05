@@ -21,6 +21,11 @@ public class WalletController(IWalletService wallets) : ControllerBase
     public Task<WalletResponse> Get(CancellationToken ct) => wallets.GetMineAsync(ct);
 
     /// <summary>Задать 4-значный код кошелька (один раз; уже задан — 409).</summary>
+    /// <summary>История кошелька: списания и возвраты, новые сверху (не больше 50).</summary>
+    [HttpGet("operations")]
+    [ProducesResponseType<IReadOnlyList<WalletOperation>>(StatusCodes.Status200OK)]
+    public Task<IReadOnlyList<WalletOperation>> Operations(CancellationToken ct) => wallets.OperationsAsync(ct);
+
     [HttpPost("pin")]
     [ProducesResponseType<WalletResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]

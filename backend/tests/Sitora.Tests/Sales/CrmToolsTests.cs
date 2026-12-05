@@ -100,6 +100,50 @@ public class CrmToolsTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFa
         Assert.InRange(card.ConstructionPercent, 0, 100);
     }
 
+    // Аудит 03.12, п. 2: воронка «дошли до этапа» — шаги не растут сверху вниз, процент — от первого шага.
+    [Theory]
+    [InlineData(11, 11, 0, 7, 0, 6)]
+    [InlineData(3, 9, 0, 2, 0, 1)]      // у заявок по нескольку броней (истекали) — брони не обгоняют заявки
+    [InlineData(0, 0, 0, 5, 5, 2)]      // сделки без заявок и броней — считаются и как бронь, и как заявка
+    [InlineData(2, 1, 1, 4, 3, 4)]
+    public void Funnel_NeverGrowsDownward(int leads, int bookings, int bookingsWithoutLead, int deals, int dealsWithoutBooking, int completed)
+    {
+        var steps = Sitora.Infrastructure.Services.CrmToolsService.BuildFunnel(leads, bookings, bookingsWithoutLead, deals, dealsWithoutBooking, completed);
+        Assert.Equal(["leads", "bookings", "deals", "completed"], steps.Select(s => s.Key));
+        for (var i = 1; i < steps.Count; i++)
+            Assert.True(steps[i].Count <= steps[i - 1].Count, $"{steps[i].Key} > {steps[i - 1].Key}");
+        Assert.Equal(steps[0].Count == 0 ? 0m : 100m, steps[0].Percent);
+        Assert.True(steps[2].Count >= Math.Min(deals, steps[1].Count));
+    }
+
+    // Аудит 03.12, п. 1 и 3: поступления по месяцам в аналитике = /stats/sales; выручка в карточке дома = «Получено» по дому
+    // в /stats/buildings (платежи по договорам за вычетом сторно).
+    [Fact]
+    public async Task MonthlyCollected_AndProjectRevenue_MatchStats()
+    {
+        var deal = await TestScenarios.CreateDealAsync(factory);
+        await TestScenarios.CreatePlanAsync(factory, deal.DealId);
+        var accountant = await factory.CreateAccountantClientAsync();
+        await TestScenarios.ReadAsync<Sitora.Domain.DTOs.Payments.PaymentResponse>(await TestScenarios.PayAsync(accountant, deal.DealId, 1500m));
+        var second = await TestScenarios.ReadAsync<Sitora.Domain.DTOs.Payments.PaymentResponse>(await TestScenarios.PayAsync(accountant, deal.DealId, 700m));
+        var reversed = await accountant.PostAsJsonAsync($"/api/v1/payments/{second.Id}/reverse", new { reason = "Ошибка в сумме" }, TestJson.Options);
+        Assert.True(reversed.IsSuccessStatusCode, await reversed.Content.ReadAsStringAsync());
+
+        var admin = await factory.CreateAdminClientAsync();
+        var analytics = (await admin.GetFromJsonAsync<SalesAnalyticsResponse>("/api/v1/crm/analytics/sales", TestJson.Options))!;
+        var sales = (await admin.GetFromJsonAsync<List<Sitora.Domain.DTOs.Reports.MonthlySalesRow>>("/api/v1/stats/sales", TestJson.Options))!;
+        Assert.Equal(sales[^1].Month, analytics.Months[^1].Month);
+        Assert.Equal(sales[^1].Revenue.Tjs, analytics.Months[^1].Collected);
+        Assert.True(analytics.Months[^1].Collected >= 1500m);
+
+        var building = await factory.WithDbAsync(db => db.Deals.Where(d => d.Id == deal.DealId).Select(d => d.Apartment.Floor.BuildingId).SingleAsync());
+        var cards = (await admin.GetFromJsonAsync<List<ProjectCardResponse>>("/api/v1/crm/analytics/project", TestJson.Options))!;
+        var rows = (await admin.GetFromJsonAsync<List<Sitora.Domain.DTOs.Reports.BuildingStatsRow>>("/api/v1/stats/buildings", TestJson.Options))!;
+        var card = cards.Single(c => c.BuildingId == building);
+        Assert.True(card.Revenue >= 1500m);
+        Assert.Equal(rows.Single(r => r.BuildingId == building).Collected.Tjs, card.Revenue);
+    }
+
     private static MultipartFormDataContent Excel(string[][] rows)
     {
         using var workbook = new XLWorkbook();

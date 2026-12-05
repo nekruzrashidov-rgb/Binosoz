@@ -91,6 +91,18 @@ public class PlatformReviewsController(IReviewService reviews) : ControllerBase
     public Task<PagedResult<ReviewResponse>> List(int page = 1, int pageSize = PageRequest.DefaultPageSize, CancellationToken ct = default) =>
         reviews.GetPlatformAsync(page, pageSize, ct);
 
+    /// <summary>Опубликовать отзыв на сайте застройщика (модерация с платформы).</summary>
+    [HttpPost("{reviewId:guid}/publish")]
+    [ProducesResponseType<ReviewResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<ReviewResponse> Publish(Guid reviewId, CancellationToken ct) => reviews.SetPublishedPlatformAsync(reviewId, true, ct);
+
+    /// <summary>Скрыть отзыв с сайта застройщика (модерация с платформы).</summary>
+    [HttpPost("{reviewId:guid}/hide")]
+    [ProducesResponseType<ReviewResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<ReviewResponse> Hide(Guid reviewId, CancellationToken ct) => reviews.SetPublishedPlatformAsync(reviewId, false, ct);
+
     /// <summary>Удалить отзыв навсегда; копия остаётся в журнале (Review / Deleted).</summary>
     [HttpDelete("{reviewId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

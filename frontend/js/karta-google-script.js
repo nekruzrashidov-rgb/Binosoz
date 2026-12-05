@@ -19,7 +19,8 @@
     const hasPoint = Number.isFinite(lat) && Number.isFinite(lon);
     const address = String(brand.address || '').trim();
     if (!hasPoint && !address) return null;
-    return { address, lat: hasPoint ? lat : null, lon: hasPoint ? lon : null, key: brand.mapsEmbedKey || null };
+    // address — for the map query (as the owner entered it); label — shown on the page, in its language.
+    return { address, label: S.brandAddressOf ? S.brandAddressOf(brand) : address, lat: hasPoint ? lat : null, lon: hasPoint ? lon : null, key: brand.mapsEmbedKey || null };
   }
   const query = (p) => (p.lat != null ? p.lat + ',' + p.lon : p.address);
   const searchUrl = (p) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query(p));
@@ -28,7 +29,7 @@
   const embedUrl = (p) => 'https://www.google.com/maps/embed/v1/place?key=' + encodeURIComponent(p.key) + '&q=' + encodeURIComponent(query(p)) + '&zoom=16&language=' + (S.lang === 'en' ? 'en' : 'ru');
 
   function iframe(p) {
-    return h('iframe', { class: 'nr-map-frame', src: embedUrl(p), loading: 'lazy', referrerpolicy: 'no-referrer-when-downgrade', allowfullscreen: '', title: t('map.frameTitle', { a: p.address || query(p) }) });
+    return h('iframe', { class: 'nr-map-frame', src: embedUrl(p), loading: 'lazy', referrerpolicy: 'no-referrer-when-downgrade', allowfullscreen: '', title: t('map.frameTitle', { a: p.label || query(p) }) });
   }
   function links(p) {
     return h('div', { class: 'nr-map-links' },
@@ -45,11 +46,14 @@
       const p = place(brand);
       box.hidden = !p;
       if (!p) { box.replaceChildren(); return; }
-      if (p.key && store.get()) { box.replaceChildren(h('div', { class: 'nr-map-media' }, iframe(p)), h('div', { class: 'nr-map-bar' }, h('b', { class: 'nr-map-addr-sm' }, p.address), links(p))); return; }
+      if (p.key && store.get()) { box.replaceChildren(h('div', { class: 'nr-map-media' }, iframe(p)), h('div', { class: 'nr-map-bar' }, h('b', { class: 'nr-map-addr-sm' }, p.label), links(p))); return; }
       const show = p.key ? h('button', { class: 'btn nr-btn nr-btn--primary nr-map-show', type: 'button', onclick: () => { store.set(); draw(brand); const f = box.querySelector('iframe'); if (f) f.focus({ preventScroll: true }); } }, t('map.show')) : null;
+      // Without the Maps key there is nothing to open in place: the card is only as tall as its address and links
+      // (audit 03.12, item 18), not a big dark band.
+      box.classList.toggle('is-compact', !p.key);
       box.replaceChildren(h('div', { class: 'nr-map-card' },
         h('span', { class: 'nr-kicker nr-kicker--light' }, t('map.kicker')),
-        p.address ? h('p', { class: 'nr-map-addr' }, p.address) : null,
+        p.label ? h('p', { class: 'nr-map-addr' }, p.label) : null,
         h('div', { class: 'nr-map-acts' }, show, links(p)),
         p.key ? h('p', { class: 'nr-map-note' }, t('map.note')) : null));
     };

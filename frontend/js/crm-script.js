@@ -20,7 +20,12 @@
     const sel = S.select('template', list.map((tp) => [tp.id, tp.name + ' · ' + t('ctr.kind.' + tp.kind) + ' · ' + tp.lang.toUpperCase() + (tp.isActive ? '' : ' · ' + t('ctr.gen.inactive'))]), list[0].id);
     const info = h('div', { class: 'stack ctr-check', 'aria-live': 'polite' });
     const go = h('button', { class: 'btn', type: 'button', disabled: true }, t('ctr.gen.do'));
-    const missingBox = (items) => h('div', { class: 'form-err ctr-missing' }, h('b', null, t('ctr.gen.missing')), h('ul', null, items.map((m) => h('li', null, m.label))));
+    // Audit 03.12, item 20: the company's requisites (org.*) are filled in «Договоры → Реквизиты» — say where, with a link
+    // for the owner (others ask the owner); no PDF with blank lines is formed (the server refuses it too).
+    const orgMissing = (items) => items.some((m) => String(m.key || '').startsWith('org.'));
+    const toRequisites = () => { md.close(); S.crmGo('contracts'); setTimeout(() => { const c = document.querySelector('.ctr-req'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 500); };
+    const missingBox = (items) => h('div', { class: 'form-err ctr-missing' }, h('b', null, t('ctr.gen.missing')), h('ul', null, items.map((m) => h('li', null, m.label))),
+      orgMissing(items) ? (S.api.isOwner() ? h('p', null, h('button', { class: 'btn ghost sm', type: 'button', onclick: toRequisites }, t('ctr.gen.fillRequisites'))) : h('p', null, t('ctr.gen.askOwner'))) : null);
     const check = async () => {
       go.disabled = true; info.replaceChildren(S.skeleton(2, 24));
       try {
@@ -107,7 +112,14 @@
     const ctx = h('div', { class: 'wrap ctx-line' });
     page.appendChild(ctx);
     if (ro()) page.appendChild(h('div', { class: 'wrap' }, h('p', { class: 'ro-banner', role: 'status' }, '👁 ', t('ro.banner'))));
-    S.api.buildings().then((bs) => { S.crmBuildings = bs; const u = S.api.user; ctx.replaceChildren(h('b', null, u.organizationName || ''), h('span', { class: 'muted' }, ' · ' + t('role.' + u.role, null, u.role) + ' · ' + (u.buildingIds.length ? bs.filter((b) => u.buildingIds.includes(b.id)).map((b) => b.name).join(', ') : t('crm.allBuildings'))), menuBtn || ''); }).catch(() => {});
+    // Audit 03.12, item 42: the organization and the building(s) are labelled — «Организация: Rich Tower · Дом: Rich Towers».
+    S.api.buildings().then((bs) => {
+      S.crmBuildings = bs; const u = S.api.user;
+      const mine = u.buildingIds.length ? bs.filter((b) => u.buildingIds.includes(b.id)).map((b) => b.name) : [];
+      ctx.replaceChildren(h('span', { class: 'muted' }, t('crm.ctxOrg') + ' '), h('b', null, u.organizationName || ''),
+        h('span', { class: 'muted' }, ' · ' + t('role.' + u.role, null, u.role) + ' · ' + (mine.length ? t(mine.length > 1 ? 'crm.ctxBuildings' : 'crm.ctxBuilding') + ' ' : '')),
+        mine.length ? h('b', null, mine.join(', ')) : h('span', { class: 'muted' }, t('crm.allBuildings')), menuBtn || '');
+    }).catch(() => {});
     const items = [];
     const add = (key, label, icon, group, ok) => { if (ok) items.push({ key, label, icon, group }); };
     add('dashboard', t('crm.dashboard'), 'chart', t('crm.g.sales'), has('Manager', 'Accountant'));
@@ -117,6 +129,8 @@
     add('deals', t('crm.deals'), 'file', t('crm.g.sales'), has('Manager', 'Accountant'));
     add('customers', t('crm.customers'), 'users', t('crm.g.sales'), has('Manager'));
     add('templates', t('tpl.title'), 'send', t('crm.g.sales'), has('Manager') && !S.isDemo());
+    // Buyers' reviews: publish on the site, hide, reply (audit 03.12, item 37).
+    add('reviews', t('rev.crmTitle'), 'star', t('crm.g.sales'), has('Manager') && !S.isDemo());
     add('chats', t('chats.title'), 'send', t('crm.g.sales'), has('Manager', 'Accountant'));
     add('payments', t('crm.payments'), 'wallet', t('crm.g.finance'), has('Accountant'));
     add('debts', t('crm.debts'), 'shield', t('crm.g.finance'), has('Accountant'));
@@ -142,12 +156,12 @@
     add('settings', t('set.title'), 'gear', t('crm.g.system'), S.api.isOwner());
     // Emoji of the top tab bar.
     const EMOJI = { dashboard: '📊', pipeline: '🧭', leads: '👥', deals: '📋', customers: '👤', templates: '✉️', chats: '💬', payments: '💰', debts: '⏰', cash: '🏦', rate: '💱', wallets: '👛',
-      project: '🏗️', objects: '🏠', plan: '🗺️', catalog: '🏢', construction: '🧱', materials: '🧰', workers: '👷', users: '🧑‍💼', audit: '🛡️', contracts: '📜', settings: '⚙️' };
+      reviews: '⭐', project: '🏗️', objects: '🏠', plan: '🗺️', catalog: '🏢', construction: '🧱', materials: '🧰', workers: '👷', users: '🧑‍💼', audit: '🛡️', contracts: '📜', settings: '⚙️' };
     items.forEach((it) => { it.emoji = EMOJI[it.key]; });
     // The owner runs the business, not the daily work: a short menu by default (overview, project, buildings, workers, debts,
     // people, audit, contracts, settings). The rest stays reachable — «Все разделы» or «Войти как» a staff member;
     // server rights do not change. A link to a hidden section (/crm#leads) opens the full menu.
-    const OWNER_CORE = ['dashboard', 'project', 'objects', 'workers', 'debts', 'users', 'audit', 'contracts', 'settings'];
+    const OWNER_CORE = ['dashboard', 'project', 'objects', 'workers', 'debts', 'reviews', 'users', 'audit', 'contracts', 'settings'];
     const FULL_KEY = 'binosoz.crm.fullMenu';
     const shortable = S.api.isOwner() && !S.api.impersonating && items.some((i) => !OWNER_CORE.includes(i.key));
     const fromHash = decodeURIComponent(location.hash.slice(1));
@@ -180,10 +194,11 @@
     const views = {
       async dashboard(body) {
         body.replaceChildren(S.skeleton(4, 80));
-        // Statistics for everyone who sees the overview; the sales funnel below only for sales (an accountant has no access to it).
+        // Statistics for everyone who sees the overview; the sales funnel below only for sales. An accountant gets a financial
+        // overview instead (audit 03.12, item 40): receipts, debts, cash, upcoming payments — no leads or conversion.
         const [st, salesRows] = await Promise.all([S.api.stats(), S.api.statsSales().catch(() => [])]);
+        if (!has('Manager')) { body.replaceChildren(...financeOverview(st, salesRows)); return; }
         const statsPart = statsBlock(st, salesRows);
-        if (!has('Manager')) { body.replaceChildren(...statsPart); return; }
         const [sumRaw, rate] = await Promise.all([S.api.summary(), S.api.rate().catch(() => null)]);
         const r = sumRaw || {};
         const stages = toObj(S.pick(r, ['dealsByStage', 'stages', 'deals'], {}));
@@ -193,10 +208,11 @@
         body.replaceChildren(...statsPart,
           h('h3', { class: 'dash-section' }, t('stats.funnel')),
           h('div', { class: 'kpis' }, kp.map(([l, v, c]) => h('div', { class: 'card kpi', style: { '--k': c } }, h('span', null, l), h('b', null, v), h('i')))),
-          h('div', { class: 'card' }, h('h3', null, t('dash.byStage')), STAGES.map((s) => { const n = +stages[s] || 0; return h('div', { class: 'hbar' }, S.stageChip(s), S.bar((n / total) * 100), h('b', { class: 'num', style: { textAlign: 'right' } }, n)); }),
-            rate && rate.rate ? h('p', { class: 'hint', style: { marginTop: '14px' } }, t('dash.rate', { r: rate.rate, d: S.fmt.date(rate.date) })) : h('p', { class: 'hint', style: { marginTop: '14px' } }, t('dash.noRate')),
-            r.salesNote === 'usdWithoutRate' ? h('p', { class: 'hint' }, t('dash.usdNoRate')) : null),
-          S.isDemo() ? null : salesCharts(salesRows),
+          h('div', { class: 'grid g2' }, moneyCard(st),
+            h('div', { class: 'card' }, h('h3', null, t('dash.byStage')), STAGES.map((s) => { const n = +stages[s] || 0; return h('div', { class: 'hbar' }, S.stageChip(s), S.bar((n / total) * 100), h('b', { class: 'num', style: { textAlign: 'right' } }, n)); }),
+              rate && rate.rate ? h('p', { class: 'hint', style: { marginTop: '14px' } }, t('dash.rate', { r: rate.rate, d: S.fmt.date(rate.date) })) : h('p', { class: 'hint', style: { marginTop: '14px' } }, t('dash.noRate')),
+              r.salesNote === 'usdWithoutRate' ? h('p', { class: 'hint' }, t('dash.usdNoRate')) : null)),
+          S.isDemo() ? null : salesCharts(),
           // «Сэкономлено бумаги»: pages of the PDFs issued online and uploaded, by month (GET /stats/green).
           S.eco && !S.isDemo() ? S.eco.paperCard() : null);
       },
@@ -236,18 +252,24 @@
       },
 
       async deals(body) {
-        let stage = 'all', q = ''; const holder = h('div'); let list = [];
+        let stage = 'all', q = '', bfilter = ''; const holder = h('div'); let list = [];
+        // Audit 03.12, item 33: which building — a column and a filter (several buildings only).
+        const bsAll = orderBuildings(S.crmBuildings || (await S.api.buildings().catch(() => [])));
+        const bpick = bsAll.length > 1 ? S.select('building', [['', t('crm.allBuildings')]].concat(bsAll.map((b) => [b.name, b.name])), '', { 'aria-label': t('cust.building') }) : null;
+        if (bpick) bpick.addEventListener('change', () => { bfilter = bpick.value; draw(); });
         const search = S.input('q', { type: 'search', placeholder: t('common.search'), 'aria-label': t('common.search') }); search.addEventListener('input', S.debounce(() => { q = search.value.toLowerCase(); draw(); }, 150));
         const bar = h('div', { class: 'toolbar' }, search, h('div', { class: 'pill-group' }, ['all', ...STAGES].map((s) => h('button', { class: 'pill' + (stage === s ? ' on' : ''), onclick: (e) => { stage = s; S.$$('.pill', bar).forEach((p) => p.classList.remove('on')); e.currentTarget.classList.add('on'); draw(); } }, s === 'all' ? t('filter.all') : t('stage.' + s)))), h('span', { class: 'spacer' }), sales() ? h('button', { class: 'btn', onclick: () => newDealModal(load) }, S.icon('plus'), t('deal.new')) : null);
         S.$$('.btn svg', bar).forEach((s) => { s.style.cssText = 'width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2'; });
+        if (bpick) bar.insertBefore(h('div', { style: { minWidth: '200px' } }, bpick), bar.children[1] || null);
         body.replaceChildren(bar, holder);
         const draw = () => holder.replaceChildren(S.tbl([
-          { label: '#', render: (d) => shortId(d.id) }, { label: t('deal.apt'), render: (d) => h('b', null, S.aptShort(d)) }, { label: t('deal.customer'), render: (d) => d.customerName }, { label: t('deal.stage'), render: (d) => S.stageChip(d.stage) },
+          { label: '#', render: (d) => shortId(d.id) }, bsAll.length > 1 || list.some((d) => d.buildingName) ? { label: t('cust.building'), render: (d) => d.buildingName || '' } : null,
+          { label: t('deal.apt'), render: (d) => h('b', null, S.aptShort(d)) }, { label: t('deal.customer'), render: (d) => d.customerName }, { label: t('deal.stage'), render: (d) => S.stageChip(d.stage) },
           { label: t('deal.price'), r: true, num: true, render: (d) => S.fmt.money(d.price - d.discount, d.currency) },
           // The real API's list has no paid sum (it is in each deal's schedule): the column shows only when it is known.
           list.some((d) => d.paid !== null) ? { label: t('sch.paid'), r: true, num: true, render: (d) => S.fmt.money(d.paid, d.currency) } : null,
           { label: t('deal.manager'), render: (d) => d.managerName || managers[d.managerId] || '' }].filter(Boolean),
-          list.filter((d) => (stage === 'all' || d.stage === stage) && (!q || (d.customerName + ' ' + d.apartmentNumber + ' ' + S.aptNum(d) + ' ' + d.id).toLowerCase().includes(q))), { onRow: (d) => dealDrawer(d.id, load), empty: t('deal.none') }));
+          list.filter((d) => (stage === 'all' || d.stage === stage) && (!bfilter || d.buildingName === bfilter) && (!q || (d.customerName + ' ' + d.apartmentNumber + ' ' + S.aptNum(d) + ' ' + (d.buildingName || '') + ' ' + d.id).toLowerCase().includes(q))), { onRow: (d) => dealDrawer(d.id, load), empty: t('deal.none') }));
         // The list carries the manager's id only: names come from the staff list (leaders may read it) and from the signed-in user.
         let managers = {};
         const loadManagers = async () => {
@@ -261,7 +283,7 @@
 
       async customers(body) {
         const holder = h('div'); const search = S.input('q', { type: 'search', placeholder: t('cust.search'), 'aria-label': t('cust.search') });
-        const load = async () => { holder.replaceChildren(S.skeleton(5, 38)); const l = await S.api.customers(search.value.trim()); holder.replaceChildren(S.tbl([{ label: t('f.fullName'), render: (c) => h('b', null, c.fullName) }, { label: t('f.phone'), render: (c) => c.phone }, { label: t('f.email'), render: (c) => c.email }, { label: t('crm.deals'), r: true, render: (c) => c.dealsCount }, { label: t('lead.date'), render: (c) => S.fmt.date(c.createdAt) }], l, { onRow: (c) => customerModal(c.id), empty: t('cust.none') })); };
+        const load = async () => { holder.replaceChildren(S.skeleton(5, 38)); const l = await S.api.customers(search.value.trim()); holder.replaceChildren(S.tbl([{ label: t('f.fullName'), render: (c) => h('b', null, c.fullName) }, { label: t('f.phone'), render: (c) => c.phone }, { label: t('f.email'), render: (c) => c.email }, { label: t('crm.deals'), r: true, render: (c) => c.dealsCount }, { label: t('lead.date'), render: (c) => S.fmt.date(c.createdAt) }], l, { onRow: (c) => customerModal(c.id, load), empty: t('cust.none') })); };
         search.addEventListener('input', S.debounce(load, 250));
         body.replaceChildren(h('div', { class: 'toolbar' }, search, h('span', { class: 'spacer' }),
           S.isDemo() || ro() ? null : h('button', { class: 'btn ghost', type: 'button', onclick: () => importClientsModal(load) }, '📥 ', t('cimp.btn')),
@@ -353,7 +375,7 @@
       // the PDF in the deal («Документы» → «Сформировать договор»).
       async contracts(body) {
         const KINDS = ['Sale', 'Installment', 'Booking', 'Annex', 'Acceptance'];
-        const req = h('div', { class: 'card stack' }, S.skeleton(3, 40));
+        const req = h('div', { class: 'card stack ctr-req' }, S.skeleton(3, 40));
         const holder = h('div');
         const fields = await S.api.contractFields(S.lang).catch(() => []);
         const loadReq = async () => {
@@ -473,22 +495,60 @@
 
       wallets(body) { S.wallet.crm(body); },
 
+      // Reviews of a building: the stars, the text, the buyer; publish / hide and the developer's reply.
+      async reviews(body) {
+        const bs = S.crmBuildings || (await S.api.buildings());
+        if (!bs.length) { body.replaceChildren(S.empty(t('cat.noBuildings'), 'building')); return; }
+        const bsel = buildingSelect(bs, () => load());
+        const holder = h('div');
+        const starsOf = (n) => { const v = Math.max(0, Math.min(5, Math.round(+n || 0))); return h('span', { class: 'rating-stars', title: v + '/5', 'aria-label': v + '/5' }, '★'.repeat(v), h('span', { class: 'rating-off' }, '☆'.repeat(5 - v))); };
+        const reply = (v) => {
+          const text = h('textarea', { class: 'inp', name: 'text', rows: 4, maxlength: 2000 }, v.ownerReply || v.aiReply || '');
+          const btn = h('button', { class: 'btn', type: 'submit', form: 'revreply' }, t('common.save'));
+          const form = h('form', { class: 'stack', id: 'revreply', novalidate: true }, h('p', { class: 'muted' }, v.text), S.field(t('rev.reply'), text));
+          const md = S.modal({ title: t('rev.reply'), body: form, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), btn] });
+          form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try { await S.api.reviewReply(bsel.value, v.id, text.value.trim()); S.toast(t('common.saved'), 'ok'); md.close(); load(); } catch (er) { S.showErrors(form, er); } }); });
+        };
+        async function load() {
+          holder.replaceChildren(S.skeleton(4, 38));
+          try {
+            const list = await S.api.buildingReviews(bsel.value);
+            holder.replaceChildren(S.tbl([
+              { label: t('plat.rating'), render: (v) => starsOf(v.rating) },
+              { label: t('plat.reviewText'), render: (v) => h('div', { class: 'review-cell' }, h('div', null, v.text), v.ownerReply ? h('div', { class: 'hint' }, '↳ ' + v.ownerReply) : null) },
+              { label: t('plat.author'), render: (v) => v.customerFullName || v.authorName },
+              { label: t('deal.stage'), render: (v) => S.chip(v.isPublished ? 'good' : 'warn', t(v.isPublished ? 'plat.published' : 'rev.onCheck')) },
+              { label: t('plat.createdAt'), render: (v) => S.fmt.date(v.createdAt) },
+              { label: '', r: true, render: (v) => ro() ? null : h('div', { class: 'row', style: { gap: '6px', justifyContent: 'flex-end', flexWrap: 'nowrap' } },
+                h('button', { class: 'btn sm ' + (v.isPublished ? 'ghost' : 'gold'), type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.reviewPublish(bsel.value, v.id, !v.isPublished); S.toast(t('common.saved'), 'ok'); load(); } catch (er) { S.err(er); } }) }, t(v.isPublished ? 'rev.hide' : 'rev.publish')),
+                h('button', { class: 'btn ghost sm', type: 'button', onclick: () => reply(v) }, t('rev.reply'))) }], list, { empty: t('plat.noReviews') }));
+          } catch (e) { holder.replaceChildren(h('div', { class: 'form-err' }, e.message)); }
+        }
+        body.replaceChildren(h('div', { class: 'toolbar' }, bs.length > 1 ? h('div', { style: { minWidth: '240px' } }, S.field(t('cust.building'), bsel)) : null, h('p', { class: 'hint', style: { margin: 0 } }, t('rev.crmHint'))), holder);
+        load();
+      },
+
       // Cash book: income and expenses of a building; entries are never edited, a mistake is reversed.
       async plan(body) {
         const bs = S.crmBuildings || (await S.api.buildings());
         if (!bs.length) { body.replaceChildren(h('p', { class: 'muted' }, t('cash.noBuildings'))); return; }
-        const bsel = S.select('building', bs.map((b) => [b.id, b.name]), bs[0].id);
+        const bsel = buildingSelect(bs);
         const floorsRow = h('div', { class: 'fp-floors', role: 'group', 'aria-label': t('fplan.floor') });
         const stage = h('div', { class: 'fp-stage card flat' });
         const tip = h('div', { class: 'fp-tip', hidden: true, role: 'tooltip' });
         const legend = h('div', { class: 'fp-legend' }, [['free', '🟢'], ['booked', '🟡'], ['sold', '🔴'], ['onrequest', '⚫']].map(([k, dot]) => h('span', null, dot + ' ' + t('fplan.st.' + k))));
-        let floor = null, withPlan = [];
+        let floor = null, withPlan = [], floors = [], occ = {};
         const building = () => bs.find((b) => String(b.id) === String(bsel.value));
+        // Audit 03.12, item 31: the floors as the public catalog has them — parking (−2, −1), commercial and residential,
+        // from the API (not 1…floorsCount); a floor with an uploaded plan is marked.
         async function loadFloors() {
-          withPlan = await S.api.floorPlanFloors(bsel.value).catch(() => []);
-          const n = Math.max(building().floorsCount || 0, ...withPlan, 1);
-          floor = withPlan[0] || 1;
-          floorsRow.replaceChildren(...Array.from({ length: n }, (_, i) => i + 1).map((f) => h('button', { type: 'button', class: 'btn sm ' + (withPlan.includes(f) ? 'ghost has-plan' : 'ghost'), 'data-floor': f, onclick: () => { floor = f; draw(); } }, String(f))));
+          [withPlan, floors] = await Promise.all([S.api.floorPlanFloors(bsel.value).catch(() => []), S.api.floors(bsel.value).catch(() => [])]);
+          const nums = Array.from(new Set(floors.map((f) => f.number).concat(withPlan))).sort((a, b) => a - b);
+          if (!nums.length) nums.push(...Array.from({ length: Math.max(building().floorsCount || 0, 1) }, (_, i) => i + 1));
+          const of = (n) => floors.find((f) => f.number === n);
+          floor = withPlan[0] || nums.find((n) => n > 0 && !(of(n) || {}).commercial) || nums[0];
+          floorsRow.replaceChildren(...nums.map((n) => { const f = of(n) || { number: n };
+            return h('button', { type: 'button', class: 'btn sm ghost' + (withPlan.includes(n) ? ' has-plan' : '') + (f.parking ? ' is-parking' : '') + (f.commercial ? ' is-commercial' : ''), 'data-floor': n, title: f.commercial ? t('floor.commercial') : S.floorName(f), onclick: () => { floor = n; draw(); } }, S.floorNo(n)); }));
           draw();
         }
         async function draw() {
@@ -512,11 +572,24 @@
           stage.replaceChildren(S.skeleton(1, 120));
           let apts = [];
           try {
-            const f = (await S.api.floors(bsel.value)).find((x) => x.number === floor);
-            apts = f ? await S.api.floorApartments(f) : [];
+            const f = floors.find((x) => x.number === floor);
+            const [list, busy] = await Promise.all([f ? S.api.floorApartments(f) : [], S.api.floorOccupancy(bsel.value, floor).catch(() => [])]);
+            apts = list; occ = Object.fromEntries(busy.map((x) => [x.apartmentId, x]));
           } catch (e) { stage.replaceChildren(h('div', { class: 'form-err' }, e.message)); return; }
           if (!apts.length || !S.plans) { stage.replaceChildren(h('p', { class: 'muted' }, t('fplan.none'))); return; }
           apts.sort((a, b) => (a.planSlot ?? 1e6) - (b.planSlot ?? 1e6) || String(a.number).localeCompare(String(b.number), undefined, { numeric: true }));
+          // A block of the complex: the floor drawn by the block's outline, as on the site (S.site.drawBlockFloor).
+          const b = building();
+          if (b && b.footprint && floor > 0 && S.site && S.site.drawBlockFloor) {
+            const cv = h('canvas', { class: 'nr-block-floor fp-block', width: 360, height: 220, role: 'img', tabindex: 0, 'aria-label': t('plans.blockFloor', { b: b.name, n: floor }) });
+            const list = h('div', { class: 'fp-units' }, apts.map((a) => h('button', { type: 'button', class: 'btn sm ghost fp-unit st-' + a.status, onclick: () => openApt(a) }, S.aptShort(a) + ' · ' + unitLabel(a))));
+            stage.replaceChildren(h('p', { class: 'fp-scheme-note' }, t('plans.blockFloorNote')), cv, list);
+            requestAnimationFrame(() => {
+              const hit = S.site.drawBlockFloor(cv, b, floor, apts, null);
+              if (hit) cv.addEventListener('click', (e) => { const r = cv.getBoundingClientRect(); const a = hit((e.clientX - r.left) * (360 / r.width), (e.clientY - r.top) * (220 / r.height)); if (a) openApt(a); });
+            });
+            return;
+          }
           const NS = 'http://www.w3.org/2000/svg', SCALE = 14, GAP = 0.3, CORRIDOR = 2;
           const el = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, String(v))); if (text != null) n.textContent = text; return n; };
           const sized = apts.map((a) => ({ a, p: S.plans.layout(S.roomsKind.group(a.rooms), a.area) }));
@@ -533,22 +606,33 @@
             row.forEach(({ a, p }) => {
               const y = ri === 0 ? GAP + D0 - p.d : GAP + D0 + CORRIDOR;
               const g = el('g', { class: 'fp-apt st-' + a.status, tabindex: 0, role: 'button', 'data-apartment-id': a.id, 'data-number': a.number, 'data-status': a.status, 'data-scheme': '1' });
-              const label = t('fplan.aptTitle', { n: a.number, r: S.fmt.rooms(a.rooms), s: a.area, st: t('fplan.st.' + a.status, null, a.status) });
+              const label = t('fplan.unitTitle', { n: S.aptShort(a), r: unitLabel(a), s: a.area, st: t('fplan.st.' + a.status, null, a.status) });
               g.setAttribute('aria-label', label);
               g.append(el('title', {}, label), el('rect', { x: x * SCALE, y: y * SCALE, width: p.w * SCALE, height: p.d * SCALE, rx: 2 }),
-                el('text', { x: (x + p.w / 2) * SCALE, y: (y + p.d / 2) * SCALE, 'text-anchor': 'middle', class: 'fp-num' }, String(a.number)),
-                el('text', { x: (x + p.w / 2) * SCALE, y: (y + p.d / 2) * SCALE + 16, 'text-anchor': 'middle', class: 'fp-label' }, t('fplan.aptShort', { r: S.fmt.rooms(a.rooms), s: a.area })));
+                el('text', { x: (x + p.w / 2) * SCALE, y: (y + p.d / 2) * SCALE, 'text-anchor': 'middle', class: 'fp-num' }, S.aptNum(a)),
+                el('text', { x: (x + p.w / 2) * SCALE, y: (y + p.d / 2) * SCALE + 16, 'text-anchor': 'middle', class: 'fp-label' }, t('fplan.aptShort', { r: unitLabel(a), s: a.area })));
               svg.append(g);
               x += p.w + GAP;
             });
           });
           stage.replaceChildren(h('p', { class: 'fp-scheme-note' }, t('fplan.schemeNote')), svg);
         }
+        // A commercial unit or a parking space is named so, not «Студия» (item 31); homes — by rooms.
+        function unitLabel(a) { return S.isHome && !S.isHome(a) ? S.unitType(a) : S.fmt.rooms(a.rooms); }
+        // Item 32: a sold or booked apartment opens its deal (or its booking), not just a hint.
+        function openApt(a) {
+          const o = occ[a.id] || {};
+          if (a.status === 'free') { if (sales()) bookForm({ id: a.id, number: a.number }, draw); else S.toast(t('ro.banner'), 'info'); }
+          else if (o.dealId) dealDrawer(o.dealId, draw);
+          else if (o.bookingId) bookingModal({ id: o.bookingId, title: S.aptShort(a) }, draw);
+          else S.toast(a.status === 'booked' ? t('fplan.noDeal') : t('fplan.unavailable'), 'info');
+        }
         function open(r) {
-          const st = r.dataset.status, dealId = r.dataset.dealId;
+          const st = r.dataset.status, dealId = r.dataset.dealId || (occ[r.dataset.apartmentId] || {}).dealId, bookingId = (occ[r.dataset.apartmentId] || {}).bookingId;
           if (st === 'free' && !sales()) S.toast(t('ro.banner'), 'info');
           else if (st === 'free') bookForm({ id: r.dataset.apartmentId, number: r.dataset.number }, draw);
           else if (dealId) dealDrawer(dealId, draw);
+          else if (bookingId) bookingModal({ id: bookingId, title: '№ ' + r.dataset.number }, draw);
           else if (r.dataset.scheme) S.toast(t('fplan.schemeBusy', { n: r.dataset.number, st: t('fplan.st.' + st, null, st) }), 'info');
           else S.toast(st === 'booked' ? t('fplan.noDeal') : t('fplan.unavailable'), 'info');
         }
@@ -570,7 +654,7 @@
       async cash(body) {
         const bs = S.crmBuildings || (await S.api.buildings());
         if (!bs.length) { body.replaceChildren(h('p', { class: 'muted' }, t('cash.noBuildings'))); return; }
-        const bsel = S.select('building', bs.map((b) => [b.id, b.name]), bs[0].id);
+        const bsel = buildingSelect(bs);
         const from = S.input('from', { type: 'date', value: S.today().slice(0, 8) + '01' }), to = S.input('to', { type: 'date', value: S.today() });
         const holder = h('div');
         const range = () => ({ from: from.value || undefined, to: to.value || undefined });
@@ -592,13 +676,15 @@
               S.tbl([
                 { label: t('doc.date'), render: (x) => S.fmt.date(x.operationDate) },
                 { label: t('cash.direction'), render: (x) => (x.direction === 'Income' ? '🟢 ' + t('cash.income') : '🔴 ' + t('cash.expense')) },
-                { label: t('cash.category'), render: (x) => t('cash.cat.' + x.category) },
+                // A buyer's payment in the cash book without a deal is not a payment of the deal (not in «Поступления»).
+                { label: t('cash.category'), render: (x) => (x.category === 'ApartmentPayment' && !x.dealId ? h('span', null, t('cash.cat.' + x.category), ' ', S.chip('warn', t('cash.noDeal'))) : t('cash.cat.' + x.category)) },
                 { label: t('cash.description'), render: (x) => h('span', null, x.isReversal ? h('b', null, t('cash.reverse') + ': ') : null, x.description) },
                 { label: t('pay.amount'), r: true, num: true, render: (x) => h('span', { title: x.currency !== 'TJS' ? S.fmt.money(x.amountTjs, 'TJS') : null }, signed(x)) },
                 { label: '', r: true, render: (x) => h('div', { class: 'row', style: { gap: '6px', justifyContent: 'flex-end', flexWrap: 'nowrap' } },
                   h('button', { class: 'btn ghost sm', onclick: (e) => S.busy(e.currentTarget, () => S.api.openDoc('/buildings/' + bsel.value + '/cash/' + x.id + '/receipt.pdf', null, 'PDF').catch(S.err)) }, '📄 ' + t('cash.receipt')),
                   !x.isReversal && !x.isReversed ? h('button', { class: 'btn danger sm', onclick: () => reverse(x) }, '↩ ' + t('cash.reverse')) : null) },
-              ], r.transactions, { rowClass: (x) => (x.isReversal || x.isReversed ? 'rev cash-rev' : ''), empty: t('cash.none') }));
+              ], r.transactions, { rowClass: (x) => (x.isReversal || x.isReversed ? 'rev cash-rev' : ''), empty: t('cash.none') }),
+              h('p', { class: 'hint' }, t('fin.cashNote')));
           } catch (e) { holder.replaceChildren(h('div', { class: 'form-err' }, e.message)); }
         }
 
@@ -614,11 +700,15 @@
           const cat = S.select('category', [], undefined);
           const fillCats = () => cat.replaceChildren(...(dir.value === 'Income' ? INCOME : EXPENSE).map((c) => h('option', { value: c }, t('cash.cat.' + c))));
           dir.addEventListener('change', fillCats); fillCats();
+          // «Оплата покупателя» needs its deal (the server answers cash_deal_required otherwise).
+          const dealHint = () => { deal.required = cat.value === 'ApartmentPayment'; deal.placeholder = t(deal.required ? 'cash.dealRequired' : 'cash.dealHint'); };
+          cat.addEventListener('change', () => dealHint()); dir.addEventListener('change', () => dealHint());
           const amount = S.input('amount', { type: 'number', step: '0.01', min: '0.01', inputmode: 'decimal' });
           const cur = S.select('currency', [['TJS', 'TJS'], ['USD', 'USD']], 'TJS');
           const date = S.input('operationDate', { type: 'date', value: S.today(), max: S.today() });
           const desc = h('textarea', { class: 'inp', name: 'description', maxlength: 500, rows: 3 });
           const deal = S.input('dealId', { placeholder: t('cash.dealHint') });
+          dealHint();
           const btn = h('button', { class: 'btn', type: 'submit' }, t('common.save'));
           const form = h('form', { class: 'stack', novalidate: true },
             h('div', { class: 'grid g2' }, S.field(t('cash.direction'), dir), S.field(t('cash.category'), cat), S.field(t('pay.amount'), amount), S.field(t('cash.currency'), cur)),
@@ -856,7 +946,7 @@
         const bname = (ids) => (ids.length ? ids.map((id) => ((S.crmBuildings || []).find((b) => b.id === id) || { name: '…' }).name).join(', ') : t('crm.allBuildings'));
         const load = async () => { holder.replaceChildren(S.skeleton(4, 38)); const [l, inv] = await Promise.all([S.api.users(), S.api.invitations().catch(() => [])]); S.crmBuildings = S.crmBuildings || (await S.api.buildings());
           pending.replaceChildren(...(inv.length ? [h('h3', { style: { margin: '18px 0 8px' } }, t('inv.pending')), S.tbl([{ label: t('login.email'), render: (i) => h('b', null, i.email) }, { label: t('f.fullName'), render: (i) => i.name }, { label: t('users.role'), render: (i) => t('role.' + i.role, null, i.role) }, { label: t('users.buildings'), render: (i) => bname(i.buildingIds) }, { label: t('inv.until'), render: (i) => S.fmt.date(i.expiresAt) }, { label: '', r: true, render: (i) => h('button', { class: 'btn ghost sm', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.revokeInvitation(i.id); S.toast(t('inv.revoked'), 'ok'); load(); } catch (er) { S.err(er); } }) }, t('inv.revoke')) }], inv)] : []));
-          holder.replaceChildren(S.tbl([{ label: t('f.fullName'), render: (u) => h('b', null, u.name) }, { label: t('login.email'), render: (u) => u.email }, { label: t('users.role'), render: (u) => u.roles.map((r) => t('role.' + r)).join(', ') }, { label: t('users.buildings'), render: (u) => (S.api.isOwner() && u.id !== S.api.user.id && !u.roles.includes('Owner') ? h('button', { class: 'btn ghost sm', title: t('users.setBuildings'), onclick: () => buildingsForm(u, load) }, bname(u.buildingIds)) : bname(u.buildingIds)) }, { label: t('deal.stage'), render: (u) => S.chip(u.blocked ? 'Blocked' : 'Active ok', t(u.blocked ? 'users.blocked' : 'users.active')) }, { label: '', r: true, render: (u) => (u.id === (S.api.user && S.api.user.id) ? '' : [canActAs(u) ? h('button', { class: 'btn soft sm', style: { marginRight: '6px' }, onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.impersonateUser(u.id); S.toast(t('imp.startedAs', { n: u.name || u.email }), 'ok'); history.replaceState(null, '', '/crm'); location.reload(); } catch (er) { S.err(er); } }) }, t('users.impersonate')) : null, h('button', { class: 'btn ghost sm', onclick: async (e) => { await S.busy(e.currentTarget, async () => { try { await S.api.setUserBlocked(u.id, !u.blocked); S.toast(t('common.saved'), 'ok'); load(); } catch (er) { S.err(er); } }); } }, u.blocked ? t('users.unblock') : t('users.block'))]) }], l)); };
+          holder.replaceChildren(S.tbl([{ label: t('f.fullName'), render: (u) => h('b', null, u.name) }, { label: t('login.email'), render: (u) => u.email }, { label: t('users.role'), render: (u) => (u.roles.length ? u.roles.map((r) => t('role.' + r)).join(', ') : h('span', { class: 'row', style: { gap: '8px' } }, S.chip('warn', t('users.noRole')), u.id !== S.api.user.id ? h('button', { class: 'btn ghost sm', type: 'button', onclick: () => roleForm(u, load) }, t('users.assignRole')) : null)) }, { label: t('users.buildings'), render: (u) => (S.api.isOwner() && u.id !== S.api.user.id && !u.roles.includes('Owner') ? h('button', { class: 'btn ghost sm', title: t('users.setBuildings'), onclick: () => buildingsForm(u, load) }, bname(u.buildingIds)) : bname(u.buildingIds)) }, { label: t('deal.stage'), render: (u) => S.chip(u.blocked ? 'Blocked' : 'Active ok', t(u.blocked ? 'users.blocked' : 'users.active')) }, { label: '', r: true, render: (u) => (u.id === (S.api.user && S.api.user.id) ? '' : [canActAs(u) ? h('button', { class: 'btn soft sm', style: { marginRight: '6px' }, onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.impersonateUser(u.id); S.toast(t('imp.startedAs', { n: u.name || u.email }), 'ok'); history.replaceState(null, '', '/crm'); location.reload(); } catch (er) { S.err(er); } }) }, t('users.impersonate')) : null, h('button', { class: 'btn ghost sm', onclick: async (e) => { await S.busy(e.currentTarget, async () => { try { await S.api.setUserBlocked(u.id, !u.blocked); S.toast(t('common.saved'), 'ok'); load(); } catch (er) { S.err(er); } }); } }, u.blocked ? t('users.unblock') : t('users.block'))]) }], l)); };
         // «Войти как»: only the owner (not already in that mode), only an active accountant or building admin; the server checks again.
         const canActAs = (u) => S.api.isOwner() && !S.api.impersonating && !S.isDemo() && !u.blocked && !u.roles.includes('Owner') && u.roles.some((r) => r === 'Accountant' || r === 'ObjectAdmin');
         body.replaceChildren(h('div', { class: 'toolbar' }, h('p', { class: 'hint' }, t('inv.hint')), h('span', { class: 'spacer' }), h('button', { class: 'btn', onclick: () => userForm(load) }, t('inv.new'))), holder, pending); load();
@@ -1017,6 +1107,9 @@
         const tariff = await S.api.ownTariff().catch(() => null);
         const inp = (n, v, o) => S.input(n, Object.assign({ value: v || '' }, o || {}));
         const name = inp('name', br.name), slug = inp('slug', br.slug), phone = inp('phone', br.phone, { type: 'tel', placeholder: '+992 …' }), tg = inp('telegram', br.telegram, { placeholder: '@company' }), addr = inp('address', br.address), email = inp('email', br.email, { type: 'email' });
+        // The address in Tajik and English for the site in those languages (audit 03.12, item 11); empty — the site shows the
+        // Russian one (in English, in Latin letters).
+        const addrTg = inp('addressTg', br.addressTg, { placeholder: S.addressIn(br.address, 'tg') }), addrEn = inp('addressEn', br.addressEn, { placeholder: S.addressIn(br.address, 'en') });
         const color = h('input', { type: 'color', class: 'color-inp', name: 'primaryColor', id: 'set-color', value: br.primaryColor || '#c9a227' });
         const noColor = h('input', { type: 'checkbox', id: 'set-nocolor', checked: !br.primaryColor });
         color.addEventListener('input', () => { noColor.checked = false; });
@@ -1025,10 +1118,11 @@
           h('div', { class: 'grid g2' }, S.field(t('set.name'), name), S.field(t('plat.slug'), slug, t('set.slugHint'))),
           h('div', { class: 'grid g2' }, S.field(t('f.phone'), phone), S.field('Telegram', tg)),
           h('div', { class: 'grid g2' }, S.field(t('set.address'), addr), S.field(t('set.email'), email)),
+          h('div', { class: 'grid g2' }, S.field(t('set.addressTg'), addrTg, t('set.addressTrHint')), S.field(t('set.addressEn'), addrEn, t('set.addressTrHint'))),
           h('div', { class: 'field', dataset: { name: 'primaryColor' } }, h('label', { for: 'set-color' }, t('set.color')), h('div', { class: 'row', style: { gap: '14px' } }, color, h('label', { class: 'row', style: { gap: '6px', fontWeight: 600 }, for: 'set-nocolor' }, noColor, t('set.noColor'))), h('div', { class: 'ferr' })),
           h('div', null, btn));
         form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try {
-          br = await S.api.saveOwnerBrand({ name: name.value.trim(), slug: slug.value.trim(), primaryColor: noColor.checked ? null : color.value, phone: phone.value.trim() || null, telegram: tg.value.trim() || null, address: addr.value.trim() || null, email: email.value.trim() || null });
+          br = await S.api.saveOwnerBrand({ name: name.value.trim(), slug: slug.value.trim(), primaryColor: noColor.checked ? null : color.value, phone: phone.value.trim() || null, telegram: tg.value.trim() || null, address: addr.value.trim() || null, addressTg: addrTg.value.trim() || null, addressEn: addrEn.value.trim() || null, email: email.value.trim() || null });
           S.toast(t('common.saved'), 'ok');
         } catch (er) { S.showErrors(form, er); } }); });
 
@@ -1134,13 +1228,28 @@
       form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try { await S.api.createCustomer({ fullName: name.value.trim(), phone: phone.value.replace(/[\s()-]/g, ''), email: email.value.trim(), passport: pass.value.trim(), leadId: pre.leadId, buildingId: building ? building.value || null : null }); S.toast(t('common.saved'), 'ok'); md.close(); done && done(); } catch (er) { S.showErrors(form, er); } }); });
     }
 
-    async function customerModal(id) {
-      const holder = h('div', null, S.skeleton(3)); S.modal({ title: t('cust.card'), body: holder, wide: false });
+    // Audit 03.12, item 34: the client card can be edited, a deal row opens the deal (the card closes first — it covered
+    // the drawer), and each deal has a way to its chat; the wallet opens in «Кошельки» found by the name.
+    async function customerModal(id, done) {
+      const holder = h('div', null, S.skeleton(3));
+      const md = S.modal({ title: t('cust.card'), body: holder, wide: false });
+      const openDeal = (d, tab) => { md.close(); dealDrawer(d.id, null, null, tab); };
       try {
         const c = await S.api.customer(id);
+        const edit = ro() ? null : h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { md.close(); customerEdit(c, () => { done && done(); customerModal(id, done); }); } }, '✏️ ' + t('common.edit'));
+        const wallet = S.wallet && S.wallet.canSee() ? h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { md.close(); S.walletSearch = c.fullName; S.crmGo('wallets'); } }, '👛 ' + t('wal.crmTitle')) : null;
         holder.replaceChildren(h('dl', { class: 'kv' }, h('dt', null, t('f.fullName')), h('dd', null, c.fullName), h('dt', null, t('f.phone')), h('dd', null, c.phone), h('dt', null, t('f.email')), h('dd', null, c.email || '—'), h('dt', null, t('f.passport')), h('dd', null, c.passport || '—')),
-          h('h3', { style: { margin: '16px 0 8px' } }, t('crm.deals')), S.tbl([{ label: t('deal.apt'), render: (d) => S.aptShort(d) }, { label: t('deal.stage'), render: (d) => S.stageChip(d.stage) }, { label: t('deal.price'), r: true, num: true, render: (d) => S.fmt.money(d.price - d.discount, d.currency) }], c.deals, { onRow: (d) => dealDrawer(d.id, null), empty: t('deal.none') }));
+          edit || wallet ? h('div', { class: 'row', style: { gap: '8px', marginTop: '10px' } }, edit, wallet) : null,
+          h('h3', { style: { margin: '16px 0 8px' } }, t('crm.deals')), S.tbl([{ label: t('deal.apt'), render: (d) => [d.buildingName, S.aptShort(d)].filter(Boolean).join(' · ') }, { label: t('deal.stage'), render: (d) => S.stageChip(d.stage) }, { label: t('deal.price'), r: true, num: true, render: (d) => S.fmt.money(d.price - d.discount, d.currency) },
+            { label: '', r: true, render: (d) => h('button', { class: 'btn ghost sm', type: 'button', onclick: (e) => { e.stopPropagation(); openDeal(d, 'chat'); } }, '💬 ' + t('deal.tab.chat')) }], c.deals, { onRow: (d) => openDeal(d), empty: t('deal.none') }));
       } catch (e) { holder.replaceChildren(h('div', { class: 'form-err' }, e.message)); }
+    }
+    function customerEdit(c, done) {
+      const name = S.input('fullName', { value: c.fullName || '' }), phone = S.input('phone', { type: 'tel', value: c.phone || '' }), email = S.input('email', { type: 'email', value: c.email || '' }), pass = S.input('passportData', { value: c.passport || '' });
+      const form = h('form', { class: 'stack', id: 'custedit', novalidate: true }, S.field(t('f.fullName'), name), S.field(t('f.phone'), phone, t('f.phoneHint')), S.field(t('f.email'), email), S.field(t('f.passport'), pass, t('f.passportHint')), h('p', { class: 'hint' }, t('cust.editNote')));
+      const btn = h('button', { class: 'btn', type: 'submit', form: 'custedit' }, t('common.save'));
+      const md = S.modal({ title: t('cust.edit'), body: form, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), btn] });
+      form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try { await S.api.updateCustomer(c.id, { fullName: name.value.trim(), phone: phone.value.replace(/[\s()-]/g, ''), email: email.value.trim() || null, passportData: pass.value.trim() || null }); S.toast(t('common.saved'), 'ok'); md.close(); done && done(); } catch (er) { S.showErrors(form, er); } }); });
     }
 
     // An apartment from a building's list: its data, the booking or deal on it, and the next step for sales.
@@ -1159,36 +1268,6 @@
       }
       const kv = (k, v) => [h('dt', null, k), h('dd', null, v === undefined || v === null || v === '' ? '—' : v)];
 
-      // Reminders to the buyer: «Напомнить сейчас» for an unpaid schedule item (with a confirmation, once a day) and the log —
-      // when, through which channel (cabinet, Telegram, e-mail) and how it ended.
-      function remindersCard(s) {
-        const box = h('section', { class: 'card flat stack rem-card' }, h('h3', null, t('rem.title')), S.skeleton(2, 28));
-        const open = (s.items || []).filter((i) => i.status !== 'Paid' && i.amountDue > i.amountPaid);
-        const draw = (log) => {
-          const parts = [h('h3', null, t('rem.title')), h('p', { class: 'hint' }, t('rem.hint'))];
-          if (open.length && (S.api.has('Accountant') || S.api.has('Manager')) && !ro()) {
-            const sel = S.select('dueDate', open.slice(0, 24).map((i) => [i.dueDate, S.fmt.date(i.dueDate) + ' · ' + S.fmt.money(i.amountDue - i.amountPaid, s.currency)]), open[0].dueDate, { 'aria-label': t('rem.item') });
-            const btn = h('button', { class: 'btn soft', type: 'button', 'data-remind-now': '', onclick: async () => {
-              if (!(await S.confirm(t('rem.confirm', { d: S.fmt.date(sel.value) }), t('rem.now')))) return;
-              await S.busy(btn, async () => {
-                try { const r = await S.api.remindNow(id, sel.value); S.toast(t('rem.sent', { n: r.queued || 0 }), 'ok'); draw(await S.api.reminders(id)); }
-                catch (er) { S.err(er.code === 'reminder_too_soon' ? Object.assign(er, { message: t('rem.tooSoon') }) : er); }
-              });
-            } }, '🔔 ' + t('rem.now'));
-            parts.push(h('div', { class: 'row' }, sel, btn));
-          }
-          parts.push(log.length ? S.tbl([
-            { label: t('rem.when'), render: (m) => S.fmt.date(m.createdAt) + ' ' + new Date(m.createdAt).toLocaleTimeString(S.lang === 'en' ? 'en-GB' : 'ru-RU', { hour: '2-digit', minute: '2-digit' }) },
-            { label: t('rem.event'), render: (m) => t('rem.ev.' + m.event, null, m.event) + (m.dueDate ? ' · ' + S.fmt.date(m.dueDate) : '') },
-            { label: t('rem.channel'), render: (m) => t('rem.ch.' + m.channel, null, m.channel) },
-            { label: t('rem.status'), render: (m) => h('span', { class: 'chip ' + ({ Sent: 'good', Failed: 'bad', Skipped: 'warn' }[m.status] || ''), title: m.error || '' }, t('rem.st.' + m.status, null, m.status)) },
-            { label: t('rem.by'), render: (m) => m.createdBy || t('rem.auto') },
-          ], log, { rowClass: () => 'rem-log' }) : h('p', { class: 'muted' }, t('rem.none')));
-          box.replaceChildren(...parts);
-        };
-        S.api.reminders(id).then(draw, (er) => box.replaceChildren(h('h3', null, t('rem.title')), h('div', { class: 'form-err' }, er.message)));
-        return box;
-      }
       const close = (fn) => () => { md.close(); fn(); };
       const run = (label, fn, cls) => h('button', { class: 'btn ' + (cls || ''), type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { await fn(); } catch (er) { S.err(er); } }) }, label);
       const actions = [];
@@ -1319,17 +1398,17 @@
       const [lx, ly] = pts[pts.length - 1]; ctx.beginPath(); ctx.arc(lx, ly, 3, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
     }
 
-    // Sales analytics on the dashboard (Canvas 2D, no chart library): deals per month — bars grow in turn, the current month
-    // in gold, a tooltip with the month, deals, completed and money; the funnel leads → bookings → deals → completed.
-    // `money` — rows of /stats/sales (month, deals, revenue) for the tooltip's sums.
-    function salesCharts(money) {
+    // Sales analytics on the dashboard (Canvas 2D, no chart library): the one «by month» chart (audit 03.12, item 1) — bars of
+    // new deals grow in turn (left axis), the gold line is the month's receipts in TJS (right axis), a tooltip with the month,
+    // deals, completed and money; the funnel leads → bookings → deals → completed, «reached the step».
+    function salesCharts() {
       const months = h('canvas', { class: 'chart-canvas', role: 'img', 'aria-label': t('an.months') });
       const funnel = h('canvas', { class: 'chart-canvas', role: 'img', 'aria-label': t('an.funnel') });
       const tip = h('div', { class: 'chart-tip', hidden: true });
       const box = h('div', { class: 'grid g2 an-grid' },
         h('div', { class: 'card' }, h('h3', null, t('an.months')), h('div', { class: 'chart-box' }, months, tip),
-          h('p', { class: 'hint chart-legend' }, h('i', { class: 'lg-a' }), t('wow.an.current'), h('i', { class: 'lg-b' }), t('wow.an.past'))),
-        h('div', { class: 'card' }, h('h3', null, t('an.funnel')), h('div', { class: 'chart-box' }, funnel)));
+          h('p', { class: 'hint chart-legend' }, h('i', { class: 'lg-b' }), t('an.legendDeals'), h('i', { class: 'lg-line' }), t('an.legendMoney'))),
+        h('div', { class: 'card' }, h('h3', null, t('an.funnel')), h('div', { class: 'chart-box' }, funnel), h('p', { class: 'hint' }, t('an.funnelHint'))));
       S.api.salesAnalytics().then((data) => {
         let animated = false;
         const draw = (animate) => {
@@ -1340,17 +1419,15 @@
         window.addEventListener('resize', onResize);
         requestAnimationFrame(() => { draw(!animated); animated = true; });
         // Tooltip: the month under the pointer.
-        const byMonth = {}; (money || []).forEach((r) => { byMonth[r.month] = r; });
         const names = t('top.months').split(',');
         months.addEventListener('pointermove', (e) => {
           const r = months.getBoundingClientRect(), slot = (r.width - 34) / data.months.length;
           const i = Math.floor((e.clientX - r.left - 28) / slot);
           const row = data.months[i];
           if (!row) { tip.hidden = true; return; }
-          const m = byMonth[row.month];
           tip.replaceChildren(h('b', null, names[+row.month.slice(5) - 1] + ' ' + row.month.slice(0, 4)),
             h('span', null, t('an.signed') + ': ' + row.deals), h('span', null, t('an.completed') + ': ' + row.completed),
-            m ? h('span', null, t('wow.an.money') + ': ' + statMoney(m.revenue)) : null);
+            h('span', null, t('wow.an.money') + ': ' + S.fmt.money(+row.collected || 0, 'TJS')));
           tip.hidden = false;
           const x = Math.min(r.width - 150, Math.max(0, e.clientX - r.left + 12));
           tip.style.left = x + 'px'; tip.style.top = Math.max(0, e.clientY - r.top - 70) + 'px';
@@ -1372,27 +1449,39 @@
       const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const t0 = performance.now(), D = 600, GAP = 50, total = D + GAP * rows.length;
       const frame = () => {
-        const c = prepare(canvas, 220), g = c.g, padL = 28, padB = 26, top = 12;
+        const c = prepare(canvas, 220), g = c.g, padL = 28, padR = 48, padB = 26, top = 16;
         const max = Math.max(1, ...rows.map((r) => r.deals));
-        const plotW = c.w - padL - 6, plotH = c.h - padB - top, slot = plotW / rows.length, bw = Math.max(6, slot * 0.56);
+        const money = rows.map((r) => Math.max(0, +r.collected || 0)), maxMoney = Math.max(1, ...money);
+        const compact = new Intl.NumberFormat(S.lang === 'tg' ? 'ru' : S.lang || 'ru', { notation: 'compact', maximumFractionDigits: 1 });
+        const plotW = c.w - padL - padR, plotH = c.h - padB - top, slot = plotW / rows.length, bw = Math.max(6, slot * 0.56);
         g.font = '11px Inter, system-ui, sans-serif'; g.fillStyle = c.muted; g.strokeStyle = c.line; g.lineWidth = 1;
-        [0, 0.5, 1].forEach((f) => { const y = top + plotH * (1 - f); g.beginPath(); g.moveTo(padL, y); g.lineTo(c.w - 6, y); g.stroke(); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(String(Math.round(max * f)), padL - 6, y); });
+        [0, 0.5, 1].forEach((f) => {
+          const y = top + plotH * (1 - f); g.beginPath(); g.moveTo(padL, y); g.lineTo(c.w - padR, y); g.stroke(); g.textBaseline = 'middle';
+          g.fillStyle = c.muted; g.textAlign = 'right'; g.fillText(String(Math.round(max * f)), padL - 6, y);
+          g.fillStyle = c.gold; g.textAlign = 'left'; g.fillText(compact.format(maxMoney * f), c.w - padR + 6, y);
+        });
         const names = t('top.months').split(',');
         const el = performance.now() - t0;
+        const grow = (i) => { const p = !animate || reduce ? 1 : Math.max(0, Math.min(1, (el - i * GAP) / D)); return 1 - Math.pow(1 - p, 3); };
         rows.forEach((r, i) => {
           const x = padL + slot * i + slot / 2;
-          const p = !animate || reduce ? 1 : Math.max(0, Math.min(1, (el - i * GAP) / D));
-          const k = 1 - Math.pow(1 - p, 3);
-          const hh = (r.deals / max) * plotH * k;
+          const hh = (r.deals / max) * plotH * grow(i);
           const last = i === rows.length - 1;
-          g.fillStyle = last ? c.gold : c.muted; g.globalAlpha = last ? 1 : 0.45;
+          g.fillStyle = last ? c.ink : c.muted; g.globalAlpha = last ? 0.75 : 0.4;
           const y = top + plotH - hh, rad = Math.min(4, bw / 2, hh);
           g.beginPath(); g.moveTo(x - bw / 2, top + plotH); g.lineTo(x - bw / 2, y + rad); g.quadraticCurveTo(x - bw / 2, y, x - bw / 2 + rad, y);
           g.lineTo(x + bw / 2 - rad, y); g.quadraticCurveTo(x + bw / 2, y, x + bw / 2, y + rad); g.lineTo(x + bw / 2, top + plotH); g.closePath(); g.fill();
           g.globalAlpha = 1;
+          // The number above a bar is the same thing as its height: new deals.
+          if (r.deals > 0 && hh > 0) { g.fillStyle = c.ink; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(String(r.deals), x, y - 2); }
           // Narrow chart: every other month, counted from the current one so that it always has its label.
-          if (slot > 26 || (rows.length - 1 - i) % 2 === 0) { g.fillStyle = last ? c.gold : c.muted; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(names[+r.month.slice(5) - 1] || r.month.slice(5), x, top + plotH + 6); }
+          if (slot > 26 || (rows.length - 1 - i) % 2 === 0) { g.fillStyle = last ? c.ink : c.muted; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(names[+r.month.slice(5) - 1] || r.month.slice(5), x, top + plotH + 6); }
         });
+        // Receipts: straight segments between the months (no smoothing that invents rises), a dot on each month.
+        g.strokeStyle = c.gold; g.fillStyle = c.gold; g.lineWidth = 2; g.lineJoin = 'round';
+        const pts = money.map((v, i) => [padL + slot * i + slot / 2, top + plotH - (v / maxMoney) * plotH * grow(i)]);
+        g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+        pts.forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill(); });
         if (animate && !reduce && el < total && canvas.isConnected) requestAnimationFrame(frame);
       };
       frame();
@@ -1422,19 +1511,29 @@
       });
     }
 
-    function statsBlock(st, rows) {
+    // «Деньги по договорам»: the ring of the collected share, contracts, collected and remaining.
+    function moneyCard(st) {
       const total = statTjs(st.totalRevenue), got = statTjs(st.collectedRevenue);
       const pct = total ? Math.min(100, Math.round(((got || 0) * 100) / total)) : 0;
       const ring = h('div', { class: 'money-ring', style: { '--p': pct }, role: 'img', 'aria-label': t('stats.collectedPct', { p: pct }) }, h('b', null, pct + '%'), h('small', null, t('stats.collected')));
-      const months = t('stats.months').split(',');
-      const value = (row) => statTjs(row.revenue) || 0;
-      const max = Math.max(...rows.map(value), 0);
-      const bars = h('div', { class: 'sales-bars', role: 'list' }, rows.map((row) => {
-        const [y, m] = row.month.split('-').map(Number);
-        const height = max ? Math.max(4, Math.round((value(row) * 100) / max)) : 4;
-        return h('div', { class: 'sales-bar', role: 'listitem', title: t('stats.barTitle', { m: months[m - 1] + ' ' + y, d: row.deals, s: statMoney(row.revenue) }) },
-          h('span', { class: 'sales-bar-n' }, row.deals), h('i', { style: { height: height + '%' } }), h('small', null, months[m - 1]));
-      }));
+      return h('div', { class: 'card' }, h('h3', null, t('stats.money')), h('div', { class: 'money-wrap' }, ring,
+        h('dl', { class: 'kv money-legend' }, h('dt', null, t('stats.contracts')), h('dd', null, statMoney(st.totalRevenue)),
+          h('dt', null, h('i', { class: 'dot gold' }), t('stats.collected')), h('dd', null, statMoney(st.collectedRevenue)),
+          h('dt', null, h('i', { class: 'dot' }), t('stats.remaining')), h('dd', null, statMoney(st.remaining)))),
+        total === null ? h('p', { class: 'hint' }, t('dash.usdNoRate')) : null);
+    }
+    const kpiChange = (series) => {
+      if (series.length < 2) return null;
+      const cur = series[series.length - 1], prev = series[series.length - 2];
+      if (!prev) return null;
+      const p = Math.round(((cur - prev) * 100) / prev);
+      return { up: p >= 0, text: (p >= 0 ? '↑ +' : '↓ ') + p + '% ' + t('wow.kpi.month') };
+    };
+    const rowTjs = (row) => statTjs(row.revenue) || 0;
+
+    // The sales overview's top: apartments by status and this month's deals, receipts, leads and conversion. The one
+    // chart «by month» is salesCharts() below (audit 03.12, item 1); the money card goes next to «Сделки по этапам».
+    function statsBlock(st, rows) {
       const head = h('div', { class: 'toolbar' },
         st.overduePayments > 0 ? S.chip('Overdue', t('stats.overdue', { n: st.overduePayments })) : S.chip('Active ok', t('stats.noOverdue')),
         h('span', { class: 'hint' }, t('stats.week', { l: st.newLeadsThisWeek, d: st.newDealsThisMonth, c: Math.round((+st.conversionRate || 0) * 100) })),
@@ -1444,14 +1543,7 @@
       // previous month and a sparkline of the last 7 months. Apartment statuses have no history: their note is the share of all.
       const share = (n) => (st.totalApartments ? t('wow.kpi.share', { p: Math.round((n * 100) / st.totalApartments) }) : null);
       const last7 = rows.slice(-7);
-      const dealsSeries = last7.map((r) => r.deals), moneySeries = last7.map(value);
-      const change = (series) => {
-        if (series.length < 2) return null;
-        const cur = series[series.length - 1], prev = series[series.length - 2];
-        if (!prev) return null;
-        const p = Math.round(((cur - prev) * 100) / prev);
-        return { up: p >= 0, text: (p >= 0 ? '↑ +' : '↓ ') + p + '% ' + t('wow.kpi.month') };
-      };
+      const dealsSeries = last7.map((r) => r.deals), moneySeries = last7.map(rowTjs);
       const thisMonth = rows.length ? rows[rows.length - 1] : null;
       return [head,
         h('div', { class: 'kpis' },
@@ -1460,17 +1552,60 @@
           kpiCard('🟡', t('status.booked'), st.booked, { note: share(st.booked) }),
           kpiCard('🔑', t('status.sold'), st.sold, { gold: true, note: share(st.sold) })),
         rows.length ? h('div', { class: 'kpis' },
-          kpiCard('📋', t('wow.kpi.deals'), thisMonth ? thisMonth.deals : 0, { delta: change(dealsSeries), series: dealsSeries }),
-          kpiCard('💰', t('wow.kpi.money'), thisMonth ? value(thisMonth) : 0, { gold: true, fmt: (v) => S.fmt.money(v, 'TJS'), delta: change(moneySeries), series: moneySeries }),
+          kpiCard('📋', t('wow.kpi.deals'), thisMonth ? thisMonth.deals : 0, { delta: kpiChange(dealsSeries), series: dealsSeries }),
+          kpiCard('💰', t('wow.kpi.money'), thisMonth ? rowTjs(thisMonth) : 0, { gold: true, fmt: (v) => S.fmt.money(v, 'TJS'), delta: kpiChange(moneySeries), series: moneySeries }),
           kpiCard('📥', t('wow.kpi.leads'), st.newLeadsThisWeek || 0, { note: t('wow.kpi.week') }),
-          kpiCard('🎯', t('wow.kpi.conversion'), Math.round((+st.conversionRate || 0) * 100), { fmt: (v) => v + '%', note: t('wow.kpi.convNote') })) : null,
-        h('div', { class: 'grid g2' },
-          h('div', { class: 'card' }, h('h3', null, t('stats.money')), h('div', { class: 'money-wrap' }, ring,
-            h('dl', { class: 'kv money-legend' }, h('dt', null, t('stats.contracts')), h('dd', null, statMoney(st.totalRevenue)),
-              h('dt', null, h('i', { class: 'dot gold' }), t('stats.collected')), h('dd', null, statMoney(st.collectedRevenue)),
-              h('dt', null, h('i', { class: 'dot' }), t('stats.remaining')), h('dd', null, statMoney(st.remaining)))),
-            total === null ? h('p', { class: 'hint' }, t('dash.usdNoRate')) : null),
-          h('div', { class: 'card' }, h('h3', null, t('stats.sales')), rows.length ? bars : S.empty(t('stats.noSales'), 'chart'), h('p', { class: 'hint' }, t('stats.salesHint'))))];
+          kpiCard('🎯', t('wow.kpi.conversion'), Math.round((+st.conversionRate || 0) * 100), { fmt: (v) => v + '%', note: t('wow.kpi.convNote') })) : null];
+    }
+
+    // The accountant's overview (audit 03.12, item 40): money only — receipts this month, collected, remaining, overdue;
+    // receipts by month (the one chart «by month»), upcoming payments for 14 days and this month's cash book of each building.
+    function financeOverview(st, rows) {
+      const months = t('stats.months').split(',');
+      const max = Math.max(...rows.map(rowTjs), 0);
+      const compact = new Intl.NumberFormat(S.lang === 'tg' ? 'ru' : S.lang || 'ru', { notation: 'compact', maximumFractionDigits: 1 });
+      const bars = h('div', { class: 'sales-bars', role: 'list' }, rows.map((row) => {
+        const [y, m] = row.month.split('-').map(Number);
+        const height = max ? Math.max(4, Math.round((rowTjs(row) * 100) / max)) : 4;
+        return h('div', { class: 'sales-bar', role: 'listitem', title: t('stats.barTitle', { m: months[m - 1] + ' ' + y, d: row.deals, s: statMoney(row.revenue) }) },
+          h('span', { class: 'sales-bar-n' }, compact.format(rowTjs(row))), h('i', { style: { height: height + '%' } }), h('small', null, months[m - 1]));
+      }));
+      const moneySeries = rows.slice(-7).map(rowTjs);
+      const thisMonth = rows.length ? rows[rows.length - 1] : null;
+      const go = (k) => () => S.crmGo(k);
+      const upcoming = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h3', null, t('fin.upcoming')), h('button', { class: 'btn ghost sm', type: 'button', onclick: go('payments') }, t('fin.toPayments'))), S.skeleton(3, 30));
+      S.api.reportUpcoming(14).then((list) => {
+        upcoming.replaceChildren(upcoming.firstChild, list.length ? S.tbl([
+          { label: t('fin.due'), render: (x) => S.fmt.date(x.dueDate) },
+          { label: t('deal.customer'), render: (x) => h('b', null, x.customerName) },
+          { label: t('deal.apt'), render: (x) => h('span', null, x.buildingName ? x.buildingName + ' · ' : '', S.aptShort(x)) },
+          { label: t('pay.amount'), render: (x) => h('span', { class: 'num' }, S.fmt.money(x.due, x.currency)) }], list.slice(0, 8), { empty: t('fin.noUpcoming') }) : S.empty(t('fin.noUpcoming'), 'calendar'));
+      }).catch((e) => upcoming.replaceChildren(upcoming.firstChild, h('div', { class: 'form-err' }, e.message)));
+      // Cash: income, expense and balance of the current month for each building the accountant sees (not more than 6).
+      const cash = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h3', null, t('fin.cash')), S.isDemo() ? null : h('button', { class: 'btn ghost sm', type: 'button', onclick: go('cash') }, t('fin.toCash'))), S.skeleton(2, 30));
+      (async () => {
+        const bs = orderBuildings(S.crmBuildings || (await S.api.buildings())).slice(0, 6);
+        const from = S.today().slice(0, 8) + '01', to = S.today();
+        const books = await Promise.all(bs.map((b) => S.api.cashBook(b.id, from, to).then((x) => ({ b, x })).catch(() => null)));
+        const ok = books.filter(Boolean);
+        cash.replaceChildren(cash.firstChild, ok.length ? S.tbl([
+          { label: t('cust.building'), render: (r) => h('b', null, r.b.name) },
+          { label: t('fin.in'), render: (r) => h('span', { class: 'num' }, S.fmt.money(r.x.totalIncomeTjs, 'TJS')) },
+          { label: t('fin.out'), render: (r) => h('span', { class: 'num' }, S.fmt.money(Math.abs(r.x.totalExpenseTjs), 'TJS')) },
+          { label: t('fin.balance'), render: (r) => h('b', { class: 'num' }, S.fmt.money(r.x.balanceTjs, 'TJS')) }], ok) : S.empty(t('cash.noBuildings'), 'wallet'),
+          h('p', { class: 'hint' }, t('fin.cashNote')));
+      })().catch((e) => cash.replaceChildren(cash.firstChild, h('div', { class: 'form-err' }, e.message)));
+      return [h('div', { class: 'toolbar' },
+          st.overduePayments > 0 ? S.chip('Overdue', t('stats.overdue', { n: st.overduePayments })) : S.chip('Active ok', t('stats.noOverdue')),
+          h('span', { class: 'spacer' }), canExport() ? exportRange() : null),
+        h('div', { class: 'kpis' },
+          kpiCard('💰', t('wow.kpi.money'), thisMonth ? rowTjs(thisMonth) : 0, { gold: true, fmt: (v) => S.fmt.money(v, 'TJS'), delta: kpiChange(moneySeries), series: moneySeries.length > 1 ? moneySeries : undefined }),
+          kpiCard('✅', t('stats.collected'), statTjs(st.collectedRevenue) || 0, { fmt: (v) => S.fmt.money(v, 'TJS'), note: t('fin.allTime') }),
+          kpiCard('📄', t('stats.remaining'), statTjs(st.remaining) || 0, { fmt: (v) => S.fmt.money(v, 'TJS'), note: t('fin.byContracts') }),
+          kpiCard('⏰', t('fin.overdue'), st.overduePayments || 0, { note: t('fin.overdueDeals', { n: st.overdueDeals || 0 }) })),
+        h('div', { class: 'grid g2' }, moneyCard(st),
+          h('div', { class: 'card' }, h('h3', null, t('fin.byMonth')), rows.length ? bars : S.empty(t('stats.noSales'), 'chart'), h('p', { class: 'hint' }, t('fin.byMonthHint')))),
+        h('div', { class: 'grid g2' }, upcoming, cash)];
     }
 
     // A building without floors (created before floors were made automatically): offer to create 1..N in one go.
@@ -1507,6 +1642,23 @@
     }
 
     // Owner only: which buildings a person works in (empty — all). Their sessions end, new rights apply on the next sign-in.
+    // Audit 03.12, item 10: a staff member without a role gets one here (the same roles and buildings as an invitation).
+    function roleForm(u, done) {
+      const roles = S.api.isOwner() ? ['ObjectAdmin', 'Manager', 'Accountant', 'Content'] : ['Manager', 'Accountant', 'Content'];
+      const role = S.select('role', roles.map((r) => [r, t('role.' + r)]), 'Manager');
+      const bs = S.crmBuildings || [];
+      const boxes = h('div', { class: 'stack', style: { gap: '6px' } }, bs.map((b) => h('label', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } }, h('input', { type: 'checkbox', value: b.id }), b.name)));
+      const hint = h('div', { class: 'hint' });
+      const sync = () => { hint.textContent = role.value === 'ObjectAdmin' ? t('inv.oneBuilding') : t('inv.allHint'); };
+      role.addEventListener('change', sync); sync();
+      const form = h('form', { class: 'stack', id: 'roleform', novalidate: true }, h('p', { class: 'muted' }, u.name + ' · ' + u.email), S.field(t('users.role'), role),
+        S.api.isOwner() && bs.length ? h('div', { class: 'field', dataset: { name: 'buildingIds' } }, h('label', null, t('users.buildings')), boxes, hint, h('div', { class: 'ferr' })) : null,
+        h('p', { class: 'hint' }, t('users.roleNote')));
+      const btn = h('button', { class: 'btn', type: 'submit', form: 'roleform' }, t('common.save'));
+      const md = S.modal({ title: t('users.assignRole'), body: form, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), btn] });
+      form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try { await S.api.setUserRole(u.id, role.value, S.$$('input:checked', boxes).map((c) => c.value)); S.toast(t('common.saved'), 'ok'); md.close(); done && done(); } catch (er) { S.showErrors(form, er); } }); });
+    }
+
     function buildingsForm(u, done) {
       const bs = S.crmBuildings || [];
       const boxes = h('div', { class: 'stack', style: { gap: '6px' } }, bs.map((b) => h('label', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } }, h('input', { type: 'checkbox', value: b.id, checked: u.buildingIds.includes(b.id) }), b.name)));
@@ -1528,22 +1680,64 @@
           if (S.assistant3d && S.assistant3d.allowed()) S.assistant3d.open(b, () => done && done()); } catch (er) { S.showErrors(form, er); } }); });
     }
 
-    // The building the catalog and construction sections work on (remembered between visits).
+    // Buildings for the «Дом» selectors (audit 03.12, item 6): those published on the site first, by SortOrder (the API's
+    // order), then the hidden ones — a selector no longer opens a building hidden from the site by default.
+    function orderBuildings(bs) {
+      return (bs || []).map((b, i) => ({ b, i })).sort((x, y) => (x.b.isPublished === false) - (y.b.isPublished === false) || x.i - y.i).map((x) => x.b);
+    }
+    // The building the CRM sections work on: the last choice (sitora.crmBuilding), else the first published one.
     function pickBuilding(bs) {
       const saved = S.store.get('sitora.crmBuilding');
-      return (bs.find((b) => String(b.id) === String(saved)) || bs[0]).id;
+      return (bs.find((b) => String(b.id) === String(saved)) || orderBuildings(bs)[0]).id;
+    }
+    // A «Дом» selector: published first, the hidden ones marked; the choice is remembered for every section.
+    function buildingSelect(bs, onChange) {
+      const sel = S.select('building', orderBuildings(bs).map((b) => [b.id, b.name + (b.isPublished === false ? ' · ' + t('cat.hiddenShort') : '')]), pickBuilding(bs), { 'aria-label': t('cust.building') });
+      sel.addEventListener('change', () => { S.store.set('sitora.crmBuilding', sel.value); if (onChange) onChange(); });
+      return sel;
     }
     function buildingBar(bs, bid, tab) {
       // «3D-помощник»: этажность и квартиры нового дома по его материалам (контент, владелец, админ объекта).
       const cur = bs.find((b) => String(b.id) === String(bid));
       const a3d = cur && tab === 'catalog' && S.assistant3d && S.assistant3d.allowed() ? h('button', { class: 'btn soft', type: 'button', onclick: () => S.assistant3d.open(cur, () => { S.crmBuildings = null; S.crmGo(tab); }) }, '🧊 ', t('a3d.title')) : null;
       if (bs.length < 2 && !S.api.isOwner() && !a3d) return null;
-      const sel = S.select('building', bs.map((b) => [b.id, b.name + (b.isPublished === false ? ' · ' + t('cat.hiddenShort') : '')]), bid, { 'aria-label': t('cust.building') });
-      sel.addEventListener('change', () => { S.store.set('sitora.crmBuilding', sel.value); S.crmGo(tab); });
+      const sel = buildingSelect(bs, () => S.crmGo(tab)); sel.value = bid;
       return h('div', { class: 'toolbar' }, bs.length > 1 ? h('div', { style: { minWidth: '240px' } }, S.field(t('cust.building'), sel)) : null, h('span', { class: 'spacer' }), a3d,
         S.api.isOwner() ? h('button', { class: 'btn ghost', onclick: () => buildingForm(() => S.crmGo(tab)) }, t('cat.newBuilding')) : null);
     }
 
+    // Reminders to the buyer: «Напомнить сейчас» for an unpaid schedule item (with a confirmation, once a day) and the log —
+    // when, through which channel (cabinet, Telegram, e-mail) and how it ended.
+    // A module-level function (it was declared inside aptPanel and called from the deal drawer: «График» stayed a skeleton
+    // with «remindersCard is not defined»). dealId — the deal whose schedule it is.
+    function remindersCard(s, dealId) {
+      const box = h('section', { class: 'card flat stack rem-card' }, h('h3', null, t('rem.title')), S.skeleton(2, 28));
+      const open = (s.items || []).filter((i) => i.status !== 'Paid' && i.amountDue > i.amountPaid);
+      const draw = (log) => {
+        const parts = [h('h3', null, t('rem.title')), h('p', { class: 'hint' }, t('rem.hint'))];
+        if (open.length && (S.api.has('Accountant') || S.api.has('Manager')) && !ro()) {
+          const sel = S.select('dueDate', open.slice(0, 24).map((i) => [i.dueDate, S.fmt.date(i.dueDate) + ' · ' + S.fmt.money(i.amountDue - i.amountPaid, s.currency)]), open[0].dueDate, { 'aria-label': t('rem.item') });
+          const btn = h('button', { class: 'btn soft', type: 'button', 'data-remind-now': '', onclick: async () => {
+            if (!(await S.confirm(t('rem.confirm', { d: S.fmt.date(sel.value) }), t('rem.now')))) return;
+            await S.busy(btn, async () => {
+              try { const r = await S.api.remindNow(dealId, sel.value); S.toast(t('rem.sent', { n: r.queued || 0 }), 'ok'); draw(await S.api.reminders(dealId)); }
+              catch (er) { S.err(er.code === 'reminder_too_soon' ? Object.assign(er, { message: t('rem.tooSoon') }) : er); }
+            });
+          } }, '🔔 ' + t('rem.now'));
+          parts.push(h('div', { class: 'row' }, sel, btn));
+        }
+        parts.push(log.length ? S.tbl([
+          { label: t('rem.when'), render: (m) => S.fmt.date(m.createdAt) + ' ' + new Date(m.createdAt).toLocaleTimeString(S.lang === 'en' ? 'en-GB' : 'ru-RU', { hour: '2-digit', minute: '2-digit' }) },
+          { label: t('rem.event'), render: (m) => t('rem.ev.' + m.event, null, m.event) + (m.dueDate ? ' · ' + S.fmt.date(m.dueDate) : '') },
+          { label: t('rem.channel'), render: (m) => t('rem.ch.' + m.channel, null, m.channel) },
+          { label: t('rem.status'), render: (m) => h('span', { class: 'chip ' + ({ Sent: 'good', Failed: 'bad', Skipped: 'warn' }[m.status] || ''), title: m.error || '' }, t('rem.st.' + m.status, null, m.status)) },
+          { label: t('rem.by'), render: (m) => m.createdBy || t('rem.auto') },
+        ], log, { rowClass: () => 'rem-log' }) : h('p', { class: 'muted' }, t('rem.none')));
+        box.replaceChildren(...parts);
+      };
+      S.api.reminders(dealId).then(draw, (er) => box.replaceChildren(h('h3', null, t('rem.title')), h('div', { class: 'form-err' }, er.message)));
+      return box;
+    }
     /* ---------- deal drawer ---------- */
     // hint — a report row with the client and apartment: an accountant cannot open the deal card itself.
     function dealDrawer(id, done, hint, firstTab) {
@@ -1561,7 +1755,7 @@
       const tabsDef = () => [['overview', t('deal.tab.overview')], ['schedule', t('deal.tab.schedule')], ['payments', t('deal.tab.payments')], ['docs', t('deal.tab.docs')], ['chat', t('deal.tab.chat')], ['ai', t('deal.tab.ai')]].filter(([k]) => k !== 'ai' || !ro());
       function draw() {
         const content = h('div', { class: 'stack' });
-        body.replaceChildren(h('div', { class: 'row between', style: { paddingRight: '40px', marginBottom: '14px' } }, h('div', null, h('h2', { style: { margin: 0, padding: 0 } }, (d.blockCode ? S.unitName(d) : t('deal.title', { n: d.apartmentNumber }))), h('div', { class: 'muted', style: { fontWeight: 600 } }, (d.customerName || '—') + ' · #' + shortId(d.id))), d.readOnly ? null : S.stageChip(d.stage)),
+        body.replaceChildren(h('div', { class: 'row between', style: { paddingRight: '40px', marginBottom: '14px' } }, h('div', null, h('h2', { style: { margin: 0, padding: 0 } }, (d.blockCode ? S.unitName(d) : t('deal.title', { n: d.apartmentNumber }))), h('div', { class: 'muted', style: { fontWeight: 600 } }, [d.buildingName, d.customerName || '—', '#' + shortId(d.id)].filter(Boolean).join(' · '))), d.readOnly ? null : S.stageChip(d.stage)),
           h('div', { class: 'tabs' }, tabsDef().map(([k, l]) => h('button', { class: tab === k ? 'on' : '', onclick: () => { tab = k; draw(); } }, l))), content);
         panes[tab](content);
       }
@@ -1580,7 +1774,7 @@
         },
         async schedule(c) {
           c.replaceChildren(S.skeleton(3, 50)); const s = await getSched();
-          if (!s.none) { c.replaceChildren(S.panels.schedule(s), remindersCard(s), h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: (e) => S.busy(e.currentTarget, () => S.api.openDoc('/deals/' + id + '/schedule.pdf', null, 'PDF').catch(S.err)) }, t('cab.pdfSchedule')), h('button', { class: 'btn ghost', onclick: (e) => S.busy(e.currentTarget, () => S.api.openDoc('/deals/' + id + '/statement.pdf', { date: S.today() }, 'PDF').catch(S.err)) }, t('cab.pdfAct')), s.paid === 0 && sales() ? h('button', { class: 'btn soft', onclick: () => planForm(true) }, t('plan.rebuild')) : null)); return; }
+          if (!s.none) { c.replaceChildren(S.panels.schedule(s), remindersCard(s, id), h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: (e) => S.busy(e.currentTarget, () => S.api.openDoc('/deals/' + id + '/schedule.pdf', null, 'PDF').catch(S.err)) }, t('cab.pdfSchedule')), h('button', { class: 'btn ghost', onclick: (e) => S.busy(e.currentTarget, () => S.api.openDoc('/deals/' + id + '/statement.pdf', { date: S.today() }, 'PDF').catch(S.err)) }, t('cab.pdfAct')), s.paid === 0 && sales() ? h('button', { class: 'btn soft', onclick: () => planForm(true) }, t('plan.rebuild')) : null)); return; }
           c.replaceChildren(sales() ? planFormEl() : S.empty(t('plan.none'), 'wallet'));
         },
         async payments(c) {

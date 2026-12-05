@@ -10,7 +10,8 @@ module.exports = defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   // The site picks its language from navigator.language; CI browsers are en-US, the tests expect Russian.
-  use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure', locale: 'ru-RU' },
+  // PW_CHROMIUM_PATH — a local Chromium when Playwright's own build is not installed (CI does not set it).
+  use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure', locale: 'ru-RU', ...(process.env.PW_CHROMIUM_PATH ? { launchOptions: { executablePath: process.env.PW_CHROMIUM_PATH } } : {}) },
   webServer: {
     command: `node ../serve-web.mjs ${PORT}`,
     url: `http://localhost:${PORT}/`,

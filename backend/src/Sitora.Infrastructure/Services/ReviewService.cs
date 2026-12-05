@@ -162,6 +162,22 @@ public class ReviewService(
         return new PagedResult<ReviewResponse>(items, p.Page, p.PageSize, total);
     }
 
+    // Модерация с платформы (аудит 03.12, п. 37): суперадмин публикует или скрывает любой отзыв — как застройщик в CRM.
+    public async Task<ReviewResponse> SetPublishedPlatformAsync(Guid reviewId, bool published, CancellationToken ct = default)
+    {
+        var review = await db.Reviews.IgnoreQueryFilters().Include(r => r.Building).FirstOrDefaultAsync(r => r.Id == reviewId, ct)
+            ?? throw new NotFoundException(ReviewNotFound);
+        if (review.IsPublished != published)
+        {
+            review.IsPublished = published;
+            audit.Record(nameof(Review), review.Id, published ? "Published" : "Hidden", new { IsPublished = !published }, new { IsPublished = published },
+                review.Building.OrganizationId);
+            await db.SaveChangesAsync(ct);
+            await EvictPublicAsync(ct);
+        }
+        return await GetForStaffAsync(review.Id, ct);
+    }
+
     // Удаление — только суперадмин; копия отзыва остаётся в журнале.
     public async Task DeleteAsync(Guid reviewId, CancellationToken ct = default)
     {

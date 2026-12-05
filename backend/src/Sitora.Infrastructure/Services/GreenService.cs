@@ -104,7 +104,8 @@ public partial class GreenService(
             var pages = inMonth.Sum(x => x.PageCount ?? 0);
             return new GreenMonthResponse(m.ToString("yyyy-MM"), inMonth.Count, pages, Math.Round(pages * PaperKgPerPage, 3, MidpointRounding.AwayFromZero));
         }).ToList();
-        return new GreenStatsResponse(totals, bookings, payments, chat, months);
+        var site = (await CountAsync(org.Id, org.Green, ct, publishedOnly: true)).Totals;
+        return new GreenStatsResponse(totals, bookings, payments, chat, months, site);
     }
 
     // Документы сделок организации (без фильтров текущего пользователя: публичный агрегат считается и для гостя).

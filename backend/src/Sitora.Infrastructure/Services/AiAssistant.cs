@@ -186,7 +186,8 @@ public class AiAssistant(IChatModel model, ICurrentUser currentUser, IOptions<Cl
 
         var blocks = deals.Select(d =>
         {
-            string Money(decimal amount) => amount.ToString("N2", Invariant) + " " + d.Currency;
+            // Тот же формат денег, что в уведомлениях и на сайте (аудит 03.12, п. 25): «9 298 TJS», копейки — только если есть.
+            string Money(decimal amount) => BuyerTexts.Money(amount, d.Currency);
             string Date(DateOnly date) => date.ToString("dd.MM.yyyy", Invariant);
             var remaining = Math.Max(0m, d.Price - d.Paid);
             var percent = d.Price > 0 ? (int)Math.Clamp(Math.Floor(d.Paid * 100m / d.Price), 0m, 100m) : 0;
@@ -248,7 +249,7 @@ public class AiAssistant(IChatModel model, ICurrentUser currentUser, IOptions<Cl
         var stages = await db.ConstructionStages.AsNoTracking().Where(s => s.BuildingId == deal.BuildingId)
             .Select(s => s.Percent).ToListAsync(ct);
 
-        string Money(decimal amount) => amount.ToString("N2", Russian) + " " + deal.Currency;
+        string Money(decimal amount) => BuyerTexts.Money(amount, deal.Currency);
         string Date(DateOnly date) => date.ToString("dd.MM.yyyy", Russian);
 
         var context = $"покупатель {deal.Buyer}, {(deal.Block is null ? "квартира " + deal.Apartment : UnitNames.Full(deal.Block, deal.Kind, deal.Apartment))}, этаж {deal.Floor}, {deal.Building}";

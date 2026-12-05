@@ -82,7 +82,7 @@
         const year = cx ? Math.max(0, ...cx.map((x) => x.completionYear || 0)) || null : b.completionYear;
         const desc = S.localText(b, 'description');
         // The address only from the API: the complex's (the brand), else the building's.
-        const address = S.brandAddress((S.brandInfo || {}).address) || S.brandAddress(b.address);
+        const address = S.brandAddressOf(S.brandInfo) || S.addressIn(b.address, S.lang || 'ru');
         text.replaceChildren(...[desc ? h('p', { class: 'nr-lead' }, desc) : null,
           address ? h('p', { class: 'nr-about-address' }, site.icon('pin'), h('span', null, t('nr.about.address', { a: address }))) : null].filter(Boolean));
         amenGrid.replaceChildren(...(b.amenities || []).map((k) => h('div', { class: 'nr-amen-card' }, site.icon(site.amenIcon(k)), h('h3', null, t('amen.' + k)))));

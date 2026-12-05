@@ -41,6 +41,20 @@ public class ReportService(AppDbContext db, TimeProvider timeProvider) : IReport
         return new PaymentsReportResponse(start, end, rows, totals, rows.Sum(r => r.AmountTjs));
     }
 
+    public async Task<IReadOnlyList<UpcomingPaymentRow>> GetUpcomingAsync(int days, CancellationToken ct = default)
+    {
+        var from = Today;
+        var to = from.AddDays(Math.Clamp(days, 1, 60));
+        return await db.PaymentScheduleItems.AsNoTracking()
+            .Where(i => i.DueDate >= from && i.DueDate <= to && i.AmountPaid < i.AmountDue && i.Plan.Deal.Stage != DealStage.Cancelled)
+            .OrderBy(i => i.DueDate).ThenBy(i => i.Plan.Deal.Customer.FullName)
+            .Take(50)
+            .Select(i => new UpcomingPaymentRow(i.Plan.DealId, i.Plan.Deal.Customer.FullName, i.Plan.Deal.Apartment.Floor.Building.NameRu,
+                i.Plan.Deal.Apartment.Number, i.DueDate, i.AmountDue - i.AmountPaid, i.Plan.Deal.Currency,
+                i.Plan.Deal.Apartment.Floor.Building.BlockCode, i.Plan.Deal.Apartment.Kind))
+            .ToListAsync(ct);
+    }
+
     public async Task<DebtsReportResponse> GetDebtsAsync(DateOnly? asOf, CancellationToken ct = default)
     {
         var date = asOf ?? Today;

@@ -46,7 +46,8 @@ public class AiFactory : SitoraApiFactory
 public class AiChatTests(AiFactory factory) : IClassFixture<AiFactory>
 {
     // Суммы в промпте — в русском формате, разделитель тысяч — неразрывный пробел.
-    private static readonly string Paid = 1000m.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
+    // Аудит 03.12, п. 25: деньги в контексте — тем же форматом, что в уведомлениях и на сайте (BuyerTexts.Money).
+    private static readonly string Paid = Sitora.Infrastructure.Services.BuyerTexts.Money(1000m, Sitora.Domain.Enums.Currency.TJS).Replace(" TJS", "");
 
     [Fact]
     public async Task Customer_GetsBuyerPrompt_StaffGetsStaffPrompt()
@@ -107,7 +108,7 @@ public class AiChatTests(AiFactory factory) : IClassFixture<AiFactory>
             new AiChatRequest("Сколько мне осталось заплатить?", null)));
         var buyer = factory.Model.LastSystem!;
         Assert.StartsWith("=== BUYER CONTEXT ===\nName: Покупатель Кабинета\nApartment: №", buyer);
-        Assert.Contains("Paid: 1,000.00 TJS (", buyer);
+        Assert.Contains($"Paid: {Paid} TJS (", buyer);
         Assert.Contains("| Remaining: ", buyer);
         Assert.Contains("\nNext payment: ", buyer);
         Assert.Contains("\nOverdue: ", buyer);

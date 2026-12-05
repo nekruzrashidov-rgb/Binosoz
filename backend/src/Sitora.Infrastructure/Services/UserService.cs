@@ -114,6 +114,44 @@ public class UserService(
     }
 
     // Дома сотрудника меняет владелец. Сессии сотрудника отзываются: новый список домов попадёт в токен при следующем входе.
+    public async Task<UserResponse> SetRoleAsync(Guid id, SetUserRoleRequest request, CancellationToken ct = default)
+    {
+        if (currentUser.UserId == id)
+            throw new BusinessRuleException("Свою роль изменить нельзя");
+        var user = await FindManageableAsync(id, ct);
+        var before = await userManager.GetRolesAsync(user);
+        if (before.Contains(RoleNames.Owner) || before.Contains(RoleNames.SuperAdmin))
+            throw new BusinessRuleException("Роль владельца не меняется");
+        var role = (request.Role ?? string.Empty).Trim();
+        var buildings = await policy.ValidateAsync(role, request.BuildingIds, ct);
+
+        // Снятие ролей, новая роль, дома, аудит и отзыв сессий — одной транзакцией: при сбое сотрудник не остаётся
+        // без роли (UserManager пишет через тот же AppDbContext).
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (before.Count > 0)
+        {
+            var removed = await userManager.RemoveFromRolesAsync(user, before);
+            if (!removed.Succeeded)
+                throw new BusinessRuleException("Не удалось изменить роль");
+        }
+        var added = await userManager.AddToRoleAsync(user, role);
+        if (!added.Succeeded)
+            throw new BusinessRuleException("Не удалось изменить роль");
+
+        var current = await db.UserBuildings.Where(ub => ub.UserId == id).ToListAsync(ct);
+        var beforeBuildings = current.Select(ub => ub.BuildingId).ToList();
+        db.UserBuildings.RemoveRange(current);
+        foreach (var buildingId in buildings)
+            db.UserBuildings.Add(new UserBuilding { UserId = id, BuildingId = buildingId });
+        audit.Record(nameof(AppUser), id, "RoleChanged", new { Roles = before, BuildingIds = beforeBuildings }, new { Role = role, BuildingIds = buildings });
+        await db.SaveChangesAsync(ct);
+        // Права в токене — по старой роли: сессии отзываются, сотрудник входит заново.
+        await RevokeSessionsAsync(id, ct);
+        await transaction.CommitAsync(ct);
+
+        return await ToResponseAsync(user, ct);
+    }
+
     public async Task<UserResponse> SetBuildingsAsync(Guid id, SetUserBuildingsRequest request, CancellationToken ct = default)
     {
         var user = await FindManageableAsync(id, ct);

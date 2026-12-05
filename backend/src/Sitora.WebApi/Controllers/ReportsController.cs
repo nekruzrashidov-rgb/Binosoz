@@ -35,6 +35,12 @@ public class ReportsController(IReportService reports) : ControllerBase
     public Task<DebtsReportResponse> Debts(DateOnly? asOf, CancellationToken ct) =>
         reports.GetDebtsAsync(asOf, ct);
 
+    /// <summary>Ближайшие платежи по графику: от сегодня до +days дней (по умолчанию 14, не больше 60), не больше 50 строк.</summary>
+    [HttpGet("upcoming")]
+    [ProducesResponseType<IReadOnlyList<UpcomingPaymentRow>>(StatusCodes.Status200OK)]
+    public Task<IReadOnlyList<UpcomingPaymentRow>> Upcoming(int? days, CancellationToken ct) =>
+        reports.GetUpcomingAsync(days ?? 14, ct);
+
     [HttpGet("debts.xlsx")]
     [Produces(ExcelType)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK)]

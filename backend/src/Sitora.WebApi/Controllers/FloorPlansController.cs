@@ -19,6 +19,14 @@ public class FloorPlansController(IFloorPlanService plans) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public Task<IReadOnlyList<int>> Floors(Guid buildingId, CancellationToken ct) => plans.FloorsWithPlanAsync(buildingId, ct);
 
+    /// <summary>Занятые квартиры этажа: сделка и активная бронь (для схемы без загруженного плана).</summary>
+    [HttpGet("{floor:int}/occupancy")]
+    [Produces("application/json")]
+    [ProducesResponseType<IReadOnlyList<FloorOccupancyItem>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<IReadOnlyList<FloorOccupancyItem>> Occupancy(Guid buildingId, int floor, CancellationToken ct) =>
+        plans.OccupancyAsync(buildingId, floor, ct);
+
     /// <summary>
     /// SVG этажа: у прямоугольника квартиры цвет по статусу (свободна #22c55e, бронь #f59e0b, продана #ef4444, по запросу #6b7280),
     /// подсказка &lt;title&gt; «Кв. N, площадь м², цена валюта» и data-атрибуты: apartment-id, number, status, deal-id (у брони и продажи).

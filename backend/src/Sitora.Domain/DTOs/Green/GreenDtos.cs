@@ -49,11 +49,14 @@ public record GreenImpactResponse(
     bool IsDemo);
 
 // Для CRM: то же плюс разбивка действий и страницы по месяцам (последние 12, старые — сначала).
+// Totals — все дома организации; Site — то же, что показывает сайт (/public/green-impact: только дома, опубликованные
+// на сайте). Один расчёт на оба ответа, CRM подписывает разницу, если она есть.
 public record GreenStatsResponse(
     GreenImpactResponse Totals,
     int OnlineBookings,
     int OnlinePayments,
     int ChatMessages,
-    IReadOnlyList<GreenMonthResponse> Months);
+    IReadOnlyList<GreenMonthResponse> Months,
+    GreenImpactResponse? Site = null);
 
 public record GreenMonthResponse(string Month, int Documents, int Pages, decimal PaperKg);

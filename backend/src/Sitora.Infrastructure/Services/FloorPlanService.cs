@@ -1,3 +1,4 @@
+using Sitora.Domain.DTOs.Catalog;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml;
@@ -42,6 +43,24 @@ public partial class FloorPlanService(AppDbContext db, IAuditService audit) : IF
         await EnsureBuildingAsync(buildingId, ct);
         return await db.FloorPlans.AsNoTracking().Where(p => p.BuildingId == buildingId)
             .OrderBy(p => p.Floor).Select(p => p.Floor).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<FloorOccupancyItem>> OccupancyAsync(Guid buildingId, int floor, CancellationToken ct = default)
+    {
+        await EnsureBuildingAsync(buildingId, ct);
+        var ids = await db.Apartments.AsNoTracking()
+            .Where(a => a.Floor.BuildingId == buildingId && a.Floor.Number == floor && a.Status != ApartmentStatus.Free)
+            .Select(a => a.Id).ToListAsync(ct);
+        if (ids.Count == 0)
+            return [];
+        var deals = (await db.Deals.AsNoTracking().Where(d => ids.Contains(d.ApartmentId) && d.Stage != DealStage.Cancelled)
+                .OrderByDescending(d => d.CreatedAt).Select(d => new { d.ApartmentId, d.Id }).ToListAsync(ct))
+            .GroupBy(d => d.ApartmentId).ToDictionary(g => g.Key, g => g.First().Id);
+        var bookings = (await db.Bookings.AsNoTracking().Where(b => ids.Contains(b.ApartmentId) && b.Status == BookingStatus.Active)
+                .Select(b => new { b.ApartmentId, b.Id }).ToListAsync(ct))
+            .GroupBy(b => b.ApartmentId).ToDictionary(g => g.Key, g => g.First().Id);
+        return ids.Select(id => new FloorOccupancyItem(id, deals.TryGetValue(id, out var d) ? d : null, bookings.TryGetValue(id, out var b) ? b : null))
+            .Where(x => x.DealId is not null || x.BookingId is not null).ToList();
     }
 
     public async Task<string> RenderAsync(Guid buildingId, int floor, CancellationToken ct = default)

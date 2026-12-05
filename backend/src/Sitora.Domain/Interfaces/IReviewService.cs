@@ -16,5 +16,6 @@ public interface IReviewService
     Task<ReviewResponse> SetPublishedAsync(Guid buildingId, Guid reviewId, bool published, CancellationToken ct = default);
 
     Task<PagedResult<ReviewResponse>> GetPlatformAsync(int page, int pageSize, CancellationToken ct = default);
+    Task<ReviewResponse> SetPublishedPlatformAsync(Guid reviewId, bool published, CancellationToken ct = default);
     Task DeleteAsync(Guid reviewId, CancellationToken ct = default);
 }

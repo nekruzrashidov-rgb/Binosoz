@@ -10,6 +10,7 @@ public interface IUserService
     Task<PagedResult<UserResponse>> GetAsync(int page, int pageSize, CancellationToken ct = default);
     Task<UserResponse> CreateAsync(CreateUserRequest request, CancellationToken ct = default);
     Task<UserResponse> SetStatusAsync(Guid id, SetUserStatusRequest request, CancellationToken ct = default);
+    Task<UserResponse> SetRoleAsync(Guid id, SetUserRoleRequest request, CancellationToken ct = default);
     Task<UserResponse> SetBuildingsAsync(Guid id, SetUserBuildingsRequest request, CancellationToken ct = default);
 }
 

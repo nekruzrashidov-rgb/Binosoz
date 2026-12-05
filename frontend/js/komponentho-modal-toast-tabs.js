@@ -99,13 +99,30 @@
   // The complex's address comes only from the API (GET /public/brand → address: the organization's, or the shared address
   // of its buildings); no address is written in the code or config.js (the owner's decision of 29.11).
   S.brandAddress = (address) => String(address || '').trim().replace(/\s+/g, ' ');
+  // The address in the page's language (audit 03.12, item 11): the owner's translation (addressTg / addressEn from the
+  // brand), else the Russian address — in Tajik with Tajik abbreviations, in English in Latin letters (transliteration).
+  const TRANSLIT = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya', ғ: 'gh', ӣ: 'i', қ: 'q', ӯ: 'u', ҳ: 'h', ҷ: 'j' };
+  S.translit = (s) => String(s || '').replace(/[Ѐ-ӿ]/g, (ch) => { const lo = ch.toLowerCase(), r = TRANSLIT[lo]; if (r === undefined) return ch; return ch === lo ? r : r.charAt(0).toUpperCase() + r.slice(1); });
+  S.addressIn = (ru, lang) => {
+    const a = S.brandAddress(ru);
+    if (!a || lang === 'ru') return a;
+    if (lang === 'tg') return a.replace(/(^|[\s,])г\.\s*/g, '$1ш. ').replace(/(^|[\s,])ул\.\s*/g, '$1кӯч. ').replace(/(^|[\s,])пр\.\s*/g, '$1хиёб. ');
+    // English: «г. Душанбе, ул. Немата Карабаева, 22» → «Dushanbe, Nemata Karabaeva St., 22».
+    return S.translit(a.replace(/(^|[\s,])г\.\s*/g, '$1').replace(/(^|,\s*)ул\.\s*([^,]+)/g, '$1$2 St.').replace(/(^|,\s*)пр\.\s*([^,]+)/g, '$1$2 Ave.').trim());
+  };
+  S.brandAddressOf = (b) => {
+    if (!b) return '';
+    const lang = S.lang || 'ru';
+    const own = lang === 'tg' ? b.addressTg : lang === 'en' ? b.addressEn : null;
+    return S.brandAddress(own) || S.addressIn(b.address, lang);
+  };
   // An element with the address: wrap(span) builds it around the address text. Hidden until the brand answers with an
   // address; a later answer (S.bus 'brand') redraws it. A removed element stops listening.
   S.brandAddressEl = (wrap) => {
     const span = S.h('span', null);
     const el = wrap(span);
     let seen = false;
-    const draw = (b) => { const a = S.brandAddress(b && b.address); span.textContent = a; el.hidden = !a; };
+    const draw = (b) => { const a = S.brandAddressOf(b); span.textContent = a; el.hidden = !a; };
     draw(S.brandInfo);
     if (S.bus) {
       const off = S.bus.on('brand', (b) => { if (el.isConnected) seen = true; else if (seen) { off(); return; } draw(b); });
@@ -127,7 +144,14 @@
     n: (v) => (v === null || v === undefined || v === '' || Number.isNaN(+v) ? '—' : nf.format(Math.round(+v)).replace(/ /g, ' ')),
     // With decimals (quantities and unit prices of materials): up to d digits, no trailing zeros.
     dec: (v, d) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: d }).format(+v || 0).replace(/\u00a0/g, ' '),
-    money(v, cur) { if (v === null || v === undefined || v === '') return '—'; const s = S.fmt.n(v); return (cur || 'TJS') === 'USD' ? '$' + s : s + ' TJS'; },
+    // One money format everywhere (audit 03.12, item 25), the same as the server's texts (BuyerTexts.Money): «9 298 TJS»,
+    // kopecks only when there are any — «9 297,60 TJS», never «9 298,00».
+    money(v, cur) {
+      if (v === null || v === undefined || v === '' || Number.isNaN(+v)) return '—';
+      const cents = Math.round(Math.abs(+v) * 100) % 100;
+      const s = cents ? S.fmt.dec(Math.round(+v * 100) / 100, 2).replace(/,(\d)$/, ',$10') : S.fmt.n(v);
+      return (cur || 'TJS') === 'USD' ? '$' + s : s + ' TJS';
+    },
     date(d) { if (!d) return '—'; const x = new Date(d); if (Number.isNaN(x.getTime())) return String(d); return x.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' }); },
     dt(d) { if (!d) return '—'; const x = new Date(d); if (Number.isNaN(x.getTime())) return String(d); return x.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); },
     area: (v) => (v ? String(Math.round(v * 10) / 10).replace('.', ',') + ' ' + t('u.m2') : '—'),
@@ -205,9 +229,18 @@
         h('span', { class: 'bell-ic', 'aria-hidden': 'true' }, icon(n)),
         h('span', { class: 'bell-txt' }, n.title ? h('b', null, n.title) : null, h('span', null, n.text), h('small', { class: 'muted' }, S.fmt.date(n.createdAt))))) : [h('p', { class: 'muted bell-empty' }, t('notif.empty'))]));
     }
-    async function refresh() {
+    async function refresh(opened) {
       if (!box.isConnected && bellTimer) { clearInterval(bellTimer); return; }
-      try { draw(await S.api.notifications()); } catch (e) { /* the bell is optional: a failed poll leaves the old list */ }
+      try {
+        const r = await S.api.notifications();
+        draw(r);
+        // Audit 03.12, item 30: opening the list means the person has seen it — the server marks everything read, so the
+        // counter does not come back after a reload. The items opened now keep their «new» mark until the next look.
+        if (opened && r.unreadCount > 0) {
+          await S.api.readAllNotifications();
+          badge.hidden = true; btn.setAttribute('aria-label', t('notif.title'));
+        }
+      } catch (e) { /* the bell is optional: a failed poll leaves the old list */ }
     }
     async function open(n) {
       if (!n.isRead) await S.api.readNotification(n.id).catch(() => {});
@@ -219,7 +252,7 @@
     function close() { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', onDoc); document.removeEventListener('keydown', onKey); }
     function toggle() {
       if (!panel.hidden) { close(); return; }
-      panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); refresh();
+      panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); refresh(true);
       document.addEventListener('click', onDoc); document.addEventListener('keydown', onKey);
     }
     refresh();
@@ -358,6 +391,14 @@
   const reqPath = (path) => path.replace(/^\/api\/v1/, '').split('/').map((p) => (GUID.test(p) || /^\d+$/.test(p) ? '{id}' : p)).join('/') || '/';
   const json = (v) => { if (v === null || v === undefined || v === '') return null; if (typeof v === 'object') return v; try { return JSON.parse(v); } catch (e) { return v; } };
   const scalar = (v) => (v === null || v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+  // A snapshot's field and its value for people: the dictionary audit.f.* / audit.v.*; unknown ones stay as they are.
+  const field = (k) => t('audit.f.' + k, null, k);
+  const value = (k, v) => {
+    if (v === true || v === false) return t(v ? 'audit.yes' : 'audit.no');
+    if (typeof v === 'string' && /^(Lang|Language)$/.test(k)) return t('audit.lang.' + v, null, v);
+    if (typeof v === 'string' && /^[A-Z][A-Za-z0-9]+$/.test(v)) return t('audit.v.' + v, null, v);
+    return scalar(v);
+  };
   S.audit = {
     action(code) {
       const m = REQ.exec(code || '');
@@ -389,7 +430,8 @@
       if (REQ.test(x.action || '') && a.Status) return t(a.Status >= 400 ? 'audit.sum.statusFail' : 'audit.sum.status', { s: a.Status });
       const keys = Object.keys(a).filter((k) => typeof a[k] !== 'object' || a[k] === null);
       const changed = keys.filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).slice(0, 3);
-      return changed.map((k) => (k in b ? k + ': ' + scalar(b[k]) + ' → ' + scalar(a[k]) : k + ': ' + scalar(a[k]))).join('; ');
+      // Audit 03.12, item 9: field names and enum values in words («Активен: да → нет», «Вид: Продажа», «Ед.: шт.»).
+      return changed.map((k) => (k in b ? field(k) + ': ' + value(k, b[k]) + ' → ' + value(k, a[k]) : field(k) + ': ' + value(k, a[k]))).join('; ');
     },
     change(x) {
       const text = S.audit.summary(x);

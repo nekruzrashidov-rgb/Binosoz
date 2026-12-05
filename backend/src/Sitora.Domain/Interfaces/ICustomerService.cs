@@ -9,4 +9,5 @@ public interface ICustomerService
     Task<PagedResult<CustomerListItem>> GetAsync(string? search, int page, int pageSize, CancellationToken ct = default, bool telegram = false);
     Task<CustomerResponse> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<CustomerResponse> CreateAsync(CreateCustomerRequest request, CancellationToken ct = default);
+    Task<CustomerResponse> UpdateAsync(Guid id, UpdateCustomerRequest request, CancellationToken ct = default);
 }

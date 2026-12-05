@@ -169,7 +169,10 @@ public class CrmToolsService(
     // ---------- аналитика ----------
 
     // Сделки по месяцам (по Душанбе): заключённые — по дате создания, кроме отменённых; завершённые — по дате последнего
-    // изменения сделки на этапе «Завершена». Воронка — за всё время: заявки, брони, сделки (кроме отменённых), завершённые.
+    // изменения сделки на этапе «Завершена»; поступления — платежи по дате оплаты в сомони, сторно со своим знаком
+    // (то же, что /stats/sales). Воронка — за всё время, «дошли до этапа»: завершённые входят в сделки, сделки — в брони
+    // (сделка без брони считается как бронь), брони — в заявки (бронь без заявки и сделка без брони считаются как заявка).
+    // Поэтому шаги не растут сверху вниз и процент — от первого шага.
     public async Task<SalesAnalyticsResponse> SalesAnalyticsAsync(CancellationToken ct = default)
     {
         var today = DushanbeTime.Today(time.GetUtcNow().UtcDateTime);
@@ -180,24 +183,42 @@ public class CrmToolsService(
             .Select(d => d.CreatedAt).ToListAsync(ct);
         var completed = await db.Deals.AsNoTracking().Where(d => d.Stage == DealStage.Completed && d.UpdatedAt >= since)
             .Select(d => d.UpdatedAt).ToListAsync(ct);
+        var paid = await db.Payments.AsNoTracking().Where(p => p.PaidAt >= first)
+            .Select(p => new { p.PaidAt, p.AmountTjs }).ToListAsync(ct);
         static string Key(DateTime utc) => DushanbeTime.ToLocal(utc).ToString("yyyy-MM");
         var createdBy = created.GroupBy(Key).ToDictionary(g => g.Key, g => g.Count());
         var completedBy = completed.GroupBy(Key).ToDictionary(g => g.Key, g => g.Count());
+        var paidBy = paid.GroupBy(p => p.PaidAt.ToString("yyyy-MM")).ToDictionary(g => g.Key, g => g.Sum(p => p.AmountTjs));
         var months = Enumerable.Range(0, 12).Select(i => first.AddMonths(i).ToString("yyyy-MM"))
-            .Select(m => new SalesMonthRow(m, createdBy.GetValueOrDefault(m), completedBy.GetValueOrDefault(m)))
+            .Select(m => new SalesMonthRow(m, createdBy.GetValueOrDefault(m), completedBy.GetValueOrDefault(m),
+                Math.Round(paidBy.GetValueOrDefault(m), 2)))
             .ToList();
 
-        var counts = new (string Key, int Count)[]
-        {
-            ("leads", await db.Leads.CountAsync(ct)),
-            ("bookings", await db.Bookings.CountAsync(ct)),
-            ("deals", await db.Deals.CountAsync(d => d.Stage != DealStage.Cancelled, ct)),
-            ("completed", await db.Deals.CountAsync(d => d.Stage == DealStage.Completed, ct))
-        };
-        // Сделку можно завести и без заявки, поэтому база процентов — самый большой шаг, а не обязательно заявки.
-        var basis = Math.Max(1, counts.Max(c => c.Count));
-        var funnel = counts.Select(c => new FunnelStep(c.Key, c.Count, Math.Round(c.Count * 100m / basis, 1))).ToList();
+        var leads = await db.Leads.CountAsync(ct);
+        var bookings = await db.Bookings.CountAsync(ct);
+        var bookingsWithoutLead = await db.Bookings.CountAsync(b => b.LeadId == null, ct);
+        var deals = await db.Deals.CountAsync(d => d.Stage != DealStage.Cancelled, ct);
+        var dealsWithoutBooking = await db.Deals.CountAsync(d => d.Stage != DealStage.Cancelled && d.BookingId == null, ct);
+        var done = await db.Deals.CountAsync(d => d.Stage == DealStage.Completed, ct);
+        var funnel = BuildFunnel(leads, bookings, bookingsWithoutLead, deals, dealsWithoutBooking, done);
         return new SalesAnalyticsResponse(months, funnel);
+    }
+
+    // «Дошли до этапа»: к заявкам добавляются брони без заявки и сделки без брони, к броням — сделки без брони. Если у одной
+    // заявки было несколько броней (первая истекла), шаг «Брони» мог бы обогнать «Заявки» — шаг ограничен предыдущим.
+    public static IReadOnlyList<FunnelStep> BuildFunnel(int leads, int bookings, int bookingsWithoutLead, int deals,
+        int dealsWithoutBooking, int completed)
+    {
+        var reachedLeads = leads + bookingsWithoutLead + dealsWithoutBooking;
+        var reachedBookings = Math.Min(reachedLeads, bookings + dealsWithoutBooking);
+        var reachedDeals = Math.Min(reachedBookings, deals);
+        var reachedCompleted = Math.Min(reachedDeals, completed);
+        var basis = Math.Max(1, reachedLeads);
+        return new (string Key, int Count)[]
+            {
+                ("leads", reachedLeads), ("bookings", reachedBookings), ("deals", reachedDeals), ("completed", reachedCompleted)
+            }
+            .Select(c => new FunnelStep(c.Key, c.Count, Math.Round(c.Count * 100m / basis, 1))).ToList();
     }
 
     // Карточка каждого видимого дома: готовность стройки (среднее по этапам), следующий незавершённый этап,
@@ -216,7 +237,9 @@ public class CrmToolsService(
             .GroupBy(a => new { a.Floor.BuildingId, a.Status, a.Currency })
             .Select(g => new { g.Key.BuildingId, g.Key.Status, g.Key.Currency, Count = g.Count(), Price = g.Sum(a => a.Price) })
             .ToListAsync(ct);
-        var revenue = await db.Payments.AsNoTracking().Where(p => p.Deal.Stage != DealStage.Cancelled)
+        // Выручка — как «Получено» в «Деньгах по договорам» (StatsService): платежи по договорам на этапах «Договор»,
+        // «Оплата», «Завершена» за вычетом сторно, в сомони по курсу на дату платежа.
+        var revenue = await db.Payments.AsNoTracking().Where(p => StatsService.SoldStages.Contains(p.Deal.Stage))
             .GroupBy(p => p.Deal.Apartment.Floor.BuildingId)
             .Select(g => new { BuildingId = g.Key, Tjs = g.Sum(p => p.AmountTjs) })
             .ToDictionaryAsync(x => x.BuildingId, x => x.Tjs, ct);

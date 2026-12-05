@@ -92,6 +92,41 @@ public class CustomerService(AppDbContext db, EncryptionService encryption, IAud
         return ToResponse(customer);
     }
 
+    public async Task<CustomerResponse> UpdateAsync(Guid id, UpdateCustomerRequest request, CancellationToken ct = default)
+    {
+        var customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == id, ct)
+            ?? throw new NotFoundException("Клиент не найден");
+        var name = request.FullName?.Trim();
+        if (string.IsNullOrEmpty(name) || name.Length > 200)
+            throw new BusinessRuleException("Имя — от 1 до 200 символов");
+        var phone = PhoneNumber.Normalize(request.Phone)
+            ?? throw new BusinessRuleException("Неверный номер телефона");
+        string? email = null;
+        if (!string.IsNullOrWhiteSpace(request.Email))
+            email = EmailAddress.Normalize(request.Email) ?? throw new BusinessRuleException("Неверный адрес почты");
+        if (customer.UserId is not null && (phone != customer.Phone || !string.Equals(email, customer.Email, StringComparison.OrdinalIgnoreCase)))
+            throw new BusinessRuleException("У покупателя с кабинетом почту и телефон меняет он сам");
+
+        var before = new { customer.FullName, customer.Phone, customer.Email, HasPassportData = customer.PassportDataEncrypted is not null };
+        customer.FullName = name;
+        customer.Phone = phone;
+        customer.Email = email;
+        customer.PassportDataEncrypted = encryption.Encrypt(request.PassportData?.Trim());
+        // Паспортные данные в аудит не попадают: там только факт их наличия.
+        audit.Record(nameof(Customer), customer.Id, "Updated", before,
+            new { customer.FullName, customer.Phone, customer.Email, HasPassportData = customer.PassportDataEncrypted is not null });
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.IsUniqueViolation())
+        {
+            throw new ConflictException("Клиент с таким телефоном уже есть у этого застройщика");
+        }
+
+        return ToResponse(customer);
+    }
+
     private async Task ConvertLeadAsync(Guid leadId, Customer customer, CancellationToken ct)
     {
         var lead = await db.Leads.FirstOrDefaultAsync(l => l.Id == leadId, ct)

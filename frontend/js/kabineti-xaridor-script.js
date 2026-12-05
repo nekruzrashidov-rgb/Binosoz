@@ -511,7 +511,8 @@
     // Greeting card: the name, the apartment, three numbers (apartment, paid share, next payment) and the paid bar.
     function welcome() {
       const stat = (val, lbl) => h('div', { class: 'cab-stat' }, val, h('div', { class: 'cab-stat-lbl' }, lbl));
-      const next = h('div', { class: 'cab-stat-val' }, '…');
+      const next = h('div', { class: 'cab-stat-val cab-next' }, '…');
+      const nextLbl = h('span', null, t('wow.cab.next'));
       const card = h('section', { class: 'cab-welcome' },
         h('div', { class: 'cab-welcome-top' },
           h('div', null, h('h1', { class: 'cab-welcome-name' }, t('cab.hi', { name: firstName(ov.customerName) })), h('p', { class: 'cab-welcome-sub' }, aptTitle(deal))),
@@ -519,13 +520,24 @@
         h('div', { class: 'cab-welcome-stats' },
           stat(h('div', { class: 'cab-stat-val' }, S.aptShort(deal)), t('wow.cab.apt')),
           stat(h('div', { class: 'cab-stat-val' }, deal.paidPercent + '%'), t('wow.cab.paid')),
-          stat(next, t('wow.cab.next'))),
-        progress(deal.paidPercent, true));
-      // The next payment comes from the schedule: the first item that is not paid yet.
+          stat(next, nextLbl)),
+        // The paid share is the second number above; the bar under the numbers shows it without a second «32%» (item 23).
+        progress(deal.paidPercent, false));
+      // Audit 03.12, item 22: the schedule's items not paid yet. An item past its date is «Просрочен» in red (the oldest
+      // date and the overdue sum), and the next payment is the first item from today on — as the AI assistant says.
       if (deal.stage === 'Cancelled') next.textContent = '—';
       else ensureSchedule().then((s) => {
-        const it = !s.none && s.items.find((i) => i.status !== 'Paid');
-        next.textContent = it && s.remaining > 0 ? longDate(it.dueDate) + ' · ' + S.fmt.money(Math.min(it.amountDue - it.amountPaid, s.remaining), s.currency) : '—';
+        const today = S.today();
+        const open = s.none ? [] : s.items.filter((i) => i.status !== 'Paid' && i.amountPaid < i.amountDue);
+        const isLate = (i) => i.overdue || i.status === 'Overdue' || String(i.dueDate).slice(0, 10) < today;
+        const late = open.filter(isLate), coming = open.find((i) => !isLate(i));
+        const left = (i) => Math.min(i.amountDue - i.amountPaid, s.remaining);
+        const lateSum = s.overdue > 0 ? s.overdue : late.reduce((x, i) => x + left(i), 0);
+        if (!(s.remaining > 0) || (!late.length && !coming)) { next.textContent = '—'; return; }
+        if (late.length) nextLbl.textContent = t('cab.late');
+        next.replaceChildren(
+          late.length ? h('span', { class: 'cab-late' }, shortDate(late[0].dueDate) + ' · ' + S.fmt.money(lateSum, s.currency)) : null,
+          coming ? h('span', { class: late.length ? 'cab-next-after' : null }, (late.length ? t('cab.nextAfter') + ' ' : '') + (late.length ? shortDate(coming.dueDate) : longDate(coming.dueDate)) + ' · ' + S.fmt.money(left(coming), s.currency)) : null);
       }).catch(() => { next.textContent = '—'; });
       return card;
     }
@@ -546,9 +558,19 @@
       return sel;
     }
 
+    // Audit 03.12, item 27: on a desktop the nine tabs wrap to a second row (none is cut off, in Tajik too); on a phone
+    // the four main ones are a bottom bar with «Ещё» for the rest (the chat is one of them — no floating 💬, item 28).
+    const MAIN_TABS = ['apt', 'pay', 'wallet', 'chat'];
+    const moreMenu = h('div', { class: 'cab-more-menu', role: 'menu', hidden: true });
+    const closeMore = () => { moreMenu.hidden = true; };
     function drawTabs() {
-      tabsBar.replaceChildren(...CAB_TABS.map(([k, icon, key]) => h('button', { type: 'button', role: 'tab', id: 'cab-tab-' + k, class: 'cab-tab' + (tab === k ? ' on' : ''), 'aria-selected': String(tab === k), onclick: () => go(k) },
-        h('span', { class: 'cab-tab-i', 'aria-hidden': 'true' }, icon), h('span', null, t(key)), k === 'chat' && chat.unread ? h('span', { class: 'cab-badge' }, chat.unread) : null)));
+      const inMore = !MAIN_TABS.includes(tab);
+      tabsBar.replaceChildren(...CAB_TABS.map(([k, icon, key]) => h('button', { type: 'button', role: 'tab', id: 'cab-tab-' + k, class: 'cab-tab' + (MAIN_TABS.includes(k) ? ' cab-tab-main' : '') + (tab === k ? ' on' : ''), 'aria-selected': String(tab === k), onclick: () => go(k) },
+        h('span', { class: 'cab-tab-i', 'aria-hidden': 'true' }, icon), h('span', null, t(key)), k === 'chat' && chat.unread ? h('span', { class: 'cab-badge' }, chat.unread) : null)),
+        h('button', { type: 'button', class: 'cab-tab cab-tab-more' + (inMore ? ' on' : ''), 'aria-haspopup': 'menu', 'aria-expanded': String(!moreMenu.hidden), onclick: (e) => { e.stopPropagation(); moreMenu.hidden = !moreMenu.hidden; e.currentTarget.setAttribute('aria-expanded', String(!moreMenu.hidden)); } },
+          h('span', { class: 'cab-tab-i', 'aria-hidden': 'true' }, '⋯'), h('span', null, inMore ? t(CAB_TABS.find((x) => x[0] === tab)[2]) : t('cab.more'))));
+      moreMenu.replaceChildren(...CAB_TABS.filter(([k]) => !MAIN_TABS.includes(k)).map(([k, icon, key]) => h('button', { type: 'button', role: 'menuitem', class: tab === k ? 'on' : '', onclick: () => { closeMore(); go(k); } }, icon + ' ' + t(key))));
+      if (!moreMenu.isConnected) { document.body.appendChild(moreMenu); document.addEventListener('click', (e) => { if (!moreMenu.contains(e.target)) closeMore(); }); }
       panel.setAttribute('aria-labelledby', 'cab-tab-' + tab);
       dots.replaceChildren(...CAB_TABS.map(([k]) => h('i', { class: 'swipe-dot' + (tab === k ? ' on' : '') })));
       const badge = S.$('.cab-fab-badge', fab); badge.hidden = !chat.unread; badge.textContent = chat.unread || '';
@@ -607,10 +629,11 @@
       const dueDay = (i) => new Date(i.dueDate + 'T00:00:00').toLocaleDateString(S.lang === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
       const bar = h('div', { class: 'ptrack-bar-fill', style: { width: '0%' } });
       requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = pct + '%'; }));
-      const pdf = h('button', { class: 'ptrack-pdf', type: 'button', onclick: (e) => { e.stopPropagation(); S.busy(e.currentTarget, () => S.api.openDoc('/deals/' + deal.dealId + '/statement.pdf', { date: S.today() }, t('cab.pdfAct')).catch(S.err)); } }, '⬇ ' + t('pcard.pdf'));
+      // Audit 03.12, item 26: «Скачать PDF» is a button of its own under the card (it sat on the card over the brand line).
+      const pdf = h('button', { class: 'btn ghost sm ptrack-pdf-btn', type: 'button', onclick: (e) => { e.stopPropagation(); S.busy(e.currentTarget, () => S.api.openDoc('/deals/' + deal.dealId + '/statement.pdf', { date: S.today() }, t('cab.pdfAct')).catch(S.err)); } }, '⬇ ' + t('pcard.pdf'));
       const front = h('div', { class: 'ptrack-front' },
         h('span', { class: 'ptrack-ornament', 'aria-hidden': 'true' }),
-        h('div', { class: 'ptrack-head' }, h('div', { class: 'ptrack-brand' }, '💎 ' + S.brandName().toUpperCase()), pdf),
+        h('div', { class: 'ptrack-head' }, h('div', { class: 'ptrack-brand' }, '💎 ' + S.brandName().toUpperCase())),
         h('div', { class: 'ptrack-name' }, ov.customerName || ''),
         h('div', { class: 'ptrack-apt' }, (deal.blockCode ? S.unitName(deal) : t('cab.aptNo', { n: deal.apartmentNumber })) + ' · ' + t('pcard.floor', { n: deal.floor })),
         h('div', { class: 'ptrack-bar-track' }, bar),
@@ -629,7 +652,8 @@
       const flip = () => { const on = card.classList.toggle('flipped'); wrap.setAttribute('aria-pressed', String(on)); };
       const wrap = h('div', { class: 'ptrack-wrap', role: 'button', tabindex: 0, 'aria-pressed': 'false', 'aria-label': t('pcard.title') + ': ' + t('pcard.flip'), onclick: flip,
         onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } } }, card);
-      return h('section', { class: 'ptrack-sec' }, h('h3', null, '💳 ' + t('pcard.title')), wrap, h('p', { class: 'muted cab-small' }, t('pcard.hint')));
+      return h('section', { class: 'ptrack-sec' }, h('h3', null, '💳 ' + t('pcard.title')), wrap,
+        h('div', { class: 'row between ptrack-foot' }, h('p', { class: 'muted cab-small' }, t('pcard.hint')), pdf));
     }
 
     async function payTab() {
@@ -882,6 +906,11 @@
         h('div', { class: 'pay-progress-track' }, fill), withPct ? h('span', { class: 'pay-progress-pct' }, v + '%') : null);
     }
     const stars = (n) => h('span', { class: 'cab-stars-ro', 'aria-label': t('rev.stars', { n }) }, '★'.repeat(n), h('span', null, '★'.repeat(5 - n)));
+    // "10 ноября" — without the year when it is this year's date.
+    function shortDate(d) {
+      const x = new Date(d); if (Number.isNaN(x.getTime())) return d || '';
+      return x.getFullYear() === new Date().getFullYear() ? x.getDate() + ' ' + t('cab.month.' + x.getMonth()) : longDate(d);
+    }
     // "15 декабря 2026" / "15 декабри 2026" — in the chosen language.
     function longDate(d) {
       const x = new Date(d); if (Number.isNaN(x.getTime())) return d || '';

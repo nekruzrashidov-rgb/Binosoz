@@ -117,6 +117,27 @@ public class MapBrandAddressTests(SitoraApiFactory factory) : IClassFixture<Sito
         await SetAsync("г. Душанбе, офис продаж", _ => blocks);
         Assert.Equal("г. Душанбе, офис продаж", await AddressAsync("own"));
     }
+    // Аудит 03.12, п. 11: перевод адреса на tg и en задаёт владелец в «Настройках»; сайт получает его в /public/brand,
+    // а без адреса организации (общий адрес блоков) переводов нет.
+    [Fact]
+    public async Task AddressTranslations_SavedInSettings_ReturnedToSite()
+    {
+        var admin = await factory.CreateAdminClientAsync();
+        var br = (await admin.GetFromJsonAsync<JsonElement>("/api/v1/owner/brand"));
+        var saved = await admin.PutAsJsonAsync("/api/v1/owner/brand", new
+        {
+            name = br.GetProperty("name").GetString(), slug = br.GetProperty("slug").GetString(),
+            address = "г. Душанбе, ул. Немата Карабаева, 22", addressTg = "ш. Душанбе, кӯчаи Немат Карабоев, 22", addressEn = "Dushanbe, Nemat Karabaev St., 22"
+        });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        var pub = await factory.CreateClient().GetFromJsonAsync<JsonElement>("/api/v1/public/brand?slug=nekruz&v=tr");
+        Assert.Equal("Dushanbe, Nemat Karabaev St., 22", pub.GetProperty("addressEn").GetString());
+        Assert.Equal("ш. Душанбе, кӯчаи Немат Карабоев, 22", pub.GetProperty("addressTg").GetString());
+
+        await SetAsync(null, _ => "г. Душанбе, ул. Примерная, 1");
+        var shared = await factory.CreateClient().GetFromJsonAsync<JsonElement>("/api/v1/public/brand?slug=nekruz&v=tr2");
+        Assert.False(shared.TryGetProperty("addressEn", out _));
+    }
 }
 
 // «Где находится ЖК?»: адрес из CRM попадает в контекст AI-помощника гостя (EstateContext строится из базы).

@@ -11,8 +11,9 @@ public record MessageTemplateResponse(Guid Id, string Name, string Text, string 
 
 public record MessageTemplateRequest(string Name, string Text, string Type);
 
-// Аналитика продаж: сделки по месяцам за 12 месяцев и воронка Заявки → Брони → Сделки → Завершены (проценты — от заявок).
-public record SalesMonthRow(string Month, int Deals, int Completed);
+// Аналитика продаж: по месяцам за 12 месяцев — новые сделки, завершённые и поступления в сомони (платежи за вычетом сторно,
+// как «Поступления» в отчётах); воронка Заявки → Брони → Сделки → Завершены «дошли до этапа» — каждый шаг не больше предыдущего.
+public record SalesMonthRow(string Month, int Deals, int Completed, decimal Collected = 0);
 
 public record FunnelStep(string Key, int Count, decimal Percent);
 

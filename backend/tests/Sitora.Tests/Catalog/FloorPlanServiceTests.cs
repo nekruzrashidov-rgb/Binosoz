@@ -80,6 +80,19 @@ public class FloorPlanServiceTests(SitoraApiFactory factory) : IClassFixture<Sit
         Assert.Equal(("sold", deal.DealId.ToString()), ((string?)rect.Attribute("data-status"), (string?)rect.Attribute("data-deal-id")));
     }
 
+    // Аудит 03.12, п. 32: схема этажа без загруженного плана тоже открывает сделку — /occupancy даёт сделку квартиры.
+    [Fact]
+    public async Task Occupancy_GivesTheDealOfASoldApartment_WithoutAPlan()
+    {
+        var manager = await factory.CreateManagerClientAsync();
+        var deal = await TestScenarios.CreateDealAsync(factory);
+        var a = await factory.WithDbAsync(db => db.Deals.Where(d => d.Id == deal.DealId)
+            .Select(d => new { d.ApartmentId, d.Apartment.Floor.BuildingId, Floor = d.Apartment.Floor.Number }).SingleAsync());
+        var list = (await manager.GetFromJsonAsync<List<FloorOccupancyItem>>($"/api/v1/buildings/{a.BuildingId}/floorplan/{a.Floor}/occupancy", TestJson.Options))!;
+        Assert.Equal(deal.DealId, list.Single(x => x.ApartmentId == a.ApartmentId).DealId);
+        Assert.Equal(HttpStatusCode.NotFound, (await manager.GetAsync($"/api/v1/buildings/{Guid.NewGuid()}/floorplan/1/occupancy")).StatusCode);
+    }
+
     [Fact]
     public async Task Isolation_ForeignApartmentIsGreyWithoutData_ForeignBuildingIs404_OnlyLeadersSave()
     {

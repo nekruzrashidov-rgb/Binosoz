@@ -168,6 +168,10 @@ public class WalletTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFact
         Assert.Equal(WalletService.DemoStartBalance - 1500.50m, wallet.Balance);
         Assert.NotNull(wallet.LastOperationAt);
         Assert.Contains("WalletDebited", await ActionsAsync((await RowAsync(deal.CustomerId)).Id));
+        // Аудит 03.12, п. 24: история кошелька — списание с суммой и балансом после него.
+        var ops = (await customer.GetFromJsonAsync<List<WalletOperation>>(Url + "/operations", TestJson.Options))!;
+        var op = Assert.Single(ops);
+        Assert.Equal(("Debit", -1500.50m, wallet.Balance, Currency.TJS), (op.Kind, op.Amount, op.BalanceAfter, op.Currency));
 
         // Больше, чем на кошельке: 422, баланс и платежи прежние.
         Assert.Equal((HttpStatusCode.UnprocessableEntity, "wallet_insufficient_funds"), await StatusAndCodeAsync(await PayAsync(customer, deal.DealId, Pin, 50_000m)));

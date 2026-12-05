@@ -38,6 +38,10 @@ public class CashTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFactor
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await PostAsync(accountant, building, 10m, CashDirection.Income, CashCategory.Tax, Today)).StatusCode);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await PostAsync(accountant, building, 10m, CashDirection.Expense, CashCategory.Tax, Today.AddDays(1))).StatusCode);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await PostAsync(accountant, building, 10m, CashDirection.Expense, CashCategory.Tax, Today, Guid.NewGuid())).StatusCode);
+        // «Оплата покупателя» без сделки — 422 cash_deal_required (аудит 03.12, п. 5: касса — не «Поступления»).
+        var noDeal = await PostAsync(accountant, building, 10m, CashDirection.Income, CashCategory.ApartmentPayment, Today);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, noDeal.StatusCode);
+        Assert.Contains("cash_deal_required", await noDeal.Content.ReadAsStringAsync());
         // Отрицательная сумма — ошибка валидации (400): знак ставит направление.
         Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(accountant, building, -10m, CashDirection.Expense, CashCategory.Tax, Today)).StatusCode);
     }

@@ -477,6 +477,11 @@
     resetUserPassword(id) { return request('POST', '/platform/users/' + id + '/reset-password'); },
     platformReviews(page) { return request('GET', '/platform/reviews', { query: { page: page || 1, pageSize: 50 } }); },
     deleteReview(id) { return request('DELETE', '/platform/reviews/' + id); },
+    platformReviewPublish(id, on) { return on ? request('POST', '/platform/reviews/' + id + '/publish') : request('POST', '/platform/reviews/' + id + '/hide'); },
+    // Reviews of a building in the CRM (audit 03.12, item 37): all of them, publish / hide, the developer's reply.
+    buildingReviews(buildingId) { return request('GET', '/buildings/' + buildingId + '/reviews/all').then(arr); },
+    reviewPublish(buildingId, id, on) { return on ? request('POST', '/buildings/' + buildingId + '/reviews/' + id + '/publish') : request('POST', '/buildings/' + buildingId + '/reviews/' + id + '/hide'); },
+    reviewReply(buildingId, id, text) { return request('POST', '/buildings/' + buildingId + '/reviews/' + id + '/reply', { body: { text } }); },
     tariffs() { return request('GET', '/platform/tariffs'); },
     saveTariff(id, b) { return withFields(request(id ? 'PUT' : 'POST', '/platform/tariffs' + (id ? '/' + id : ''), { body: b })); },
     assignTariff(organizationId, b) { return withFields(request('POST', '/platform/organizations/' + organizationId + '/tariff', { body: b })); },
@@ -610,6 +615,7 @@
     // customers & deals
     // telegram — only buyers with Telegram linked and turned on (the «Отправить в Telegram» dialog).
     async customers(search, telegram) { return (await all('/customers', { search: search || undefined, telegram: telegram ? 'true' : undefined })).map(M.customer); },
+    updateCustomer(id, b) { return withFields(request('PUT', '/customers/' + id, { body: b })); },
     async customer(id) {
       const c = M.customer(await request('GET', '/customers/' + id));
       if (real() && !c.deals.length) c.deals = (await all('/deals', { customerId: id })).map(M.deal);
@@ -687,6 +693,7 @@
     readAllNotifications() { return request('POST', '/notifications/read-all'); },
     reversePayment(id, reason) { return request('POST', '/payments/' + id + '/reverse', { body: { reason } }); },
     // Cash book of a building (the real API only).
+    floorOccupancy(id, floor) { return request('GET', '/buildings/' + id + '/floorplan/' + floor + '/occupancy').then(arr); },
     floorPlanFloors(buildingId) { return request('GET', '/buildings/' + buildingId + '/floorplan'); },
     async floorPlan(buildingId, floor) { return (await request('GET', '/buildings/' + buildingId + '/floorplan/' + floor, { raw: true })).text(); },
     cashBook(buildingId, from, to) { return request('GET', '/buildings/' + buildingId + '/cash', { query: { from, to } }); },
@@ -703,6 +710,8 @@
       const totals = Array.isArray(t) ? t.reduce((o, m) => { o[m.currency] = num(m.amount); return o; }, {}) : t;
       return { from: r.from, to: r.to, rows: arr(r.rows || r.payments || r.items).map(M.payment), totalTjs: pick(r, ['totalTjs', 'total'], null), totals };
     },
+    // Upcoming schedule items (from today to +days) for the accountant's overview.
+    async reportUpcoming(days) { return arr(await request('GET', '/reports/upcoming', { query: { days } })); },
     async reportDebts(asOf) { const r = await request('GET', '/reports/debts', { query: { asOf } }); return { asOf: r.asOf, rows: arr(r.rows || r.items || r.debts).map((x) => ({ dealId: x.dealId, customerName: pick(x, ['customerName'], ''), phone: pick(x, ['phone', 'customerPhone'], ''), apartmentNumber: pick(x, ['apartmentNumber'], ''), blockCode: pick(x, ['blockCode'], null), apartmentKind: pick(x, ['apartmentKind'], null), currency: pick(x, ['currency'], 'TJS'), overdue: num(pick(x, ['overdue', 'overdueAmount', 'amount'], 0)), since: day(pick(x, ['oldestOverdueDate', 'since', 'overdueSince'], '')), days: num(pick(x, ['daysOverdue', 'days', 'overdueDays'], 0)), remaining: num(pick(x, ['remaining'], 0)) })) }; },
 
     // documents, files, chat, construction
@@ -729,6 +738,7 @@
     paymentStatus(id, gatewayId) { return request('GET', '/deals/' + id + '/payment/' + encodeURIComponent(gatewayId) + '/status'); },
     // Only the test bank (Development): the bank page reports "paid" or "declined" — without the buyer's token, like a real bank.
     // Is the test bank on (Development, or Payments__MockEnabled=true for a demo)?
+    walletOperations() { return request('GET', '/cabinet/wallet/operations').then(arr); },
     mockBankStatus() { return request('GET', '/payment/mock/status', { auth: false }); },
     simulatePayment(gatewayId, success) { return request('POST', '/payment/mock/simulate', { auth: false, body: { gatewayPaymentId: gatewayId, success: !!success } }); },
     async messages(id) { return arr(await request('GET', '/deals/' + id + '/messages', { query: real() ? { page: 1, pageSize: 100 } : undefined })).map(M.message); },
@@ -749,6 +759,7 @@
     // password — the sign-in code the leader sets and passes on in person; emailSent — whether the letter with it went out.
     invite(b) { return withFields(request('POST', '/invitations', { body: { email: b.email, firstName: b.firstName, lastName: b.lastName, role: b.role, buildingIds: b.buildingIds && b.buildingIds.length ? b.buildingIds : null, password: b.password } })).then((r) => Object.assign(M.invitation(r), { emailSent: !!(r && r.emailSent) })); },
     revokeInvitation(id) { return request('DELETE', '/invitations/' + id); },
+    setUserRole(id, role, buildingIds) { return request('PUT', '/users/' + id + '/role', { body: { role, buildingIds } }).then(M.user); },
     setUserBuildings(id, buildingIds) { return request('PUT', '/users/' + id + '/buildings', { body: { buildingIds } }).then(M.user); },
     setUserBlocked(id, blocked) { return request('PATCH', '/users/' + id + '/status', { body: { isActive: !blocked, blocked } }); },
     async audit(entity) { return (await all('/audit', { entity: entity || undefined }, 1)).map(M.audit); },

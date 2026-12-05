@@ -2,6 +2,7 @@
 // refreshed quietly), the e-mail is remembered for the next sign-in («Войти как …», only the code is left), «Выйти»
 // shows the sign-in form and forgets the e-mail, «Устройства» lists the sign-ins and «Выйти на всех устройствах».
 const { test, expect } = require('@playwright/test');
+const { openCabinetTab } = require('./cabinet-tabs');
 
 const EMAIL = 'buyer@example.test';
 const USER = { id: 'u1', email: EMAIL, fullName: 'Покупатель Тестов', roles: ['Customer'], role: 'Customer' };
@@ -91,7 +92,7 @@ test('a finished session: «Войти как …» remembers the e-mail, only t
 test('«Устройства»: this device is marked, «Выйти на всех устройствах» signs out', async ({ page }) => {
   const s = await mockApi(page);
   await signIn(page);
-  await page.getByRole('tab', { name: /Настройки/ }).click();
+  await openCabinetTab(page, /Настройки/);
   const devices = page.locator('.cab-devices');
   await expect(devices.locator('.dev-row')).toHaveCount(2);
   await expect(devices.locator('.dev-row.current')).toContainText('Это устройство');

@@ -73,6 +73,37 @@ public class WalletService(
         return await ToResponseAsync(id, ct);
     }
 
+    // История: списания и возвраты этого кошелька, новые сверху (не больше 50). Просмотр карты и код — не операции.
+    public async Task<IReadOnlyList<WalletOperation>> OperationsAsync(CancellationToken ct = default)
+    {
+        var id = await GetOrCreateIdAsync(ct);
+        var rows = await db.AuditLogs.AsNoTracking().IgnoreQueryFilters()
+            .Where(a => a.Entity == nameof(Wallet) && a.EntityId == id && (a.Action == "WalletDebited" || a.Action == "WalletReturned"))
+            .OrderByDescending(a => a.At).Take(50)
+            .Select(a => new { a.At, a.Action, a.Before, a.After })
+            .ToListAsync(ct);
+        return rows.Select(r =>
+        {
+            var before = ReadBalance(r.Before, out _);
+            var after = ReadBalance(r.After, out var currency);
+            return new WalletOperation(r.At, r.Action == "WalletDebited" ? "Debit" : "Return", after - before, after, currency);
+        }).ToList();
+    }
+
+    private static decimal ReadBalance(string? json, out Currency currency)
+    {
+        currency = Currency.TJS;
+        if (string.IsNullOrEmpty(json))
+            return 0m;
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        if (root.TryGetProperty("Currency", out var c) && c.ValueKind == System.Text.Json.JsonValueKind.String && Enum.TryParse<Currency>(c.GetString(), out var parsed))
+            currency = parsed;
+        else if (root.TryGetProperty("Currency", out c) && c.ValueKind == System.Text.Json.JsonValueKind.Number)
+            currency = (Currency)c.GetInt32();
+        return root.TryGetProperty("Balance", out var b) && b.ValueKind == System.Text.Json.JsonValueKind.Number ? b.GetDecimal() : 0m;
+    }
+
     public async Task<WalletCardResponse> RevealAsync(string? pin, CancellationToken ct = default)
     {
         var wallet = await VerifyPinAsync(await GetOrCreateIdAsync(ct), pin, "WalletCardViewed", ct);

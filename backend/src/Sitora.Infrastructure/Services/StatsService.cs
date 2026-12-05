@@ -22,7 +22,7 @@ public class StatsService(
     TimeProvider timeProvider) : IStatsService
 {
     public const int MaxSalesMonths = 24;
-    private static readonly DealStage[] SoldStages = [DealStage.Contract, DealStage.Payment, DealStage.Completed];
+    internal static readonly DealStage[] SoldStages = [DealStage.Contract, DealStage.Payment, DealStage.Completed];
     private const string MoneyFormat = "#,##0.00";
 
     public Task<DashboardStatsResponse> GetDashboardAsync(CancellationToken ct = default) =>

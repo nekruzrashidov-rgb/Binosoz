@@ -2,6 +2,7 @@
 // person opens with their own click, «Я нажал «Старт»» shows the linked state, the checkboxes save at once (PUT),
 // without a bot on the server — an honest «not available yet» instead of the button.
 const { test, expect } = require('@playwright/test');
+const { openCabinetTab } = require('./cabinet-tabs');
 
 const USER = { id: 'u1', email: 'buyer@example.test', fullName: 'Покупатель Тестов', roles: ['Customer'], role: 'Customer' };
 const DEAL = { dealId: 'd1', buildingId: 'b1', buildingName: 'Дом 1', apartmentNumber: 12, rooms: 2, stage: 'Payment', paidPercent: 40, myReview: null };
@@ -29,7 +30,7 @@ async function mockApi(page, o) {
 async function openSettings(page) {
   await page.addInitScript((u) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('sitora.auth', JSON.stringify({ accessToken: 'a', refreshToken: 'r', user: u })); sessionStorage.setItem('seeded', '1'); } }, USER);
   await page.goto('/cabinet');
-  await page.getByRole('tab', { name: /Настройки/ }).click();
+  await openCabinetTab(page, /Настройки/);
   await expect(page.locator('.cab-notify h2')).toHaveText('Уведомления');
 }
 
