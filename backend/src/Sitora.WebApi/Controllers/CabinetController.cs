@@ -31,4 +31,17 @@ public class CabinetOverviewController(ICabinetService cabinet) : ControllerBase
     [HttpGet("overview")]
     [ProducesResponseType<CabinetOverviewResponse>(StatusCodes.Status200OK)]
     public Task<CabinetOverviewResponse> Overview(CancellationToken ct) => cabinet.GetOverviewAsync(ct);
+
+    /// <summary>Свои обращения «Написать менеджеру» (заявки с источником «Кабинет»), новые сверху.</summary>
+    [HttpGet("requests")]
+    public Task<IReadOnlyList<CabinetRequestResponse>> Requests(CancellationToken ct) => cabinet.GetRequestsAsync(ct);
+
+    /// <summary>
+    /// «Написать менеджеру» без сделки: заявка с источником «Кабинет», имя и телефон — из карточки покупателя.
+    /// Не больше 5 за сутки (422 cabinet_requests_limit).
+    /// </summary>
+    [HttpPost("requests")]
+    [ProducesResponseType<CabinetRequestResponse>(StatusCodes.Status201Created)]
+    public async Task<ActionResult<CabinetRequestResponse>> CreateRequest(CabinetRequestCreate request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await cabinet.CreateRequestAsync(request, ct));
 }

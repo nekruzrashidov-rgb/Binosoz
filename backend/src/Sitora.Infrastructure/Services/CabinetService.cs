@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Sitora.Domain.DTOs.Reviews;
 using Sitora.Domain.DTOs.Sales;
+using Sitora.Domain.Enums;
 using Sitora.Domain.Exceptions;
 using Sitora.Domain.Interfaces;
 using Sitora.Infrastructure.Data;
@@ -9,8 +10,12 @@ namespace Sitora.Infrastructure.Services;
 
 // Сводка кабинета. Покупатель без организации видит всё (фильтры домов к нему не применяются),
 // поэтому каждая выборка ограничена его карточками клиента (Customer.UserId).
-public class CabinetService(AppDbContext db, ICurrentUser currentUser) : ICabinetService
+public class CabinetService(AppDbContext db, ICurrentUser currentUser, ILeadService leads, TimeProvider timeProvider) : ICabinetService
 {
+    public const string NoBuildings = "У застройщика ещё нет домов на сайте — позвоните по телефону из кабинета";
+    public const string TooManyRequests = "Вы уже отправили 5 обращений за сутки — менеджер свяжется с вами";
+    public const int RequestsPerDay = 5;
+
     public async Task<CabinetOverviewResponse> GetOverviewAsync(CancellationToken ct = default)
     {
         var userId = currentUser.UserId ?? throw new UnauthorizedException("Требуется вход");
@@ -69,6 +74,78 @@ public class CabinetService(AppDbContext db, ICurrentUser currentUser) : ICabine
                 d.Paid, remaining, percent, d.ManagerName, d.CreatedAt, reviews.FirstOrDefault(r => r.BuildingId == d.BuildingId), d.BlockCode, d.Kind, d.ApartmentId);
         }).ToList();
 
-        return new CabinetOverviewResponse(items.Count > 0, user.FullName, contacts, items);
+        // Брони без сделки: бронь с сайта под своим входом (Booking.CustomerId — карточка покупателя), ещё действующая.
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var bookings = (await db.Bookings.AsNoTracking()
+            .Where(b => b.Customer!.UserId == userId && b.Status == BookingStatus.Active && b.ExpiresAt > now
+                        && !db.Deals.Any(d => d.ApartmentId == b.ApartmentId && d.Stage != DealStage.Cancelled))
+            .OrderBy(b => b.ExpiresAt)
+            .Select(b => new
+            {
+                b.Id, b.ApartmentId, b.Apartment.Floor.BuildingId, b.Apartment.Floor.Building.NameRu, b.Apartment.Floor.Building.NameTg,
+                b.Apartment.Floor.Building.BlockCode, b.Apartment.Kind, b.Apartment.Number, Floor = b.Apartment.Floor.Number,
+                b.Apartment.Rooms, b.Apartment.Area, b.Apartment.Price, b.Apartment.Currency, b.ExpiresAt
+            })
+            .ToListAsync(ct))
+            .Select(b => new CabinetBookingResponse(b.Id, b.ApartmentId, b.BuildingId, tg && !string.IsNullOrWhiteSpace(b.NameTg) ? b.NameTg : b.NameRu,
+                b.BlockCode, b.Kind, b.Number, b.Floor, b.Rooms, b.Area, b.Price, b.Currency, b.ExpiresAt))
+            .ToList();
+
+        // Опубликованные дома застройщика — для «Хода стройки» до покупки (те же данные, что на сайте).
+        var buildings = organizationId is null ? [] : (await db.Buildings.AsNoTracking()
+                .Where(b => b.OrganizationId == organizationId && b.IsPublished)
+                .OrderBy(b => b.SortOrder).ThenBy(b => b.NameRu)
+                .Select(b => new { b.Id, b.NameRu, b.NameTg, b.BlockCode })
+                .ToListAsync(ct))
+            .Select(b => new CabinetBuildingResponse(b.Id, tg && !string.IsNullOrWhiteSpace(b.NameTg) ? b.NameTg : b.NameRu, b.BlockCode))
+            .ToList();
+
+        return new CabinetOverviewResponse(items.Count > 0, user.FullName, contacts, items, bookings, buildings);
+    }
+
+    // Обращения «Написать менеджеру» — заявки этого покупателя с источником «Кабинет» (по телефону карточки и застройщику).
+    public async Task<IReadOnlyList<CabinetRequestResponse>> GetRequestsAsync(CancellationToken ct = default)
+    {
+        var card = await CardAsync(ct);
+        return await db.Leads.AsNoTracking().IgnoreQueryFilters()
+            .Where(l => l.OrganizationId == card.OrganizationId && l.Phone == card.Phone && l.Source == LeadSource.Cabinet)
+            .OrderByDescending(l => l.CreatedAt).Take(20)
+            .Select(l => new CabinetRequestResponse(l.Id, l.Comment ?? "", l.Status, l.CreatedAt))
+            .ToListAsync(ct);
+    }
+
+    // Чат привязан к сделке; без сделки сообщение менеджеру — заявка (уведомления те же, что у заявки с сайта).
+    public async Task<CabinetRequestResponse> CreateRequestAsync(CabinetRequestCreate request, CancellationToken ct = default)
+    {
+        var card = await CardAsync(ct);
+        var since = timeProvider.GetUtcNow().UtcDateTime.AddDays(-1);
+        if (await db.Leads.IgnoreQueryFilters().CountAsync(l => l.OrganizationId == card.OrganizationId && l.Phone == card.Phone
+                && l.Source == LeadSource.Cabinet && l.CreatedAt > since, ct) >= RequestsPerDay)
+            throw new BusinessRuleException(TooManyRequests);
+
+        // Дом заявки: забронированная квартира, иначе первый опубликованный дом застройщика.
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var apartmentId = await db.Bookings.AsNoTracking()
+            .Where(b => b.CustomerId == card.Id && b.Status == BookingStatus.Active && b.ExpiresAt > now)
+            .OrderBy(b => b.ExpiresAt).Select(b => (Guid?)b.ApartmentId).FirstOrDefaultAsync(ct);
+        var buildingId = apartmentId is null
+            ? await db.Buildings.AsNoTracking().Where(b => b.OrganizationId == card.OrganizationId && b.IsPublished)
+                  .OrderBy(b => b.SortOrder).Select(b => (Guid?)b.Id).FirstOrDefaultAsync(ct)
+              ?? throw new BusinessRuleException(NoBuildings)
+            : (Guid?)null;
+
+        var lead = await leads.CreateAsync(new CreateLeadRequest(card.FullName, card.Phone, apartmentId, LeadSource.Cabinet,
+            request.Text.Trim(), buildingId), ct);
+        return new CabinetRequestResponse(lead.Id, lead.Comment ?? "", lead.Status, lead.CreatedAt);
+    }
+
+    // Карточка покупателя — последняя (у покупателя нескольких застройщиков их несколько).
+    private async Task<Sitora.Domain.Entities.Customer> CardAsync(CancellationToken ct)
+    {
+        var userId = currentUser.UserId ?? throw new UnauthorizedException("Требуется вход");
+        return await db.Customers.AsNoTracking().IgnoreQueryFilters().Where(c => c.UserId == userId)
+                   .OrderByDescending(c => db.Deals.Any(d => d.CustomerId == c.Id)).ThenByDescending(c => c.CreatedAt)
+                   .FirstOrDefaultAsync(ct)
+               ?? throw new NotFoundException("Карточка покупателя не найдена");
     }
 }

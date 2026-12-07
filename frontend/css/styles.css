@@ -1416,15 +1416,6 @@ a.float-card.tg:hover { border-color: rgba(34, 158, 217, 0.75); background: rgba
 .cab-progress { margin: 12px 0 4px; }
 .cab-progress .bar { height: 12px; border-radius: var(--r-sm); }
 .cab-progress .bar i { border-radius: var(--r-sm); }
-.cab-onboard { max-width: 560px; margin: 40px auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 36px 24px; }
-.cab-onboard h1 { font-family: var(--display); font-size: clamp(22px, 5vw, 28px); margin: 0; }
-.cab-onboard p { margin: 0; }
-.cab-onboard-settings { max-width: 720px; margin: 0 auto 40px; }
-.cab-onboard-settings > h2 { font-family: var(--display); font-weight: 500; margin: 0 0 12px; }
-.cab-wave { font-size: 48px; animation: cab-wave 1.6s ease-in-out 0.3s 2; transform-origin: 70% 70%; }
-@keyframes cab-wave { 0%, 100% { transform: rotate(0); } 20%, 60% { transform: rotate(16deg); } 40%, 80% { transform: rotate(-8deg); } }
-.cab-contacts { display: flex; flex-direction: column; gap: 6px; padding: 16px 20px; border-radius: var(--r-lg); background: var(--surface-2); width: 100%; }
-.cab-contacts a { color: var(--gold); font-weight: 700; font-size: 17px; text-decoration: none; }
 .cab-apt h2 { font-family: var(--display); font-size: clamp(17px, 3.6vw, 22px); margin: 0; }
 .cab-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); margin: 10px 0 16px; font-weight: 600; }
 .cab-meta span + span::before { content: '|'; margin-right: 18px; opacity: 0.4; }
@@ -1490,7 +1481,7 @@ a.float-card.tg:hover { border-color: rgba(34, 158, 217, 0.75); background: rgba
   .cab-fab-badge { position: absolute; top: 2px; right: 2px; min-width: 20px; height: 20px; border-radius: var(--r-pill); padding: 0 5px; background: var(--bad); color: var(--on-media); font-size: 11.5px; font-weight: 800; display: grid; place-items: center; }
   .cab-fab-badge[hidden] { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .cab-fade, .cab-wave, .chat-typing .dots i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cab-fade, .chat-typing .dots i { animation: none; } }
 
 /* Design tokens, block 1: selected cards, button motion, status badges, active nav underline, thin gold scrollbar */
 .card.active, .card--selected { border-left: 3px solid var(--gold); }
@@ -2035,6 +2026,25 @@ body.menu-open { overflow: hidden; }
 .cab-next .cab-late { color: var(--bad-on-dark); }
 .cab-next .cab-next-after { font-size: 0.72em; color: color-mix(in srgb, var(--on-media) 80%, transparent); }
 .cab-welcome .cab-picker { max-width: 340px; }
+/* A cabinet without a deal: the same greeting, honest values; the booking countdown; the three-step hint; empty tabs. */
+.cab-welcome-empty .cab-welcome-top { align-items: center; }
+.cab-stat-soft { font-family: var(--font); font-size: 15px; font-weight: 600; }
+.cab-countdown { margin: 8px 0 0; font-weight: 700; color: var(--accent-text); font-variant-numeric: lining-nums tabular-nums; }
+.cab-welcome .cab-countdown { position: relative; color: var(--on-media); }
+.cab-welcome-action { margin-top: 16px; }
+.cab-tour { margin-bottom: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.cab-tour h2 { font-family: var(--display); font-weight: 500; font-size: 22px; margin: 0; flex: 1 0 100%; }
+.cab-tour-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px 24px; flex: 1 1 auto; }
+.cab-tour-steps li { display: flex; align-items: center; gap: 10px; color: var(--ink-2); }
+.cab-tour-steps b { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 14px; }
+.cab-empty { text-align: center; }
+.cab-empty > .muted { max-width: 560px; margin: 0 auto 8px; }
+.cab-empty-actions { justify-content: center; margin-top: 8px; }
+.cab-booking-note { margin: 12px 0 0; color: var(--ink-2); }
+.cab-req-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.cab-req-list li { padding: 12px 14px; border-radius: var(--r-md); background: var(--surface-2); }
+.cab-req-list p { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cab-sent { margin: 0; color: var(--good); font-weight: 700; }
 .cab-welcome-stats { position: relative; display: flex; gap: 16px; margin-top: 24px; flex-wrap: wrap; }
 .cab-stat { padding: 14px 20px; border-radius: var(--r-md); background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); min-width: 0; }
 .cab-stat-val { font-family: var(--display); font-size: 22px; font-weight: 700; color: var(--accent-text); overflow-wrap: anywhere; }
