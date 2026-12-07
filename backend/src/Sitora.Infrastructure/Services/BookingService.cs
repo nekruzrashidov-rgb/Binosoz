@@ -35,6 +35,7 @@ public class BookingService(
     ILogger<BookingService> logger) : IBookingService
 {
     private const string AlreadyBooked = "Квартира уже забронирована или недоступна";
+    public const string OneActivePerBuyer = "У вас уже есть активная бронь. Чтобы забронировать другую квартиру, свяжитесь с менеджером";
     public const string TooManyFromAddress =
         "С этого адреса уже есть несколько активных броней. Чтобы забронировать ещё, свяжитесь с менеджером";
 
@@ -87,6 +88,20 @@ public class BookingService(
                 var lead = await FindOrCreateLeadAsync(request, apartment.Id, place.BuildingId, place.OrganizationId, isStaff, ct);
                 booking.LeadId = lead.Id;
                 (clientName, clientPhone) = (lead.Name, lead.Phone);
+                // Покупатель бронирует на сайте под своим входом: бронь — и его карточки у этого застройщика, чтобы кабинет
+                // её показал (а не «У вас пока нет брони») и пришло уведомление покупателю. Заявка для менеджера остаётся.
+                if (!isStaff && currentUser.IsInRole(RoleNames.Customer) && currentUser.UserId is { } userId)
+                {
+                    var cardId = await db.Customers.IgnoreQueryFilters()
+                        .Where(c => c.UserId == userId && c.OrganizationId == place.OrganizationId)
+                        .OrderBy(c => c.CreatedAt).Select(c => (Guid?)c.Id).FirstOrDefaultAsync(ct);
+                    if (cardId is { } id)
+                    {
+                        if (await db.Bookings.AnyAsync(b => b.CustomerId == id && b.Status == BookingStatus.Active && b.ExpiresAt > now, ct))
+                            throw new ConflictException(OneActivePerBuyer);
+                        booking.CustomerId = id;
+                    }
+                }
             }
 
             apartment.Book();

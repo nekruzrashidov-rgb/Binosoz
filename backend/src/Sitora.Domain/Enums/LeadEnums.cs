@@ -14,5 +14,7 @@ public enum LeadSource
     Phone,
     Office,
     Social,
-    Other
+    Other,
+    // Обращение покупателя из кабинета без сделки («Написать менеджеру»): POST /cabinet/requests.
+    Cabinet
 }
