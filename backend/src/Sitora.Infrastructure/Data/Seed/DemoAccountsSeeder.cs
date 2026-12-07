@@ -37,8 +37,7 @@ public static class DemoAccountsSeeder
 
         var db = provider.GetRequiredService<AppDbContext>();
         var users = provider.GetRequiredService<UserManager<AppUser>>();
-        var building = await db.Buildings.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(b => b.OrganizationId == Organization.DefaultId && CatalogSeeder.BuildingNames.Contains(b.NameRu));
+        var building = await CatalogSeeder.DemoBuildings(db.Buildings.IgnoreQueryFilters()).FirstOrDefaultAsync();
         if (building is null)
         {
             logger.LogWarning("Демо-доступ не создан: нет дома «{Name}» (сначала заполните каталог: seed.sql)", CatalogSeeder.BuildingName);
@@ -65,6 +64,12 @@ public static class DemoAccountsSeeder
         if (await db.Deals.IgnoreQueryFilters().AnyAsync(d => d.CustomerId == customer.Id))
         {
             logger.LogInformation("Демо-доступ уже есть: {Buyer}, {Manager}", BuyerEmail, ManagerEmail);
+            return;
+        }
+        // В блоке цены в USD, а эта демо-сделка — в TJS: в блоке её создаёт scripts/demo-consolidate.sql.
+        if (building.BlockCode is not null)
+        {
+            logger.LogWarning("Демо-сделка не создана: дома «{Name}» нет, в Блоке A её создаёт scripts/demo-consolidate.sql", CatalogSeeder.BuildingName);
             return;
         }
 

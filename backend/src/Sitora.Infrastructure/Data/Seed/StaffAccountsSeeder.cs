@@ -78,8 +78,7 @@ public static class StaffAccountsSeeder
         Guid? buildingId = null;
         if (account.Role == RoleNames.ObjectAdmin)
         {
-            buildingId = await db.Buildings.IgnoreQueryFilters()
-                .Where(b => b.OrganizationId == Organization.DefaultId && CatalogSeeder.BuildingNames.Contains(b.NameRu))
+            buildingId = await CatalogSeeder.DemoBuildings(db.Buildings.IgnoreQueryFilters())
                 .Select(b => (Guid?)b.Id).FirstOrDefaultAsync();
             if (buildingId is null)
             {
