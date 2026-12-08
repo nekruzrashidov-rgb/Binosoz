@@ -1034,6 +1034,9 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<Guid?>("HomeBuildingId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ManagerId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
 
@@ -1059,6 +1062,8 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .HasFilter("\"Email\" IS NOT NULL");
 
                     b.HasIndex("HomeBuildingId");
+
+                    b.HasIndex("ManagerId");
 
                     b.HasIndex("UserId")
                         .HasFilter("\"UserId\" IS NOT NULL");
@@ -2860,6 +2865,11 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.HasOne("Sitora.Domain.Entities.Building", null)
                         .WithMany()
                         .HasForeignKey("HomeBuildingId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Sitora.Domain.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ManagerId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Sitora.Domain.Entities.Organization", null)

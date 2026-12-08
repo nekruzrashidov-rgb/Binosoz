@@ -91,8 +91,8 @@
         // residential | penthouse | commercial (a shop of floors 1–2) | parking (a space of −1/−2).
         kind: String(pick(a, ['kind'], 'Residential')).toLowerCase(), block: pick(a, ['blockCode', 'block'], null), layoutCode: a.layoutCode || null, terraceArea: a.terraceArea == null ? null : num(a.terraceArea), status: normStatus(pick(a, ['status'], 'free')), planSlot: pick(a, ['planSlot'], null) === null ? null : num(a.planSlot), model3dId: pick(a, ['model3dId'], null) };
     },
-    lead(l) { return { id: l.id, name: pick(l, ['name', 'fullName', 'customerName'], ''), phone: pick(l, ['phone', 'phoneNumber'], ''), comment: pick(l, ['comment', 'message'], ''), status: leadStatus(pick(l, ['status'], 'New')), apiStatus: String(pick(l, ['status'], 'New')), managerId: pick(l, ['managerId'], null), assignee: pick(l, ['assignee', 'assignedTo', 'managerName', 'responsibleName'], ''), createdAt: pick(l, ['createdAt', 'created'], ''), apartmentId: pick(l, ['apartmentId'], null), source: String(pick(l, ['source'], 'Website')) }; },
-    customer(c) { return { id: c.id, fullName: pick(c, ['fullName', 'name'], ''), phone: pick(c, ['phone'], ''), email: pick(c, ['email'], ''), passport: pick(c, ['passportData', 'passport', 'passportNumber'], ''), createdAt: pick(c, ['createdAt'], ''), dealsCount: pick(c, ['dealsCount'], null), deals: arr(c.deals).map(M.deal) }; },
+    lead(l) { return { id: l.id, name: pick(l, ['name', 'fullName', 'customerName'], ''), phone: pick(l, ['phone', 'phoneNumber'], ''), comment: pick(l, ['comment', 'message'], ''), status: leadStatus(pick(l, ['status'], 'New')), apiStatus: String(pick(l, ['status'], 'New')), managerId: pick(l, ['managerId'], null), assignee: pick(l, ['assignee', 'assignedTo', 'managerName', 'responsibleName'], ''), createdAt: pick(l, ['createdAt', 'created'], ''), apartmentId: pick(l, ['apartmentId'], null), buildingId: pick(l, ['buildingId'], null), source: String(pick(l, ['source'], 'Website')) }; },
+    customer(c) { return { id: c.id, fullName: pick(c, ['fullName', 'name'], ''), phone: pick(c, ['phone'], ''), email: pick(c, ['email'], ''), passport: pick(c, ['passportData', 'passport', 'passportNumber'], ''), createdAt: pick(c, ['createdAt'], ''), dealsCount: pick(c, ['dealsCount'], null), homeBuildingId: pick(c, ['homeBuildingId'], null), isBuyer: !!pick(c, ['isBuyer'], false), managerId: pick(c, ['managerId'], null), managerName: pick(c, ['managerName'], null), deals: arr(c.deals).map(M.deal) }; },
     deal(d) {
       const apt = d.apartment || {}, cu = d.customer || {};
       const price = num(pick(d, ['price', 'totalPrice', 'amount'], 0)), disc = num(pick(d, ['discount'], 0));
@@ -614,8 +614,14 @@
 
     // customers & deals
     // telegram — only buyers with Telegram linked and turned on (the «Отправить в Telegram» dialog).
-    async customers(search, telegram) { return (await all('/customers', { search: search || undefined, telegram: telegram ? 'true' : undefined })).map(M.customer); },
+    // segment: 'new' — the tab «Новые», 'buyers' — «Покупатели», nothing — everyone.
+    async customers(search, telegram, segment) { return (await all('/customers', { search: search || undefined, telegram: telegram ? 'true' : undefined, segment: segment || undefined })).map(M.customer); },
     updateCustomer(id, b) { return withFields(request('PUT', '/customers/' + id, { body: b })); },
+    // Дом клиента «без дома» выбирает владелец или руководитель дома.
+    setCustomerBuilding(id, buildingId) { return request('PUT', '/customers/' + id + '/building', { body: { buildingId } }); },
+    setCustomerManager(id, managerId) { return request('PUT', '/customers/' + id + '/manager', { body: { managerId: managerId || null } }); },
+    // A lead from the office on a client (CRM «Создать заявку»): signed in, source Office.
+    createStaffLead(b) { return request('POST', '/leads', { body: { name: b.name, phone: b.phone, comment: b.comment || null, apartmentId: null, buildingId: b.buildingId || null, source: 'Office' } }); },
     async customer(id) {
       const c = M.customer(await request('GET', '/customers/' + id));
       if (real() && !c.deals.length) c.deals = (await all('/deals', { customerId: id })).map(M.deal);

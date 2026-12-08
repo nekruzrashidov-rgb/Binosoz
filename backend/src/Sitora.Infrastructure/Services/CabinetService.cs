@@ -123,19 +123,16 @@ public class CabinetService(AppDbContext db, ICurrentUser currentUser, ILeadServ
                 && l.Source == LeadSource.Cabinet && l.CreatedAt > since, ct) >= RequestsPerDay)
             throw new BusinessRuleException(TooManyRequests);
 
-        // Дом заявки: забронированная квартира, иначе первый опубликованный дом застройщика.
+        // Дом заявки: забронированная квартира, иначе дом покупателя. Без дома заявка «ничья» — её видят все
+        // сотрудники продаж застройщика (раньше подставлялся первый дом, и руководитель другого дома обращения не видел).
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var apartmentId = await db.Bookings.AsNoTracking()
             .Where(b => b.CustomerId == card.Id && b.Status == BookingStatus.Active && b.ExpiresAt > now)
             .OrderBy(b => b.ExpiresAt).Select(b => (Guid?)b.ApartmentId).FirstOrDefaultAsync(ct);
-        var buildingId = apartmentId is null
-            ? await db.Buildings.AsNoTracking().Where(b => b.OrganizationId == card.OrganizationId && b.IsPublished)
-                  .OrderBy(b => b.SortOrder).Select(b => (Guid?)b.Id).FirstOrDefaultAsync(ct)
-              ?? throw new BusinessRuleException(NoBuildings)
-            : (Guid?)null;
+        var buildingId = apartmentId is null ? card.HomeBuildingId : null;
 
-        var lead = await leads.CreateAsync(new CreateLeadRequest(card.FullName, card.Phone, apartmentId, LeadSource.Cabinet,
-            request.Text.Trim(), buildingId), ct);
+        var lead = await leads.CreateForOrganizationAsync(new CreateLeadRequest(card.FullName, card.Phone, apartmentId, LeadSource.Cabinet,
+            request.Text.Trim(), buildingId), card.OrganizationId, ct);
         return new CabinetRequestResponse(lead.Id, lead.Comment ?? "", lead.Status, lead.CreatedAt);
     }
 

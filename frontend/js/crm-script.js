@@ -158,6 +158,8 @@
     add('audit', t('crm.audit'), 'journal', t('crm.g.system'), S.api.isOwner());
     add('contracts', t('ctr.title'), 'scroll', t('crm.g.system'), S.api.isOwner() && !S.isDemo());
     add('settings', t('set.title'), 'gear', t('crm.g.system'), S.api.isOwner());
+    // «Клиенты» live at #clients (and #clients/new — the tab «Новые»); #customers still opens them.
+    items.filter((it) => it.key === 'customers').forEach((it) => { it.hash = 'clients'; });
     // The owner runs the business, not the daily work: a short menu by default (overview, project, buildings, workers, debts,
     // people, audit, contracts, settings). The rest stays reachable — «Все разделы» or «Войти как» a staff member;
     // server rights do not change. A link to a hidden section (/crm#leads) opens the full menu.
@@ -166,7 +168,7 @@
       : ['dashboard', 'project', 'objects', 'workers', 'debts', 'reviews', 'users', 'audit', 'contracts', 'settings'];
     const FULL_KEY = 'binosoz.crm.fullMenu';
     const shortable = S.api.isOwner() && !S.api.impersonating && items.some((i) => !OWNER_CORE.includes(i.key));
-    const fromHash = decodeURIComponent(location.hash.slice(1));
+    const fromHash = S.wsHash(items).key;
     let full = !shortable || S.store.get(FULL_KEY) === '1' || (items.some((i) => i.key === fromHash) && !OWNER_CORE.includes(fromHash));
     const visible = () => (full ? items : items.filter((i) => OWNER_CORE.includes(i.key)));
     const menuBtn = shortable ? h('button', { class: 'btn ghost sm crm-menu-toggle', type: 'button', 'aria-pressed': String(full), onclick: () => {
@@ -243,14 +245,15 @@
 
       async leads(body) {
         let filter = 'all'; const holder = h('div');
-        const bar = h('div', { class: 'toolbar' }, h('div', { class: 'pill-group' }, ['all', 'New', 'InProgress', 'Closed'].map((s) => h('button', { class: 'pill' + (filter === s ? ' on' : ''), onclick: (e) => { filter = s; S.$$('.pill', bar).forEach((p) => p.classList.remove('on')); e.currentTarget.classList.add('on'); draw(); } }, s === 'all' ? t('filter.all') : t('lead.st.' + s)))));
+        // «Без дома» — заявки, у которых дом ещё не известен (обращение нового покупателя): их видят все сотрудники продаж.
+        const bar = h('div', { class: 'toolbar' }, h('div', { class: 'pill-group' }, ['all', 'New', 'InProgress', 'Closed', 'noBuilding'].map((s) => h('button', { class: 'pill' + (filter === s ? ' on' : ''), onclick: (e) => { filter = s; S.$$('.pill', bar).forEach((p) => p.classList.remove('on')); e.currentTarget.classList.add('on'); draw(); } }, s === 'all' ? t('filter.all') : s === 'noBuilding' ? t('cust.noBuilding') : t('lead.st.' + s)))));
         body.replaceChildren(bar, holder);
         // Call or write straight from the list; the click on the row itself still opens the lead.
         const digits = (p) => String(p || '').replace(/\D/g, '');
         const contact = (l) => (digits(l.phone) ? h('span', { class: 'row', style: { gap: '6px', flexWrap: 'nowrap', justifyContent: 'flex-end' } },
           h('a', { class: 'btn soft sm', href: 'tel:+' + digits(l.phone), onclick: (e) => e.stopPropagation() }, t('lead.call')),
           h('a', { class: 'btn ghost sm', href: 'https://t.me/+' + digits(l.phone), target: '_blank', rel: 'noopener', onclick: (e) => e.stopPropagation() }, t('lead.write'))) : '');
-        let list = []; const draw = () => holder.replaceChildren(S.tbl([{ label: t('lead.name'), render: (l) => h('b', null, l.name) }, { label: t('f.phone'), render: (l) => l.phone }, { label: t('lead.message'), render: (l) => (l.comment ? h('span', { class: 'lead-msg', title: l.comment }, l.comment) : '') }, { label: t('lead.date'), render: (l) => S.fmt.dt(l.createdAt) }, { label: t('lead.source'), render: (l) => t('lead.src.' + l.source, null, l.source) }, { label: t('lead.assignee'), render: (l) => l.assignee }, { label: t('deal.stage'), render: (l) => S.chip(l.status, t('lead.st.' + l.status, null, l.status)) }, { label: '', r: true, render: contact }], list.filter((l) => filter === 'all' || l.status === filter), { onRow: (l) => leadModal(l.id, load), empty: t('lead.none') }));
+        let list = []; const draw = () => holder.replaceChildren(S.tbl([{ label: t('lead.name'), render: (l) => h('b', null, l.name) }, { label: t('f.phone'), render: (l) => l.phone }, { label: t('lead.message'), render: (l) => (l.comment ? h('span', { class: 'lead-msg', title: l.comment }, l.comment) : '') }, { label: t('lead.date'), render: (l) => S.fmt.dt(l.createdAt) }, { label: t('lead.source'), render: (l) => t('lead.src.' + l.source, null, l.source) }, { label: t('cust.building'), render: (l) => buildingCell(l.buildingId) }, { label: t('lead.assignee'), render: (l) => l.assignee }, { label: t('deal.stage'), render: (l) => S.chip(l.status, t('lead.st.' + l.status, null, l.status)) }, { label: '', r: true, render: contact }], list.filter((l) => filter === 'all' || (filter === 'noBuilding' ? !l.buildingId : l.status === filter)), { onRow: (l) => leadModal(l.id, load), empty: t('lead.none') }));
         const load = async () => { holder.replaceChildren(S.skeleton(5, 38)); list = await S.api.leads(); draw(); }; load();
       },
 
@@ -284,11 +287,50 @@
         S.reloadDeals = load;
       },
 
+      // Two tabs (owner's decision, 08.12): «Покупатели» — a booking, a deal or a lead exists (work with a building and the
+      // developer), open by default; «Новые · N» — only signed up (or added) with none of them. The server counts it on the
+      // fly (segment), so a buyer moves to «Покупатели» by itself as soon as a booking, a lead or a deal appears.
+      // The tab is in the address (#clients/new); search and Excel work per tab. «Без дома» stays as a label and a filter.
       async customers(body) {
+        let tab = ws.sub === 'new' ? 'new' : 'buyers', only = 'all', list = [], newCount = null;
         const holder = h('div'); const search = S.input('q', { type: 'search', placeholder: t('cust.search'), 'aria-label': t('cust.search') });
-        const load = async () => { holder.replaceChildren(S.skeleton(5, 38)); const l = await S.api.customers(search.value.trim()); holder.replaceChildren(S.tbl([{ label: t('f.fullName'), render: (c) => h('b', null, c.fullName) }, { label: t('f.phone'), render: (c) => c.phone }, { label: t('f.email'), render: (c) => c.email }, { label: t('crm.deals'), r: true, render: (c) => c.dealsCount }, { label: t('lead.date'), render: (c) => S.fmt.date(c.createdAt) }], l, { onRow: (c) => customerModal(c.id, load), empty: t('cust.none') })); };
+        const tabBtn = (k) => h('button', { class: tab === k ? 'on' : '', type: 'button', role: 'tab', 'aria-selected': String(tab === k), 'data-k': k,
+          onclick: () => { if (tab === k) return; tab = k; ws.setSub(k === 'new' ? 'new' : ''); drawTabs(); hint.hidden = tab !== 'new'; load(); } },
+          k === 'new' ? t('cust.tab.new') + (newCount === null ? '' : ' · ' + newCount) : t('cust.tab.buyers'));
+        const tabs = h('div', { class: 'seg', role: 'tablist', 'aria-label': t('crm.customers'), style: { alignSelf: 'flex-start' } });
+        const drawTabs = () => tabs.replaceChildren(tabBtn('buyers'), tabBtn('new'));
+        const hint = h('p', { class: 'hint', hidden: tab !== 'new' }, t('cust.newHint'));
+        const pills = h('div', { class: 'pill-group' }, ['all', 'noBuilding'].map((s) => h('button', { class: 'pill' + (only === s ? ' on' : ''), type: 'button', 'aria-pressed': String(only === s),
+          onclick: (e) => { only = s; S.$$('.pill', pills).forEach((p) => { p.classList.remove('on'); p.setAttribute('aria-pressed', 'false'); }); e.currentTarget.classList.add('on'); e.currentTarget.setAttribute('aria-pressed', 'true'); draw(); } },
+          s === 'all' ? t('filter.all') : t('cust.noBuilding'))));
+        const digits = (p) => String(p || '').replace(/\D/g, '');
+        const days = (c) => Math.max(0, Math.floor((Date.now() - Date.parse(c.createdAt)) / 864e5));
+        const actions = (c) => h('span', { class: 'row', style: { gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: '200px' } },
+          digits(c.phone) ? h('a', { class: 'btn soft sm', href: 'tel:+' + digits(c.phone), onclick: (e) => e.stopPropagation() }, t('cust.call')) : null,
+          ro() ? null : h('button', { class: 'btn ghost sm', type: 'button', onclick: (e) => { e.stopPropagation(); customerLeadForm(c, load); } }, t('cust.createLead')),
+          ro() ? null : h('button', { class: 'btn ghost sm', type: 'button', title: c.managerName ? t('cust.manager') + ': ' + c.managerName : null, onclick: (e) => { e.stopPropagation(); customerManagerForm(c, load); } },
+            c.managerName ? '👤 ' + c.managerName : t('cust.assignManager')));
+        const cols = () => (tab === 'new'
+          // «Новые»: the building label goes under the name — the row keeps room for the three buttons.
+          ? [{ label: t('f.fullName'), render: (c) => h('span', { class: 'stack', style: { gap: '4px' } }, h('b', null, c.fullName), c.homeBuildingId ? h('small', { class: 'muted' }, buildingName(c.homeBuildingId)) : h('span', null, buildingCell(null))) },
+            { label: t('f.phone'), render: (c) => c.phone }, { label: t('f.email'), render: (c) => c.email }, { label: t('cust.regDate'), render: (c) => S.fmt.date(c.createdAt) },
+            { label: t('cust.daysNoContact'), r: true, num: true, render: days }, { label: '', r: true, render: actions }]
+          : [{ label: t('f.fullName'), render: (c) => h('b', null, c.fullName) }, { label: t('f.phone'), render: (c) => c.phone }, { label: t('f.email'), render: (c) => c.email },
+            { label: t('cust.building'), render: (c) => buildingCell(c.homeBuildingId) }, { label: t('crm.deals'), r: true, render: (c) => c.dealsCount }, { label: t('lead.date'), render: (c) => S.fmt.date(c.createdAt) }]);
+        const draw = () => holder.replaceChildren(S.tbl(cols(), list.filter((c) => only === 'all' || !c.homeBuildingId),
+          { onRow: (c) => customerModal(c.id, load), empty: t(tab === 'new' ? 'cust.newNone' : 'cust.none') }));
+        // The counter on «Новые» is the whole tab, not the search result.
+        async function load() {
+          holder.replaceChildren(S.skeleton(5, 38));
+          const q = search.value.trim();
+          const [l, fresh] = await Promise.all([S.api.customers(q, false, tab), tab === 'new' && !q ? null : S.api.customers('', false, 'new').catch(() => null)]);
+          list = l; newCount = fresh ? fresh.length : tab === 'new' ? l.length : newCount;
+          drawTabs(); draw();
+        }
         search.addEventListener('input', S.debounce(load, 250));
-        body.replaceChildren(h('div', { class: 'toolbar' }, search, h('span', { class: 'spacer' }),
+        const excel = h('button', { class: 'btn ghost', type: 'button', onclick: (e) => S.busy(e.currentTarget, () => S.api.openDoc('/customers/export.xlsx', { segment: tab, search: search.value.trim() || undefined }, 'Excel').catch(S.err)) }, t('rep.excel'));
+        drawTabs();
+        body.replaceChildren(tabs, hint, h('div', { class: 'toolbar' }, search, pills, h('span', { class: 'spacer' }), excel,
           S.isDemo() || ro() ? null : h('button', { class: 'btn ghost', type: 'button', onclick: () => importClientsModal(load) }, '📥 ', t('cimp.btn')),
           ro() ? null : h('button', { class: 'btn', onclick: () => customerForm(null, load) }, t('cust.new'))), holder); load();
       },
@@ -1164,6 +1206,10 @@
     };
     S.views.crm._views = views;
 
+    // Дом клиента или заявки: имя дома или метка «Без дома» (новый покупатель, дом ещё не выбран).
+    function buildingName(id) { const b = (S.crmBuildings || []).find((x) => String(x.id) === String(id)); return b ? b.name : ''; }
+    function buildingCell(id) { return id ? buildingName(id) : S.chip('warn', t('cust.noBuilding')); }
+
     /* ---------- modals & drawers ---------- */
     function leadModal(id, done) {
       const holder = h('div', null, S.skeleton(3));
@@ -1241,11 +1287,59 @@
         const c = await S.api.customer(id);
         const edit = ro() ? null : h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { md.close(); customerEdit(c, () => { done && done(); customerModal(id, done); }); } }, '✏️ ' + t('common.edit'));
         const wallet = S.wallet && S.wallet.canSee() ? h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { md.close(); S.walletSearch = c.fullName; S.crmGo('wallets'); } }, '👛 ' + t('wal.crmTitle')) : null;
-        holder.replaceChildren(h('dl', { class: 'kv' }, h('dt', null, t('f.fullName')), h('dd', null, c.fullName), h('dt', null, t('f.phone')), h('dd', null, c.phone), h('dt', null, t('f.email')), h('dd', null, c.email || '—'), h('dt', null, t('f.passport')), h('dd', null, c.passport || '—')),
+        S.crmBuildings = S.crmBuildings || (await S.api.buildings().catch(() => []));
+        holder.replaceChildren(h('dl', { class: 'kv' }, h('dt', null, t('f.fullName')), h('dd', null, c.fullName), h('dt', null, t('f.phone')), h('dd', null, c.phone), h('dt', null, t('f.email')), h('dd', null, c.email || '—'), h('dt', null, t('f.passport')), h('dd', null, c.passport || '—'),
+          h('dt', null, t('cust.building')), h('dd', null, buildingCell(c.homeBuildingId))),
+          !c.homeBuildingId ? h('p', { class: 'hint' }, t('cust.noBuildingHint')) : null,
+          buildingPicker(c, () => { done && done(); md.close(); customerModal(id, done); }),
           edit || wallet ? h('div', { class: 'row', style: { gap: '8px', marginTop: '10px' } }, edit, wallet) : null,
           h('h3', { style: { margin: '16px 0 8px' } }, t('crm.deals')), S.tbl([{ label: t('deal.apt'), render: (d) => [d.buildingName, S.aptShort(d)].filter(Boolean).join(' · ') }, { label: t('deal.stage'), render: (d) => S.stageChip(d.stage) }, { label: t('deal.price'), r: true, num: true, render: (d) => S.fmt.money(d.price - d.discount, d.currency) },
             { label: '', r: true, render: (d) => h('button', { class: 'btn ghost sm', type: 'button', onclick: (e) => { e.stopPropagation(); openDeal(d, 'chat'); } }, '💬 ' + t('deal.tab.chat')) }], c.deals, { onRow: (d) => openDeal(d), empty: t('deal.none') }));
       } catch (e) { holder.replaceChildren(h('div', { class: 'form-err' }, e.message)); }
+    }
+    // «Создать заявку» on a new client: a lead from the office with the client's name and phone (the building — the
+    // client's or the one picked). The client then has a lead and moves to «Покупатели» by itself.
+    function customerLeadForm(c, done) {
+      const bs = S.crmBuildings || [];
+      const cm = h('textarea', { class: 'inp', name: 'comment', id: 'cust-lead-cm', rows: 3 });
+      const building = bs.length > 1 ? S.select('buildingId', [['', t('cust.pickBuilding')]].concat(bs.map((b) => [b.id, b.name])), c.homeBuildingId || '') : null;
+      const form = h('form', { class: 'stack', id: 'custlead', novalidate: true }, h('dl', { class: 'kv' }, h('dt', null, t('f.fullName')), h('dd', null, c.fullName), h('dt', null, t('f.phone')), h('dd', null, c.phone)),
+        building ? S.field(t('cust.building'), building) : null, S.field(t('f.comment'), cm));
+      const btn = h('button', { class: 'btn', type: 'submit', form: 'custlead' }, t('cust.createLead'));
+      const md = S.modal({ title: t('cust.createLead'), body: form, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), btn] });
+      form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => {
+        try {
+          await S.api.createStaffLead({ name: c.fullName, phone: c.phone, comment: cm.value.trim(), buildingId: building ? building.value || null : (bs.length === 1 ? bs[0].id : c.homeBuildingId) });
+          S.toast(t('cust.leadCreated'), 'ok'); md.close(); done && done();
+        } catch (er) { S.showErrors(form, er); }
+      }); });
+    }
+
+    // «Назначить менеджера»: a leader picks any sales employee; a manager takes the client («Взять себе»).
+    async function customerManagerForm(c, done) {
+      const me = S.api.user || {};
+      const save = async (id, btn) => S.busy(btn, async () => { try { await S.api.setCustomerManager(c.id, id); S.toast(t('common.saved'), 'ok'); md.close(); done && done(); } catch (er) { S.err(er); } });
+      const body = h('div', { class: 'stack' }, h('p', { class: 'hint' }, c.fullName + ' · ' + c.phone));
+      const take = h('button', { class: 'btn', type: 'button', onclick: (e) => save(me.id, e.currentTarget) }, t('cust.takeMine'));
+      const md = S.modal({ title: t('cust.assignManager'), body, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), take] });
+      if (!S.api.isLeader()) return;
+      const staff = (await S.api.users().catch(() => [])).filter((u) => !u.blocked && u.roles.some((r) => ['Manager', 'Owner', 'ObjectAdmin'].includes(r)));
+      const pick = S.select('managerId', [['', t('cust.pickManager')]].concat(staff.map((u) => [u.id, u.name || u.email])), c.managerId || '', { 'aria-label': t('cust.manager') });
+      const set = h('button', { class: 'btn soft', type: 'button', onclick: (e) => { if (pick.value) save(pick.value, e.currentTarget); } }, t('common.save'));
+      body.append(S.field(t('cust.manager'), pick), h('div', { class: 'row', style: { justifyContent: 'flex-end' } }, set));
+    }
+
+    // Выбор дома клиента: владелец и руководитель дома (из своих домов). У клиента с домом — смена дома.
+    function buildingPicker(c, done) {
+      const bs = S.crmBuildings || [];
+      if (ro() || !S.api.isLeader() || !bs.length) return null;
+      const pick = S.select('homeBuildingId', [['', t('cust.pickBuilding')]].concat(bs.map((b) => [b.id, b.name])), c.homeBuildingId || '', { 'aria-label': t('cust.setBuilding') });
+      const btn = h('button', { class: 'btn soft sm', type: 'button' }, t('cust.setBuilding'));
+      btn.addEventListener('click', () => S.busy(btn, async () => {
+        if (!pick.value || pick.value === String(c.homeBuildingId || '')) return;
+        try { await S.api.setCustomerBuilding(c.id, pick.value); S.toast(t('common.saved'), 'ok'); done && done(); } catch (e) { S.err(e); }
+      }));
+      return h('div', { class: 'row', style: { gap: '8px', marginTop: '10px', alignItems: 'flex-end' } }, h('div', { style: { minWidth: '200px', flex: '1' } }, S.field(t('cust.building'), pick)), btn);
     }
     function customerEdit(c, done) {
       const name = S.input('fullName', { value: c.fullName || '' }), phone = S.input('phone', { type: 'tel', value: c.phone || '' }), email = S.input('email', { type: 'email', value: c.email || '' }), pass = S.input('passportData', { value: c.passport || '' });

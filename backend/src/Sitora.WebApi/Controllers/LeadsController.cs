@@ -28,8 +28,9 @@ public class LeadsController(ILeadService leads) : ControllerBase
 
     [HttpGet]
     [Authorize(Roles = Roles.Sales)]
-    public Task<PagedResult<LeadResponse>> List(LeadStatus? status, int page = 1, int pageSize = PageRequest.DefaultPageSize, CancellationToken ct = default) =>
-        leads.GetAsync(status, page, pageSize, ct);
+    public Task<PagedResult<LeadResponse>> List(LeadStatus? status, int page = 1, int pageSize = PageRequest.DefaultPageSize,
+        bool noBuilding = false, CancellationToken ct = default) =>
+        leads.GetAsync(status, page, pageSize, ct, noBuilding);
 
     [HttpPatch("{id:guid}")]
     [Authorize(Roles = Roles.Sales)]
