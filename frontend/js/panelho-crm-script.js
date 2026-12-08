@@ -6,8 +6,8 @@
   S.panels = {};
 
   /* Workspace shell: side menu on desktop, scrolling tabs on phones.
-     opts.topTabs: a sticky tab bar under the top bar on every screen (CRM) instead of the phone-only tabs;
-     the section is kept in the address (#leads) and comes back on reload. An item's emoji goes before its label there. */
+     opts.topTabs (CRM): one navigation only — the side menu (no tab bar above it, owner's decision of 07.12); on a phone the
+     side menu is the drawer opened from the top bar. The section is kept in the address (#leads) and comes back on reload. */
   // The section and its inner tab from the address: #clients/new → { key: 'customers', sub: 'new' } (an item may carry its
   // own address word in `hash`; its key works too).
   S.wsHash = (items) => {
@@ -21,19 +21,18 @@
     let cur = items.some((i) => i.key === fromHash) ? fromHash : initial || items.filter((i) => !i.group)[0].key;
     const main = h('main', { class: 'main', id: 'ws-main' });
     const side = h('nav', { class: 'side', 'aria-label': t('nav.sections') });
-    const tabs = top
-      ? h('nav', { class: 'crm-tabs', role: 'tablist', 'aria-label': t('nav.sections') })
-      : h('div', { class: 'tabs mobile-only', style: { margin: 0, padding: '0 12px', background: 'var(--surface)' }, role: 'tablist' });
+    const tabs = top ? null : h('div', { class: 'tabs mobile-only', style: { margin: 0, padding: '0 12px', background: 'var(--surface)' }, role: 'tablist' });
     const draw = () => {
       side.replaceChildren(); let lastGroup = null;
       items.forEach((it) => {
         if (it.group !== undefined && it.group !== lastGroup) { lastGroup = it.group; if (it.group) side.appendChild(h('div', { class: 'grp' }, it.group)); }
-        side.appendChild(h('button', { class: it.key === cur ? 'on' : '', onclick: () => go(it.key), 'aria-current': it.key === cur ? 'page' : null }, S.icon(it.icon || 'grid'), h('span', { class: 'grow' }, it.label), it.badge ? h('span', { class: 'badge' }, it.badge) : null));
+        side.appendChild(h('button', { class: it.key === cur ? 'on' : '', 'data-key': it.key, onclick: () => go(it.key), 'aria-current': it.key === cur ? 'page' : null }, S.icon(it.icon || 'grid'), h('span', { class: 'grow' }, it.label), it.badge ? h('span', { class: 'badge' }, it.badge) : null));
       });
-      tabs.replaceChildren(...items.map((it) => h('button', { class: (top ? 'crm-tab' : '') + (it.key === cur ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(it.key === cur), 'data-key': it.key, onclick: () => go(it.key) },
-        top && it.emoji ? h('span', { 'aria-hidden': 'true' }, it.emoji) : null, it.label, it.badge ? h('span', { class: 'badge' }, it.badge) : null)));
-      // The active tab stays visible in a bar that scrolls sideways (a phone, many sections).
-      if (top) requestAnimationFrame(() => { const on = tabs.querySelector('.crm-tab.on'); if (on && tabs.scrollWidth > tabs.clientWidth) on.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); });
+      // CRM on a phone: the AI assistant is an item of the sections drawer, not a ✦ floating over the numbers.
+      const ai = top && document.querySelector('.ai-fab');
+      if (ai && !ai.classList.contains('hidden')) side.appendChild(h('button', { class: 'side-ai mob-only', type: 'button', onclick: () => { closeDrawer(); ai.click(); } }, h('span', { class: 'side-ai-i', 'aria-hidden': 'true' }, '✦'), h('span', { class: 'grow' }, t('ai.title'))));
+      if (tabs) tabs.replaceChildren(...items.map((it) => h('button', { class: it.key === cur ? 'on' : '', type: 'button', role: 'tab', 'aria-selected': String(it.key === cur), 'data-key': it.key, onclick: () => go(it.key) },
+        it.label, it.badge ? h('span', { class: 'badge' }, it.badge) : null)));
     };
     // Phones: the side menu is a drawer over a dim backdrop, opened by the «Разделы» button in the top bar (audit 03.12,
     // item 13: no second round button floating bottom-left over the cards). The backdrop lives on <body>; a redrawn page
@@ -55,8 +54,10 @@
       if (top && S.wsHash(items).key !== k) { const it = items.find((i) => i.key === k); history.replaceState(null, '', '#' + ((it && it.hash) || k)); }
       const m = document.getElementById('ws-main'); if (m && window.scrollY > 140) window.scrollTo({ top: 0, behavior: 'smooth' });
     };
-    const el = h('div', null, tabs, h('div', { class: 'ws' + (top ? ' with-tabs' : '') }, side, main));
+    const el = h('div', null, tabs, h('div', { class: 'ws' + (top ? ' ws-crm' : '') }, side, main));
     draw();
+    // ai-assistent.js runs after the CRM: once its ✦ exists, redraw so the drawer gets the AI item.
+    if (top) setTimeout(draw, 0);
     // A section's inner tab into the address: #clients → #clients/new.
     const setSub = (sub) => { if (!top) return; const it = items.find((i) => i.key === cur); history.replaceState(null, '', '#' + ((it && it.hash) || cur) + (sub ? '/' + sub : '')); };
     return { el, main, go, setSub, get current() { return cur; }, get sub() { return top ? S.wsHash(items).sub : ''; }, redraw: draw, setItems(n) { items = n; draw(); } };

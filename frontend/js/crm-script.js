@@ -122,48 +122,50 @@
     }).catch(() => {});
     const items = [];
     const add = (key, label, icon, group, ok) => { if (ok) items.push({ key, label, icon, group }); };
+    // The owner's cabinet in the «Премиум» design: four pages instead of one long overview (owner's decision of 05.12).
+    const ownerPages = (S.api.user.roles || []).includes('Owner') && !S.isDemo() && !!S.owner;
+    const OWNER_ICONS = { ownOverview: 'gauge', ownMoney: 'coins', ownSales: 'trend', ownObjects: 'blocks' };
+    S.owner && S.owner.PAGES.forEach((k) => add(k, t('pm.nav.' + k), OWNER_ICONS[k], t('crm.g.owner'), ownerPages));
     add('dashboard', t('crm.dashboard'), 'chart', t('crm.g.sales'), has('Manager', 'Accountant'));
     add('pipeline', t('crm.pipeline'), 'kanban', t('crm.g.sales'), has('Manager'));
     add('leads', t('crm.leads'), 'inbox', t('crm.g.sales'), has('Manager'));
     // An accountant reads deals too (to post the first payment); creating deals and moving stages stays with sales.
-    add('deals', t('crm.deals'), 'file', t('crm.g.sales'), has('Manager', 'Accountant'));
-    add('customers', t('crm.customers'), 'users', t('crm.g.sales'), has('Manager'));
-    add('templates', t('tpl.title'), 'send', t('crm.g.sales'), has('Manager') && !S.isDemo());
+    add('deals', t('crm.deals'), 'handshake', t('crm.g.sales'), has('Manager', 'Accountant'));
+    add('customers', t('crm.customers'), 'user', t('crm.g.sales'), has('Manager'));
+    add('templates', t('tpl.title'), 'template', t('crm.g.sales'), has('Manager') && !S.isDemo());
     // Buyers' reviews: publish on the site, hide, reply (audit 03.12, item 37).
     add('reviews', t('rev.crmTitle'), 'star', t('crm.g.sales'), has('Manager') && !S.isDemo());
-    add('chats', t('chats.title'), 'send', t('crm.g.sales'), has('Manager', 'Accountant'));
-    add('payments', t('crm.payments'), 'wallet', t('crm.g.finance'), has('Accountant'));
-    add('debts', t('crm.debts'), 'shield', t('crm.g.finance'), has('Accountant'));
-    add('cash', t('cash.title'), 'wallet', t('crm.g.finance'), has('Accountant') && !S.isDemo());
-    add('rate', t('crm.rate'), 'chart', t('crm.g.finance'), has('Accountant'));
+    add('chats', t('chats.title'), 'chat', t('crm.g.sales'), has('Manager', 'Accountant'));
+    add('payments', t('crm.payments'), 'card', t('crm.g.finance'), has('Accountant'));
+    add('debts', t('crm.debts'), 'alarm', t('crm.g.finance'), has('Accountant'));
+    add('cash', t('cash.title'), 'cash', t('crm.g.finance'), has('Accountant') && !S.isDemo());
+    add('rate', t('crm.rate'), 'exchange', t('crm.g.finance'), has('Accountant'));
     // Buyers' demo wallets (mask and balance): the accountant, the owner and the building admin.
     add('wallets', t('wal.crmTitle'), 'wallet', t('crm.g.finance'), S.wallet.canSee());
     // The developer's view of a building: construction, sales and money on one card (owner and building admin).
-    add('project', t('proj.title'), 'building', t('crm.g.catalog'), S.api.isLeader() && !S.isDemo());
+    add('project', t('proj.title'), 'crane', t('crm.g.catalog'), S.api.isLeader() && !S.isDemo());
     // Leaders manage buildings; a manager uses the apartment lists to book and sell.
-    add('objects', t('obj.title'), 'home', t('crm.g.catalog'), S.api.isLeader() || has('Manager'));
+    add('objects', t(ownerPages ? 'obj.titleList' : 'obj.title'), 'home', t('crm.g.catalog'), S.api.isLeader() || has('Manager'));
     // Floor plans: leaders and managers book from the drawing (the demo backend has no plans).
-    add('plan', t('fplan.title'), 'grid', t('crm.g.catalog'), (S.api.isLeader() || has('Manager')) && !S.isDemo());
+    add('plan', t('fplan.title'), 'floorplan', t('crm.g.catalog'), (S.api.isLeader() || has('Manager')) && !S.isDemo());
     add('catalog', t('crm.catalog'), 'building', t('crm.g.catalog'), has('Content'));
-    add('construction', t('crm.construction'), 'hammer', t('crm.g.catalog'), has('Content'));
+    add('construction', t('crm.construction'), 'brick', t('crm.g.catalog'), has('Content'));
     // Materials live inside «Стройка»; an accountant has no such section, so a separate item (not in the owner's menu).
-    add('materials', t('mat.title'), 'hammer', t('crm.g.finance'), S.materials.canSee() && !has('Content'));
+    add('materials', t('mat.title'), 'box', t('crm.g.finance'), S.materials.canSee() && !has('Content'));
     // Workers (усто) on site and their daily attendance: the owner and the building admin only (not people who sign in).
-    add('workers', t('crm.workers'), 'users', t('crm.g.catalog'), (S.api.user.roles || []).some((r) => r === 'Owner' || r === 'ObjectAdmin') && !S.isDemo());
+    add('workers', t('crm.workers'), 'helmet', t('crm.g.catalog'), (S.api.user.roles || []).some((r) => r === 'Owner' || r === 'ObjectAdmin') && !S.isDemo());
     add('users', t('crm.users'), 'users', t('crm.g.system'), S.api.isLeader());
-    add('audit', t('crm.audit'), 'shield', t('crm.g.system'), S.api.isOwner());
-    add('contracts', t('ctr.title'), 'file', t('crm.g.system'), S.api.isOwner() && !S.isDemo());
+    add('audit', t('crm.audit'), 'journal', t('crm.g.system'), S.api.isOwner());
+    add('contracts', t('ctr.title'), 'scroll', t('crm.g.system'), S.api.isOwner() && !S.isDemo());
     add('settings', t('set.title'), 'gear', t('crm.g.system'), S.api.isOwner());
-    // Emoji of the top tab bar.
-    const EMOJI = { dashboard: '📊', pipeline: '🧭', leads: '👥', deals: '📋', customers: '👤', templates: '✉️', chats: '💬', payments: '💰', debts: '⏰', cash: '🏦', rate: '💱', wallets: '👛',
-      reviews: '⭐', project: '🏗️', objects: '🏠', plan: '🗺️', catalog: '🏢', construction: '🧱', materials: '🧰', workers: '👷', users: '🧑‍💼', audit: '🛡️', contracts: '📜', settings: '⚙️' };
-    items.forEach((it) => { it.emoji = EMOJI[it.key]; });
     // «Клиенты» live at #clients (and #clients/new — the tab «Новые»); #customers still opens them.
     items.filter((it) => it.key === 'customers').forEach((it) => { it.hash = 'clients'; });
     // The owner runs the business, not the daily work: a short menu by default (overview, project, buildings, workers, debts,
     // people, audit, contracts, settings). The rest stays reachable — «Все разделы» or «Войти как» a staff member;
     // server rights do not change. A link to a hidden section (/crm#leads) opens the full menu.
-    const OWNER_CORE = ['dashboard', 'project', 'objects', 'workers', 'debts', 'reviews', 'users', 'audit', 'contracts', 'settings'];
+    const OWNER_CORE = ownerPages
+      ? ['ownOverview', 'ownMoney', 'ownSales', 'ownObjects', 'workers', 'debts', 'reviews', 'users', 'audit', 'contracts', 'settings']
+      : ['dashboard', 'project', 'objects', 'workers', 'debts', 'reviews', 'users', 'audit', 'contracts', 'settings'];
     const FULL_KEY = 'binosoz.crm.fullMenu';
     const shortable = S.api.isOwner() && !S.api.impersonating && items.some((i) => !OWNER_CORE.includes(i.key));
     const fromHash = S.wsHash(items).key;
@@ -194,6 +196,7 @@
 
     /* ---------- views ---------- */
     const views = {
+      ...(S.owner ? S.owner.views : {}),
       async dashboard(body) {
         body.replaceChildren(S.skeleton(4, 80));
         // Statistics for everyone who sees the overview; the sales funnel below only for sales. An accountant gets a financial

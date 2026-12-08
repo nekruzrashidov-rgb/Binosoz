@@ -321,6 +321,8 @@ public static class ErrorCatalog
         E("Заявка принята. Мы свяжемся с вами в ближайшее время.", "lead_accepted", "Дархост қабул шуд. Мо ба наздикӣ бо шумо тамос мегирем.", "Request received. We will contact you shortly.");
         E("Клиент не найден", "customer_not_found", "Мизоҷ ёфт нашуд", "Customer not found");
         E("Клиент с таким телефоном уже есть у этого застройщика", "customer_phone_taken", "Мизоҷ бо чунин телефон аллакай дар ин сохтмончӣ ҳаст", "This developer already has a customer with this phone");
+        E("Неверный период: дата «по» раньше даты «с» или период длиннее 3 лет", "invalid_period", "Давраи нодуруст: санаи «то» пеш аз санаи «аз» аст ё давра аз 3 сол зиёд аст", "Invalid period: the end date is before the start date or the period is longer than 3 years");
+        E("Нет курса USD — суммы в долларах показать нельзя. Введите курс в разделе «Курс»", "usd_rate_missing", "Қурби USD нест — маблағҳоро бо доллар нишон додан мумкин нест. Қурбро дар бахши «Қурб» ворид кунед", "There is no USD rate — amounts in dollars cannot be shown. Enter the rate in «Rate»");
         E("Клиент и квартира принадлежат разным застройщикам", "organization_mismatch", "Мизоҷ ва манзил ба сохтмончиёни гуногун тааллуқ доранд", "The customer and the apartment belong to different developers");
         E("Укажите дом, в котором заводите клиента", "building_required", "Бинои мизоҷро нишон диҳед", "Specify the building in which you add the customer");
         E("Укажите дом или квартиру, к которой относится заявка", "building_required", "Бино ё манзилеро, ки дархост ба он дахл дорад, нишон диҳед", "Specify the building or apartment the lead is about");
