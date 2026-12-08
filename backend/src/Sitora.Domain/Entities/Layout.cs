@@ -12,4 +12,6 @@ public class Layout : BaseEntity
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Json { get; set; } = "{}";
+    // Экспликация помещений, как на архитектурном плане: [{ name, area }] (JSON). Сумма сверяется с площадью квартиры.
+    public string? Explication { get; set; }
 }

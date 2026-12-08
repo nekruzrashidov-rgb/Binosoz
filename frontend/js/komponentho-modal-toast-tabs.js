@@ -462,4 +462,18 @@
     },
   };
   S.cd = (iso) => { const ms = new Date(iso).getTime() - Date.now(); return h('span', { class: 'cd-pill' + (ms < 6 * 3600000 ? ' red' : '') }, S.fmt.left(iso)); };
+  // Экспликация помещений планировки (как на архитектурном плане): «Гостиная 26,7 м²»…, сумма; сумма расходится с общей
+  // площадью квартиры больше чем на 1 % — предупреждение. Данные — из планировки застройщика (Layout.explication).
+  S.explications = S.explications || {};
+  S.setExplications = (list) => (list || []).forEach((x) => { if (x && x.code && Array.isArray(x.explication)) S.explications[x.code] = x.explication; });
+  S.explicationView = (rooms, area) => {
+    if (!Array.isArray(rooms) || !rooms.length) return null;
+    const sum = Math.round(rooms.reduce((s, r) => s + (+r.area || 0), 0) * 100) / 100;
+    const off = area > 0 && Math.abs(sum - area) / area > 0.01;
+    return h('div', { class: 'expl' }, h('h4', { class: 'expl-title' }, t('expl.title')),
+      h('table', { class: 'expl-table' }, h('tbody', null,
+        rooms.map((r) => h('tr', null, h('td', null, r.name), h('td', { class: 'num' }, S.fmt.area(+r.area)))),
+        h('tr', { class: 'expl-total' }, h('th', { scope: 'row' }, t('expl.total')), h('td', { class: 'num' }, S.fmt.area(sum))))),
+      off ? h('p', { class: 'expl-warn', role: 'note' }, t('expl.mismatch', { s: S.fmt.area(sum), a: S.fmt.area(area) })) : null);
+  };
 })();

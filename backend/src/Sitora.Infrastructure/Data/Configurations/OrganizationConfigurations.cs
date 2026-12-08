@@ -72,10 +72,14 @@ public class OrganizationConfiguration : IEntityTypeConfiguration<Organization>
             d.Property(x => x.PenaltyDailyPct).HasColumnName("DocPenaltyDailyPct").HasPrecision(6, 3);
             d.Property(x => x.PenaltyCapPct).HasColumnName("DocPenaltyCapPct").HasPrecision(5, 2);
             d.Property(x => x.BookingHours).HasColumnName("DocBookingHours");
-            d.Property(x => x.RefundDays).HasColumnName("DocRefundDays");
+            d.Property(x => x.RefundMonthsAfterResale).HasColumnName("DocRefundMonthsAfterResale");
+            d.Property(x => x.UnilateralOverdueMonths).HasColumnName("DocUnilateralOverdueMonths");
             d.Property(x => x.AcceptanceDays).HasColumnName("DocAcceptanceDays");
             d.Property(x => x.DefaultLang).HasColumnName("DocDefaultLang").HasMaxLength(2);
             d.Ignore(x => x.Lang);
+            d.Ignore(x => x.RetentionPct);
+            d.Ignore(x => x.RefundMonths);
+            d.Ignore(x => x.OverdueMonths);
         });
         builder.Navigation(o => o.Documents).IsRequired();
     }

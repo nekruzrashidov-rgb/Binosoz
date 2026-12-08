@@ -421,7 +421,7 @@
       // Contracts from templates (owner): the requisites of the company and the templates with {{fields}}; a manager forms
       // the PDF in the deal («Документы» → «Сформировать договор»).
       async contracts(body) {
-        const KINDS = ['Sale', 'Installment', 'Booking', 'Annex', 'Acceptance'];
+        const KINDS = ['Equity', 'Sale', 'Installment', 'Booking', 'Annex', 'Acceptance'];
         const req = h('div', { class: 'card stack ctr-req' }, S.skeleton(3, 40));
         const holder = h('div');
         const fields = await S.api.contractFields(S.lang).catch(() => []);
@@ -1827,6 +1827,8 @@
       return h('div', { class: 'toolbar' }, bs.length > 1 ? h('div', { style: { minWidth: '240px' } }, S.field(t('cust.building'), sel)) : null, h('span', { class: 'spacer' }), a3d,
         cur && tab === 'catalog' && S.api.isLeader() && !ro() ? h('button', { class: 'btn ghost', type: 'button', onclick: () => commissioningForm(cur, () => { S.crmBuildings = null; S.crmGo(tab); }) },
           cur.commissionedOn ? t('odoc.comm.done', { d: S.fmt.date(cur.commissionedOn) }) : t('odoc.comm.btn')) : null,
+        cur && tab === 'catalog' && S.api.isLeader() && !ro() ? h('button', { class: 'btn ghost', type: 'button', onclick: () => S.docs.contractInfoModal(cur, () => { S.crmBuildings = null; S.crmGo(tab); }) },
+          cur.contractInfo && cur.contractInfo.permitNumber ? t('odoc.ci.btnDone') : t('odoc.ci.btn')) : null,
         S.api.isOwner() ? h('button', { class: 'btn ghost', onclick: () => buildingForm(() => S.crmGo(tab)) }, t('cat.newBuilding')) : null);
     }
 

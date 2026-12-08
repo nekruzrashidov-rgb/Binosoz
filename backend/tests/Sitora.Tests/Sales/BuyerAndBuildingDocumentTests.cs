@@ -69,7 +69,7 @@ public class BuyerAndBuildingDocumentTests(SitoraApiFactory factory) : IClassFix
         var (owner, manager, _) = await ReadyAsync();
         var templates = await TestScenarios.ReadAsync<List<ContractTemplateResponse>>(await owner.PostAsync("/api/v1/contract-templates/defaults", null));
         var template = (await owner.GetFromJsonAsync<List<ContractTemplateResponse>>("/api/v1/contract-templates", TestJson.Options))!
-            .First(t => t.Kind == ContractKind.Installment && t.Lang == "ru" && t.IsActive);
+            .First(t => t.Kind == ContractKind.Equity && t.Lang == "ru" && t.IsActive);
         _ = templates;
         var deal = await TestScenarios.CreateDealAsync(factory);
         await TestScenarios.SetIdentityAsync(manager, deal);
@@ -102,7 +102,7 @@ public class BuyerAndBuildingDocumentTests(SitoraApiFactory factory) : IClassFix
         var (owner, manager, accountant) = await ReadyAsync();
         await owner.PostAsync("/api/v1/contract-templates/defaults", null);
         var template = (await owner.GetFromJsonAsync<List<ContractTemplateResponse>>("/api/v1/contract-templates", TestJson.Options))!
-            .First(t => t.Kind == ContractKind.Installment && t.Lang == "ru" && t.IsActive);
+            .First(t => t.Kind == ContractKind.Equity && t.Lang == "ru" && t.IsActive);
         var deal = await TestScenarios.CreateDealAsync(factory);
         await TestScenarios.SetIdentityAsync(manager, deal);
         var plan = await TestScenarios.CreatePlanAsync(factory, deal.DealId, downPct: 20, months: 10, start: TestScenarios.Today);

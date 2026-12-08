@@ -193,11 +193,19 @@ public class CashService(
             ?? throw new NotFoundException(TransactionNotFound);
 
         var dealText = tx.DealId is { } dealId ? (await DealTextsAsync([dealId], ct)).GetValueOrDefault(dealId) : null;
-        var data = new CashReceiptData(building.Organization, building.NameRu, Number(tx.Id), tx, CategoryText(tx.Category), dealText,
+        var frame = await FrameAsync(building.OrganizationId, Number(tx.Id), ct);
+        var data = new CashReceiptData(building.Organization, building.NameRu, Number(tx.Id), tx, CategoryText(tx.Category, frame.Lang), dealText,
             tx.ReversalOfId is { } of ? Number(of) : null, timeProvider.GetUtcNow().UtcDateTime,
-            await frames.ForAsync(await db.Organizations.IgnoreQueryFilters().AsNoTracking().SingleAsync(o => o.Id == building.OrganizationId, ct),
-                "ru", Number(tx.Id), null, ct));
+            frame,
+            tx.DealId is { } payer ? await db.Deals.Where(d => d.Id == payer).Select(d => d.Customer.FullName).FirstOrDefaultAsync(ct) : null);
         return pdf.RenderCashReceipt(data);
+    }
+
+    // Рамка квитанции на языке документов организации (ru по умолчанию).
+    private async Task<Sitora.Domain.DTOs.Documents.DocumentFrame> FrameAsync(Guid organizationId, string number, CancellationToken ct)
+    {
+        var org = await db.Organizations.IgnoreQueryFilters().AsNoTracking().SingleAsync(o => o.Id == organizationId, ct);
+        return await frames.ForAsync(org, org.Documents.Lang, number, null, ct);
     }
 
     // Номер квитанции — конец идентификатора, как короткий номер в CRM: начало UUID v7 — время, оно у соседних записей совпадает.
@@ -215,6 +223,21 @@ public class CashService(
         CashCategory.Utilities => "Коммунальные услуги",
         CashCategory.Tax => "Налоги",
         _ => "Прочий расход"
+    };
+
+    // Статья кассы по-таджикски — для квитанции на языке документов организации.
+    public static string CategoryText(CashCategory category, string lang) => lang != "tg" ? CategoryText(category) : category switch
+    {
+        CashCategory.ApartmentPayment => "Пардохти харидор",
+        CashCategory.Rent => "Иҷора",
+        CashCategory.OtherIncome => "Воридоти дигар",
+        CashCategory.Construction => "Сохтмон",
+        CashCategory.Materials => "Масолеҳ",
+        CashCategory.Salaries => "Музди меҳнат",
+        CashCategory.Marketing => "Маркетинг",
+        CashCategory.Utilities => "Хизматрасониҳои коммуналӣ",
+        CashCategory.Tax => "Андозҳо",
+        _ => "Хароҷоти дигар"
     };
 
     private IQueryable<CashTransactionResponse> Project(IQueryable<CashTransaction> source) =>

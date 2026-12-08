@@ -126,10 +126,13 @@
     };
     const reason = h('textarea', { class: 'inp', name: 'reason', rows: 2, maxlength: 500 });
     const reasonBox = h('div', { hidden: true }, S.field(t('odoc.annex.reason'), reason));
+    // Расторжение: отказ дольщика или односторонний отказ застройщика из-за неоплаты (просрочка больше N месяцев).
+    const nonPay = S.select('terminationBasis', [['refusal', t('odoc.term.refusal')], ['nonPayment', t('odoc.term.nonPayment')]], 'refusal');
+    const basisBox = h('div', { hidden: true }, S.field(t('odoc.term.basis'), nonPay));
     const note = h('p', { class: 'hint', style: { margin: 0 } });
     const result = h('div', { 'aria-live': 'polite' });
     const sync = () => {
-      actBox.hidden = type.value !== 'AcceptanceAct'; itemBox.hidden = type.value !== 'Invoice'; reasonBox.hidden = type.value !== 'Annex';
+      actBox.hidden = type.value !== 'AcceptanceAct'; itemBox.hidden = type.value !== 'Invoice'; reasonBox.hidden = type.value !== 'Annex'; basisBox.hidden = type.value !== 'Termination';
       if (type.value === 'Invoice') loadItems();
       note.textContent = t('odoc.about.' + type.value); result.replaceChildren();
     };
@@ -140,6 +143,7 @@
       const body = { type: type.value, lang: lang.value || null };
       if (type.value === 'Invoice' && item.value) body.scheduleItemId = item.value;
       if (type.value === 'Annex' && reason.value.trim()) body.reason = reason.value.trim();
+      if (type.value === 'Termination') body.nonPayment = nonPay.value === 'nonPayment';
       if (type.value === 'AcceptanceAct') body.acceptance = { actualArea: +act.area.value || 0, electricityMeter: act.el.value.trim() || null, coldWaterMeter: act.cold.value.trim() || null, hotWaterMeter: act.hot.value.trim() || null, gasMeter: act.gas.value.trim() || null, keysCount: +act.keys.value || 0, remarks: act.remarks.value.trim() || null };
       try {
         const r = body.type === 'BookingConfirmation' ? { document: await S.api.bookingConfirmation(deal.bookingId, body.lang) } : await S.api.generateDocument(deal.id, body);
@@ -159,7 +163,7 @@
       await run();
     }));
     const md = S.modal({ title: t('odoc.title'), wide: true, body: h('div', { class: 'stack' },
-      h('div', { class: 'grid g2' }, S.field(t('odoc.kind'), type), S.field(t('odoc.lang'), lang)), note, itemBox, reasonBox, actBox, result), actions: [go] });
+      h('div', { class: 'grid g2' }, S.field(t('odoc.kind'), type), S.field(t('odoc.lang'), lang)), note, itemBox, reasonBox, basisBox, actBox, result), actions: [go] });
   };
 
   // The organization's document terms (owner, CRM «Договоры»): the numbers the contract and the documents take.
@@ -170,23 +174,25 @@
       try { r = await S.api.documentSettings(); } catch (e) { card.replaceChildren(h('div', { class: 'form-err' }, e.message)); return; }
       const num = (name, v, o) => S.input(name, Object.assign({ type: 'number', value: v == null ? '' : String(v), inputmode: 'decimal' }, o));
       const inp = {
-        terminationRetentionPct: num('terminationRetentionPct', r.terminationRetentionPct, { min: 0, max: 100, step: '0.01' }),
+        terminationRetentionPct: num('terminationRetentionPct', r.terminationRetentionPct, { min: 0, max: 100, step: '0.01', placeholder: '14' }),
         penaltyDailyPct: num('penaltyDailyPct', r.penaltyDailyPct, { min: 0, max: 5, step: '0.001' }),
         penaltyCapPct: num('penaltyCapPct', r.penaltyCapPct, { min: 0, max: 100, step: '0.01' }),
         bookingHours: num('bookingHours', r.bookingHours, { min: 1, max: 720, step: 1, placeholder: '48' }),
-        refundDays: num('refundDays', r.refundDays, { min: 1, max: 365, step: 1 }),
+        refundMonthsAfterResale: num('refundMonthsAfterResale', r.refundMonthsAfterResale, { min: 1, max: 24, step: 1, placeholder: '2' }),
+        unilateralOverdueMonths: num('unilateralOverdueMonths', r.unilateralOverdueMonths, { min: 1, max: 24, step: 1, placeholder: '4' }),
         acceptanceDays: num('acceptanceDays', r.acceptanceDays, { min: 1, max: 365, step: 1 }),
       };
       const lang = S.select('defaultLang', [['ru', t('ctr.lang.ru')], ['tg', t('ctr.lang.tg')]], r.defaultLang || 'ru');
       const btn = h('button', { class: 'btn', type: 'submit' }, t('common.save'));
       const form = h('form', { class: 'stack', novalidate: true },
-        h('div', { class: 'grid g3' }, S.field(t('odoc.terms.retention'), inp.terminationRetentionPct), S.field(t('odoc.terms.penaltyDaily'), inp.penaltyDailyPct), S.field(t('odoc.terms.penaltyCap'), inp.penaltyCapPct)),
-        h('div', { class: 'grid g3' }, S.field(t('odoc.terms.bookingHours'), inp.bookingHours, t('odoc.terms.bookingHint')), S.field(t('odoc.terms.refundDays'), inp.refundDays), S.field(t('odoc.terms.acceptanceDays'), inp.acceptanceDays)),
-        h('div', { class: 'grid g3' }, S.field(t('odoc.terms.lang'), lang)), h('div', null, btn));
+        h('div', { class: 'grid g3' }, S.field(t('odoc.terms.retention'), inp.terminationRetentionPct, t('odoc.terms.defaultN', { n: '14%' })), S.field(t('odoc.terms.penaltyDaily'), inp.penaltyDailyPct), S.field(t('odoc.terms.penaltyCap'), inp.penaltyCapPct)),
+        h('div', { class: 'grid g3' }, S.field(t('odoc.terms.refundMonths'), inp.refundMonthsAfterResale, t('odoc.terms.defaultN', { n: 2 })), S.field(t('odoc.terms.overdueMonths'), inp.unilateralOverdueMonths, t('odoc.terms.defaultN', { n: 4 })), S.field(t('odoc.terms.acceptanceDays'), inp.acceptanceDays)),
+        h('div', { class: 'grid g3' }, S.field(t('odoc.terms.bookingHours'), inp.bookingHours, t('odoc.terms.bookingHint')), S.field(t('odoc.terms.lang'), lang)), h('div', null, btn));
       form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try {
         const v = (k, int) => { const x = inp[k].value.trim(); return x === '' ? null : int ? parseInt(x, 10) : +x; };
         await S.api.saveDocumentSettings({ terminationRetentionPct: v('terminationRetentionPct'), penaltyDailyPct: v('penaltyDailyPct'), penaltyCapPct: v('penaltyCapPct'),
-          bookingHours: v('bookingHours', true), refundDays: v('refundDays', true), acceptanceDays: v('acceptanceDays', true), defaultLang: lang.value || null });
+          bookingHours: v('bookingHours', true), refundMonthsAfterResale: v('refundMonthsAfterResale', true), unilateralOverdueMonths: v('unilateralOverdueMonths', true),
+          acceptanceDays: v('acceptanceDays', true), defaultLang: lang.value || null });
         S.toast(t('common.saved'), 'ok');
       } catch (er) { S.showErrors(form, er); } }); });
       card.replaceChildren(h('h3', null, t('odoc.terms.title')), h('p', { class: 'hint', style: { margin: 0 } }, t('odoc.terms.hint')), form);
@@ -277,6 +283,35 @@
       h('p', { class: 'hint', style: { margin: 0 } }, t('odoc.acc.hint', { d: S.fmt.date(deal.commissionedOn) })),
       chosen ? h('p', { class: 'chip Active ok' }, t('odoc.acc.chosen', { d: S.fmt.dt(chosen.toISOString()) })) : null,
       h('div', { class: 'row', style: { gap: '8px', alignItems: 'flex-end' } }, S.field(t('odoc.acc.when'), input), btn), err);
+  };
+
+  // «Данные для договора» у дома (руководители): разрешение на строительство (без него договор не создаётся), описание
+  // объекта, состояние квартиры при передаче — галочки.
+  const HANDOVER = ['entranceDoor', 'windows', 'electricity', 'water', 'heating', 'noPlaster', 'noScreed', 'noInnerDoors', 'noPlumbing', 'plaster', 'screed'];
+  docs.contractInfoModal = (building, done) => {
+    const ci = building.contractInfo || {};
+    const number = S.input('permitNumber', { value: ci.permitNumber || '', maxlength: 64 });
+    const date = S.input('permitDate', { type: 'date', value: ci.permitDate || '', max: S.today() });
+    const issuer = S.input('permitIssuer', { value: ci.permitIssuer || '', maxlength: 300 });
+    const ru = h('textarea', { class: 'inp', name: 'objectDescriptionRu', rows: 3, maxlength: 2000 }, ci.objectDescriptionRu || '');
+    const tg = h('textarea', { class: 'inp', name: 'objectDescriptionTg', rows: 3, maxlength: 2000 }, ci.objectDescriptionTg || '');
+    const chosen = new Set(ci.handover || []);
+    const boxes = HANDOVER.map((k) => { const i = h('input', { type: 'checkbox', name: 'handover', value: k, id: 'ho-' + k, checked: chosen.has(k) }); return h('label', { class: 'row', style: { gap: '6px' }, for: i.id }, i, t('odoc.ho.' + k)); });
+    const err = h('div', { class: 'form-err', hidden: true, role: 'alert' });
+    const save = h('button', { class: 'btn', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => {
+      err.hidden = true;
+      try {
+        await S.api.saveContractInfo(building.id, { permitNumber: number.value.trim() || null, permitDate: date.value || null, permitIssuer: issuer.value.trim() || null,
+          objectDescriptionRu: ru.value.trim() || null, objectDescriptionTg: tg.value.trim() || null, handover: boxes.map((l) => l.querySelector('input')).filter((i) => i.checked).map((i) => i.value) });
+        S.toast(t('common.saved'), 'ok'); md.close(); done && done();
+      } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+    }) }, t('common.save'));
+    const md = S.modal({ title: t('odoc.ci.title'), wide: true, body: h('div', { class: 'stack' },
+      h('p', { class: 'hint', style: { margin: 0 } }, t('odoc.ci.hint')),
+      h('div', { class: 'grid g3' }, S.field(t('odoc.ci.number'), number), S.field(t('odoc.ci.date'), date), S.field(t('odoc.ci.issuer'), issuer)),
+      S.field(t('odoc.ci.descRu'), ru, t('odoc.ci.descHint')), S.field(t('odoc.ci.descTg'), tg),
+      h('fieldset', { class: 'stack', style: { border: 0, padding: 0, margin: 0 } }, h('legend', { style: { fontWeight: 600 } }, t('odoc.ci.handover')), h('div', { class: 'grid g2' }, boxes)), err),
+      actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), save] });
   };
 
   // Status chip of a document in the lists: «действует» or «заменён» / «аннулирован».

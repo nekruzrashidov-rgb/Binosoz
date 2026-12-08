@@ -24,6 +24,16 @@ public class Building : BaseEntity
     // Дата ввода дома в эксплуатацию (акт госкомиссии); пока не задана — акт приёма-передачи квартир не формируется.
     public DateOnly? CommissionedOn { get; set; }
 
+    // Для договора долевого участия (PUT /buildings/{id}/contract-info): разрешение на строительство (номер, дата, кем
+    // выдано — без него договор не создаётся), описание объекта (корпуса, этажность, назначение нижних этажей) и состояние
+    // квартиры при передаче (ключи HandoverItems: входная дверь, окна, без штукатурки…).
+    public string? PermitNumber { get; set; }
+    public DateOnly? PermitDate { get; set; }
+    public string? PermitIssuer { get; set; }
+    public string? ObjectDescriptionRu { get; set; }
+    public string? ObjectDescriptionTg { get; set; }
+    public List<string> Handover { get; set; } = [];
+
     // Эко-паспорт (null — не заполнен). Меняется только через PUT /buildings/{id}/eco.
     public BuildingEcoInfo? Eco { get; set; }
 

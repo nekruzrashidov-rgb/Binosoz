@@ -448,6 +448,39 @@ public class CatalogService(
         return await GetBuildingAsync(id, ct);
     }
 
+    // Данные дома для договора долевого участия (руководители): разрешение на строительство, описание объекта, состояние
+    // квартиры при передаче (ключи HandoverItems). Журнал ContractInfoChanged.
+    public async Task<BuildingResponse> SetContractInfoAsync(Guid id, Sitora.Domain.DTOs.Documents.BuildingContractInfoDto request, CancellationToken ct = default)
+    {
+        var building = await db.Buildings.FirstOrDefaultAsync(b => b.Id == id, ct)
+            ?? throw new NotFoundException(BuildingNotFound);
+        static string? Text(string? v, int max, string field)
+        {
+            var t = v?.Trim();
+            if (string.IsNullOrEmpty(t)) return null;
+            return t.Length > max ? throw new BusinessRuleException($"{field} — не длиннее {max} символов") : t;
+        }
+        var number = Text(request.PermitNumber, 64, "Номер разрешения");
+        var issuer = Text(request.PermitIssuer, 300, "Кем выдано разрешение");
+        if (request.PermitDate is { } date && date > DushanbeTime.Today(timeProvider.GetUtcNow().UtcDateTime))
+            throw new BusinessRuleException("Дата разрешения не может быть в будущем");
+        var handover = (request.Handover ?? []).Select(k => k.Trim()).Distinct().ToList();
+        var unknown = handover.Where(k => !HandoverItems.Keys.Contains(k)).ToList();
+        if (unknown.Count > 0)
+            throw new BusinessRuleException("Неизвестный пункт состояния при передаче: " + string.Join(", ", unknown));
+        var before = new { building.PermitNumber, building.PermitDate, building.PermitIssuer, building.ObjectDescriptionRu, building.ObjectDescriptionTg, building.Handover };
+        building.PermitNumber = number;
+        building.PermitDate = request.PermitDate;
+        building.PermitIssuer = issuer;
+        building.ObjectDescriptionRu = Text(request.ObjectDescriptionRu, 2000, "Описание объекта");
+        building.ObjectDescriptionTg = Text(request.ObjectDescriptionTg, 2000, "Описание объекта (tg)");
+        building.Handover = handover;
+        audit.Record(nameof(Building), building.Id, "ContractInfoChanged", before,
+            new { building.PermitNumber, building.PermitDate, building.PermitIssuer, building.ObjectDescriptionRu, building.ObjectDescriptionTg, building.Handover });
+        await SaveAsync("Дом изменён другим пользователем", ct);
+        return await GetBuildingAsync(id, ct);
+    }
+
     private static object ShapeSnapshot(Building b) => new { b.BlockCode, b.SortOrder, b.Footprint, b.SitePosition, b.Setbacks };
 
     public async Task<SitePlan?> GetSitePlanAsync(CancellationToken ct = default)
@@ -707,7 +740,9 @@ public class CatalogService(
         b.Floors.SelectMany(f => f.Apartments).Count(a => a.Kind == ApartmentKind.Commercial),
         b.Floors.SelectMany(f => f.Apartments).Count(a => a.Kind == ApartmentKind.Parking),
         b.IsPublished,
-        b.CommissionedOn);
+        b.CommissionedOn,
+        b.PermitNumber == null && b.ObjectDescriptionRu == null && b.ObjectDescriptionTg == null && b.Handover.Count == 0 ? null
+            : new Sitora.Domain.DTOs.Documents.BuildingContractInfoDto(b.PermitNumber, b.PermitDate, b.PermitIssuer, b.ObjectDescriptionRu, b.ObjectDescriptionTg, b.Handover));
 
     private static readonly Expression<Func<Floor, FloorResponse>> ToFloorResponse = f => new FloorResponse(
         f.Id,

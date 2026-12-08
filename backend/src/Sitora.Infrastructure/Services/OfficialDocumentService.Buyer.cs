@@ -149,13 +149,23 @@ public partial class OfficialDocumentService
                 var blocks = new List<OfficialBlock>
                 {
                     OfficialBlock.Paragraph(ctx.T(
-                        $"{DeveloperLine(ctx)}, именуемое «Застройщик», и {BuyerLine(buyer!, ctx)}, именуемый(ая) «Покупатель», заключили настоящее дополнительное соглашение к договору № {last.Number} от {last.Date:dd.MM.yyyy} о нижеследующем.",
-                        $"{DeveloperLine(ctx)}, ки «Сохтмончӣ» номида мешавад, ва {BuyerLine(buyer!, ctx)}, ки «Саҳмгузор» номида мешавад, ин созишномаи иловагиро ба шартномаи № {last.Number} аз {last.Date:dd.MM.yyyy} дар бораи зайл бастанд.")),
+                        $"{DeveloperLine(ctx)}, именуемое «Застройщик», и {BuyerLine(buyer!, ctx)}, именуемый(ая) «Дольщик», заключили настоящее дополнительное соглашение к договору № {last.Number} от {last.Date:dd.MM.yyyy} о нижеследующем.",
+                        $"{DeveloperLine(ctx)}, ки «Иҷрокунанда» номида мешавад, ва {BuyerLine(buyer!, ctx)}, ки «Ҳиссагузор» номида мешавад, ин созишномаи иловагиро ба шартномаи № {last.Number} аз {last.Date:dd.MM.yyyy} дар бораи зайл бастанд.")),
                     OfficialBlock.Heading(ctx.T("1. Изменения условий", "1. Тағйири шартҳо")),
                     OfficialBlock.Table(ctx.Tg ? ["Шарт", "Буд", "Шуд"] : ["Условие", "Было", "Стало"], rows),
                 };
                 if (reason is not null)
                     blocks.Add(OfficialBlock.List(F(ctx.T("Основание", "Асос"), reason)));
+                // Площадь по обмеру БТИ: разница — по цене 1 м² договора (доплата Дольщика или возврат Застройщика).
+                if (areaChanged && was.Area > 0)
+                {
+                    var (perM2, delta, sum) = AreaSettlement(was, now);
+                    blocks.Add(OfficialBlock.Paragraph(delta > 0
+                        ? ctx.T($"Площадь по обмеру БТИ больше договорной на {delta.ToString("0.##", Num)} м². Дольщик доплачивает {Money(sum, was.Currency, ctx)} по цене {Money(perM2, was.Currency, ctx)} за 1 м² по договору.",
+                                $"Масоҳат аз рӯи ченкунии КФББТ аз масоҳати шартномавӣ {delta.ToString("0.##", Num)} м² зиёд аст. Ҳиссагузор {Money(sum, was.Currency, ctx)}-ро аз рӯи нархи {Money(perM2, was.Currency, ctx)} барои 1 м² тибқи шартнома иловатан мепардозад.")
+                        : ctx.T($"Площадь по обмеру БТИ меньше договорной на {Math.Abs(delta).ToString("0.##", Num)} м². Застройщик возвращает {Money(sum, was.Currency, ctx)} по цене {Money(perM2, was.Currency, ctx)} за 1 м² по договору.",
+                                $"Масоҳат аз рӯи ченкунии КФББТ аз масоҳати шартномавӣ {Math.Abs(delta).ToString("0.##", Num)} м² кам аст. Иҷрокунанда {Money(sum, was.Currency, ctx)}-ро аз рӯи нархи {Money(perM2, was.Currency, ctx)} барои 1 м² тибқи шартнома бармегардонад.")));
+                }
                 if (scheduleChanged && now.Schedule.Count > 0)
                 {
                     blocks.Add(OfficialBlock.Heading(ctx.T("2. Новый график платежей (приложение к договору)", "2. Ҷадвали нави пардохтҳо (замимаи шартнома)")));
@@ -168,8 +178,16 @@ public partial class OfficialDocumentService
                     "Остальные условия договора не меняются. Соглашение — неотъемлемая часть договора, вступает в силу с момента подписания и составлено в двух экземплярах.",
                     "Шартҳои дигари шартнома тағйир намеёбанд. Созишнома қисми ҷудонашавандаи шартнома буда, аз лаҳзаи имзо эътибор пайдо мекунад ва дар ду нусха тартиб дода шудааст.")));
                 return Task.FromResult(new Built(ctx.T("ДОПОЛНИТЕЛЬНОЕ СОГЛАШЕНИЕ", "СОЗИШНОМАИ ИЛОВАГӢ"), blocks,
-                    [Developer(ctx), new DocSignature(ctx.T("Покупатель", "Саҳмгузор"), null, buyer!.FullName!, Stamp: false)], Snapshot: Serialize(now)));
+                    [Developer(ctx) with { Party = ctx.T("Застройщик", "Иҷрокунанда") }, new DocSignature(ctx.T("Дольщик", "Ҳиссагузор"), null, buyer!.FullName!, Stamp: false)], Snapshot: Serialize(now)));
             }), ct)).Document;
+    }
+
+    // Разница площади после обмера БТИ: цена 1 м² по договору, Δ м² и сумма к доплате (>0) или возврату (<0, модуль).
+    public static (decimal PerM2, decimal Delta, decimal Sum) AreaSettlement(DealTerms was, DealTerms now)
+    {
+        var perM2 = Math.Round(was.FinalPrice / was.Area, 2, MidpointRounding.AwayFromZero);
+        var delta = Math.Round(now.Area - was.Area, 2);
+        return (perM2, delta, Math.Round(Math.Abs(delta) * perM2, 2, MidpointRounding.AwayFromZero));
     }
 
     // Изменился график сделки с договором — доп. соглашение (одно на каждое новое состояние условий).
@@ -234,29 +252,29 @@ public partial class OfficialDocumentService
                 {
                     OfficialBlock.Paragraph(ctx.T(
                         $"{BuyerLine(oldBuyer!, ctx)}, именуемый(ая) «Цедент», {BuyerLine(newBuyer, ctx)}, именуемый(ая) «Цессионарий», с согласия {DeveloperLine(ctx)}, именуемого «Застройщик», заключили настоящий договор о нижеследующем.",
-                        $"{BuyerLine(oldBuyer!, ctx)}, ки «Саҳмгузори аввал» номида мешавад, {BuyerLine(newBuyer, ctx)}, ки «Саҳмгузори нав» номида мешавад, бо розигии {DeveloperLine(ctx)}, ки «Сохтмончӣ» номида мешавад, ин шартномаро дар бораи зайл бастанд.")),
+                        $"{BuyerLine(oldBuyer!, ctx)}, ки «Ҳиссагузори аввал» номида мешавад, {BuyerLine(newBuyer, ctx)}, ки «Ҳиссагузори нав» номида мешавад, бо розигии {DeveloperLine(ctx)}, ки «Иҷрокунанда» номида мешавад, ин шартномаро дар бораи зайл бастанд.")),
                     OfficialBlock.Heading(ctx.T("1. Предмет", "1. Мавзӯъ")),
                     OfficialBlock.Paragraph(ctx.T(
                         $"Цедент уступает, а Цессионарий принимает все права и обязанности по договору {ContractLine(contract, ctx)} в отношении помещения {Unit(deal.Block, deal.Kind, deal.Number, "ru")}, {BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, площадь {Area(deal.Area)}.",
-                        $"Саҳмгузори аввал ҳамаи ҳуқуқ ва ӯҳдадориҳои худро аз рӯи шартномаи {ContractLine(contract, ctx)} нисбат ба бинои {Unit(deal.Block, deal.Kind, deal.Number, "tg")}, {BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, масоҳати {Area(deal.Area)} ба Саҳмгузори нав мегузаронад.")),
+                        $"Ҳиссагузори аввал ҳамаи ҳуқуқ ва ӯҳдадориҳои худро аз рӯи шартномаи {ContractLine(contract, ctx)} нисбат ба бинои {Unit(deal.Block, deal.Kind, deal.Number, "tg")}, {BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, масоҳати {Area(deal.Area)} ба Ҳиссагузори нав мегузаронад.")),
                     OfficialBlock.Heading(ctx.T("2. Расчёты", "2. Ҳисобҳо")),
                     OfficialBlock.List(
                         F(ctx.T("Цена по договору", "Нархи шартнома"), await AmountAsync(money.Total, deal.Currency, ctx, true, c)),
-                        F(ctx.T("Оплачено Цедентом (засчитывается Цессионарию)", "Саҳмгузори аввал пардохт кардааст (ба Саҳмгузори нав ҳисоб мешавад)"), await AmountAsync(Math.Max(0, money.Paid), deal.Currency, ctx, true, c)),
-                        F(ctx.T("Остаток к оплате Цессионарием по графику", "Боқимонда барои пардохти Саҳмгузори нав аз рӯи ҷадвал"), await AmountAsync(remaining, deal.Currency, ctx, true, c))),
+                        F(ctx.T("Оплачено Цедентом (засчитывается Цессионарию)", "Ҳиссагузори аввал пардохт кардааст (ба Ҳиссагузори нав ҳисоб мешавад)"), await AmountAsync(Math.Max(0, money.Paid), deal.Currency, ctx, true, c)),
+                        F(ctx.T("Остаток к оплате Цессионарием по графику", "Боқимонда барои пардохти Ҳиссагузори нав аз рӯи ҷадвал"), await AmountAsync(remaining, deal.Currency, ctx, true, c))),
                     OfficialBlock.Paragraph(ctx.T(
                         "Расчёты между Цедентом и Цессионарием за уступаемые права производятся ими самостоятельно и Застройщика не касаются. Просрочки по договору на дату уступки нет. График платежей не меняется.",
-                        "Ҳисобҳо байни Саҳмгузори аввал ва Саҳмгузори нав барои ҳуқуқҳои гузаронидашаванда мустақилона анҷом дода мешаванд ва ба Сохтмончӣ дахл надоранд. То санаи гузариш қарзи мӯҳлаташ гузашта нест. Ҷадвали пардохтҳо тағйир намеёбад.")),
+                        "Ҳисобҳо байни Ҳиссагузори аввал ва Ҳиссагузори нав барои ҳуқуқҳои гузаронидашаванда мустақилона анҷом дода мешаванд ва ба Иҷрокунанда дахл надоранд. То санаи гузариш қарзи мӯҳлаташ гузашта нест. Ҷадвали пардохтҳо тағйир намеёбад.")),
                     OfficialBlock.Heading(ctx.T("3. Прочие условия", "3. Шартҳои дигар")),
                     OfficialBlock.Paragraph(ctx.T(
-                        "Договор вступает в силу с момента подписания тремя сторонами. С этого момента Цессионарий — Покупатель по договору; история платежей и документов сделки сохраняется.",
-                        "Шартнома аз лаҳзаи имзои се тараф эътибор пайдо мекунад. Аз ҳамин лаҳза Саҳмгузори нав тарафи шартнома мебошад; таърихи пардохтҳо ва ҳуҷҷатҳои аҳд нигоҳ дошта мешавад."))
+                        "Договор вступает в силу с момента подписания тремя сторонами. С этого момента Цессионарий — Дольщик по договору; история платежей и документов сделки сохраняется.",
+                        "Шартнома аз лаҳзаи имзои се тараф эътибор пайдо мекунад. Аз ҳамин лаҳза Ҳиссагузори нав тарафи шартнома мебошад; таърихи пардохтҳо ва ҳуҷҷатҳои аҳд нигоҳ дошта мешавад."))
                 };
                 return new Built(ctx.T("ДОГОВОР УСТУПКИ ПРАВ ТРЕБОВАНИЯ", "ШАРТНОМАИ ГУЗАРИШИ ҲУҚУҚ"), blocks,
                 [
-                    Developer(ctx),
-                    new DocSignature(ctx.T("Цедент", "Саҳмгузори аввал"), null, oldBuyer!.FullName!, Stamp: false),
-                    new DocSignature(ctx.T("Цессионарий", "Саҳмгузори нав"), null, newBuyer.FullName!, Stamp: false)
+                    Developer(ctx) with { Party = ctx.T("Застройщик", "Иҷрокунанда") },
+                    new DocSignature(ctx.T("Цедент", "Ҳиссагузори аввал"), null, oldBuyer!.FullName!, Stamp: false),
+                    new DocSignature(ctx.T("Цессионарий", "Ҳиссагузори нав"), null, newBuyer.FullName!, Stamp: false)
                 ]);
             }), ct)).Document;
     }

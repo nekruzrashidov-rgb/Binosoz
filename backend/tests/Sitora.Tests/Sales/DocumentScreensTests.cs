@@ -32,7 +32,8 @@ public class DocumentScreensTests(DocumentScreensTests.Factory factory) : IClass
         public ContractDocumentData? LastContract { get; private set; }
         public byte[] RenderStatement(StatementData data) => inner.RenderStatement(data);
         public byte[] RenderSchedule(ScheduleDocumentData data) => inner.RenderSchedule(data);
-        public byte[] RenderCashReceipt(CashReceiptData data) => inner.RenderCashReceipt(data);
+        public CashReceiptData? LastReceipt { get; private set; }
+        public byte[] RenderCashReceipt(CashReceiptData data) { LastReceipt = data; return inner.RenderCashReceipt(data); }
         public byte[] RenderWeeklyReport(WeeklyReportData data) => inner.RenderWeeklyReport(data);
         public byte[] RenderContract(ContractDocumentData data) { LastContract = data; return inner.RenderContract(data); }
         public byte[] RenderOfficial(OfficialDocumentData data) { LastOfficial = data; return inner.RenderOfficial(data); }
@@ -81,10 +82,19 @@ public class DocumentScreensTests(DocumentScreensTests.Factory factory) : IClass
             var debtor = await TestScenarios.CreateDealAsync(factory);
             await TestScenarios.SetIdentityAsync(manager, debtor);
             await TestScenarios.CreatePlanAsync(factory, debtor.DealId, downPct: 20, months: 12, start: TestScenarios.Today.AddMonths(-3));
-            var template = templates.Single(t => t.Kind == ContractKind.Installment && t.Lang == lang);
+            var template = templates.Single(t => t.Kind == ContractKind.Equity && t.Lang == lang);
             await TestScenarios.ReadAsync<GeneratedContractResponse>(await manager.PostAsJsonAsync($"/api/v1/deals/{debtor.DealId}/contracts",
                 new GenerateContractRequest(template.Id)));
-            File.WriteAllBytes(Path.Combine(dir!, $"contract-installment-{lang}.png"), QuestPdfGenerator.ContractFirstPagePng(factory.Pdf.LastContract!));
+            File.WriteAllBytes(Path.Combine(dir!, $"contract-equity-{lang}.png"), QuestPdfGenerator.ContractFirstPagePng(factory.Pdf.LastContract!));
+
+            // Квитанция к приходному ордеру (язык — язык документов организации).
+            await TestScenarios.SetDocumentSettingsAsync(owner, lang);
+            var cashBuilding = await factory.WithDbAsync(db => db.Deals.Where(d => d.Id == debtor.DealId).Select(d => d.Apartment.Floor.BuildingId).SingleAsync());
+            var tx = await TestScenarios.ReadAsync<CashTransactionResponse>(await accountant.PostAsJsonAsync($"/api/v1/buildings/{cashBuilding}/cash",
+                new CreateCashTransactionRequest(12_500.50m, Currency.TJS, CashDirection.Income, CashCategory.ApartmentPayment, "Первоначальный взнос", TestScenarios.Today, debtor.DealId), TestJson.Options));
+            (await accountant.GetAsync($"/api/v1/buildings/{cashBuilding}/cash/{tx.Id}/receipt.pdf")).EnsureSuccessStatusCode();
+            File.WriteAllBytes(Path.Combine(dir!, $"cash-receipt-{lang}.png"), QuestPdfGenerator.CashReceiptFirstPagePng(factory.Pdf.LastReceipt!));
+            await TestScenarios.SetDocumentSettingsAsync(owner);
             await TestScenarios.ReadAsync<GeneratedDocumentResponse>(await accountant.PostAsJsonAsync($"/api/v1/deals/{debtor.DealId}/documents/generate",
                 new GenerateDocumentRequest(DocumentType.DebtNotice, lang), TestJson.Options));
             SaveOfficial($"debt-notice-{lang}");
@@ -135,7 +145,7 @@ public class DocumentScreensTests(DocumentScreensTests.Factory factory) : IClass
 
         foreach (var lang in new[] { "ru", "tg" })
         {
-            var template = templates.First(t => t.Kind == ContractKind.Installment && t.Lang == lang);
+            var template = templates.First(t => t.Kind == ContractKind.Equity && t.Lang == lang);
             var deal = await TestScenarios.CreateDealAsync(factory);
             await TestScenarios.SetIdentityAsync(manager, deal);
             var plan = await TestScenarios.CreatePlanAsync(factory, deal.DealId, downPct: 20, months: 10, start: TestScenarios.Today.AddDays(3));

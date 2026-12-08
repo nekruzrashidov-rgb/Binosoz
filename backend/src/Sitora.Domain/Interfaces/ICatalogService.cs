@@ -24,6 +24,7 @@ public interface ICatalogService
     Task<BuildingResponse> UpdateBuildingShapeAsync(Guid id, SaveBuildingShapeRequest request, CancellationToken ct = default);
     Task<BuildingResponse> SetPublishedAsync(Guid id, bool isPublished, CancellationToken ct = default);
     Task<BuildingResponse> SetCommissionedAsync(Guid id, DateOnly? commissionedOn, CancellationToken ct = default);
+    Task<BuildingResponse> SetContractInfoAsync(Guid id, Sitora.Domain.DTOs.Documents.BuildingContractInfoDto request, CancellationToken ct = default);
     Task<BuildingResponse> UpdatePriceRuleAsync(Guid id, SavePriceRuleRequest request, CancellationToken ct = default);
     Task<ApplyPriceRuleResponse> ApplyPriceRuleAsync(Guid id, CancellationToken ct = default);
     Task<Sitora.Domain.Entities.SitePlan?> GetSitePlanAsync(CancellationToken ct = default);

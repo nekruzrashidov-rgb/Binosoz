@@ -69,7 +69,7 @@
 
   const M = (S.map = {
     building(b) {
-      return { id: b.id, name: pick(b, ['name', 'title'], '') || pick(b, ['nameRu'], ''), nameRu: pick(b, ['nameRu'], ''), nameTg: pick(b, ['nameTg'], ''), description: pick(b, ['description'], '') || pick(b, ['descriptionRu'], ''), descriptionRu: pick(b, ['descriptionRu'], ''), descriptionTg: pick(b, ['descriptionTg'], ''), nameEn: pick(b, ['nameEn'], ''), descriptionEn: pick(b, ['descriptionEn'], ''), address: pick(b, ['address'], ''), deliveryDate: pick(b, ['deliveryDate', 'completionDate', 'deadline'], ''), floorsCount: num(pick(b, ['floorsCount', 'floors', 'floorCount'], 0)), modelUrl: pick(b, ['modelUrl'], null), total: num(pick(b, ['totalApartments', 'apartmentsCount', 'total'], 0)), free: num(pick(b, ['freeApartments', 'freeCount', 'free'], 0)), completionYear: pick(b, ['completionYear'], null), plannedApartments: pick(b, ['plannedApartments'], null), commissionedOn: pick(b, ['commissionedOn'], null), eco: b.eco || null, isDemo: !!b.isDemo,
+      return { id: b.id, name: pick(b, ['name', 'title'], '') || pick(b, ['nameRu'], ''), nameRu: pick(b, ['nameRu'], ''), nameTg: pick(b, ['nameTg'], ''), description: pick(b, ['description'], '') || pick(b, ['descriptionRu'], ''), descriptionRu: pick(b, ['descriptionRu'], ''), descriptionTg: pick(b, ['descriptionTg'], ''), nameEn: pick(b, ['nameEn'], ''), descriptionEn: pick(b, ['descriptionEn'], ''), address: pick(b, ['address'], ''), deliveryDate: pick(b, ['deliveryDate', 'completionDate', 'deadline'], ''), floorsCount: num(pick(b, ['floorsCount', 'floors', 'floorCount'], 0)), modelUrl: pick(b, ['modelUrl'], null), total: num(pick(b, ['totalApartments', 'apartmentsCount', 'total'], 0)), free: num(pick(b, ['freeApartments', 'freeCount', 'free'], 0)), completionYear: pick(b, ['completionYear'], null), plannedApartments: pick(b, ['plannedApartments'], null), commissionedOn: pick(b, ['commissionedOn'], null), contractInfo: b.contractInfo || null, eco: b.eco || null, isDemo: !!b.isDemo,
         // Amenities (keys of BuildingAmenities) and the developer's installment terms: only what the API has.
         amenities: Array.isArray(b.amenities) ? b.amenities : [], installment: b.installment || null,
         // The point on the map and the floor height (3D model): null — not set (no surroundings; the height is an estimate).
@@ -479,6 +479,7 @@
     requestBuyerIdentity(dealId) { return request('POST', '/deals/' + dealId + '/buyer-identity/request'); },
     myIdentity() { return request('GET', '/profile/identity'); },
     saveMyIdentity(b) { return request('PUT', '/profile/identity', { body: b }); },
+    saveContractInfo(buildingId, b) { return request('PUT', '/buildings/' + buildingId + '/contract-info', { body: b }); },
     setCommissioning(buildingId, date) { return request('PUT', '/buildings/' + buildingId + '/commissioning', { body: { commissionedOn: date || null } }); },
     customerIdentity(customerId) { return request('GET', '/customers/' + customerId + '/identity'); },
     saveCustomerIdentity(customerId, b) { return request('PUT', '/customers/' + customerId + '/identity', { body: b }); },
