@@ -8,7 +8,33 @@ public record CabinetOverviewResponse(
     bool HasDeals,
     string CustomerName,
     CabinetContactsResponse Contacts,
-    IReadOnlyList<CabinetDealResponse> Deals);
+    IReadOnlyList<CabinetDealResponse> Deals,
+    // Действующие брони покупателя без сделки (бронь с сайта под своим входом): квартира, цена, до какого времени.
+    IReadOnlyList<CabinetBookingResponse>? Bookings = null,
+    // Опубликованные дома застройщика покупателя — «Ход стройки» до покупки.
+    IReadOnlyList<CabinetBuildingResponse>? Buildings = null);
+
+public record CabinetBookingResponse(
+    Guid BookingId,
+    Guid ApartmentId,
+    Guid BuildingId,
+    string BuildingName,
+    string? BlockCode,
+    ApartmentKind ApartmentKind,
+    int ApartmentNumber,
+    int Floor,
+    int Rooms,
+    decimal Area,
+    decimal Price,
+    Currency Currency,
+    DateTime ExpiresAt);
+
+public record CabinetBuildingResponse(Guid Id, string Name, string? BlockCode);
+
+// «Написать менеджеру» без сделки: заявка с источником «Кабинет» (имя и телефон — из карточки покупателя).
+public record CabinetRequestCreate(string Text);
+
+public record CabinetRequestResponse(Guid Id, string Text, LeadStatus Status, DateTime CreatedAt);
 
 // Контакты застройщика из настроек организации покупателя; не заданы — null (сайт покажет свои).
 public record CabinetContactsResponse(string? OrganizationName, string? Phone, string? Email, string? Telegram, string? Address);

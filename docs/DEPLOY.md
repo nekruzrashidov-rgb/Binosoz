@@ -545,6 +545,48 @@ Gmail с личного ящика годится для начала (лими�
 CSP: сайт открывает только `frame-src https://www.google.com` — в `frontend/vercel.json` и в `SecurityHeadersMiddleware`.
 
 
+## Сведение демо-данных (декабрь 2026)
+
+Разово, перед конкурсом: в организации Rich Tower остаются только дома **Блок A / Блок B / Блок C**, вся демо-история —
+в Блоке A (`backend/scripts/demo-consolidate.sql`; что и почему — [DECISIONS.md](DECISIONS.md), «Сведение демо-данных»).
+Компания Rich Tower (имя, бренд, логотип) не меняется. Скрипт удаляет дома организации без буквы блока («Rich Tower»,
+«Rich Towers», «Rich Tower 2») со всеми их сделками, платежами, бронями, документами, чатами, кассой, материалами,
+рабочими и этапами — поэтому **сначала бэкап**. Запуск — на сервере, из `/opt/sitora`, после того как PR влит
+(автодеплой положит скрипт в `/opt/sitora/backend/scripts`).
+
+1. **Бэкап** (база и файлы):
+   ```
+   cd /opt/sitora && ./backend/scripts/backup.sh
+   ls -lh backups/ | tail -3        # sitora-db-ДАТА.dump — запомнить имя
+   ```
+2. **Режим проверки** — ничего не меняет (в конце `ROLLBACK`), печатает, что удалит и что создаст, и проверочные таблицы
+   «как будет после»:
+   ```
+   docker compose -f docker-compose.prod.yml exec -T db psql -U sitora -d sitora -v apply=false < backend/scripts/demo-consolidate.sql
+   ```
+   Прочитать строки `ЗАМЕЧАНИЕ`/`NOTICE`: «Удалить дом …», «! сделка без пометки «демо» будет удалена …» (если такие есть —
+   решить до применения), «остаётся заявка …», «остаётся активная бронь …» (не трогаются), «Создать сделку …». В конце —
+   таблицы: дома, сделки по этапам, «Поступления» и касса по месяцам (столбец «Сходится» — везде `t`), демо-покупатель.
+   Если скрипт остановился с ошибкой «Нет курса USD» — ввести курс в CRM → «Курс» (или дождаться загрузки с nbt.tj) и повторить.
+3. **Применение**:
+   ```
+   docker compose -f docker-compose.prod.yml exec -T db psql -U sitora -d sitora -v apply=true < backend/scripts/demo-consolidate.sql
+   ```
+   В конце — «Применено (apply=true)». Повторный запуск безопасен: ничего не меняет («Демо-история Блока A уже создана»).
+4. **Договоры в PDF** для демо-сделок Блока A (SQL файлы не формирует; нужен активный русский шаблон ДКП в CRM):
+   ```
+   docker compose -f docker-compose.prod.yml run --rm webapi --fix-demo-contracts
+   ```
+5. **Кэш**: каталог сайта кэшируется 15–30 с, контекст AI-помощника — 60 с; сразу — перезапуск API:
+   `docker compose -f docker-compose.prod.yml restart webapi`.
+6. **Проверка**: сайт `/apartments` — три блока, в Блоке A проданные и в брони квартиры; кабинет `demo-buyer@binosoz.tj` —
+   одна сделка в Блоке A (USD), один просроченный платёж, кошелёк в USD с одним списанием, чат и материалы; CRM — «Обзор»
+   без «Rich Tower», в селекторе «Дом» только A/B/C, «Касса» Блока A, «Стройка», «Усто», «Шаблоны».
+7. **Откат** — из бэкапа шага 1 (API остановится на время восстановления):
+   ```
+   ./backend/scripts/restore.sh backups/sitora-db-ДАТА.dump
+   ```
+
 ## Разовые команды на проде
 
 **График и оплата демо-сделок** (`--fix-demo-payments`, `backend/src/Sitora.WebApi/Maintenance/FixDemoPaymentsCommand.cs`).
