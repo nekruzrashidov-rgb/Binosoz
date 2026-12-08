@@ -160,6 +160,10 @@ public class MaterialService(
         material.Quantity = quantity;
         material.PricePerUnit = price;
         material.Currency = request.Currency;
+        var supplier = string.IsNullOrWhiteSpace(request.Supplier) ? null : request.Supplier.Trim();
+        if (supplier is { Length: > 200 })
+            throw new BusinessRuleException("Поставщик — не длиннее 200 символов");
+        material.Supplier = supplier;
     }
 
     private Task<List<ConstructionMaterial>> LoadAsync(Guid apartmentId, CancellationToken ct) =>
@@ -201,12 +205,12 @@ public class MaterialService(
             .ToList();
 
     private static object Snapshot(ConstructionMaterial m) =>
-        new { m.ApartmentId, m.Name, m.Unit, m.Quantity, m.PricePerUnit, m.Currency, HasPhoto = m.PhotoPath != null };
+        new { m.ApartmentId, m.Name, m.Unit, m.Quantity, m.PricePerUnit, m.Currency, m.Supplier, HasPhoto = m.PhotoPath != null };
 
     // Ссылку на фото выдаём только тому, кто прошёл проверку доступа к материалам квартиры.
     private string? PhotoUrl(ConstructionMaterial m) =>
         m.PhotoPath is null ? null : links.CreateLink(FileLinkKind.Material, m.Id).Url;
 
     private MaterialResponse ToResponse(ConstructionMaterial m) =>
-        new(m.Id, m.ApartmentId, m.Name, m.Unit, m.Quantity, m.PricePerUnit, m.Currency, m.Amount, PhotoUrl(m), m.CreatedAt);
+        new(m.Id, m.ApartmentId, m.Name, m.Unit, m.Quantity, m.PricePerUnit, m.Currency, m.Amount, PhotoUrl(m), m.CreatedAt, m.Supplier);
 }

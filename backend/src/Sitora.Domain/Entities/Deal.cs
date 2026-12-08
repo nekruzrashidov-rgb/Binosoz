@@ -12,6 +12,8 @@ public class Deal : BaseEntity
     public Guid ManagerId { get; set; }
     public AppUser Manager { get; set; } = null!;
     public Guid? BookingId { get; set; }
+    // Время приёмки квартиры, которое покупатель выбрал в кабинете после уведомления о готовности (UTC).
+    public DateTime? AcceptanceAt { get; set; }
     public Booking? Booking { get; set; }
 
     public DealStage Stage { get; private set; } = DealStage.Lead;

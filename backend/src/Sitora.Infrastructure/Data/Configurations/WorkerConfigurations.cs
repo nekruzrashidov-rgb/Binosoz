@@ -12,6 +12,7 @@ public class WorkerConfiguration : IEntityTypeConfiguration<Worker>
         builder.Property(x => x.FullName).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Phone).HasMaxLength(32);
         builder.Property(x => x.Specialty).HasMaxLength(100);
+        builder.Property(x => x.DailyRate).HasPrecision(18, 2);
         builder.HasIndex(x => new { x.BuildingId, x.IsActive });
         builder.HasOne(x => x.Building).WithMany().HasForeignKey(x => x.BuildingId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(x => x.Attendance).WithOne(a => a.Worker).HasForeignKey(a => a.WorkerId).OnDelete(DeleteBehavior.Restrict);

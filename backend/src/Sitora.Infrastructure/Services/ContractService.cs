@@ -362,6 +362,8 @@ public partial class ContractService(
                 DocumentDate = Today,
                 VerifyCode = code,
                 SeriesKey = $"contract:{dealId:N}:{template.Kind}",
+                // Снимок условий на дату договора — «было» для будущих доп. соглашений.
+                Snapshot = OfficialDocumentService.Serialize(await OfficialDocumentService.TermsAsync(db, dealId, ct)),
                 Type = template.Kind.DocumentType(),
                 FileName = SafeName($"{number} v{version}.pdf"),
                 ContentType = "application/pdf",

@@ -30,9 +30,12 @@ public class DocumentService(
             throw new NotFoundException("Сделка не найдена");
 
         // Документы сделки и её брони (подтверждение брони создаётся до сделки).
-        var bookingId = await db.Deals.Where(d => d.Id == dealId).Select(d => d.BookingId).FirstOrDefaultAsync(ct);
+        var deal = await db.Deals.Where(d => d.Id == dealId).Select(d => new { d.BookingId, d.Apartment.Floor.BuildingId }).FirstAsync(ct);
+        var bookingId = deal.BookingId;
+        // И отчёты о ходе стройки её дома (документы дома, без сделки).
         return await db.Documents.IgnoreQueryFilters().AsNoTracking()
-            .Where(d => d.DealId == dealId || (bookingId != null && d.BookingId == bookingId))
+            .Where(d => d.DealId == dealId || (bookingId != null && d.BookingId == bookingId)
+                        || (d.DealId == null && d.BookingId == null && d.BuildingId == deal.BuildingId && d.Type == Sitora.Domain.Enums.DocumentType.ConstructionReport))
             .OrderByDescending(d => d.CreatedAt)
             .Select(ToResponse)
             .ToListAsync(ct);
@@ -95,9 +98,9 @@ public class DocumentService(
     public async Task<FileLinkResponse> CreateDownloadLinkAsync(Guid documentId, CancellationToken ct = default)
     {
         var owner = await db.Documents.IgnoreQueryFilters().Where(d => d.Id == documentId)
-            .Select(d => new { d.DealId, d.BookingId }).FirstOrDefaultAsync(ct)
+            .Select(d => new { d.DealId, d.BookingId, d.BuildingId, d.Type }).FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Документ не найден");
-        if (!await CanViewOwnerAsync(owner.DealId, owner.BookingId, ct))
+        if (!await CanViewOwnerAsync(owner.DealId, owner.BookingId, ct) && !await CanViewBuildingDocAsync(owner.DealId, owner.BookingId, owner.BuildingId, owner.Type, ct))
             throw new NotFoundException("Документ не найден");
 
         return links.CreateLink(FileLinkKind.Document, documentId);
@@ -114,6 +117,16 @@ public class DocumentService(
             return await db.Bookings.AnyAsync(x => x.Id == b, ct);
         return currentUser.IsInRole(Sitora.Domain.Enums.RoleNames.Customer) && currentUser.UserId is { } userId
                && await db.Bookings.IgnoreQueryFilters().AnyAsync(x => x.Id == b && x.Customer != null && x.Customer.UserId == userId, ct);
+    }
+
+    // Документ дома: сотрудники дома (кроме контента — табели и акты денежные); отчёт о стройке — и покупатели дома.
+    private async Task<bool> CanViewBuildingDocAsync(Guid? dealId, Guid? bookingId, Guid? buildingId, Sitora.Domain.Enums.DocumentType type, CancellationToken ct)
+    {
+        if (dealId is not null || bookingId is not null || buildingId is not { } b)
+            return false;
+        if (currentUser.IsDealStaff || currentUser.IsInRole(Sitora.Domain.Enums.RoleNames.Content))
+            return await db.Buildings.AnyAsync(x => x.Id == b, ct);
+        return type == Sitora.Domain.Enums.DocumentType.ConstructionReport && await access.CanViewBuildingProgressAsync(b, ct);
     }
 
     private async Task NotifyCustomerAsync(Guid dealId, string text, CancellationToken ct)

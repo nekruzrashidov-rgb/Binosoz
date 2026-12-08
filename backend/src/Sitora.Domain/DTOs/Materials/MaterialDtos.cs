@@ -2,11 +2,11 @@ using Sitora.Domain.Enums;
 
 namespace Sitora.Domain.DTOs.Materials;
 
-public record SaveMaterialRequest(string Name, MaterialUnit Unit, decimal Quantity, decimal PricePerUnit, Currency Currency = Currency.TJS);
+public record SaveMaterialRequest(string Name, MaterialUnit Unit, decimal Quantity, decimal PricePerUnit, Currency Currency = Currency.TJS, string? Supplier = null);
 
 // Сотрудникам — с ценой; Amount = Quantity × PricePerUnit.
 public record MaterialResponse(Guid Id, Guid ApartmentId, string Name, MaterialUnit Unit, decimal Quantity,
-    decimal PricePerUnit, Currency Currency, decimal Amount, string? PhotoUrl, DateTime CreatedAt);
+    decimal PricePerUnit, Currency Currency, decimal Amount, string? PhotoUrl, DateTime CreatedAt, string? Supplier = null);
 
 // Покупателю — без цены и суммы: этих полей в ответе нет вообще.
 public record CustomerMaterialResponse(Guid Id, string Name, MaterialUnit Unit, decimal Quantity, string? PhotoUrl);

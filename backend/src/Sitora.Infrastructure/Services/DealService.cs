@@ -234,5 +234,6 @@ public class DealService(
         d.UpdatedAt,
         d.Apartment.Floor.Building.BlockCode,
         d.Apartment.Kind,
-        d.Manager.FullName);
+        d.Manager.FullName,
+        d.AcceptanceAt);
 }

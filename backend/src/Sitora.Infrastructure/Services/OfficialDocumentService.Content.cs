@@ -383,6 +383,7 @@ public partial class OfficialDocumentService
         var remarks = Clip(input.Remarks, 2000);
         var diff = Math.Round(input.ActualArea - deal.Area, 2);
         var contract = await ContractRefAsync(deal.DealId, ct);
+        var actTerms = await TermsAsync(db, deal.DealId, ct) with { Area = input.ActualArea };
         var created = await CreateAsync(new Spec(DocumentType.AcceptanceAct, deal.OrganizationId, deal.BuildingId, deal.DealId, null, lang,
             $"accept:{deal.DealId:N}", null, deal.CustomerId, deal.CustomerUserId, (ctx, buyer, _) =>
             {
@@ -426,7 +427,7 @@ public partial class OfficialDocumentService
                             $"Масоҳат аз шартнома {diff.ToString("+0.##;−0.##", Num)} м² фарқ дорад — созишномаи иловагӣ тартиб диҳед.")
                     : null;
                 return Task.FromResult(new Built(ctx.T("АКТ ПРИЁМА-ПЕРЕДАЧИ ПОМЕЩЕНИЯ", "САНАДИ ҚАБУЛ-СУПУРДАНИ БИНО"), blocks,
-                    [Developer(ctx), new DocSignature(ctx.T("Покупатель", "Саҳмгузор"), null, buyer!.FullName!, Stamp: false)], hint));
+                    [Developer(ctx), new DocSignature(ctx.T("Покупатель", "Саҳмгузор"), null, buyer!.FullName!, Stamp: false)], hint, Serialize(actTerms)));
             }), ct);
         return new GeneratedDocumentResponse(created.Document, created.Hint);
     }

@@ -417,6 +417,21 @@ public class QuestPdfGenerator : IPdfGenerator
                         case OfficialBlockKind.Total:
                             column.Item().Background(Colors.Grey.Lighten4).Padding(6).Text(block.Text ?? "").FontSize(11).Bold();
                             break;
+                        case OfficialBlockKind.Images:
+                            var photos = (block.Images ?? []).Where(LogoFits).ToList();
+                            for (var i = 0; i < photos.Count; i += 3)
+                            {
+                                var chunk = photos.Skip(i).Take(3).ToList();
+                                column.Item().Row(row =>
+                                {
+                                    row.Spacing(6);
+                                    foreach (var photo in chunk)
+                                        row.RelativeItem().Height(120).Image(photo).FitArea();
+                                    for (var k = chunk.Count; k < 3; k++)
+                                        row.RelativeItem();
+                                });
+                            }
+                            break;
                         case OfficialBlockKind.Fields:
                             column.Item().Table(table =>
                             {

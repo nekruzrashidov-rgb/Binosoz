@@ -14,7 +14,7 @@ const doc = (id, type, number, version, status) => ({ id, dealId: 'd1', type, fi
 
 async function mockApi(page, user, o) {
   o = o || {};
-  const s = { identity: Object.assign({}, IDENTITY), puts: [], generated: [], requested: 0, requisites: o.requisites !== false, docs: o.docs || [], myPuts: [] };
+  const s = { identity: Object.assign({}, IDENTITY), puts: [], generated: [], requested: 0, requisites: o.requisites !== false, docs: o.docs || [], myPuts: [], cardPuts: [], assigned: [], acceptance: [] };
   await page.route('**/health/live', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"Healthy"}' }));
   await page.route('**/files/**', (route) => route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.7\n%%EOF' }));
   await page.route('**/api/v1/**', async (route) => {
@@ -31,7 +31,12 @@ async function mockApi(page, user, o) {
     if (p === '/deals/d1') return json(200, DEAL);
     if (p === '/apartments/a1') return json(200, { id: 'a1', number: 45, blockCode: 'A', floorNumber: 7, rooms: 2, area: 65.4, buildingId: 'b1', status: 'Sold', price: 120500, currency: 'TJS' });
     if (p === '/customers/c1') return json(200, { id: 'c1', fullName: DEAL.customerName, phone: '+992900000001' });
-    if (p === '/deals/d1/schedule') return json(404, { title: 'Нет графика', status: 404 });
+    if (p === '/deals/d1/schedule') return o.schedule ? json(200, { dealId: 'd1', currency: 'TJS', total: 120500, paid: 0, remaining: 120500, items: [{ id: 'i1', kind: 'DownPayment', dueDate: '2026-12-20', amountDue: 24100, amountPaid: 0, status: 'Pending' }, { id: 'i2', kind: 'Monthly', dueDate: '2027-01-05', amountDue: 9640, amountPaid: 0, status: 'Pending' }], payments: [] }) : json(404, { title: 'Нет графика', status: 404 });
+    if (p === '/customers' && m === 'GET') return json(200, { items: [{ id: 'c2', fullName: 'Новиков Алишер', phone: '+992900000002' }], page: 1, pageSize: 100, totalCount: 1 });
+    if (p === '/customers/c2/identity' && m === 'GET') return json(200, { identity: Object.assign({}, IDENTITY, { fullName: 'Новиков Алишер Рустамович', passportNumber: null }), missing: ['passportNumber'], updatedAt: null });
+    if (p === '/customers/c2/identity' && m === 'PUT') { s.cardPuts.push(body()); return json(200, { identity: body(), missing: [], updatedAt: '2026-12-09T08:00:00Z' }); }
+    if (p === '/deals/d1/assignment') { s.assigned.push(body()); return json(201, doc('as1', 'Assignment', 'ГҲ-2026-0001', 1)); }
+    if (p === '/deals/d1/acceptance-time') { s.acceptance.push(body()); return json(200, { acceptanceAt: '2026-12-15T06:00:00Z' }); }
     if (p === '/deals/d1/documents') return json(200, s.docs);
     if (p === '/deals/d1/buyer-identity' && m === 'GET') return json(200, { identity: s.identity, missing: missing(), updatedAt: null });
     if (p === '/deals/d1/buyer-identity' && m === 'PUT') { const b = body(); s.puts.push(b); s.identity = b; return json(200, { identity: b, missing: [], updatedAt: '2026-12-08T08:00:00Z' }); }
@@ -48,7 +53,7 @@ async function mockApi(page, user, o) {
     if (/^\/documents\/[^/]+\/download$/.test(p)) return json(200, { url: '/files/doc.pdf?sig=1', expiresAt: '2026-12-08T09:00:00Z' });
     if (p === '/public/documents/verify/HZK3J7XCN7V6') return json(200, { type: 'PaymentCertificate', number: 'СП-2026-0001', version: 2, date: '2026-12-08', organization: 'ООО «Тест Строй»', status: 'Valid', lang: 'ru' });
     if (p.startsWith('/public/documents/verify/')) return json(404, { title: 'Not Found', detail: 'Документ не найден', status: 404, code: 'document_not_found' });
-    if (p === '/cabinet/overview') return json(200, { hasDeals: true, customerName: BUYER.fullName, deals: [{ dealId: 'd1', buildingId: 'b1', buildingName: 'Rich Tower', apartmentNumber: 45, rooms: 2, area: 65.4, floor: 7, stage: 'Payment', finalPrice: 120500, currency: 'TJS', paid: 120500, remaining: 0, paidPercent: 100, myReview: null }], contacts: {} });
+    if (p === '/cabinet/overview') return json(200, { hasDeals: true, customerName: BUYER.fullName, deals: [{ dealId: 'd1', buildingId: 'b1', buildingName: 'Rich Tower', apartmentNumber: 45, rooms: 2, area: 65.4, floor: 7, stage: 'Payment', finalPrice: 120500, currency: 'TJS', paid: 120500, remaining: 0, paidPercent: 100, myReview: null, commissionedOn: o.commissioned ? '2026-12-01' : null, acceptanceAt: null }], contacts: {} });
     if (p.startsWith('/deals/d1/messages/unread')) return json(200, { unread: 0 });
     if (p === '/profile/identity' && m === 'GET') return json(200, { identity: s.identity, missing: missing(), updatedAt: null });
     if (p === '/profile/identity' && m === 'PUT') { const b = body(); s.myPuts.push(b); s.identity = b; return json(200, { identity: b, missing: [], updatedAt: '2026-12-08T08:00:00Z' }); }
@@ -148,4 +153,51 @@ test('/verify: a valid document without personal data; an unknown code — «not
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Проверка документа');
   await page.goto('/verify/ZZZZZZZZZZZZ');
   await expect(page.locator('.verify-card')).toContainText('Документ не найден');
+});
+
+test('CRM: invoice for a chosen schedule payment', async ({ page }) => {
+  const s = await mockApi(page, OWNER, { schedule: true });
+  await openDealDocs(page);
+  await page.getByRole('button', { name: 'Создать документ' }).click();
+  const create = page.getByRole('dialog', { name: 'Создать документ по сделке' });
+  await create.locator('select[name="type"]').selectOption('Invoice');
+  await expect(create.locator('select[name="scheduleItemId"] option')).toHaveCount(3);
+  await create.locator('select[name="scheduleItemId"]').selectOption('i2');
+  await create.getByRole('button', { name: 'Создать PDF' }).click();
+  await expect.poll(() => s.generated.length).toBe(1);
+  expect(s.generated[0]).toMatchObject({ type: 'Invoice', scheduleItemId: 'i2' });
+});
+
+test('CRM: assignment — the new buyer from the clients, their data window, then the agreement', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const s = await mockApi(page, OWNER);
+  await openDealDocs(page);
+  await page.getByRole('button', { name: 'Переуступка' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Переуступка: новый покупатель' });
+  await dialog.locator('input[name="search"]').fill('Новиков');
+  await expect(dialog.locator('select[name="newCustomerId"] option')).toHaveCount(2);
+  await dialog.locator('select[name="newCustomerId"]').selectOption('c2');
+  await dialog.getByRole('button', { name: 'Оформить переуступку' }).click();
+  const buyer = page.getByRole('dialog', { name: 'Данные покупателя' });
+  await expect(buyer.locator('input[name="fullName"]')).toHaveValue('Новиков Алишер Рустамович');
+  await expect(buyer.getByText('Попросить покупателя')).toHaveCount(0);
+  await buyer.locator('input[name="passportNumber"]').fill('7654321');
+  await buyer.getByRole('button', { name: 'Сохранить данные' }).click();
+  await expect.poll(() => s.assigned.length).toBe(1);
+  expect(s.cardPuts[0].passportNumber).toBe('7654321');
+  expect(s.assigned[0]).toMatchObject({ newCustomerId: 'c2' });
+  expect(errors).toEqual([]);
+});
+
+test('cabinet: the building is commissioned — the buyer books the acceptance time', async ({ page }) => {
+  const s = await mockApi(page, BUYER, { commissioned: true });
+  await page.goto('/cabinet');
+  await openCabinetTab(page, /Документы/);
+  const card = page.locator('.cab-accept');
+  await expect(card).toContainText('Время приёмки');
+  await card.locator('input[name="acceptanceAt"]').fill('2026-12-15T11:00');
+  await card.getByRole('button', { name: 'Записаться' }).click();
+  await expect.poll(() => s.acceptance.length).toBe(1);
+  expect(s.acceptance[0].at).toBe('2026-12-15T11:00:00');
 });

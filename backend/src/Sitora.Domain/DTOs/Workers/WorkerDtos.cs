@@ -1,9 +1,9 @@
 namespace Sitora.Domain.DTOs.Workers;
 
-public record WorkerResponse(Guid Id, Guid BuildingId, string FullName, string? Phone, string? Specialty, bool IsActive, DateTime CreatedAt);
+public record WorkerResponse(Guid Id, Guid BuildingId, string FullName, string? Phone, string? Specialty, bool IsActive, DateTime CreatedAt, decimal? DailyRate = null);
 
 // IsActive: null — не менять (при создании — активен).
-public record SaveWorkerRequest(string FullName, string? Phone, string? Specialty, bool? IsActive = null);
+public record SaveWorkerRequest(string FullName, string? Phone, string? Specialty, bool? IsActive = null, decimal? DailyRate = null);
 
 public record AttendanceResponse(Guid Id, Guid WorkerId, DateOnly Date, TimeOnly CheckInTime, TimeOnly? CheckOutTime, string? Note);
 

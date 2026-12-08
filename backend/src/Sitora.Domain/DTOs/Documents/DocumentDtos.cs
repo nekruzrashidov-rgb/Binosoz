@@ -24,7 +24,20 @@ public record DocumentResponse(
 
 // Создание документа системы по сделке. Lang — ru или tg (пусто — язык организации). Acceptance — поля акта
 // приёма-передачи (только для AcceptanceAct).
-public record GenerateDocumentRequest(DocumentType Type, string? Lang = null, AcceptanceActRequest? Acceptance = null);
+public record GenerateDocumentRequest(DocumentType Type, string? Lang = null, AcceptanceActRequest? Acceptance = null,
+    // Счёт на оплату: платёж графика (null — ближайший неоплаченный).
+    Guid? ScheduleItemId = null,
+    // Доп. соглашение: причина изменения (необязательно).
+    string? Reason = null);
+
+// Переуступка: новый покупатель (карточка с заполненными данными), язык. Только руководитель (согласие Owner).
+public record AssignmentRequest(Guid NewCustomerId, string? Lang = null);
+
+// Время приёмки квартиры, выбранное покупателем (местное время Душанбе).
+public record AcceptanceTimeRequest(DateTime At);
+
+// Табель за месяц «2026-11».
+public record TimesheetRequest(string Month, string? Lang = null);
 
 // Акт приёма-передачи: фактическая площадь по обмеру, показания счётчиков, ключи, замечания покупателя.
 public record AcceptanceActRequest(

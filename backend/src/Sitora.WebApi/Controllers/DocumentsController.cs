@@ -36,7 +36,8 @@ public class DocumentsController(IDocumentService documents) : ControllerBase
 
     /// <summary>Подписанная ссылка на скачивание документа, действует 15 минут.</summary>
     [HttpGet("documents/{id:guid}/download")]
-    [Authorize(Roles = Roles.DealViewers)]
+    // Контент — только документы дома (акты приёма материалов); права на конкретный документ проверяет сервис.
+    [Authorize(Roles = Roles.DealViewers + "," + RoleNames.Content)]
     [ProducesResponseType<FileLinkResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public Task<FileLinkResponse> Download(Guid id, CancellationToken ct) =>

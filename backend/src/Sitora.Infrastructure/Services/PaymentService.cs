@@ -66,6 +66,9 @@ public class PaymentService(
         }
 
         await stats.InvalidateAsync(ct);
+        // Счёт на первый платёж (один раз на сделку); у сделки с договором новый график — доп. соглашение.
+        await documents.AutoFirstInvoiceAsync(dealId, ct);
+        await documents.AutoAnnexAsync(dealId, ct);
         return await GetScheduleAsync(dealId, ct);
     }
 

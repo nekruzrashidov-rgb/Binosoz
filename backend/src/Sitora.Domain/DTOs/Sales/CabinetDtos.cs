@@ -61,4 +61,7 @@ public record CabinetDealResponse(
     string? BlockCode = null,
     ApartmentKind ApartmentKind = ApartmentKind.Residential,
     // Квартира сделки — для вкладки «Материалы».
-    Guid ApartmentId = default);
+    Guid ApartmentId = default,
+    // Дом введён в эксплуатацию (дата) и выбранное покупателем время приёмки (UTC) — «Выберите время приёмки».
+    DateOnly? CommissionedOn = null,
+    DateTime? AcceptanceAt = null);

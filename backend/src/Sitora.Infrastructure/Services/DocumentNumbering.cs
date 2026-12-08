@@ -20,6 +20,11 @@ public static class DocumentNumbering
         DocumentType.Termination => "БК",
         DocumentType.Invoice => "ҲФ",
         DocumentType.Annex => "ДС",
+        DocumentType.Assignment => "ГҲ",
+        DocumentType.ReadinessNotice => "ТЙ",
+        DocumentType.Timesheet => "Т",
+        DocumentType.MaterialsAct => "М",
+        DocumentType.ConstructionReport => "ҲС",
         _ => "Д"
     };
 
