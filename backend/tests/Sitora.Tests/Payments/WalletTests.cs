@@ -239,11 +239,17 @@ public class WalletTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFact
             Assert.Equal(deal.DealId, item.GetProperty("deals").EnumerateArray().Single().GetProperty("dealId").GetGuid());
         }
 
-        // Чужой дом и чужая организация: этого кошелька в списке нет.
+        // Чужой дом и чужая организация: этого кошелька в списке нет. Руководитель соседнего дома видит только «ничьи»
+        // кошельки (покупателей без дома), у организации B кошельков нет вовсе.
         var neighbour = (await TestScenarios.ReadAsync<BuildingResponse>(await owner.PostAsJsonAsync("/api/v1/buildings",
             new SaveBuildingRequest($"Дом кошельков {Guid.NewGuid():N}"[..24], "Хона", "ул. Строителей, 2", 9, null, null)))).Id;
-        foreach (var other in new[] { await CreateObjectAdminAsync(owner, neighbour), await CreateOwnerOfOrganizationBAsync() })
-            Assert.Empty((await other.GetFromJsonAsync<PagedResult<WalletListItem>>("/api/v1/wallets", TestJson.Options))!.Items);
+        var neighbourWallets = (await (await CreateObjectAdminAsync(owner, neighbour))
+            .GetFromJsonAsync<PagedResult<WalletListItem>>("/api/v1/wallets?pageSize=100", TestJson.Options))!.Items;
+        Assert.DoesNotContain(deal.CustomerId, neighbourWallets.Select(w => w.CustomerId));
+        var homes = await factory.WithDbAsync(db => db.Customers.IgnoreQueryFilters()
+            .Where(c => neighbourWallets.Select(w => w.CustomerId).Contains(c.Id)).Select(c => c.HomeBuildingId).ToListAsync());
+        Assert.All(homes, h => Assert.True(h is null || h == neighbour));
+        Assert.Empty((await (await CreateOwnerOfOrganizationBAsync()).GetFromJsonAsync<PagedResult<WalletListItem>>("/api/v1/wallets", TestJson.Options))!.Items);
 
         foreach (var denied in new[] { await factory.CreateManagerClientAsync(), await factory.CreateContentClientAsync(), customer, await factory.CreateSuperAdminClientAsync() })
             Assert.Equal(HttpStatusCode.Forbidden, (await denied.GetAsync("/api/v1/wallets")).StatusCode);

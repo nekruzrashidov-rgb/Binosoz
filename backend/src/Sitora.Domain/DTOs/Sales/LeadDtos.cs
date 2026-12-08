@@ -17,4 +17,5 @@ public record LeadResponse(
     LeadSource Source,
     LeadStatus Status,
     Guid? ManagerId,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    Guid? BuildingId = null);

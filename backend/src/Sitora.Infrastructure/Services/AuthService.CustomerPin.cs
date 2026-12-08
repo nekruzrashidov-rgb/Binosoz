@@ -133,6 +133,7 @@ public partial class AuthService
         await userManager.UpdateAsync(user);
         await LinkCustomerCardsAsync(user, address, ct);
         await EnsureCanSignInAsync(user, ct);
+        await NotifyNewBuyerAsync(user, ct);
 
         audit.Record(nameof(AppUser), user.Id, "EmailConfirmed", null, new { user.Email }, user.OrganizationId);
         audit.Record(nameof(AppUser), user.Id, "Login", null, new { Method = "Registration" }, user.OrganizationId);
@@ -298,6 +299,45 @@ public partial class AuthService
     {
         var cards = await db.Customers.IgnoreQueryFilters().Where(c => c.Email == address && c.UserId == null).ToListAsync(ct);
         cards.ForEach(c => c.UserId = user.Id);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public const string NewBuyerKind = "new_customer";
+
+    // Покупатель сам зарегистрировался и подтвердил почту: владельцу и руководителям домов его застройщика — в колокольчик
+    // «Новый покупатель: имя, телефон», чтобы клиента «без дома» подхватили. Тот же текст тому же сотруднику дважды не шлём.
+    private async Task NotifyNewBuyerAsync(AppUser user, CancellationToken ct)
+    {
+        var cards = await db.Customers.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => c.UserId == user.Id)
+            .Select(c => new { c.OrganizationId, c.FullName, c.Phone })
+            .ToListAsync(ct);
+        if (cards.Count == 0)
+            return;
+
+        var now = Now;
+        foreach (var card in cards)
+        {
+            var text = $"Новый покупатель: {card.FullName}, {card.Phone}";
+            var leaders = await (from u in db.Users
+                                 join ur in db.UserRoles on u.Id equals ur.UserId
+                                 join r in db.Roles on ur.RoleId equals r.Id
+                                 where u.IsActive && u.OrganizationId == card.OrganizationId
+                                       && (r.Name == RoleNames.Owner || r.Name == RoleNames.ObjectAdmin)
+                                 select u.Id).Distinct().ToListAsync(ct);
+            var already = await db.Notifications.Where(n => n.Kind == NewBuyerKind && n.Text == text && n.UserId != null
+                                                            && leaders.Contains(n.UserId.Value))
+                .Select(n => n.UserId!.Value).ToListAsync(ct);
+            db.Notifications.AddRange(leaders.Except(already).Select(id => new Notification
+            {
+                UserId = id,
+                Channel = Notification.InAppChannel,
+                Kind = NewBuyerKind,
+                Title = "Новый покупатель",
+                Text = text,
+                SentAt = now
+            }));
+        }
         await db.SaveChangesAsync(ct);
     }
 

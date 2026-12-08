@@ -22,7 +22,13 @@ public class LeadService(
     StatsCache stats,
     ILogger<LeadService> logger) : ILeadService
 {
-    public async Task<LeadResponse> CreateAsync(CreateLeadRequest request, CancellationToken ct = default)
+    public Task<LeadResponse> CreateAsync(CreateLeadRequest request, CancellationToken ct = default) =>
+        CreateCoreAsync(request, null, ct);
+
+    public Task<LeadResponse> CreateForOrganizationAsync(CreateLeadRequest request, Guid organizationId, CancellationToken ct = default) =>
+        CreateCoreAsync(request, organizationId, ct);
+
+    private async Task<LeadResponse> CreateCoreAsync(CreateLeadRequest request, Guid? knownOrganizationId, CancellationToken ct)
     {
         var phone = PhoneNumber.Normalize(request.Phone)
             ?? throw new BusinessRuleException("Неверный номер телефона");
@@ -36,7 +42,7 @@ public class LeadService(
                 ?? throw new NotFoundException("Квартира не найдена");
         }
 
-        var (organizationId, buildingId) = await ResolvePlaceAsync(apartment, request.BuildingId, ct);
+        var (organizationId, buildingId) = await ResolvePlaceAsync(apartment, request.BuildingId, knownOrganizationId, ct);
         var lead = new Lead
         {
             OrganizationId = organizationId,
@@ -50,6 +56,8 @@ public class LeadService(
         };
         db.Leads.Add(lead);
         audit.Record(nameof(Lead), lead.Id, "Created", null, new { lead.Name, lead.Phone, lead.Source, lead.BuildingId }, organizationId);
+        if (buildingId is { } home)
+            await SetBuyerHomeAsync(organizationId, home, phone, ct);
         await db.SaveChangesAsync(ct);
 
         await stats.InvalidateAsync(ct);
@@ -68,17 +76,20 @@ public class LeadService(
         return ToResponse(lead);
     }
 
-    public async Task<PagedResult<LeadResponse>> GetAsync(LeadStatus? status, int page, int pageSize, CancellationToken ct = default)
+    public async Task<PagedResult<LeadResponse>> GetAsync(LeadStatus? status, int page, int pageSize, CancellationToken ct = default,
+        bool noBuilding = false)
     {
         var p = PageRequest.Normalize(page, pageSize);
         var query = db.Leads.AsNoTracking();
+        if (noBuilding)
+            query = query.Where(l => l.BuildingId == null);
         if (status is not null)
             query = query.Where(l => l.Status == status);
 
         var total = await query.CountAsync(ct);
         var items = await query.OrderByDescending(l => l.CreatedAt)
             .Skip(p.Skip).Take(p.PageSize)
-            .Select(l => new LeadResponse(l.Id, l.Name, l.Phone, l.Comment, l.ApartmentId, l.Source, l.Status, l.ManagerId, l.CreatedAt))
+            .Select(l => new LeadResponse(l.Id, l.Name, l.Phone, l.Comment, l.ApartmentId, l.Source, l.Status, l.ManagerId, l.CreatedAt, l.BuildingId))
             .ToListAsync(ct);
         return new PagedResult<LeadResponse>(items, p.Page, p.PageSize, total);
     }
@@ -111,7 +122,8 @@ public class LeadService(
 
     // Застройщик и дом заявки: из квартиры, из указанного дома, из организации сотрудника,
     // а если на платформе один застройщик — он. Иначе заявку не к кому отнести.
-    private async Task<(Guid OrganizationId, Guid? BuildingId)> ResolvePlaceAsync(Apartment? apartment, Guid? buildingId, CancellationToken ct)
+    private async Task<(Guid OrganizationId, Guid? BuildingId)> ResolvePlaceAsync(Apartment? apartment, Guid? buildingId,
+        Guid? knownOrganizationId, CancellationToken ct)
     {
         if (apartment is not null)
             return (apartment.Floor.Building.OrganizationId, apartment.Floor.BuildingId);
@@ -123,6 +135,9 @@ public class LeadService(
             return (organizationId, id);
         }
 
+        if (knownOrganizationId is { } known)
+            return (known, null);
+
         if (currentUser.OrganizationId is { } own)
             return (own, currentUser.BuildingIds is [var single] ? single : null);
 
@@ -132,8 +147,28 @@ public class LeadService(
             : throw new BusinessRuleException("Укажите дом или квартиру, к которой относится заявка");
     }
 
+    // Заявку по дому оставил покупатель под своим входом (или сотрудник на клиента): у карточки клиента этого застройщика
+    // дом становится известен. Уже заданный дом не перезаписывается.
+    private async Task SetBuyerHomeAsync(Guid organizationId, Guid buildingId, string? phone, CancellationToken ct)
+    {
+        Customer? card = null;
+        if (currentUser.IsInRole(RoleNames.Customer) && currentUser.UserId is { } userId)
+            card = await db.Customers.IgnoreQueryFilters()
+                .Where(c => c.UserId == userId && c.OrganizationId == organizationId && c.HomeBuildingId == null)
+                .OrderBy(c => c.CreatedAt).FirstOrDefaultAsync(ct);
+        // Заявку из CRM на клиента («Создать заявку» во вкладке «Новые») заводит сотрудник: клиент — по телефону заявки.
+        else if (currentUser.IsRestricted && phone is not null)
+            card = await db.Customers.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(c => c.OrganizationId == organizationId && c.Phone == phone && c.HomeBuildingId == null, ct);
+        if (card is null)
+            return;
+        card.HomeBuildingId = buildingId;
+        audit.Record(nameof(Customer), card.Id, "HomeBuildingSet", new { HomeBuildingId = (Guid?)null },
+            new { HomeBuildingId = buildingId, Reason = "Lead" }, organizationId);
+    }
+
     private static LeadResponse ToResponse(Lead l) =>
-        new(l.Id, l.Name, l.Phone, l.Comment, l.ApartmentId, l.Source, l.Status, l.ManagerId, l.CreatedAt);
+        new(l.Id, l.Name, l.Phone, l.Comment, l.ApartmentId, l.Source, l.Status, l.ManagerId, l.CreatedAt, l.BuildingId);
 
     private static string BuildNotificationText(Lead lead, Apartment? apartment)
     {

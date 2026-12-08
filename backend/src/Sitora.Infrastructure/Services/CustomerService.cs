@@ -1,3 +1,4 @@
+using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using Sitora.Domain.Common;
 using Sitora.Domain.DTOs.Common;
@@ -13,10 +14,24 @@ namespace Sitora.Infrastructure.Services;
 
 public class CustomerService(AppDbContext db, EncryptionService encryption, IAuditService audit, ICurrentUser currentUser) : ICustomerService
 {
-    public async Task<PagedResult<CustomerListItem>> GetAsync(string? search, int page, int pageSize, CancellationToken ct = default, bool telegram = false)
+    public async Task<PagedResult<CustomerListItem>> GetAsync(string? search, int page, int pageSize, CancellationToken ct = default, bool telegram = false,
+        bool noBuilding = false, string? segment = null)
     {
         var p = PageRequest.Normalize(page, pageSize);
+        var query = ListQuery(search, telegram, noBuilding, segment);
+        var total = await query.CountAsync(ct);
+        var items = await query.Skip(p.Skip).Take(p.PageSize).ToListAsync(ct);
+        return new PagedResult<CustomerListItem>(items, p.Page, p.PageSize, total);
+    }
+
+    // Клиенты вкладки, новые сверху. «Покупатель» (IsBuyer) — есть бронь на него, сделка на любом этапе или заявка с его
+    // телефоном у этого застройщика (с сайта, «Написать менеджеру», из CRM); иначе «Новый». Считается на лету, без флага:
+    // как только появилась бронь, заявка или сделка — клиент сам переходит в «Покупатели».
+    private IQueryable<CustomerListItem> ListQuery(string? search, bool telegram, bool noBuilding, string? segment)
+    {
         var query = db.Customers.AsNoTracking();
+        if (noBuilding)
+            query = query.Where(c => c.HomeBuildingId == null);
         if (telegram)
             query = query.Where(c => c.User != null && c.User.IsActive && c.User.TelegramChatId != null && c.User.NotifyByTelegram);
 
@@ -28,12 +43,89 @@ public class CustomerService(AppDbContext db, EncryptionService encryption, IAud
                                      || (digits.Length >= 3 && c.Phone.Contains(digits)));
         }
 
-        var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(c => c.CreatedAt)
-            .Skip(p.Skip).Take(p.PageSize)
-            .Select(c => new CustomerListItem(c.Id, c.FullName, c.Phone, c.Email, c.CreatedAt, c.Deals.Count))
-            .ToListAsync(ct);
-        return new PagedResult<CustomerListItem>(items, p.Page, p.PageSize, total);
+        var rows = query.Select(c => new
+        {
+            C = c,
+            IsBuyer = c.Deals.Any()
+                      || db.Bookings.Any(b => b.CustomerId == c.Id)
+                      || db.Leads.Any(l => l.OrganizationId == c.OrganizationId && l.Phone == c.Phone)
+        });
+        rows = segment?.Trim().ToLowerInvariant() switch
+        {
+            CustomerSegments.New => rows.Where(r => !r.IsBuyer),
+            CustomerSegments.Buyers => rows.Where(r => r.IsBuyer),
+            null or "" => rows,
+            _ => throw new BusinessRuleException("Вкладка клиентов — new или buyers")
+        };
+
+        return rows.OrderByDescending(r => r.C.CreatedAt).ThenBy(r => r.C.Id)
+            .Select(r => new CustomerListItem(r.C.Id, r.C.FullName, r.C.Phone, r.C.Email, r.C.CreatedAt, r.C.Deals.Count, r.C.HomeBuildingId,
+                r.IsBuyer, r.C.ManagerId, db.Users.Where(u => u.Id == r.C.ManagerId).Select(u => u.FullName).FirstOrDefault()));
+    }
+
+    public async Task<byte[]> ExportAsync(string? search, string? segment, bool noBuilding, CancellationToken ct = default)
+    {
+        var items = await ListQuery(search, false, noBuilding, segment).Take(10_000).ToListAsync(ct);
+        var buildings = await db.Buildings.AsNoTracking().Select(b => new { b.Id, b.NameRu }).ToDictionaryAsync(b => b.Id, b => b.NameRu, ct);
+        var now = DateTime.UtcNow;
+
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add(segment == CustomerSegments.New ? "Новые" : segment == CustomerSegments.Buyers ? "Покупатели" : "Клиенты");
+        string[] headers = ["ФИО", "Телефон", "Почта", "Дом", "Сделок", "Дата регистрации", "Дней без контакта", "Ответственный"];
+        for (var i = 0; i < headers.Length; i++)
+            sheet.Cell(1, i + 1).Value = headers[i];
+        sheet.Range(1, 1, 1, headers.Length).Style.Font.Bold = true;
+        var row = 2;
+        foreach (var c in items)
+        {
+            sheet.Cell(row, 1).Value = c.FullName;
+            sheet.Cell(row, 2).Value = c.Phone;
+            sheet.Cell(row, 3).Value = c.Email ?? "";
+            sheet.Cell(row, 4).Value = c.HomeBuildingId is { } b && buildings.TryGetValue(b, out var name) ? name : "Без дома";
+            sheet.Cell(row, 5).Value = c.DealsCount;
+            sheet.Cell(row, 6).Value = c.CreatedAt.AddHours(5);
+            sheet.Cell(row, 6).Style.DateFormat.Format = "dd.MM.yyyy";
+            if (!c.IsBuyer)
+                sheet.Cell(row, 7).Value = (int)(now - c.CreatedAt).TotalDays;
+            sheet.Cell(row, 8).Value = c.ManagerName ?? "";
+            row++;
+        }
+        sheet.SheetView.FreezeRows(1);
+        sheet.Columns(1, headers.Length).AdjustToContents();
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return stream.ToArray();
+    }
+
+    // Ответственный за клиента: руководитель назначает любого активного сотрудника продаж своей организации,
+    // менеджер — только себя («Взять себе»). Клиент остаётся во вкладке, где был: назначение — не активность покупателя.
+    public async Task<CustomerResponse> SetManagerAsync(Guid id, SetCustomerManagerRequest request, CancellationToken ct = default)
+    {
+        var customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == id, ct)
+            ?? throw new NotFoundException("Клиент не найден");
+        if (request.ManagerId is { } managerId)
+        {
+            if (!currentUser.IsLeader && managerId != currentUser.UserId)
+                throw new ForbiddenException("Менеджер может назначить ответственным только себя");
+            var allowed = await (from u in db.Users
+                                 join ur in db.UserRoles on u.Id equals ur.UserId
+                                 join r in db.Roles on ur.RoleId equals r.Id
+                                 where u.Id == managerId && u.IsActive && u.OrganizationId == customer.OrganizationId
+                                       && (r.Name == RoleNames.Manager || r.Name == RoleNames.Owner || r.Name == RoleNames.ObjectAdmin)
+                                 select u.Id).AnyAsync(ct);
+            if (!allowed)
+                throw new BusinessRuleException("Ответственным можно назначить только активного менеджера этого застройщика");
+        }
+        else if (!currentUser.IsLeader && customer.ManagerId is { } current && current != currentUser.UserId)
+            throw new ForbiddenException("Снять чужого ответственного может только руководитель");
+
+        if (customer.ManagerId == request.ManagerId)
+            return ToResponse(customer);
+        var before = new { customer.ManagerId };
+        customer.ManagerId = request.ManagerId;
+        audit.Record(nameof(Customer), customer.Id, "ManagerAssigned", before, new { customer.ManagerId }, customer.OrganizationId);
+        await db.SaveChangesAsync(ct);
+        return ToResponse(customer);
     }
 
     public async Task<CustomerResponse> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -127,6 +219,27 @@ public class CustomerService(AppDbContext db, EncryptionService encryption, IAud
         return ToResponse(customer);
     }
 
+    // Дом клиента выбирает владелец или руководитель дома: дом должен быть ему доступен (фильтр Buildings).
+    // Руководитель части домов, переведя клиента в чужой дом, перестаёт его видеть — это ожидаемо.
+    public async Task<CustomerResponse> SetBuildingAsync(Guid id, SetCustomerBuildingRequest request, CancellationToken ct = default)
+    {
+        var customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == id, ct)
+            ?? throw new NotFoundException("Клиент не найден");
+        var organizationId = await db.Buildings.Where(b => b.Id == request.BuildingId).Select(b => (Guid?)b.OrganizationId).FirstOrDefaultAsync(ct)
+            ?? throw new NotFoundException("Дом не найден");
+        if (organizationId != customer.OrganizationId)
+            throw new NotFoundException("Дом не найден");
+        if (customer.HomeBuildingId == request.BuildingId)
+            return ToResponse(customer);
+
+        var before = new { customer.HomeBuildingId };
+        customer.HomeBuildingId = request.BuildingId;
+        audit.Record(nameof(Customer), customer.Id, "HomeBuildingSet", before,
+            new { customer.HomeBuildingId, Reason = "Manual" }, customer.OrganizationId);
+        await db.SaveChangesAsync(ct);
+        return ToResponse(customer);
+    }
+
     private async Task ConvertLeadAsync(Guid leadId, Customer customer, CancellationToken ct)
     {
         var lead = await db.Leads.FirstOrDefaultAsync(l => l.Id == leadId, ct)
@@ -144,5 +257,5 @@ public class CustomerService(AppDbContext db, EncryptionService encryption, IAud
     }
 
     private CustomerResponse ToResponse(Customer c) =>
-        new(c.Id, c.FullName, c.Phone, c.Email, encryption.Decrypt(c.PassportDataEncrypted), c.UserId, c.CreatedAt);
+        new(c.Id, c.FullName, c.Phone, c.Email, encryption.Decrypt(c.PassportDataEncrypted), c.UserId, c.CreatedAt, c.HomeBuildingId, c.ManagerId);
 }

@@ -8,9 +8,16 @@
   /* Workspace shell: side menu on desktop, scrolling tabs on phones.
      opts.topTabs: a sticky tab bar under the top bar on every screen (CRM) instead of the phone-only tabs;
      the section is kept in the address (#leads) and comes back on reload. An item's emoji goes before its label there. */
+  // The section and its inner tab from the address: #clients/new → { key: 'customers', sub: 'new' } (an item may carry its
+  // own address word in `hash`; its key works too).
+  S.wsHash = (items) => {
+    const [a, sub] = decodeURIComponent(location.hash.slice(1)).split('/');
+    const it = items.find((i) => i.key === a || i.hash === a);
+    return { key: it ? it.key : a, sub: sub || '' };
+  };
   S.workspace = (items, initial, onSelect, opts) => {
     const top = !!(opts && opts.topTabs);
-    const fromHash = top ? decodeURIComponent(location.hash.slice(1)) : '';
+    const fromHash = top ? S.wsHash(items).key : '';
     let cur = items.some((i) => i.key === fromHash) ? fromHash : initial || items.filter((i) => !i.group)[0].key;
     const main = h('main', { class: 'main', id: 'ws-main' });
     const side = h('nav', { class: 'side', 'aria-label': t('nav.sections') });
@@ -43,13 +50,16 @@
     if (topIn) topIn.insertBefore(toggleBtn, topIn.querySelector('.menu-btn'));
     const go = (k) => {
       cur = k; closeDrawer(); draw(); onSelect(k, main);
-      // replaceState: the address can be bookmarked, but every click is not a step of the Back button.
-      if (top && location.hash.slice(1) !== k) history.replaceState(null, '', '#' + k);
+      // replaceState: the address can be bookmarked, but every click is not a step of the Back button. The inner tab
+      // (#clients/new) stays while the section is the same.
+      if (top && S.wsHash(items).key !== k) { const it = items.find((i) => i.key === k); history.replaceState(null, '', '#' + ((it && it.hash) || k)); }
       const m = document.getElementById('ws-main'); if (m && window.scrollY > 140) window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     const el = h('div', null, tabs, h('div', { class: 'ws' + (top ? ' with-tabs' : '') }, side, main));
     draw();
-    return { el, main, go, get current() { return cur; }, redraw: draw, setItems(n) { items = n; draw(); } };
+    // A section's inner tab into the address: #clients → #clients/new.
+    const setSub = (sub) => { if (!top) return; const it = items.find((i) => i.key === cur); history.replaceState(null, '', '#' + ((it && it.hash) || cur) + (sub ? '/' + sub : '')); };
+    return { el, main, go, setSub, get current() { return cur; }, get sub() { return top ? S.wsHash(items).sub : ''; }, redraw: draw, setItems(n) { items = n; draw(); } };
   };
 
   /* Schedule table + summary */

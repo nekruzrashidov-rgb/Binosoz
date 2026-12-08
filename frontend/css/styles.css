@@ -57,6 +57,7 @@
   /* A-23: colours that were written as hex in the components (photos, brands, dark sections). */
   --copper-bright: #c8692a;
   --on-media: #fff;
+  --on-bad: #fff;           /* text on --bad (badges); dark text in the dark theme, where --bad is light */
   /* Red text on the always-dark cards (the cabinet's greeting): light enough on navy in both themes. */
   --bad-on-dark: #ff9b8f;
   --espresso-3: #12100e;
@@ -98,7 +99,7 @@
   --btn-top: var(--accent-hover); --btn-bottom: var(--accent);
   --btn-top-hover: color-mix(in srgb, var(--accent-hover) 82%, var(--ink)); --btn-bottom-hover: var(--accent-hover);
   --btn-shine: color-mix(in srgb, var(--on-media) 30%, transparent); --btn-shadow: color-mix(in srgb, var(--accent) 28%, transparent);
-    --good: #35d6a1; --good-soft: #0e3a2e; --warn: #ffb030; --warn-soft: #3d2c0c; --bad: #ff7a6b; --bad-soft: #43201c;
+    --good: #35d6a1; --good-soft: #0e3a2e; --warn: #ffb030; --warn-soft: #3d2c0c; --bad: #ff7a6b; --bad-soft: #43201c; --on-bad: #14110f;
     --info: #8d9bff; --info-soft: #232b66;
     --glass: rgba(26, 21, 16, 0.80); --glass-line: color-mix(in srgb, var(--accent) 22%, transparent);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 32px rgba(0, 0, 0, 0.45);
@@ -117,7 +118,7 @@
   --btn-top: var(--accent-hover); --btn-bottom: var(--accent);
   --btn-top-hover: color-mix(in srgb, var(--accent-hover) 82%, var(--ink)); --btn-bottom-hover: var(--accent-hover);
   --btn-shine: color-mix(in srgb, var(--on-media) 30%, transparent); --btn-shadow: color-mix(in srgb, var(--accent) 28%, transparent);
-  --good: #35d6a1; --good-soft: #0e3a2e; --warn: #ffb030; --warn-soft: #3d2c0c; --bad: #ff7a6b; --bad-soft: #43201c;
+  --good: #35d6a1; --good-soft: #0e3a2e; --warn: #ffb030; --warn-soft: #3d2c0c; --bad: #ff7a6b; --bad-soft: #43201c; --on-bad: #14110f;
   --info: #8d9bff; --info-soft: #232b66;
   --glass: rgba(26, 21, 16, 0.80); --glass-line: color-mix(in srgb, var(--accent) 22%, transparent);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 32px rgba(0, 0, 0, 0.45);
@@ -232,7 +233,7 @@ button { cursor: pointer; }
 .fp-tip { position: absolute; z-index: 5; pointer-events: none; padding: 6px 10px; border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 13px; white-space: nowrap; }
 .bell { position: relative; }
 .bell-btn { position: relative; }
-.bell-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--bad); color: var(--on-media); font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
+.bell-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--bad); color: var(--on-bad); font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
 .bell-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: min(360px, calc(100vw - 32px)); max-height: 70vh; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
 .bell-head { padding: 10px 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); }
 .bell-item { display: flex; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--ink); cursor: pointer; font: inherit; }

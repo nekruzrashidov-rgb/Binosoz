@@ -5,6 +5,9 @@ public class Customer : BaseEntity
     public Guid OrganizationId { get; set; }
     public Guid? HomeBuildingId { get; set; }
 
+    // Ответственный сотрудник продаж («Назначить менеджера» во вкладке «Новые»); null — не назначен.
+    public Guid? ManagerId { get; set; }
+
     public string FullName { get; set; } = string.Empty;
     public string Phone { get; set; } = string.Empty;
     public string? Email { get; set; }
