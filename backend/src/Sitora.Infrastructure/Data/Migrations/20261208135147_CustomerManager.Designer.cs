@@ -13,8 +13,8 @@ using Sitora.Infrastructure.Data;
 namespace Sitora.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261208143136_OfficialDocuments")]
-    partial class OfficialDocuments
+    [Migration("20261208135147_CustomerManager")]
+    partial class CustomerManager
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -503,9 +503,6 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<decimal?>("CommercialPricePerM2")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
-
-                    b.Property<DateOnly?>("CommissionedOn")
-                        .HasColumnType("date");
 
                     b.Property<int?>("CompletionYear")
                         .HasColumnType("integer");
@@ -1040,12 +1037,8 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<Guid?>("HomeBuildingId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("IdentityEncrypted")
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)");
-
-                    b.Property<DateTime?>("IdentityUpdatedAt")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<Guid?>("ManagerId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
@@ -1072,6 +1065,8 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .HasFilter("\"Email\" IS NOT NULL");
 
                     b.HasIndex("HomeBuildingId");
+
+                    b.HasIndex("ManagerId");
 
                     b.HasIndex("UserId")
                         .HasFilter("\"UserId\" IS NOT NULL");
@@ -1156,12 +1151,6 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("BookingId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("BuildingId")
-                        .HasColumnType("uuid");
-
                     b.Property<string>("ContentType")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1178,11 +1167,8 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid?>("DealId")
+                    b.Property<Guid>("DealId")
                         .HasColumnType("uuid");
-
-                    b.Property<DateOnly?>("DocumentDate")
-                        .HasColumnType("date");
 
                     b.Property<string>("FileKey")
                         .IsRequired()
@@ -1194,19 +1180,8 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
-                    b.Property<string>("Lang")
-                        .HasMaxLength(2)
-                        .HasColumnType("character varying(2)");
-
-                    b.Property<Guid>("OrganizationId")
-                        .HasColumnType("uuid");
-
                     b.Property<int?>("PageCount")
                         .HasColumnType("integer");
-
-                    b.Property<string>("SeriesKey")
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)");
 
                     b.Property<DateTime?>("SignedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1214,22 +1189,11 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<long>("SizeBytes")
                         .HasColumnType("bigint");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasDefaultValue("Valid");
-
                     b.Property<Guid?>("TemplateId")
                         .HasColumnType("uuid");
 
                     b.Property<int?>("TemplateVersion")
                         .HasColumnType("integer");
-
-                    b.Property<string>("TriggerKey")
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -1242,32 +1206,12 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<Guid?>("UploadedById")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("VerifyCode")
-                        .HasMaxLength(24)
-                        .HasColumnType("character varying(24)");
-
                     b.Property<int?>("Version")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BookingId")
-                        .HasFilter("\"BookingId\" IS NOT NULL");
-
-                    b.HasIndex("BuildingId");
-
                     b.HasIndex("DealId");
-
-                    b.HasIndex("VerifyCode")
-                        .IsUnique()
-                        .HasFilter("\"VerifyCode\" IS NOT NULL");
-
-                    b.HasIndex("OrganizationId", "SeriesKey")
-                        .HasFilter("\"SeriesKey\" IS NOT NULL");
-
-                    b.HasIndex("OrganizationId", "TriggerKey")
-                        .IsUnique()
-                        .HasFilter("\"TriggerKey\" IS NOT NULL");
 
                     b.ToTable("Documents", (string)null);
                 });
@@ -2926,6 +2870,11 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .HasForeignKey("HomeBuildingId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Sitora.Domain.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ManagerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Sitora.Domain.Entities.Organization", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")
@@ -2976,28 +2925,11 @@ namespace Sitora.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("Sitora.Domain.Entities.Document", b =>
                 {
-                    b.HasOne("Sitora.Domain.Entities.Booking", "Booking")
-                        .WithMany()
-                        .HasForeignKey("BookingId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("Sitora.Domain.Entities.Building", null)
-                        .WithMany()
-                        .HasForeignKey("BuildingId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("Sitora.Domain.Entities.Deal", "Deal")
                         .WithMany()
                         .HasForeignKey("DealId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("Sitora.Domain.Entities.Organization", null)
-                        .WithMany()
-                        .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-
-                    b.Navigation("Booking");
 
                     b.Navigation("Deal");
                 });
@@ -3133,51 +3065,6 @@ namespace Sitora.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("Sitora.Domain.Entities.Organization", b =>
                 {
-                    b.OwnsOne("Sitora.Domain.Entities.OrganizationDocumentSettings", "Documents", b1 =>
-                        {
-                            b1.Property<Guid>("OrganizationId")
-                                .HasColumnType("uuid");
-
-                            b1.Property<int?>("AcceptanceDays")
-                                .HasColumnType("integer")
-                                .HasColumnName("DocAcceptanceDays");
-
-                            b1.Property<int?>("BookingHours")
-                                .HasColumnType("integer")
-                                .HasColumnName("DocBookingHours");
-
-                            b1.Property<string>("DefaultLang")
-                                .HasMaxLength(2)
-                                .HasColumnType("character varying(2)")
-                                .HasColumnName("DocDefaultLang");
-
-                            b1.Property<decimal?>("PenaltyCapPct")
-                                .HasPrecision(5, 2)
-                                .HasColumnType("numeric(5,2)")
-                                .HasColumnName("DocPenaltyCapPct");
-
-                            b1.Property<decimal?>("PenaltyDailyPct")
-                                .HasPrecision(6, 3)
-                                .HasColumnType("numeric(6,3)")
-                                .HasColumnName("DocPenaltyDailyPct");
-
-                            b1.Property<int?>("RefundDays")
-                                .HasColumnType("integer")
-                                .HasColumnName("DocRefundDays");
-
-                            b1.Property<decimal?>("TerminationRetentionPct")
-                                .HasPrecision(5, 2)
-                                .HasColumnType("numeric(5,2)")
-                                .HasColumnName("DocTerminationRetentionPct");
-
-                            b1.HasKey("OrganizationId");
-
-                            b1.ToTable("Organizations");
-
-                            b1.WithOwner()
-                                .HasForeignKey("OrganizationId");
-                        });
-
                     b.OwnsOne("Sitora.Domain.Entities.OrganizationGreenSettings", "Green", b1 =>
                         {
                             b1.Property<Guid>("OrganizationId")
@@ -3275,11 +3162,6 @@ namespace Sitora.Infrastructure.Data.Migrations
                                 .HasColumnType("character varying(200)")
                                 .HasColumnName("RequisitesDirector");
 
-                            b1.Property<string>("DirectorPosition")
-                                .HasMaxLength(120)
-                                .HasColumnType("character varying(120)")
-                                .HasColumnName("RequisitesDirectorPosition");
-
                             b1.Property<string>("Inn")
                                 .HasMaxLength(32)
                                 .HasColumnType("character varying(32)")
@@ -3295,11 +3177,6 @@ namespace Sitora.Infrastructure.Data.Migrations
                                 .HasColumnType("character varying(300)")
                                 .HasColumnName("RequisitesLegalName");
 
-                            b1.Property<string>("Rym")
-                                .HasMaxLength(32)
-                                .HasColumnType("character varying(32)")
-                                .HasColumnName("RequisitesRym");
-
                             b1.HasKey("OrganizationId");
 
                             b1.ToTable("Organizations");
@@ -3307,9 +3184,6 @@ namespace Sitora.Infrastructure.Data.Migrations
                             b1.WithOwner()
                                 .HasForeignKey("OrganizationId");
                         });
-
-                    b.Navigation("Documents")
-                        .IsRequired();
 
                     b.Navigation("Green")
                         .IsRequired();

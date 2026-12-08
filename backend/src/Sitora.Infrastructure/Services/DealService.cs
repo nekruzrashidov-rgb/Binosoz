@@ -96,6 +96,13 @@ public class DealService(
                 throw new ConflictException(OpenDealExists);
 
             deal = new Deal { ApartmentId = apartment.Id, CustomerId = customer.Id, ManagerId = managerId };
+            // У клиента со сделкой дом всегда известен: без него клиент считался бы «ничьим» (фильтр Customer в AppDbContext).
+            if (customer.HomeBuildingId is null)
+            {
+                customer.HomeBuildingId = await db.Floors.Where(f => f.Id == apartment.FloorId).Select(f => f.BuildingId).FirstAsync(ct);
+                audit.Record(nameof(Customer), customer.Id, "HomeBuildingSet", new { HomeBuildingId = (Guid?)null },
+                    new { customer.HomeBuildingId, Reason = "Deal" }, organizationId);
+            }
             var price = usdRate is not { } rate ? apartment.Price
                 : apartment.Currency == Currency.USD
                     ? Math.Round(apartment.Price * rate, 0, MidpointRounding.AwayFromZero)

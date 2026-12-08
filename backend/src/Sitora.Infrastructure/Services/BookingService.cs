@@ -82,6 +82,7 @@ public class BookingService(
                 if (customer.OrganizationId != place.OrganizationId)
                     throw new BusinessRuleException("Клиент и квартира принадлежат разным застройщикам");
                 booking.CustomerId = customer.Id;
+                SetHomeBuilding(customer, place.BuildingId, place.OrganizationId);
                 (clientName, clientPhone) = (customer.FullName, customer.Phone);
             }
             else
@@ -93,14 +94,15 @@ public class BookingService(
                 // её показал (а не «У вас пока нет брони») и пришло уведомление покупателю. Заявка для менеджера остаётся.
                 if (!isStaff && currentUser.IsInRole(RoleNames.Customer) && currentUser.UserId is { } userId)
                 {
-                    var cardId = await db.Customers.IgnoreQueryFilters()
+                    var card = await db.Customers.IgnoreQueryFilters()
                         .Where(c => c.UserId == userId && c.OrganizationId == place.OrganizationId)
-                        .OrderBy(c => c.CreatedAt).Select(c => (Guid?)c.Id).FirstOrDefaultAsync(ct);
-                    if (cardId is { } id)
+                        .OrderBy(c => c.CreatedAt).FirstOrDefaultAsync(ct);
+                    if (card is not null)
                     {
-                        if (await db.Bookings.AnyAsync(b => b.CustomerId == id && b.Status == BookingStatus.Active && b.ExpiresAt > now, ct))
+                        if (await db.Bookings.AnyAsync(b => b.CustomerId == card.Id && b.Status == BookingStatus.Active && b.ExpiresAt > now, ct))
                             throw new ConflictException(OneActivePerBuyer);
-                        booking.CustomerId = id;
+                        booking.CustomerId = card.Id;
+                        SetHomeBuilding(card, place.BuildingId, place.OrganizationId);
                     }
                 }
             }
@@ -226,6 +228,17 @@ public class BookingService(
         audit.Record(nameof(Apartment), apartment.Id, "StatusChanged",
             new { Status = ApartmentStatus.Booked }, new { apartment.Status }, organizationId);
         return true;
+    }
+
+    // Дом клиента становится известен с первой бронью: клиент перестаёт быть «ничьим» и виден по правилу домов.
+    // Уже заданный дом не перезаписывается.
+    private void SetHomeBuilding(Customer customer, Guid buildingId, Guid organizationId)
+    {
+        if (customer.HomeBuildingId is not null)
+            return;
+        customer.HomeBuildingId = buildingId;
+        audit.Record(nameof(Customer), customer.Id, "HomeBuildingSet", new { HomeBuildingId = (Guid?)null },
+            new { HomeBuildingId = buildingId, Reason = "Booking" }, organizationId);
     }
 
     // Бронь с сайта: не больше Booking:GuestActivePerIp активных броней с одного IP (у всех застройщиков сразу —

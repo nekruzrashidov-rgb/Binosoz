@@ -18,6 +18,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
     public Guid ScopeOrganizationId => currentUser?.OrganizationId ?? Guid.Empty;
     public bool ScopeAllBuildings => currentUser?.BuildingIds is null;
     public Guid[] ScopeBuildingIds => currentUser?.BuildingIds?.ToArray() ?? [];
+    // Сотрудник продаж (владелец, руководитель дома, менеджер): ему видны и «ничьи» клиенты и заявки — без дома.
+    public bool ScopeSales => currentUser is not null && (currentUser.IsInRole(RoleNames.Owner)
+        || currentUser.IsInRole(RoleNames.ObjectAdmin) || currentUser.IsInRole(RoleNames.Manager));
 
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<UserBuilding> UserBuildings => Set<UserBuilding>();
@@ -107,19 +110,27 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
         ByBuilding<Worker>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
         ByBuilding<WorkerAttendance>(builder, x => x.Worker.Building.OrganizationId, x => x.Worker.BuildingId);
 
-        // Заявка без дома видна только тем, у кого доступ ко всем домам организации.
+        // Запись без дома (заявка без BuildingId, клиент без HomeBuildingId) — «ничья»: её видят все сотрудники продаж
+        // организации, чтобы руководитель дома или менеджер подхватил нового покупателя. Как только дом известен
+        // (бронь, сделка, заявка по квартире) — HomeBuildingId проставляется и действует обычное правило по домам.
+        // Сделка всегда проставляет клиенту дом (DealService, миграция CustomerHomeFromDeals), поэтому клиент
+        // без дома — это клиент без сделок. Deals здесь сами под фильтром, поэтому на них «ничейность» не проверяем.
         builder.Entity<Lead>().HasQueryFilter(x => ScopeAll || (x.OrganizationId == ScopeOrganizationId
-            && (ScopeAllBuildings || (x.BuildingId != null && ScopeBuildingIds.Contains(x.BuildingId.Value)))));
+            && (ScopeAllBuildings
+                || (x.BuildingId == null && ScopeSales)
+                || (x.BuildingId != null && ScopeBuildingIds.Contains(x.BuildingId.Value)))));
 
-        // Клиента сотрудник с частью домов видит, если клиента завели в его доме или у клиента там сделка.
+        // Клиента сотрудник с частью домов видит, если клиента завели в его доме, у клиента там сделка или клиент ничей.
         builder.Entity<Customer>().HasQueryFilter(x => ScopeAll || (x.OrganizationId == ScopeOrganizationId
             && (ScopeAllBuildings
+                || (x.HomeBuildingId == null && ScopeSales)
                 || (x.HomeBuildingId != null && ScopeBuildingIds.Contains(x.HomeBuildingId.Value))
                 || x.Deals.Any(d => ScopeBuildingIds.Contains(d.Apartment.Floor.BuildingId)))));
 
         // Кошелёк виден там же, где его покупатель.
         builder.Entity<Wallet>().HasQueryFilter(x => ScopeAll || (x.OrganizationId == ScopeOrganizationId
             && (ScopeAllBuildings
+                || (x.Customer.HomeBuildingId == null && ScopeSales)
                 || (x.Customer.HomeBuildingId != null && ScopeBuildingIds.Contains(x.Customer.HomeBuildingId.Value))
                 || x.Customer.Deals.Any(d => ScopeBuildingIds.Contains(d.Apartment.Floor.BuildingId)))));
 
