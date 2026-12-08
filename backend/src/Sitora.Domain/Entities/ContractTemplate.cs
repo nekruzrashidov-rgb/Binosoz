@@ -18,11 +18,13 @@ public class ContractTemplate : BaseEntity
     public bool IsActive { get; set; }
 }
 
-// Счётчик номеров договоров: организация × вид × год. Следующий номер берётся под блокировкой строки (SELECT … FOR UPDATE).
+// Счётчик номеров документов: организация × серия × год. Серия — вид договора («Sale», «Installment»…) или тип документа
+// системы («BookingConfirmation», «DebtNotice»…; столбец Kind). Номер берётся UPDATE … RETURNING в транзакции создания
+// документа: откат транзакции откатывает и номер — номера идут без дыр.
 public class ContractNumberCounter
 {
     public Guid OrganizationId { get; set; }
-    public ContractKind Kind { get; set; }
+    public string Kind { get; set; } = string.Empty;
     public int Year { get; set; }
     public int LastValue { get; set; }
 }

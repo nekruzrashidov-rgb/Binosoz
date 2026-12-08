@@ -124,6 +124,14 @@ public class BuildingsController(ICatalogService catalog) : ControllerBase
     public Task<BuildingResponse> SetPublished(Guid id, SetPublishedRequest request, CancellationToken ct) =>
         catalog.SetPublishedAsync(id, request.IsPublished, ct);
 
+    /// <summary>Дата ввода дома в эксплуатацию (руководители); null — снять. С ней открывается акт приёма-передачи. Журнал CommissioningChanged.</summary>
+    [HttpPut("{id:guid}/commissioning")]
+    [Authorize(Roles = Roles.Leaders)]
+    [ProducesResponseType<BuildingResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public Task<BuildingResponse> SetCommissioning(Guid id, CommissioningRequest request, CancellationToken ct) =>
+        catalog.SetCommissionedAsync(id, request.CommissionedOn, ct);
+
     [HttpPut("{id:guid}/price-rule")]
     [Authorize(Roles = Roles.Leaders)]
     [ProducesResponseType<BuildingResponse>(StatusCodes.Status200OK)]

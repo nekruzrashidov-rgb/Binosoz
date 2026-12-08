@@ -19,7 +19,8 @@ public class DealService(
     TimeProvider timeProvider,
     CatalogCache cache,
     StatsCache stats,
-    BuyerNotifier buyers) : IDealService
+    BuyerNotifier buyers,
+    OfficialDocumentService documents) : IDealService
 {
     private const string DealNotFound = "Сделка не найдена";
     private const string OpenDealExists = "По этой квартире уже есть открытая сделка";
@@ -153,6 +154,9 @@ public class DealService(
         // Этап и цена договора меняют выручку и конверсию, даже если статус квартиры тот же.
         await stats.InvalidateAsync(ct);
         await buyers.DealStageChangedAsync(id, ct);
+        // Отмена сделки, по которой был договор, — соглашение о расторжении (один раз; без условий и данных — пропуск в лог).
+        if (request.Stage == DealStage.Cancelled)
+            await documents.AutoTerminationAsync(id, ct);
         return await GetByIdAsync(id, ct);
     }
 

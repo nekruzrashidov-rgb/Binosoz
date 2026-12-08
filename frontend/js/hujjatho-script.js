@@ -1,0 +1,223 @@
+/* Documents the system forms (CRM, cabinet, /verify): «Данные покупателя для документа», «Создать документ» on a deal,
+   the organization's document terms, the buyer's own passport data in the cabinet and the public check of a document
+   by its QR code. Every figure and name comes from the API; a missing requisite or buyer field stops the document
+   (422 requisites_missing / buyer_data_missing) and the window says what to fill. Texts: odoc.* in js/i18n/*.js. */
+(function () {
+  const S = (window.S = window.S || {});
+  const h = (...a) => S.h(...a);
+  const t = (...a) => S.t(...a);
+  S.views = S.views || {};
+  const docs = (S.docs = S.docs || {});
+
+  // Documents where the buyer is a party: the buyer data window opens first.
+  const PARTY = ['PaymentCertificate', 'AcceptanceAct', 'Termination'];
+  const IDENTITY = ['fullName', 'passportSeries', 'passportNumber', 'passportIssuedBy', 'passportIssuedOn', 'birthDate', 'registrationAddress', 'phone'];
+  docs.TYPES = ['BookingConfirmation', 'DebtNotice', 'PaymentCertificate', 'AcceptanceAct', 'Termination'];
+  docs.typeName = (type) => t('doc.type.' + type, null, type);
+
+  const langSelect = (name) => S.select(name || 'lang', [['', t('odoc.lang.default')], ['ru', t('ctr.lang.ru')], ['tg', t('ctr.lang.tg')]], '');
+
+  // The fields of the identity form; values come from the card, all are required.
+  function identityFields(v) {
+    v = v || {};
+    const inp = {
+      fullName: S.input('fullName', { value: v.fullName || '', maxlength: 200, autocomplete: 'name', required: true }),
+      passportSeries: S.input('passportSeries', { value: v.passportSeries || '', maxlength: 10, required: true, spellcheck: 'false' }),
+      passportNumber: S.input('passportNumber', { value: v.passportNumber || '', maxlength: 20, inputmode: 'numeric', required: true, spellcheck: 'false' }),
+      passportIssuedBy: S.input('passportIssuedBy', { value: v.passportIssuedBy || '', maxlength: 200, required: true }),
+      passportIssuedOn: S.input('passportIssuedOn', { type: 'date', value: v.passportIssuedOn || '', max: S.today(), required: true }),
+      birthDate: S.input('birthDate', { type: 'date', value: v.birthDate || '', max: S.today(), required: true }),
+      registrationAddress: S.input('registrationAddress', { value: v.registrationAddress || '', maxlength: 300, autocomplete: 'street-address', required: true }),
+      phone: S.input('phone', { value: v.phone || '', type: 'tel', maxlength: 20, autocomplete: 'tel', required: true }),
+    };
+    const box = h('div', { class: 'stack' },
+      S.field(t('odoc.id.fullName'), inp.fullName, t('odoc.id.fullNameHint')),
+      h('div', { class: 'grid g2' }, S.field(t('odoc.id.passportSeries'), inp.passportSeries), S.field(t('odoc.id.passportNumber'), inp.passportNumber)),
+      h('div', { class: 'grid g2' }, S.field(t('odoc.id.passportIssuedBy'), inp.passportIssuedBy), S.field(t('odoc.id.passportIssuedOn'), inp.passportIssuedOn)),
+      h('div', { class: 'grid g2' }, S.field(t('odoc.id.birthDate'), inp.birthDate), S.field(t('odoc.id.phone'), inp.phone)),
+      S.field(t('odoc.id.registrationAddress'), inp.registrationAddress));
+    const value = () => Object.fromEntries(IDENTITY.map((k) => [k, inp[k].value.trim() || null]));
+    // Missing fields from the server (422 buyer_data_missing) are marked under their own inputs.
+    const mark = (missing) => IDENTITY.forEach((k) => { const f = inp[k].closest('.field'); const e = f && f.querySelector('.ferr'); const bad = (missing || []).includes(k); inp[k].setAttribute('aria-invalid', bad ? 'true' : 'false'); if (e) e.textContent = bad ? t('odoc.id.required') : ''; });
+    return { box, value, mark };
+  }
+
+  // «Данные покупателя для документа» (staff): prefilled from the card, saved into the card; resolves true when saved.
+  docs.buyerModal = (dealId, opts) => new Promise((resolve) => {
+    opts = opts || {};
+    let done = false;
+    const fin = (v) => { if (!done) { done = true; resolve(v); } };
+    const holder = h('div', { class: 'stack' }, S.skeleton(4, 40));
+    const err = h('div', { class: 'form-err', hidden: true, role: 'alert' });
+    const ask = h('input', { type: 'checkbox', id: 'odoc-ask-' + Math.random().toString(36).slice(2, 6) });
+    const save = h('button', { class: 'btn', type: 'button', disabled: true }, t('odoc.id.save'));
+    let form = null;
+    const md = S.modal({ title: t('odoc.id.title'), wide: true, onClose: () => fin(false),
+      body: h('div', { class: 'stack' }, h('p', { class: 'hint', style: { margin: 0 } }, t('odoc.id.hint')), holder,
+        h('label', { class: 'row', style: { gap: '6px' }, for: ask.id }, ask, t('odoc.id.askBuyer')), err),
+      actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), save] });
+    S.api.buyerIdentity(dealId).then((r) => {
+      form = identityFields(r.identity || {});
+      holder.replaceChildren(form.box);
+      form.mark(opts.missing || r.missing || []);
+      save.disabled = false;
+    }, (e) => { holder.replaceChildren(h('div', { class: 'form-err' }, e.message)); });
+    save.addEventListener('click', (e) => S.busy(e.currentTarget, async () => {
+      err.hidden = true;
+      try {
+        await S.api.saveBuyerIdentity(dealId, form.value());
+        if (ask.checked) { try { await S.api.requestBuyerIdentity(dealId); } catch (er) { S.toast(er.message, 'warn'); } }
+        S.toast(t('common.saved'), 'ok'); fin(true); md.close();
+      } catch (ex) {
+        form.mark(ex.data && Array.isArray(ex.data.missing) ? ex.data.missing : []);
+        err.textContent = ex.message; err.hidden = false;
+      }
+    }));
+  });
+
+  // What a refused document needs: the organization's requisites or terms (owner — a link to them), or the buyer's data.
+  docs.problem = (ex, dealId, retry) => {
+    const code = ex && ex.code;
+    const box = h('div', { class: 'form-err', role: 'alert' }, h('p', { style: { margin: 0 } }, ex.message));
+    if (code === 'requisites_missing' || code === 'document_settings_missing') {
+      box.appendChild(S.api.isOwner()
+        ? h('p', null, h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { document.querySelectorAll('.overlay').forEach((o) => o.remove()); S.crmGo('contracts'); } }, t('odoc.toSettings')))
+        : h('p', null, t(S.api.has && S.api.has('Customer') ? 'odoc.notReady' : 'ctr.gen.askOwner')));
+    } else if (code === 'buyer_data_missing' && dealId) {
+      box.appendChild(h('p', null, h('button', { class: 'btn ghost sm', type: 'button', onclick: async () => { if (await docs.buyerModal(dealId, { missing: ex.data && ex.data.missing })) retry && retry(); } }, t('odoc.id.fill'))));
+    }
+    return box;
+  };
+
+  // «Создать документ» on a deal (staff): the kind, the language, the act's fields; the buyer data window first when the
+  // buyer is a party. deal — { id, bookingId, stage }.
+  docs.createModal = (deal, done) => {
+    const kinds = docs.TYPES.filter((k) => k !== 'BookingConfirmation' || deal.bookingId);
+    const type = S.select('type', kinds.map((k) => [k, docs.typeName(k)]), deal.stage === 'Cancelled' ? 'Termination' : 'DebtNotice');
+    const lang = langSelect();
+    const act = {
+      area: S.input('actualArea', { type: 'number', min: 1, step: '0.01', inputmode: 'decimal', required: true }),
+      el: S.input('electricityMeter', { maxlength: 40 }), cold: S.input('coldWaterMeter', { maxlength: 40 }),
+      hot: S.input('hotWaterMeter', { maxlength: 40 }), gas: S.input('gasMeter', { maxlength: 40 }),
+      keys: S.input('keysCount', { type: 'number', min: 0, max: 50, step: 1, value: '2', inputmode: 'numeric' }),
+      remarks: h('textarea', { class: 'inp', name: 'remarks', rows: 3, maxlength: 2000 }),
+    };
+    if (deal.area) act.area.value = String(deal.area);
+    const actBox = h('div', { class: 'stack', hidden: true },
+      h('div', { class: 'grid g2' }, S.field(t('odoc.act.area'), act.area, deal.area ? t('odoc.act.areaContract', { a: deal.area }) : null), S.field(t('odoc.act.keys'), act.keys)),
+      h('div', { class: 'grid g2' }, S.field(t('odoc.act.electricity'), act.el), S.field(t('odoc.act.gas'), act.gas)),
+      h('div', { class: 'grid g2' }, S.field(t('odoc.act.cold'), act.cold), S.field(t('odoc.act.hot'), act.hot)),
+      S.field(t('odoc.act.remarks'), act.remarks));
+    const note = h('p', { class: 'hint', style: { margin: 0 } });
+    const result = h('div', { 'aria-live': 'polite' });
+    const sync = () => { actBox.hidden = type.value !== 'AcceptanceAct'; note.textContent = t('odoc.about.' + type.value); result.replaceChildren(); };
+    type.addEventListener('change', sync); sync();
+    const go = h('button', { class: 'btn', type: 'button' }, t('odoc.create'));
+    const run = async () => {
+      result.replaceChildren();
+      const body = { type: type.value, lang: lang.value || null };
+      if (type.value === 'AcceptanceAct') body.acceptance = { actualArea: +act.area.value || 0, electricityMeter: act.el.value.trim() || null, coldWaterMeter: act.cold.value.trim() || null, hotWaterMeter: act.hot.value.trim() || null, gasMeter: act.gas.value.trim() || null, keysCount: +act.keys.value || 0, remarks: act.remarks.value.trim() || null };
+      try {
+        const r = body.type === 'BookingConfirmation' ? { document: await S.api.bookingConfirmation(deal.bookingId, body.lang) } : await S.api.generateDocument(deal.id, body);
+        const d = r.document || {};
+        S.toast(t('odoc.created', { n: d.contractNumber || '', v: d.version || 1 }), 'ok');
+        if (r.hint) { result.replaceChildren(h('div', { class: 'chip warn', role: 'status' }, r.hint)); }
+        else md.close();
+        done && done();
+        if (d.id) S.api.openSigned(d.id, d.fileName).catch(S.err);
+      } catch (ex) { result.replaceChildren(docs.problem(ex, deal.id, run)); }
+    };
+    go.addEventListener('click', (e) => S.busy(e.currentTarget, async () => {
+      if (PARTY.includes(type.value)) {
+        // The buyer's data must be checked before every document where the buyer signs.
+        if (!(await docs.buyerModal(deal.id))) return;
+      }
+      await run();
+    }));
+    const md = S.modal({ title: t('odoc.title'), wide: true, body: h('div', { class: 'stack' },
+      h('div', { class: 'grid g2' }, S.field(t('odoc.kind'), type), S.field(t('odoc.lang'), lang)), note, actBox, result), actions: [go] });
+  };
+
+  // The organization's document terms (owner, CRM «Договоры»): the numbers the contract and the documents take.
+  docs.settingsCard = () => {
+    const card = h('div', { class: 'card stack odoc-terms' }, S.skeleton(3, 40));
+    (async () => {
+      let r;
+      try { r = await S.api.documentSettings(); } catch (e) { card.replaceChildren(h('div', { class: 'form-err' }, e.message)); return; }
+      const num = (name, v, o) => S.input(name, Object.assign({ type: 'number', value: v == null ? '' : String(v), inputmode: 'decimal' }, o));
+      const inp = {
+        terminationRetentionPct: num('terminationRetentionPct', r.terminationRetentionPct, { min: 0, max: 100, step: '0.01' }),
+        penaltyDailyPct: num('penaltyDailyPct', r.penaltyDailyPct, { min: 0, max: 5, step: '0.001' }),
+        penaltyCapPct: num('penaltyCapPct', r.penaltyCapPct, { min: 0, max: 100, step: '0.01' }),
+        bookingHours: num('bookingHours', r.bookingHours, { min: 1, max: 720, step: 1, placeholder: '48' }),
+        refundDays: num('refundDays', r.refundDays, { min: 1, max: 365, step: 1 }),
+        acceptanceDays: num('acceptanceDays', r.acceptanceDays, { min: 1, max: 365, step: 1 }),
+      };
+      const lang = S.select('defaultLang', [['ru', t('ctr.lang.ru')], ['tg', t('ctr.lang.tg')]], r.defaultLang || 'ru');
+      const btn = h('button', { class: 'btn', type: 'submit' }, t('common.save'));
+      const form = h('form', { class: 'stack', novalidate: true },
+        h('div', { class: 'grid g3' }, S.field(t('odoc.terms.retention'), inp.terminationRetentionPct), S.field(t('odoc.terms.penaltyDaily'), inp.penaltyDailyPct), S.field(t('odoc.terms.penaltyCap'), inp.penaltyCapPct)),
+        h('div', { class: 'grid g3' }, S.field(t('odoc.terms.bookingHours'), inp.bookingHours, t('odoc.terms.bookingHint')), S.field(t('odoc.terms.refundDays'), inp.refundDays), S.field(t('odoc.terms.acceptanceDays'), inp.acceptanceDays)),
+        h('div', { class: 'grid g3' }, S.field(t('odoc.terms.lang'), lang)), h('div', null, btn));
+      form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try {
+        const v = (k, int) => { const x = inp[k].value.trim(); return x === '' ? null : int ? parseInt(x, 10) : +x; };
+        await S.api.saveDocumentSettings({ terminationRetentionPct: v('terminationRetentionPct'), penaltyDailyPct: v('penaltyDailyPct'), penaltyCapPct: v('penaltyCapPct'),
+          bookingHours: v('bookingHours', true), refundDays: v('refundDays', true), acceptanceDays: v('acceptanceDays', true), defaultLang: lang.value || null });
+        S.toast(t('common.saved'), 'ok');
+      } catch (er) { S.showErrors(form, er); } }); });
+      card.replaceChildren(h('h3', null, t('odoc.terms.title')), h('p', { class: 'hint', style: { margin: 0 } }, t('odoc.terms.hint')), form);
+    })();
+    return card;
+  };
+
+  // Cabinet «Настройки → Паспортные данные»: the buyer fills or checks them; staff see the same in the document window.
+  docs.myIdentityCard = () => {
+    const card = h('div', { class: 'card stack odoc-identity', id: 'passport' }, h('h3', null, t('odoc.my.title')), S.skeleton(3, 40));
+    (async () => {
+      let r;
+      try { r = await S.api.myIdentity(); } catch (e) { card.replaceChildren(h('h3', null, t('odoc.my.title')), h('div', { class: 'form-err' }, e.message)); return; }
+      const form = identityFields(r.identity || {});
+      form.mark(r.updatedAt ? r.missing : []);
+      const err = h('div', { class: 'form-err', hidden: true, role: 'alert' });
+      const btn = h('button', { class: 'btn', type: 'submit' }, t('common.save'));
+      const f = h('form', { class: 'stack', novalidate: true }, form.box, err, h('div', null, btn));
+      f.addEventListener('submit', async (e) => { e.preventDefault(); err.hidden = true; await S.busy(btn, async () => { try {
+        const saved = await S.api.saveMyIdentity(form.value()); form.mark(saved.missing); S.toast(t('common.saved'), 'ok');
+      } catch (ex) { form.mark(ex.data && Array.isArray(ex.data.missing) ? ex.data.missing : []); err.textContent = ex.message; err.hidden = false; } }); });
+      card.replaceChildren(h('h3', null, t('odoc.my.title')), h('p', { class: 'hint', style: { margin: 0 } }, t(r.missing && r.missing.length ? 'odoc.my.fill' : 'odoc.my.ok')), f);
+    })();
+    return card;
+  };
+
+  // Status chip of a document in the lists: «действует» or «заменён» / «аннулирован».
+  docs.statusChip = (d) => (d.status && d.status !== 'Valid' ? S.chip('warn', t('odoc.status.' + d.status)) : null);
+
+  /* ---------- /verify/{code}: the public check of a document by its QR ---------- */
+  S.views.verify = function (root) {
+    const code = decodeURIComponent((location.pathname.split('/verify/')[1] || '').split('/')[0] || '').trim();
+    const result = h('div', { class: 'verify-result', 'aria-live': 'polite' }, S.skeleton(3, 40));
+    root.appendChild(h('div', { class: 'page-in lux' },
+      h('section', { class: 'lux-pagehead' }, h('div', { class: 'wrap' },
+        h('nav', { class: 'crumbs', 'aria-label': t('cat.crumbs') }, h('a', { href: '/' }, t('nav.home')), h('span', { 'aria-hidden': 'true' }, '/'), h('span', { 'aria-current': 'page' }, t('verify.title'))),
+        h('p', { class: 'nr-kicker' }, t('verify.kicker')),
+        h('h1', null, t('verify.title')))),
+      h('section', { class: 'verify-section' }, h('div', { class: 'wrap' }, result)),
+      S.site && S.site.footer ? S.site.footer() : null));
+    if (!/^[A-Za-z0-9]{8,24}$/.test(code)) { result.replaceChildren(h('div', { class: 'card verify-card bad' }, h('h2', null, t('verify.bad')), h('p', null, t('verify.badHint')))); return; }
+    S.api.checkDocument(code).then((r) => {
+      const ok = r.status === 'Valid';
+      const row = (k, v) => [h('dt', null, k), h('dd', null, v)];
+      result.replaceChildren(h('article', { class: 'card verify-card ' + (ok ? 'ok' : 'warn') },
+        h('p', { class: 'verify-status' }, S.chip(ok ? 'Active ok' : 'warn', t('odoc.status.' + r.status))),
+        h('h2', null, docs.typeName(r.type)),
+        h('dl', { class: 'verify-list' },
+          ...row(t('verify.number'), (r.number || '—') + (r.version > 1 ? ' · ' + t('doc.version', { n: r.version }) : '')),
+          ...row(t('verify.date'), r.date ? S.fmt.date(r.date) : '—'),
+          ...row(t('verify.org'), r.organization),
+          ...row(t('verify.lang'), r.lang ? t('ctr.lang.' + r.lang) : '—')),
+        h('p', { class: 'hint' }, t(ok ? 'verify.okHint' : 'verify.replacedHint'))));
+    }, (e) => {
+      result.replaceChildren(h('div', { class: 'card verify-card bad' }, h('h2', null, e.status === 404 ? t('verify.notFound') : t('verify.error')), h('p', null, e.status === 404 ? t('verify.notFoundHint') : e.message)));
+    });
+  };
+})();

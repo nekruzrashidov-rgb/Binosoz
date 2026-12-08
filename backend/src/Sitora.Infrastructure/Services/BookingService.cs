@@ -30,6 +30,7 @@ public class BookingService(
     INotificationSender notifications,
     TelegramAlertService telegram,
     BuyerNotifier buyers,
+    OfficialDocumentService documents,
     TimeProvider timeProvider,
     IOptions<BookingOptions> options,
     ILogger<BookingService> logger) : IBookingService
@@ -50,7 +51,7 @@ public class BookingService(
 
         // Дом и застройщик квартиры: к ним привязываются заявка гостя и записи аудита.
         var place = await db.Apartments.Where(a => a.Id == apartmentId)
-                        .Select(a => new { a.Floor.BuildingId, a.Floor.Building.OrganizationId })
+                        .Select(a => new { a.Floor.BuildingId, a.Floor.Building.OrganizationId, a.Floor.Building.Organization.Documents.BookingHours })
                         .FirstOrDefaultAsync(ct)
                     ?? throw new NotFoundException("Квартира не найдена");
 
@@ -70,7 +71,7 @@ public class BookingService(
             if (apartment.Status != ApartmentStatus.Free)
                 throw new ConflictException(AlreadyBooked);
 
-            booking = new Booking { ApartmentId = apartment.Id, ExpiresAt = now.Add(Booking.Duration) };
+            booking = new Booking { ApartmentId = apartment.Id, ExpiresAt = now.Add(Booking.DurationFor(place.BookingHours)) };
             if (!isStaff)
                 booking.ClientIp = await CheckGuestLimitAsync(ct);
 
@@ -119,6 +120,8 @@ public class BookingService(
                           $"до {booking.ExpiresAt.Add(DushanbeOffset):dd.MM.yyyy HH:mm} (Душанбе)", ct);
         await telegram.BookingCreatedAsync(booking.Id, ct);
         await buyers.BookingCreatedAsync(booking.Id, ct);
+        // Подтверждение брони — документ БР- (без реквизитов организации не создаётся, бронь от этого не страдает).
+        await documents.AutoBookingConfirmationAsync(booking.Id, ct);
 
         return await ResponseAsync(booking, apartment, ct);
     }
@@ -129,7 +132,9 @@ public class BookingService(
         var (booking, apartment) = await LoadForUpdateAsync(id, ct);
 
         var before = Snapshot(booking);
-        booking.Extend(Now);
+        var hours = await db.Apartments.IgnoreQueryFilters().Where(a => a.Id == apartment.Id)
+            .Select(a => a.Floor.Building.Organization.Documents.BookingHours).FirstOrDefaultAsync(ct);
+        booking.Extend(Now, Booking.DurationFor(hours));
         audit.Record(nameof(Booking), booking.Id, "Extended", before, Snapshot(booking));
 
         await SaveAsync(ct);

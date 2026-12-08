@@ -55,20 +55,24 @@ public class ContractTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFa
         var fields = (await manager.GetFromJsonAsync<List<ContractFieldResponse>>("/api/v1/contract-templates/fields?lang=tg", TestJson.Options))!;
         Assert.Contains(fields, f => f.Key == "deal.priceInWords" && f.Label == "Нарх бо ҳарф");
 
-        // Сделка без паспорта и без графика, реквизиты не заполнены: проверка называет все недостающие поля.
+        // Сделка без паспорта и без графика, реквизиты не заполнены (другой тест класса мог их задать — очищаем):
+        // проверка называет все недостающие поля.
+        (await owner.PutAsJsonAsync("/api/v1/owner/requisites", new RequisitesDto(null, null, null, null, null, null, null))).EnsureSuccessStatusCode();
         var bare = await TestScenarios.CreateDealAsync(factory);
         var preview = await TestScenarios.ReadAsync<ContractPreviewResponse>(await manager.PostAsJsonAsync(
             $"/api/v1/deals/{bare.DealId}/contracts/preview", new GenerateContractRequest(template.Id)));
         Assert.True(preview.NumberIsNew);
-        Assert.Equal(["org.legalName", "buyer.passport", "schedule.table", "org.requisites"], preview.Missing.Select(m => m.Key));
+        // Поля текста, все обязательные реквизиты (они в шапке документа, даже если их нет в тексте) и данные покупателя.
+        string[] expected = ["org.legalName", "schedule.table", "org.requisites", "org.inn", "org.rym", "org.legalAddress", "org.bankName",
+            "org.bankAccount", "org.director", "org.directorPosition", "buyer.identity"];
+        Assert.Equal(expected, preview.Missing.Select(m => m.Key));
         var failed = await manager.PostAsJsonAsync($"/api/v1/deals/{bare.DealId}/contracts", new GenerateContractRequest(template.Id));
         var problem = await AssertCode(failed, HttpStatusCode.UnprocessableEntity, "contract_fields_missing");
-        Assert.Equal(4, problem.GetProperty("missing").GetArrayLength());
+        Assert.Equal(expected.Length, problem.GetProperty("missing").GetArrayLength());
         Assert.False(await factory.WithDbAsync(db => db.Documents.AnyAsync(d => d.DealId == bare.DealId)));
 
         // Реквизиты, покупатель с паспортом, сделка с графиком.
-        (await owner.PutAsJsonAsync("/api/v1/owner/requisites", new RequisitesDto("ООО «Тест Строй»", "020012345", "Алиф Банк",
-            "20202972000000000123", "350101626", "Рахимов Р.", "г. Душанбе, ул. Рудаки, 1"))).EnsureSuccessStatusCode();
+        await TestScenarios.SetRequisitesAsync(owner);
         const string passport = "A1234567, выдан ОВД Сино 01.02.2020";
         var deal = await DealWithPassportAsync(manager, passport);
         await TestScenarios.CreatePlanAsync(factory, deal.DealId);
@@ -129,9 +133,14 @@ public class ContractTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFa
             new ContractTemplateRequest(ContractKind.Booking, "ru", "Бронь " + Guid.NewGuid().ToString("N")[..6],
                 "# Договор бронирования № {{contract.number}}\nПокупатель {{buyer.fullName}}, {{apartment.full}}.", mask, false),
             TestJson.Options));
+        await TestScenarios.SetRequisitesAsync(owner);
         var deals = new List<DealScenario>();
+        var staff = await factory.CreateManagerClientAsync();
         for (var i = 0; i < 4; i++)
+        {
             deals.Add(await TestScenarios.CreateDealAsync(factory));
+            await TestScenarios.SetIdentityAsync(staff, deals[^1]);
+        }
 
         var managers = await Task.WhenAll(deals.Select(_ => factory.CreateManagerClientAsync()));
         var results = await Task.WhenAll(deals.Select((d, i) => managers[i].PostAsJsonAsync($"/api/v1/deals/{d.DealId}/contracts", new GenerateContractRequest(template.Id))));
@@ -204,7 +213,9 @@ public class ContractTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFa
             new CreateCustomerRequest("Покупатель Договора", phone, null, passport, null)));
         var deal = await TestScenarios.ReadAsync<DealResponse>(await manager.PostAsJsonAsync("/api/v1/deals",
             new CreateDealRequest(await factory.FindFreeApartmentAsync(), customer.Id, DealStage.Contract, Currency.TJS, null, null), TestJson.Options));
-        return new DealScenario(deal.Id, customer.Id, phone, deal.FinalPrice);
+        var scenario = new DealScenario(deal.Id, customer.Id, phone, deal.FinalPrice);
+        await TestScenarios.SetIdentityAsync(manager, scenario);
+        return scenario;
     }
 
     private static async Task<JsonElement> AssertCode(HttpResponseMessage response, HttpStatusCode status, string code)

@@ -29,10 +29,10 @@ public class AiDocumentService(
         var document = await db.Documents.AsNoTracking().Where(d => d.Id == documentId)
             .Select(d => new { d.Id, d.DealId, d.FileKey, d.ContentType })
             .FirstOrDefaultAsync(ct);
-        if (document is null || !await access.CanViewAsync(document.DealId, ct))
+        if (document?.DealId is not { } dealId || !await access.CanViewAsync(dealId, ct))
             throw new NotFoundException("Документ не найден");
 
-        var name = await ExpectedNameAsync(document.DealId, expectedFullName, ct);
+        var name = await ExpectedNameAsync(dealId, expectedFullName, ct);
         DocumentVerifyResult result;
         await using (var file = await storage.OpenReadAsync(document.FileKey, ct))
             result = await verifier.VerifyPassportAsync(file, document.ContentType, name, ct);

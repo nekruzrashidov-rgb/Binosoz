@@ -110,8 +110,8 @@ public partial class GreenService(
 
     // Документы сделок организации (без фильтров текущего пользователя: публичный агрегат считается и для гостя).
     private IQueryable<Sitora.Domain.Entities.Document> Documents(Guid organizationId, bool publishedOnly = false) =>
-        db.Documents.IgnoreQueryFilters().AsNoTracking().Where(d => d.Deal.Apartment.Floor.Building.OrganizationId == organizationId
-            && (!publishedOnly || d.Deal.Apartment.Floor.Building.IsPublished));
+        db.Documents.IgnoreQueryFilters().AsNoTracking().Where(d => d.OrganizationId == organizationId
+            && (!publishedOnly || db.Buildings.IgnoreQueryFilters().Any(b => b.Id == d.BuildingId && b.IsPublished)));
 
     // Только реальные счётчики. Страницы — из файлов (PDF без определённого числа страниц не считается).
     // Действия без визита в офис: брони с сайта, оплаченные онлайн платежи, сообщения в чате сделки.
