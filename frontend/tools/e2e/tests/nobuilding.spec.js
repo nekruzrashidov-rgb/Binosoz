@@ -65,6 +65,8 @@ async function asAdmin(page, s, theme) {
 }
 
 test('registration → «Новые» under ObjectAdmin with «Без дома»; booking from the cabinet → «Покупатели»', async ({ browser }, info) => {
+  // Three pages (the buyer, the head of the building, the buyer again): more than the default minute under a full run.
+  test.setTimeout(120_000);
   test.skip(info.project.name === 'mobile', 'the registration form is checked on a desktop; the CRM list on a phone — in the screenshots test');
   const s = state();
   const errors = [];
