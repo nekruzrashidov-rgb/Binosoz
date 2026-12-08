@@ -76,6 +76,7 @@ public static class DependencyInjection
         services.AddSingleton<CatalogCache>();
         services.AddSingleton<StatsCache>();
         services.AddScoped<IStatsService, StatsService>();
+        services.AddScoped<OwnerDashboardService>();
         services.AddSingleton<EncryptionService>();
 
         services.AddScoped<JwtTokenService>();

@@ -128,6 +128,8 @@ Binosoz/
         ├── crm-script.js, panelho-crm-script.js ← CRM и её боковые панели
         ├── superadmin-platform-script.js ← раздел платформы (SuperAdmin)
         ├── pardoxt-script.js          ← payment.html (тестовый банк)
+        ├── ui-premium.js              ← дизайн «Премиум»: S.ui (фильтры, KPI, герой, SVG-графики, лента); палитра — область .pm
+        ├── kabineti-sohib-script.js   ← кабинет владельца: Обзор / Деньги / Продажи / Объекты (GET /dashboard/owner)
         ├── ai-assistent.js, pwa-sabt.js ← AI-ассистент (кабинет/CRM/платформа и публичный режим на страницах ЖК), регистрация Service Worker
         └── offline-lang.js            ← язык offline.html без API (в прекэше Service Worker)
     └── tools/                  ← только разработка, НЕ публикуется (.vercelignore, .dockerignore):
@@ -152,6 +154,9 @@ Binosoz/
 - **Цвета — только токены**: `--ink/--ink-2/--muted` (текст), `--bg/--surface/--surface-2` (фоны), `--accent` (фон кнопок),
   `--accent-text` (медный текст и ссылки), `--accent-2` (градиенты), статусы `--good/--warn/--bad/--info` и их `-soft`.
   Полупрозрачность — `color-mix(in srgb, var(--accent) 20%, transparent)`. Хардкод цвета текста ломает тёмную тему.
+- **Дизайн «Премиум»** (`docs/DECISIONS.md`): экраны в области `.pm` — свои значения токенов и `--plus` (деньги пришли,
+  завершено), `--minus` (расход, просрочка), `--track`, `--line-accent`, `--surface-hero`, `--live`; цвет — только со смыслом,
+  суммы прихода/расхода со знаком «+»/«−». Компоненты — `S.ui` (`js/ui-premium.js`), графики только на данных API.
 - **Тёмные секции** на светлом сайте (класс `.nr-dark`: hero главной и «О проекте», «Всё, что важно при покупке»,
   калькулятор каталога, «История строительства», «Остались вопросы?», левая колонка входа и регистрации, 3D на весь экран
   `.h3d-full`, карточка карты `.nr-map` (до клика «Показать карту»); ещё футер)
