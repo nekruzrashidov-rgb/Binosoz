@@ -649,6 +649,8 @@
     setStage(id, stage, reason) { return request('PATCH', '/deals/' + id + '/stage', { body: { stage, reason: reason || null } }); },
     // statistics of the buildings this employee sees (5-minute cache on the server)
     stats() { return request('GET', '/stats/dashboard'); },
+    // The owner's cabinet (Обзор / Деньги / Продажи / Объекты): one request per screen with the page's filters.
+    ownerDashboard(q) { return request('GET', '/dashboard/owner', { query: q }); },
     statsSales(from, to) { return request('GET', '/stats/sales', { query: from ? { from, to } : undefined }).then(arr); },
     statsBuildings() { return request('GET', '/stats/buildings').then(arr); },
     async summary() {

@@ -75,8 +75,22 @@ test.describe('audit 03.12', () => {
       await page.mouse.wheel(0, -10);
       await page.waitForTimeout(400);
       const r = await covered(page);
-      expect(r.fab).toBe(true);
-      expect(r.hits).toEqual([]);
+      if (info.project.name === 'mobile') {
+        // Owner's decision of 07.12: on a phone the CRM has no floating ✦ over the numbers — the assistant is an item of
+        // the sections drawer and opens the same panel.
+        expect(r.fab).toBe(false);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.locator('.mob-sidebar-toggle').click();
+        await expect(page.locator('.ws .side')).toHaveClass(/mob-open/);
+        await page.waitForTimeout(400);
+        // The drawer fills the screen top to bottom and scrolls inside: its last item is reachable.
+        expect(await page.locator('.ws .side').evaluate((s) => Math.round(s.getBoundingClientRect().height))).toBeLessThanOrEqual(844);
+        await page.locator('.side .side-ai').click();
+        await expect(page.locator('.ai-panel')).toBeVisible();
+      } else {
+        expect(r.fab).toBe(true);
+        expect(r.hits).toEqual([]);
+      }
     });
   }
 
@@ -90,6 +104,13 @@ test.describe('audit 03.12', () => {
     expect(await toggle.evaluate((el) => !!el.closest('header'))).toBe(true);
     await toggle.click();
     await expect(page.locator('.ws .side')).toHaveClass(/mob-open/);
+    // The drawer is above its backdrop and fits the screen: an item can be tapped (07.12: the page's entrance animation
+    // kept the drawer under the backdrop) and the section opens.
+    const item = page.locator('.ws .side button[data-key]:not(.on)').last();
+    const key = await item.getAttribute('data-key');
+    await item.click();
+    await expect(page).toHaveURL(new RegExp('#' + key + '$'));
+    await expect(page.locator('.ws .side')).not.toHaveClass(/mob-open/);
   });
 
   for (const authed of [false, true]) {
