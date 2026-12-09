@@ -29,18 +29,29 @@ public class DocumentService(
         if (!await access.CanViewAsync(dealId, ct))
             throw new NotFoundException("Сделка не найдена");
 
-        return await db.Documents.AsNoTracking()
-            .Where(d => d.DealId == dealId)
+        // Документы сделки и её брони (подтверждение брони создаётся до сделки).
+        var bookingId = await db.Deals.Where(d => d.Id == dealId).Select(d => d.BookingId).FirstOrDefaultAsync(ct);
+        return await db.Documents.IgnoreQueryFilters().AsNoTracking()
+            .Where(d => d.DealId == dealId || (bookingId != null && d.BookingId == bookingId))
             .OrderByDescending(d => d.CreatedAt)
-            .Select(d => new DocumentResponse(d.Id, d.DealId, d.Type, d.FileName, d.ContentType, d.SizeBytes, d.SignedAt, d.CreatedAt,
-                d.ContractNumber, d.Version))
+            .Select(ToResponse)
             .ToListAsync(ct);
     }
+
+    public static readonly System.Linq.Expressions.Expression<Func<Document, DocumentResponse>> ToResponse = d => new DocumentResponse(
+        d.Id, d.DealId, d.Type, d.FileName, d.ContentType, d.SizeBytes, d.SignedAt, d.CreatedAt,
+        d.ContractNumber, d.Version, d.Status, d.Lang, d.VerifyCode, d.BookingId);
+
+    private static readonly Func<Document, DocumentResponse> Compiled = ToResponse.Compile();
+
+    public static DocumentResponse ToResponseOf(Document d) => Compiled(d);
 
     public async Task<DocumentResponse> UploadAsync(Guid dealId, UploadDocumentRequest request, CancellationToken ct = default)
     {
         if (!await access.CanViewAsync(dealId, ct))
             throw new NotFoundException("Сделка не найдена");
+        var place = await db.Deals.Where(d => d.Id == dealId)
+            .Select(d => new { d.Apartment.Floor.Building.OrganizationId, d.Apartment.Floor.BuildingId }).SingleAsync(ct);
 
         var (buffer, contentType, extension) = await FileTypes.ReadCheckedAsync(FileTypes.Documents,
             request.FileName, request.Length, request.Content, MaxFileSize, "PDF, PNG, JPG, DOCX", ct);
@@ -49,6 +60,8 @@ public class DocumentService(
         var document = new Document
         {
             DealId = dealId,
+            OrganizationId = place.OrganizationId,
+            BuildingId = place.BuildingId,
             Type = request.Type,
             FileName = SafeFileName(request.FileName),
             ContentType = contentType,
@@ -76,17 +89,31 @@ public class DocumentService(
 
         await NotifyCustomerAsync(dealId, $"Добавлен документ: {document.FileName}", ct);
         await buyers.DocumentAddedAsync(dealId, ct);
-        return new DocumentResponse(document.Id, dealId, document.Type, document.FileName, document.ContentType,
-            document.SizeBytes, document.SignedAt, document.CreatedAt);
+        return ToResponseOf(document);
     }
 
     public async Task<FileLinkResponse> CreateDownloadLinkAsync(Guid documentId, CancellationToken ct = default)
     {
-        var dealId = await db.Documents.Where(d => d.Id == documentId).Select(d => (Guid?)d.DealId).FirstOrDefaultAsync(ct);
-        if (dealId is null || !await access.CanViewAsync(dealId.Value, ct))
+        var owner = await db.Documents.IgnoreQueryFilters().Where(d => d.Id == documentId)
+            .Select(d => new { d.DealId, d.BookingId }).FirstOrDefaultAsync(ct)
+            ?? throw new NotFoundException("Документ не найден");
+        if (!await CanViewOwnerAsync(owner.DealId, owner.BookingId, ct))
             throw new NotFoundException("Документ не найден");
 
         return links.CreateLink(FileLinkKind.Document, documentId);
+    }
+
+    // Документ сделки — по правам на сделку; документ брони (до сделки) — сотрудник её дома или покупатель этой брони.
+    private async Task<bool> CanViewOwnerAsync(Guid? dealId, Guid? bookingId, CancellationToken ct)
+    {
+        if (dealId is { } d)
+            return await access.CanViewAsync(d, ct);
+        if (bookingId is not { } b)
+            return false;
+        if (currentUser.IsDealStaff)
+            return await db.Bookings.AnyAsync(x => x.Id == b, ct);
+        return currentUser.IsInRole(Sitora.Domain.Enums.RoleNames.Customer) && currentUser.UserId is { } userId
+               && await db.Bookings.IgnoreQueryFilters().AnyAsync(x => x.Id == b && x.Customer != null && x.Customer.UserId == userId, ct);
     }
 
     private async Task NotifyCustomerAsync(Guid dealId, string text, CancellationToken ct)
