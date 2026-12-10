@@ -59,7 +59,8 @@ public partial class SearchService(AppDbContext db, ICurrentUser currentUser)
         var docs = await db.Documents.AsNoTracking()
             .Where(x => EF.Functions.ILike(x.FileName, like, "\\") || (x.ContractNumber != null && EF.Functions.ILike(x.ContractNumber, like, "\\")))
             .OrderByDescending(x => x.CreatedAt).Take(PerKind)
-            .Select(x => new { x.Id, x.FileName, x.ContractNumber, x.DealId, x.Deal.Customer.FullName, x.Deal.Apartment.Floor.BuildingId })
+            // Документ брони — без сделки (DealId пуст): дом записан в самом документе.
+            .Select(x => new { x.Id, x.FileName, x.ContractNumber, x.DealId, FullName = x.Deal != null ? x.Deal.Customer.FullName : null, x.BuildingId })
             .ToListAsync(ct);
         hits.AddRange(docs.Select(x => new SearchHit("document", x.Id, x.ContractNumber is { } c ? $"№ {c} · {x.FileName}" : x.FileName, x.FullName, x.DealId, x.BuildingId)));
         return hits;
