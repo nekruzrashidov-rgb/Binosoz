@@ -19,7 +19,19 @@ public record OwnerDashboardResponse(
     OwnerMoney Money,
     OwnerSales Sales,
     OwnerObjects Objects,
-    OwnerAttention Attention);
+    OwnerAttention Attention,
+    // Тот же период, сдвинутый назад на свою длину в месяцах (1–8 дек → 1–8 ноя; квартал — на 3, год — на 12): сравнение
+    // честное, с тем же числом дней, а не «8 дней декабря против целого ноября».
+    OwnerPrevious? Previous = null,
+    // Руководителю дома: рабочие и явка сегодня, брони на исходе.
+    OwnerWorkforce? Workforce = null,
+    IReadOnlyList<OwnerBookingItem>? ExpiringBookings = null);
+
+public record OwnerPrevious(DateOnly From, DateOnly To, decimal Income, int Deals, int Leads);
+
+public record OwnerWorkforce(int Workers, int PresentToday);
+
+public record OwnerBookingItem(Guid BookingId, string Unit, string? Client, DateTime ExpiresAt);
 
 public record OwnerFilterOption(Guid Id, string Name, string? BlockCode = null);
 
@@ -45,7 +57,14 @@ public record OwnerMoney(
     IReadOnlyList<OwnerCategory> IncomeByCategory,
     IReadOnlyList<OwnerCategory> ExpenseByCategory,
     IReadOnlyList<OwnerFeedItem> Recent,
-    IReadOnlyList<OwnerFeedItem> Upcoming);
+    IReadOnlyList<OwnerFeedItem> Upcoming,
+    // Касса за период (все статьи, в том числе «Оплата покупателя»): приход, расход, остаток — для бухгалтера.
+    decimal CashIncome = 0,
+    decimal CashExpense = 0,
+    // Просроченные платежи по сделкам: сумма, самая ранняя дата — для «Напомнить».
+    IReadOnlyList<OwnerDebt>? Debts = null);
+
+public record OwnerDebt(Guid DealId, string Customer, string Unit, decimal Amount, DateOnly OldestDue, int Items);
 
 public record OwnerMonth(string Month, decimal Income, decimal Expense, int Deals, decimal DealsSum);
 
@@ -63,7 +82,9 @@ public record OwnerSales(
     int OpenDeals,
     int UnassignedLeads,
     int DealsInPeriod,
-    decimal DealsSumInPeriod);
+    decimal DealsSumInPeriod,
+    // Конверсия = новые сделки периода / заявки периода × 100; null — заявок не было.
+    decimal? ConversionPercent = null);
 
 public record OwnerStep(string Step, int Count);
 
@@ -83,6 +104,9 @@ public record OwnerBuilding(
     int? ConstructionPercent,
     int Stages,
     decimal Materials,
-    decimal ContractsSum);
+    decimal ContractsSum,
+    // Текущий этап — первый незавершённый по порядку; фото стройки — сколько всего.
+    string? CurrentStage = null,
+    int Photos = 0);
 
 public record OwnerAttention(int OverdueDeals, decimal OverdueAmount, int ExpiringBookings, int UnassignedLeads);

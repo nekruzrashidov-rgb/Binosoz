@@ -67,7 +67,7 @@ test('four pages: Обзор → Деньги → Продажи → Объек�
   await expect(pm.locator('.pm-hero-value')).toHaveText('+ 4 759 590 TJS');
   await expect(pm.locator('.pm-hero')).toContainText('+ 5 707 990 TJS');
   await expect(pm.locator('.pm-hero')).toContainText('− 948 400 TJS');
-  await expect(pm.locator('.pm-gauge')).toHaveAttribute('aria-label', /Собираемость: 92,4 %/);
+  await expect(pm.locator('.pm-gauge')).toHaveAttribute('aria-label', /Собираемость: 92%/);
   await expect(pm.locator('.pm-live')).toContainText('данные на');
   await expect(pm.locator('.pm-alert')).toHaveCount(3);
 

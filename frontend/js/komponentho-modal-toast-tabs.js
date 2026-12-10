@@ -172,6 +172,19 @@
       const s = cents ? S.fmt.dec(Math.round(+v * 100) / 100, 2).replace(/,(\d)$/, ',$10') : S.fmt.n(v);
       return (cur || 'TJS') === 'USD' ? '$' + s : s + ' TJS';
     },
+    // Percent (stage 2 «Премиум», rule A3): below 1 % — one decimal («0,3 %», never «0 %» for a non-zero share); from 1 %
+    // — whole numbers; from 99,5 % to below 100 % — one decimal cut down («99,7 %», never «100 %» while anything is left);
+    // 100 % — only when it is all. No value — «—». Written «0,3%» as across the UI; sp = true — with a space («0,3 %»).
+    pct(v, sp) {
+      if (v === null || v === undefined || v === '' || Number.isNaN(+v)) return '—';
+      const x = +v; const sign = sp ? ' %' : '%';
+      const dec = (n) => (S.lang === 'en' ? n.toFixed(1) : n.toFixed(1).replace('.', ','));
+      if (x <= 0) return '0' + sign;
+      if (x >= 100) return '100' + sign;
+      if (x < 1) { const r = Math.max(0.1, Math.round(x * 10) / 10); return (r >= 1 ? '1' : dec(r)) + sign; }
+      if (x >= 99.5) return dec(Math.floor(x * 10) / 10) + sign;
+      return Math.round(x) + sign;
+    },
     date(d) { if (!d) return '—'; const x = new Date(d); if (Number.isNaN(x.getTime())) return String(d); return x.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' }); },
     dt(d) { if (!d) return '—'; const x = new Date(d); if (Number.isNaN(x.getTime())) return String(d); return x.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); },
     area: (v) => (v ? String(Math.round(v * 10) / 10).replace('.', ',') + ' ' + t('u.m2') : '—'),
