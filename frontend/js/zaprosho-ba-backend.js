@@ -138,7 +138,7 @@
     organization(o) { return { id: o.id, name: pick(o, ['name'], ''), slug: pick(o, ['slug'], ''), active: pick(o, ['isActive'], true) !== false, buildings: num(pick(o, ['buildingsCount'], 0)), users: num(pick(o, ['usersCount'], 0)), createdAt: pick(o, ['createdAt'], ''), logoUrl: pick(o, ['logoUrl'], null), domain: pick(o, ['customDomain'], null), owners: arr(o.ownerEmails), buildingNames: arr(o.buildingNames), deals: num(pick(o, ['dealsCount'], 0)), customers: num(pick(o, ['customersCount'], 0)), lastActivityAt: pick(o, ['lastActivityAt'], null), tariff: o.tariff || null, ownerInfos: arr(o.owners) }; },
     booking(b) { return { id: b.id, apartmentId: b.apartmentId, apartmentNumber: pick(b, ['apartmentNumber'], ''), blockCode: pick(b, ['blockCode'], null), apartmentKind: pick(b, ['apartmentKind'], null), name: pick(b, ['name', 'customerName', 'fullName'], ''), phone: pick(b, ['phone', 'customerPhone'], ''), status: String(pick(b, ['status'], 'Active')), createdAt: pick(b, ['createdAt'], ''), expiresAt: pick(b, ['expiresAt'], '') }; },
     // Author and object come readable from the server (C-06): userName/userEmail of the author, bySystem for the seeder and jobs.
-    audit(a) { return { id: a.id, at: pick(a, ['at', 'createdAt', 'timestamp'], ''), userEmail: a.userEmail || null, userName: a.userName || null, bySystem: !!a.bySystem || (!a.userEmail && !a.userName), action: pick(a, ['action'], ''), entity: pick(a, ['entity', 'entityType'], ''), entityId: pick(a, ['entityId'], ''), entityName: a.entityName || null, apartmentNumber: a.apartmentNumber == null ? null : a.apartmentNumber, before: parseJson(pick(a, ['before', 'oldValues'], null)), after: parseJson(pick(a, ['after', 'newValues'], null)), viaPlatform: !!a.impersonatedById }; },
+    audit(a) { return { id: a.id, at: pick(a, ['at', 'createdAt', 'timestamp'], ''), userEmail: a.userEmail || null, userName: a.userName || null, bySystem: !!a.bySystem || (!a.userEmail && !a.userName), action: pick(a, ['action'], ''), entity: pick(a, ['entity', 'entityType'], ''), entityId: pick(a, ['entityId'], ''), entityName: a.entityName || null, apartmentNumber: a.apartmentNumber == null ? null : a.apartmentNumber, before: parseJson(pick(a, ['before', 'oldValues'], null)), after: parseJson(pick(a, ['after', 'newValues'], null)), viaPlatform: !!a.impersonatedById, userId: a.userId || null, ip: a.ip || null, userAgent: a.userAgent || null }; },
   });
 
   // ---------- transport ----------
@@ -308,6 +308,17 @@
       if (o.raw) return res;
       if (o.blob) return res.blob();
       if (res.status === 204) return {};
+      // Контроль владельца: критичное действие ждёт одобрения — изменение не применено. Сообщаем и прерываем сценарий
+      // (форма не закрывается как «сохранено»); S.err такую ошибку повторно не показывает.
+      if (res.status === 202) {
+        const b = await res.json().catch(() => ({}));
+        if (b && b.code === 'approval_required') {
+          const er = new Error(S.t ? S.t('ctl.sent') : b.message); er.approval = true; er.approvalId = b.approvalId; er.status = 202;
+          if (S.toast) S.toast(er.message, 'info');
+          throw er;
+        }
+        return b;
+      }
       const ct = res.headers.get('content-type') || '';
       return ct.includes('json') ? res.json() : {};
     }
@@ -794,7 +805,14 @@
     setUserRole(id, role, buildingIds) { return request('PUT', '/users/' + id + '/role', { body: { role, buildingIds } }).then(M.user); },
     setUserBuildings(id, buildingIds) { return request('PUT', '/users/' + id + '/buildings', { body: { buildingIds } }).then(M.user); },
     setUserBlocked(id, blocked) { return request('PATCH', '/users/' + id + '/status', { body: { isActive: !blocked, blocked } }); },
-    async audit(entity) { return (await all('/audit', { entity: entity || undefined }, 1)).map(M.audit); },
+    async audit(entity, q) { return (await all('/audit', Object.assign({ entity: entity || undefined }, q || {}), 1)).map(M.audit); },
+    // Контроль владельца: запросы на одобрение, решение, настройки; поиск Ctrl+K.
+    approvals(status) { return request('GET', '/approvals', { query: status ? { status } : undefined }); },
+    approve(id, note) { return request('POST', '/approvals/' + id + '/approve', { body: { note: note || null } }); },
+    reject(id, note) { return request('POST', '/approvals/' + id + '/reject', { body: { note: note || null } }); },
+    controlSettings() { return request('GET', '/owner/control-settings'); },
+    saveControlSettings(b) { return request('PUT', '/owner/control-settings', { body: b }); },
+    search(q) { return request('GET', '/search', { query: { q } }); },
     // AI assistant: the server chooses the prompt by role; history = [{ role: 'user'|'assistant', content }].
     // dealId — only for staff: the deal's buyer, apartment, price, stage and payments go into the assistant's prompt.
     // The guest assistant of the public site (ORG_SLUG): no token is sent, the server limits it by IP and per day.

@@ -3818,3 +3818,44 @@ tr.wk-inactive > * { color: var(--muted); }
   .ch-stage { height: 56vh; }
   .day-ev { grid-template-columns: 44px 1fr; } .day-ico { display: none; } .day-sum { grid-column: 2; }
 }
+
+/* ── Шапка CRM как у приложения (PROMPT_NAZORATI_OWNER, п. 6): дом, поиск Ctrl+K; «Контроль» и «Журнал действий». ── */
+.top-house-box { display: inline-flex; align-items: center; gap: 6px; margin-left: 14px; color: var(--muted); }
+.top-house-box[hidden] { display: none; }
+.top-house { min-height: 36px; padding: 6px 30px 6px 10px; border-radius: 10px; font-size: 13px; max-width: 200px; background-color: var(--surface); color: var(--ink); border-color: var(--field-line, var(--line)); }
+.srch-btn { display: inline-flex; align-items: center; gap: 8px; margin-left: 10px; min-height: 36px; padding: 6px 8px 6px 12px; min-width: 220px;
+  border-radius: 10px; border: 1px solid var(--field-line, var(--line)); background: var(--surface); color: var(--muted); font: 500 13px/1 var(--font); cursor: pointer; touch-action: manipulation; }
+.srch-btn:hover { border-color: var(--accent-text); color: var(--ink-2); }
+.srch-btn:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.srch-btn-t { flex: 1; text-align: left; }
+.srch-btn kbd, .srch-modal kbd { font: 600 11px/1 var(--font); padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); }
+.srch-modal { max-width: 640px; }
+.srch { display: flex; flex-direction: column; gap: 8px; }
+.srch-input { font-size: 16px; min-height: 48px; }
+.srch-status { margin: 0; min-height: 18px; }
+.srch-list { list-style: none; margin: 0; padding: 0; max-height: min(56vh, 460px); overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; }
+.srch-item { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; cursor: pointer; }
+.srch-item.on, .srch-item:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.srch-kind { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.srch-t { display: flex; flex-direction: column; min-width: 0; }
+.srch-t b { color: var(--ink); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srch-t small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ctl-req { gap: 6px; }
+.ctl-req.pending { border-color: var(--line-accent); }
+.ctl-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ctl-sum { font-size: 15px; color: var(--ink); line-height: 1.4; }
+.ctl-actions { gap: 8px; margin-top: 6px; }
+.ctl-status { font-size: 13px; color: var(--muted); }
+.ctl-status.st-approved { color: var(--plus); } .ctl-status.st-rejected, .ctl-status.st-failed { color: var(--minus); }
+.ctl-kinds { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 18px; }
+.jr-note { margin: 0; }
+.jr-dev { display: inline-flex; flex-direction: column; font-size: 12.5px; color: var(--ink-2); }
+.jr-dev small { color: var(--muted); font-size: 11.5px; }
+.pm-dash { color: var(--muted); }
+@media (max-width: 1100px) { .srch-btn { min-width: 0; } .srch-btn-t, .srch-btn kbd { display: none; } }
+@media (max-width: 768px) { .srch-item { grid-template-columns: 1fr; gap: 2px; } }
+/* The main action inside a «Премиум» card: copper text colour as the fill — the same contrast as copper text on the card. */
+.pm-btn.primary { background: var(--accent-text); color: var(--bg); border-color: transparent; }
+.pm-btn.primary:hover { background: color-mix(in srgb, var(--accent-text) 88%, var(--ink)); }
+.pm-btn:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }

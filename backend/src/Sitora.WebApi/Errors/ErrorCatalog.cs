@@ -552,5 +552,17 @@ public static class ErrorCatalog
         E("Укажите дату начала графика", "date_required", "Санаи оғози ҷадвалро нишон диҳед", "Enter the schedule start date");
         E("Укажите дату операции", "date_required", "Санаи амалиётро нишон диҳед", "Enter the operation date");
         E("Укажите дату оплаты", "date_required", "Санаи пардохтро нишон диҳед", "Enter the payment date");
+        // Шахматка, «День», контроль владельца (PROMPT_NAZORATI_OWNER).
+        E("Укажите хотя бы одну позицию на этаже", "sides_empty", "Ақаллан як мавқеъро дар ошёна нишон диҳед", "Give at least one position on the floor");
+        E("Этаж «с» больше этажа «по»", "invalid_floors", "Ошёнаи «аз» аз ошёнаи «то» калон аст", "The «from» floor is above the «to» floor");
+        E("Дата в будущем или раньше 2000 года", "invalid_date", "Сана дар оянда ё пеш аз соли 2000 аст", "The date is in the future or before 2000");
+        E("График — за 7–365 дней", "invalid_period", "Ҷадвал — барои 7–365 рӯз", "The chart covers 7–365 days");
+        E("Запрос на одобрение не найден", "approval_not_found", "Дархост барои тасдиқ ёфт нашуд", "Approval request not found");
+        E("Запрос уже рассмотрен", "approval_decided", "Дархост аллакай баррасӣ шудааст", "The request has already been decided");
+        E("Час сводки — от 0 до 23", "invalid_hour", "Соати ҳисобот — аз 0 то 23", "The summary hour is 0 to 23");
+        E("Порог должен быть не меньше нуля", "invalid_threshold", "Ҳад бояд аз сифр кам набошад", "The threshold must not be negative");
+        E("Действие отправлено владельцу на одобрение", "approval_required", "Амал барои тасдиқ ба соҳиб фиристода шуд", "The action was sent to the owner for approval");
+        E("Пока изменение цен требует одобрения, импорт из Excel делает владелец", "import_needs_owner", "То тағйири нарх тасдиқро талаб мекунад, воридотро аз Excel соҳиб мекунад", "While price changes need approval, only the owner imports from Excel");
+        E("Сотрудник, отправивший запрос, отключён — действие не применено", "requester_inactive", "Корманде, ки дархост фиристод, хомӯш шудааст — амал татбиқ нашуд", "The employee who sent the request is disabled — the action was not applied");
     }
 }

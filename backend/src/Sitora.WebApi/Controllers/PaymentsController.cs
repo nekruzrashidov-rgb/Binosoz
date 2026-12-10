@@ -40,6 +40,7 @@ public class PaymentsController(IPaymentService payments) : ControllerBase
         StatusCode(StatusCodes.Status201Created, await payments.AddPaymentAsync(dealId, request, ct));
 
     /// <summary>Сторно: обратная запись со ссылкой на исходный платёж. Платежи не удаляются.</summary>
+    [Sitora.WebApi.Control.Critical(Sitora.Domain.Enums.ControlKind.PaymentReversal)]
     [HttpPost("payments/{paymentId:guid}/reverse")]
     [Authorize(Roles = Roles.Accounting)]
     [ProducesResponseType<PaymentResponse>(StatusCodes.Status201Created)]

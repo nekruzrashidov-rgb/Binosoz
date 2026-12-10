@@ -80,6 +80,8 @@ public static class DependencyInjection
         services.AddSingleton<ChessboardCache>();
         services.AddScoped<ChessboardService>();
         services.AddScoped<OwnerDayService>();
+        services.AddScoped<ControlService>();
+        services.AddScoped<SearchService>();
         services.AddSingleton<EncryptionService>();
 
         services.AddScoped<JwtTokenService>();
@@ -130,6 +132,7 @@ public static class DependencyInjection
         services.AddScoped<IWeeklyReportService, WeeklyReportService>();
         services.AddScoped<IFloorPlanService, FloorPlanService>();
         services.AddScoped<WeeklyOwnerReportJob>();
+        services.AddScoped<OwnerDailySummaryJob>();
         services.AddScoped<IDocumentService, DocumentService>();
         services.AddScoped<IContractService, ContractService>();
         services.AddScoped<DocumentFrames>();
@@ -206,6 +209,7 @@ public static class DependencyInjection
         jobs.AddOrUpdate<PaymentReminderJob>(PaymentReminderJob.Id, job => job.RunAsync(CancellationToken.None), PaymentReminderJob.Schedule);
         jobs.AddOrUpdate<BookingExpiryNoticeJob>(BookingExpiryNoticeJob.Id, job => job.RunAsync(CancellationToken.None), BookingExpiryNoticeJob.Schedule);
         jobs.AddOrUpdate<WeeklyOwnerReportJob>(WeeklyOwnerReportJob.Id, job => job.RunAsync(CancellationToken.None), WeeklyOwnerReportJob.Schedule);
+        jobs.AddOrUpdate<OwnerDailySummaryJob>(OwnerDailySummaryJob.Id, job => job.RunAsync(CancellationToken.None), OwnerDailySummaryJob.Schedule);
     }
 
     // Курс НБТ старше суток (сервер спал в часы расписания UpdateRatesJob) — разовая загрузка в очередь Hangfire.

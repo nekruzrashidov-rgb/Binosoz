@@ -141,6 +141,7 @@ public class BuildingsController(ICatalogService catalog) : ControllerBase
 
     /// <summary>«Пересчитать цены»: новая цена по правилу всем свободным квартирам блока; брони, проданные и «под запрос» не
     /// меняются. Каждое изменение — PriceChanged в журнале (в той же транзакции), кэш каталога сбрасывается.</summary>
+    [Sitora.WebApi.Control.Critical(Sitora.Domain.Enums.ControlKind.PriceChange)]
     [HttpPost("{id:guid}/price-rule/apply")]
     [Authorize(Roles = Roles.Leaders)]
     [ProducesResponseType<ApplyPriceRuleResponse>(StatusCodes.Status200OK)]
