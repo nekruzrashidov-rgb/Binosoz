@@ -41,7 +41,13 @@ public enum DocumentType
     DebtNotice,
     PaymentCertificate,
     AcceptanceAct,
-    Termination
+    Termination,
+    // PR 2: переуступка, уведомление о готовности, табель рабочих, акт приёма материалов, отчёт о ходе стройки.
+    Assignment,
+    ReadinessNotice,
+    Timesheet,
+    MaterialsAct,
+    ConstructionReport
 }
 
 // Статус документа на странице проверки /verify: действует, заменён новой версией, аннулирован.

@@ -415,6 +415,23 @@ public static class ErrorCatalog
         E("В маске номера нужен один порядковый номер, например {0001}", "invalid_number_mask", "Дар ниқоби рақам як рақами тартибӣ лозим аст, масалан {0001}", "The number mask needs one sequence number, e.g. {0001}");
         P("Не заполнены данные для договора: ", "contract_fields_missing", "Маълумот барои шартнома пур нашудааст: ", "Data for the contract is missing: ");
         // ---------- документы системы, данные покупателя, условия документов ----------
+        E("Условия сделки не менялись — доп. соглашение не нужно", "annex_no_changes", "Шартҳои аҳд тағйир наёфтаанд — созишномаи иловагӣ лозим нест", "The deal terms have not changed — no annex is needed");
+        E("Доп. соглашение — только к договору, сформированному в системе", "annex_needs_contract", "Созишномаи иловагӣ — танҳо ба шартномае, ки дар система таҳия шудааст", "An annex is only for a contract formed in the system");
+        E("Платёж графика не найден", "schedule_item_not_found", "Пардохти ҷадвал ёфт нашуд", "Schedule payment not found");
+        E("Все платежи графика оплачены", "schedule_paid", "Ҳамаи пардохтҳои ҷадвал пардохт шудаанд", "All schedule payments are paid");
+        E("Этот платёж уже оплачен", "schedule_item_paid", "Ин пардохт аллакай пардохт шудааст", "This payment is already paid");
+        E("Переуступка — только по действующей сделке", "assignment_closed_deal", "Гузариши ҳуқуқ — танҳо аз рӯи аҳди амалкунанда", "Assignment is only for an active deal");
+        E("Переуступка — только по сделке с договором, сформированным в системе", "assignment_needs_contract", "Гузариши ҳуқуқ — танҳо аз рӯи аҳд бо шартномае, ки дар система таҳия шудааст", "Assignment is only for a deal with a contract formed in the system");
+        E("Переуступка невозможна: по сделке есть просрочка", "assignment_overdue", "Гузариши ҳуқуқ ғайриимкон аст: аз рӯи аҳд қарзи мӯҳлаташ гузашта ҳаст", "Assignment is impossible: the deal has an overdue payment");
+        E("Новый покупатель совпадает с прежним", "assignment_same_buyer", "Харидори нав бо харидори пешина як аст", "The new buyer is the same as the current one");
+        E("Время приёмки — в ближайшие 90 дней", "invalid_acceptance_time", "Вақти қабул — дар 90 рӯзи наздик", "The acceptance time must be within the next 90 days");
+        E("Приёмка — с понедельника по субботу, с 9:00 до 18:00", "invalid_acceptance_time", "Қабул — аз душанбе то шанбе, аз соати 9:00 то 18:00", "Acceptance is Monday to Saturday, 9:00 to 18:00");
+        E("Месяц табеля — в виде 2026-11", "invalid_month", "Моҳи табел — дар шакли 2026-11", "Timesheet month — as 2026-11");
+        E("Табель — за прошедший или текущий месяц", "invalid_month", "Табел — барои моҳи гузашта ё ҷорӣ", "The timesheet is for a past or the current month");
+        E("В доме нет рабочих — табель пуст", "timesheet_empty", "Дар бино коргар нест — табел холӣ аст", "There are no workers in the building — the timesheet is empty");
+        E("У дома нет этапов стройки — отчёт пуст", "progress_empty", "Бино марҳилаҳои сохтмон надорад — ҳисобот холӣ аст", "The building has no construction stages — the report is empty");
+        E("Ставка за день — от 0 до 100 000 сомони", "invalid_daily_rate", "Музди рӯз — аз 0 то 100 000 сомонӣ", "Daily rate — from 0 to 100,000 somoni");
+        E("Поставщик — не длиннее 200 символов", "supplier_too_long", "Таъминкунанда — на дарозтар аз 200 аломат", "Supplier — up to 200 characters");
         P("Заполните реквизиты организации: ", "requisites_missing", "Маълумоти бонкии ташкилотро пур кунед: ", "Fill in the organization's details: ");
         P("Заполните данные покупателя для документа: ", "buyer_data_missing", "Маълумоти харидорро барои ҳуҷҷат пур кунед: ", "Fill in the buyer's details for the document: ");
         P("Заполните данные покупателя: ", "buyer_data_missing", "Маълумоти харидорро пур кунед: ", "Fill in the buyer's details: ");

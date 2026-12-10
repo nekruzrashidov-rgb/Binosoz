@@ -11,6 +11,8 @@ public class Worker : BaseEntity
     // Специальность — свободный текст («каменщик», «электрик»), без справочника.
     public string? Specialty { get; set; }
     public bool IsActive { get; set; } = true;
+    // Ставка за день явки, сомони; не задана — табель показывает дни без суммы к оплате.
+    public decimal? DailyRate { get; set; }
 
     public List<WorkerAttendance> Attendance { get; set; } = [];
 }

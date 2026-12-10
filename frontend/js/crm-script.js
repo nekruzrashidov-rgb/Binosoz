@@ -867,7 +867,13 @@
           if (p3d) { p3d.destroy(); p3d = null; p3dBox.replaceChildren(); p3dBtn.setAttribute('aria-pressed', 'false'); return; }
           p3d = S.progress3d.view(bid); p3dBox.replaceChildren(h('div', { class: 'card' }, p3d.el)); p3dBtn.setAttribute('aria-pressed', 'true');
         } }, '🧊 ', t('p3d.title')) : null;
-        body.replaceChildren(...[buildingBar(bs, bid, 'construction'), seg].filter(Boolean), h('div', { class: 'toolbar' }, p3dBtn, h('span', { class: 'spacer' }), h('button', { class: 'btn', onclick: () => stageForm(null, bid, load) }, t('con.add'))), p3dBox, holder); load();
+        // «Отчёт о ходе строительства» (руководители; раз в квартал — сам) и документы дома: отчёты, табели, акты материалов.
+        const docsBox = h('div');
+        const loadDocs = () => { if (S.api.isLeader() || has('Accountant')) S.docs.buildingDocs(docsBox, bid); };
+        const reportBtn = S.api.isLeader() && !ro() ? h('button', { class: 'btn soft', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => {
+          try { const d = await S.api.progressReport(bid); S.toast(t('odoc.created', { n: d.contractNumber, v: d.version || 1 }), 'ok'); loadDocs(); await S.api.openSigned(d.id, d.fileName); }
+          catch (er) { S.modal({ title: t('doc.type.ConstructionReport'), body: S.docs.problem(er, null) }); } }) }, t('odoc.report.btn')) : null;
+        body.replaceChildren(...[buildingBar(bs, bid, 'construction'), seg].filter(Boolean), h('div', { class: 'toolbar' }, p3dBtn, reportBtn, h('span', { class: 'spacer' }), h('button', { class: 'btn', onclick: () => stageForm(null, bid, load) }, t('con.add'))), p3dBox, holder, docsBox); load(); loadDocs();
       },
 
       // Materials for an accountant (others open them in «Стройка»).
@@ -901,14 +907,15 @@
           const name = S.input('fullName', { value: w ? w.fullName : '', maxlength: 200, required: true });
           const phone = S.input('phone', { value: w ? w.phone || '' : '', maxlength: 32, type: 'tel', inputmode: 'tel' });
           const spec = S.input('specialty', { value: w ? w.specialty || '' : '', maxlength: 100, placeholder: t('wk.specialtyPh') });
+          const rate = S.input('dailyRate', { type: 'number', inputmode: 'decimal', min: '0', step: '0.01', value: w && w.dailyRate != null ? w.dailyRate : '' });
           const err = h('div', { class: 'form-err', hidden: true });
           const save = h('button', { class: 'btn', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => {
             err.hidden = true;
             if (!name.value.trim()) { err.textContent = t('wk.nameRequired'); err.hidden = false; return; }
-            try { await S.api.saveWorker(bid, w && w.id, { fullName: name.value.trim(), phone: phone.value.trim() || null, specialty: spec.value.trim() || null }); md.close(); S.toast(t('common.saved'), 'ok'); show(); }
+            try { await S.api.saveWorker(bid, w && w.id, { fullName: name.value.trim(), phone: phone.value.trim() || null, specialty: spec.value.trim() || null, dailyRate: rate.value === '' ? null : +rate.value }); md.close(); S.toast(t('common.saved'), 'ok'); show(); }
             catch (ex) { err.textContent = ex.message; err.hidden = false; }
           }) }, t('common.save'));
-          const md = S.modal({ title: w ? t('wk.edit') : t('wk.new'), body: h('div', { class: 'stack' }, S.field(t('wk.name'), name), S.field(t('wk.specialty'), spec), S.field(t('wk.phone'), phone, t('wk.phoneHint')), err), actions: [save] });
+          const md = S.modal({ title: w ? t('wk.edit') : t('wk.new'), body: h('div', { class: 'stack' }, S.field(t('wk.name'), name), S.field(t('wk.specialty'), spec), S.field(t('odoc.wk.rate'), rate, t('odoc.wk.rateHint')), S.field(t('wk.phone'), phone, t('wk.phoneHint')), err), actions: [save] });
         }
 
         async function remove(w) {
@@ -920,13 +927,18 @@
           pane.replaceChildren(S.skeleton(4, 38));
           try {
             const ws = await S.api.workers(bid, true);
-            pane.replaceChildren(h('div', { class: 'toolbar' }, h('span', { class: 'spacer' }), h('button', { class: 'btn', type: 'button', onclick: () => workerForm(null) }, t('wk.add'))),
+            // Табель за месяц: PDF в документы дома (номер, QR) и Excel по дням.
+            const prev = new Date(); prev.setDate(1); prev.setMonth(prev.getMonth() - 1);
+            const month = S.input('month', { type: 'month', value: prev.getFullYear() + '-' + String(prev.getMonth() + 1).padStart(2, '0'), 'aria-label': t('odoc.ts.month'), style: { width: 'auto' } });
+            const tsPdf = h('button', { class: 'btn soft', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { const d = await S.api.timesheet(bid, month.value); S.toast(t('odoc.created', { n: d.contractNumber, v: d.version || 1 }), 'ok'); await S.api.openSigned(d.id, d.fileName); } catch (er) { S.modal({ title: t('doc.type.Timesheet'), body: S.docs.problem(er, null) }); } }) }, t('odoc.ts.pdf'));
+            const tsXls = h('button', { class: 'btn ghost', type: 'button', onclick: (e) => S.busy(e.currentTarget, () => S.api.openDoc('/buildings/' + bid + '/timesheet.xlsx', { month: month.value }, 'tabel-' + month.value).catch(S.err)) }, t('odoc.ts.excel'));
+            pane.replaceChildren(h('div', { class: 'toolbar' }, h('label', { class: 'row', style: { gap: '6px' } }, t('odoc.ts.month'), month), tsPdf, tsXls, h('span', { class: 'spacer' }), h('button', { class: 'btn', type: 'button', onclick: () => workerForm(null) }, t('wk.add'))),
               S.tbl([{ label: t('wk.name'), render: (w) => h('span', null, h('b', null, w.fullName), w.isActive ? null : h('span', null, ' ', S.chip('muted', t('wk.inactive')))) },
-                { label: t('wk.specialty'), render: (w) => w.specialty }, { label: t('wk.phone'), render: (w) => w.phone },
+                { label: t('wk.specialty'), render: (w) => w.specialty }, { label: t('odoc.wk.rate'), r: true, num: true, render: (w) => (w.dailyRate != null ? S.fmt.money(w.dailyRate, 'TJS') : '—') }, { label: t('wk.phone'), render: (w) => w.phone },
                 { label: '', r: true, render: (w) => h('span', { class: 'row', style: { justifyContent: 'flex-end', gap: '6px', flexWrap: 'nowrap' } },
                   h('button', { class: 'btn ghost sm', type: 'button', onclick: () => workerForm(w) }, t('common.edit')),
                   w.isActive ? h('button', { class: 'btn ghost sm', type: 'button', onclick: () => remove(w) }, t('wk.remove'))
-                    : h('button', { class: 'btn soft sm', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.saveWorker(bid, w.id, { fullName: w.fullName, phone: w.phone, specialty: w.specialty, isActive: true }); show(); } catch (er) { S.err(er); } }) }, t('wk.return'))) }],
+                    : h('button', { class: 'btn soft sm', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.saveWorker(bid, w.id, { fullName: w.fullName, phone: w.phone, specialty: w.specialty, isActive: true, dailyRate: w.dailyRate == null ? null : w.dailyRate }); show(); } catch (er) { S.err(er); } }) }, t('wk.return'))) }],
               ws, { empty: t('wk.none'), rowClass: (w) => (w.isActive ? '' : 'wk-inactive') }));
           } catch (e) { pane.replaceChildren(h('div', { class: 'form-err' }, e.message)); }
         }
@@ -1924,7 +1936,8 @@
           const draw = () => c.replaceChildren(...(staff ? [h('div', { class: 'row', style: { marginBottom: '10px', gap: '8px' } },
             sales() ? h('button', { class: 'btn soft sm ctr-gen', type: 'button', onclick: () => generateContract(id, draw) }, S.icon('file'), t('ctr.gen.btn')) : null,
             h('button', { class: 'btn soft sm odoc-gen', type: 'button', onclick: () => S.docs.createModal({ id, bookingId: d.bookingId, stage: d.stage, area: d.area }, draw) }, S.icon('file'), t('odoc.btn')),
-            h('button', { class: 'btn ghost sm odoc-buyer', type: 'button', onclick: () => S.docs.buyerModal(id) }, t('odoc.id.title')))] : []), S.panels.documents(id, !ro(), { verify: sales() }));
+            h('button', { class: 'btn ghost sm odoc-buyer', type: 'button', onclick: () => S.docs.buyerModal(id) }, t('odoc.id.title')),
+            S.api.isOwner() && !['Cancelled', 'Completed'].includes(d.stage) ? h('button', { class: 'btn ghost sm odoc-assign', type: 'button', onclick: () => S.docs.assignModal(d, async () => { await reload(); }) }, t('odoc.assign.btn')) : null)] : []), S.panels.documents(id, !ro(), { verify: sales() }));
           draw();
         },
         chat(c) { c.append(h('div', { class: 'card flat' }, S.panels.chat(id, 'staff'))); },

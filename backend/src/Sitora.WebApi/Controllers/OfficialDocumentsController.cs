@@ -18,6 +18,9 @@ public class OfficialDocumentsController(OfficialDocumentService documents, Buye
 {
     // Паспорт покупателя видят и меняют продажи, бухгалтерия и руководители его дома (не создатель платформы и не контент).
     private const string IdentityStaff = RoleNames.Manager + "," + RoleNames.Accountant + "," + RoleNames.Owner + "," + RoleNames.ObjectAdmin;
+    // Табель — руководители дома и бухгалтер; документы дома — они же и контент (акты материалов).
+    private const string TimesheetRoles = Roles.Workforce + "," + RoleNames.Accountant;
+    private const string BuildingDocs = Roles.Workforce + "," + RoleNames.Accountant + "," + RoleNames.Content;
 
     /// <summary>
     /// Создать документ по сделке: DebtNotice, PaymentCertificate, AcceptanceAct (с полями acceptance), Termination,
@@ -77,6 +80,69 @@ public class OfficialDocumentsController(OfficialDocumentService documents, Buye
     [Authorize(Roles = Roles.Customer)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
     public Task<BuyerIdentityResponse> SaveMyIdentity(BuyerIdentityDto request, CancellationToken ct) => identities.SaveMineAsync(request, ct);
+
+    /// <summary>Данные покупателя по карточке клиента (новый покупатель при переуступке).</summary>
+    [HttpGet("customers/{customerId:guid}/identity")]
+    [Authorize(Roles = IdentityStaff)]
+    public Task<BuyerIdentityResponse> CustomerIdentity(Guid customerId, CancellationToken ct) => identities.GetForCustomerAsync(customerId, ct);
+
+    [HttpPut("customers/{customerId:guid}/identity")]
+    [Authorize(Roles = IdentityStaff)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public Task<BuyerIdentityResponse> SaveCustomerIdentity(Guid customerId, BuyerIdentityDto request, CancellationToken ct) =>
+        identities.SaveForCustomerAsync(customerId, request, ct);
+
+    /// <summary>
+    /// Переуступка (договор уступки ГҲ-): только владелец (согласие Owner); без просрочки; новый покупатель — карточка с
+    /// заполненными данными. Сделка переходит к новому покупателю, история сохраняется.
+    /// </summary>
+    [HttpPost("deals/{dealId:guid}/assignment")]
+    [Authorize(Roles = Roles.Owner)]
+    [ProducesResponseType<DocumentResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<DocumentResponse>> Assign(Guid dealId, AssignmentRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await documents.AssignAsync(dealId, request, ct));
+
+    /// <summary>Покупатель выбирает время приёмки (местное время Душанбе, пн–сб 9:00–18:00, в ближайшие 90 дней).</summary>
+    [HttpPut("deals/{dealId:guid}/acceptance-time")]
+    [Authorize(Roles = Roles.Customer)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> AcceptanceTime(Guid dealId, AcceptanceTimeRequest request, CancellationToken ct) =>
+        Ok(new { acceptanceAt = await documents.SetAcceptanceTimeAsync(dealId, request.At, ct) });
+
+    /// <summary>Документы дома: табели, акты приёма материалов, отчёты о ходе стройки.</summary>
+    [HttpGet("buildings/{buildingId:guid}/documents")]
+    [Authorize(Roles = BuildingDocs)]
+    public Task<IReadOnlyList<DocumentResponse>> BuildingDocuments(Guid buildingId, CancellationToken ct) =>
+        documents.BuildingDocumentsAsync(buildingId, ct);
+
+    /// <summary>Табель учёта и расчёт оплаты рабочих за месяц (PDF в документы дома).</summary>
+    [HttpPost("buildings/{buildingId:guid}/timesheet")]
+    [Authorize(Roles = TimesheetRoles)]
+    [ProducesResponseType<DocumentResponse>(StatusCodes.Status201Created)]
+    public async Task<ActionResult<DocumentResponse>> Timesheet(Guid buildingId, TimesheetRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await documents.TimesheetAsync(buildingId, request, ct));
+
+    /// <summary>Табель за месяц в Excel: дни явки по числам, часы, ставка, к оплате.</summary>
+    [HttpGet("buildings/{buildingId:guid}/timesheet.xlsx")]
+    [Authorize(Roles = TimesheetRoles)]
+    [Produces("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
+    public async Task<IActionResult> TimesheetExcel(Guid buildingId, [FromQuery] string month, CancellationToken ct) =>
+        File(await documents.TimesheetExcelAsync(buildingId, month, ct), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"tabel-{month}.xlsx");
+
+    /// <summary>Акт приёма материалов по записи о материале (поставщик, позиция, количество, цена).</summary>
+    [HttpPost("materials/{materialId:guid}/act")]
+    [Authorize(Roles = Roles.MaterialEditors + "," + RoleNames.Accountant)]
+    [ProducesResponseType<DocumentResponse>(StatusCodes.Status201Created)]
+    public async Task<ActionResult<DocumentResponse>> MaterialsAct(Guid materialId, GenerateBookingConfirmationRequest? request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await documents.MaterialsActAsync(materialId, request?.Lang, ct));
+
+    /// <summary>Отчёт о ходе строительства за квартал (руководители): этапы, %, фото; покупатели дома получают уведомление.</summary>
+    [HttpPost("buildings/{buildingId:guid}/progress-report")]
+    [Authorize(Roles = Roles.Leaders)]
+    [ProducesResponseType<DocumentResponse>(StatusCodes.Status201Created)]
+    public async Task<ActionResult<DocumentResponse>> ProgressReport(Guid buildingId, GenerateBookingConfirmationRequest? request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await documents.ConstructionReportAsync(buildingId, request?.Lang, ct));
 
     /// <summary>Проверка подлинности документа по коду из QR: вид, номер, дата, организация, статус. Без персональных данных и сумм.</summary>
     [HttpGet("public/documents/verify/{code}")]

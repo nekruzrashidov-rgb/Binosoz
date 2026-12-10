@@ -23,7 +23,8 @@ public class CatalogService(
     ApartmentImporter importer,
     ITariffService tariffs,
     TimeProvider timeProvider,
-    IConfiguration configuration) : ICatalogService
+    IConfiguration configuration,
+    OfficialDocumentService documents) : ICatalogService
 {
     // Наименьший разрыв между блоками ЖК на участке, м (Catalog__MinBlockGapMeters; по умолчанию 20).
     public const double DefaultMinBlockGap = 20;
@@ -440,6 +441,9 @@ public class CatalogService(
             audit.Record(nameof(Building), building.Id, "CommissioningChanged", new { building.CommissionedOn }, new { CommissionedOn = commissionedOn });
             building.CommissionedOn = commissionedOn;
             await SaveAsync("Дом изменён другим пользователем", ct);
+            // Покупателям дома — уведомление о готовности (один раз на дату; без реквизитов — пропуск в лог).
+            if (commissionedOn is { } commissioned)
+                await documents.NotifyReadinessAsync(id, commissioned, ct);
         }
         return await GetBuildingAsync(id, ct);
     }
