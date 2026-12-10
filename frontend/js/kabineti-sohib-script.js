@@ -5,7 +5,7 @@
 (function () {
   const S = window.S;
   const { h, t } = S;
-  const PAGES = ['ownOverview', 'ownMoney', 'ownSales', 'ownObjects'];
+  const PAGES = ['ownOverview', 'ownDay', 'ownMoney', 'ownSales', 'ownObjects'];
   const DEFAULTS = { period: 'year', from: '', to: '', building: '', manager: '', kind: '', currency: 'TJS' };
   // Which filters each page needs (prompt: Обзор — period + building; Деньги — + currency; Продажи — + manager, kind).
   const FIELDS = { ownOverview: ['period', 'building'], ownMoney: ['period', 'building', 'currency'], ownSales: ['period', 'building', 'manager', 'kind'], ownObjects: ['building', 'kind'] };
@@ -124,8 +124,24 @@
     });
   }
 
-  /* ---------- Объекты ---------- */
+  /* ---------- Объекты: «Сводка» и «Шахматка и 3D» (вкладка запоминается) ---------- */
   function objects(body) {
+    const TAB_KEY = 'sitora.own.objTab';
+    let tab = S.store.get(TAB_KEY) === 'chess' ? 'chess' : 'summary';
+    let chess = null;
+    const pane = h('div', { class: 'stack' });
+    const seg = h('div', { class: 'pm-seg ch-tabs', role: 'tablist', 'aria-label': t('pm.nav.ownObjects') }, [['summary', t('chess.tab.summary')], ['chess', t('chess.tab.chess')]].map(([k, l]) =>
+      h('button', { type: 'button', role: 'tab', class: tab === k ? 'on' : '', 'aria-selected': String(tab === k), 'data-tab': k, onclick: () => { tab = k; S.store.set(TAB_KEY, k); show(); } }, l)));
+    const show = () => {
+      S.$$('button', seg).forEach((x) => { x.classList.toggle('on', x.dataset.tab === tab); x.setAttribute('aria-selected', String(x.dataset.tab === tab)); });
+      if (chess) { chess.destroy(); chess = null; }
+      if (tab === 'chess') { chess = S.chess.view({ with3d: true }); pane.replaceChildren(chess.el); } else summary(pane);
+    };
+    body.classList.add('pm');
+    body.replaceChildren(seg, pane);
+    show();
+  }
+  function summary(body) {
     page('ownObjects', body, (d, m) => {
       const o = d.objects;
       if (!o.buildings.length) return [S.ui.empty(t('pm.noBuildings'))];
@@ -140,5 +156,88 @@
     });
   }
 
-  S.owner = { PAGES, views: { ownOverview: overview, ownMoney: money, ownSales: sales, ownObjects: objects } };
+  /* ---------- День: лента событий с автором, итоги дня, график за 30/90 дней ---------- */
+  const ICON_OF = { booking: '◷', bookingCancelled: '✕', deal: '◆', contract: '✎', dealCancelled: '✕', payment: '+', reversal: '↺', price: '≈', cash: '¤' };
+  function day(body) {
+    body.classList.add('pm');
+    let date = ''; let days = +(S.store.get('sitora.own.dayRange') || 30) === 90 ? 90 : 30;
+    const today = () => { const d = new Date(Date.now() + (new Date().getTimezoneOffset() + 300) * 60000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const dateInp = S.input('date', { type: 'date', max: today(), value: today(), class: 'inp pm-date', 'aria-label': t('day.date') });
+    dateInp.addEventListener('change', () => { date = dateInp.value; loadDay(); });
+    const rangeSeg = h('div', { class: 'pm-seg', role: 'group', 'aria-label': t('day.range') }, [30, 90].map((n) => h('button', { type: 'button', class: days === n ? 'on' : '', 'aria-pressed': String(days === n), 'data-days': n,
+      onclick: () => { days = n; S.store.set('sitora.own.dayRange', String(n)); S.$$('button', rangeSeg).forEach((x) => { x.classList.toggle('on', +x.dataset.days === n); x.setAttribute('aria-pressed', String(+x.dataset.days === n)); }); loadSeries(); } }, t('day.lastN', { n }))));
+    const live = h('span');
+    const kpis = h('div', { class: 'pm-grid pm-grid-3 day-kpis' }, S.skeleton(1, 90));
+    const feed = h('div', null, S.skeleton(4, 40));
+    const chart = h('div', null, S.skeleton(1, 220));
+    body.replaceChildren(h('div', { class: 'pm-top' }, live, h('div', { class: 'pm-filters' }, dateInp, h('span', { class: 'pm-spacer' }))),
+      kpis, h('div', { class: 'pm-grid pm-grid-2 day-main' }, S.ui.card(t('day.feed'), feed), S.ui.card(t('day.chart'), rangeSeg, chart)));
+
+    async function loadDay() {
+      feed.replaceChildren(S.skeleton(4, 40));
+      let d; try { d = await S.api.ownerDay(date || undefined); } catch (e) { feed.replaceChildren(S.errorCard(e)); kpis.replaceChildren(); return; }
+      live.replaceChildren(S.ui.live(d.asOf));
+      const s = d.summary;
+      kpis.replaceChildren(
+        S.ui.kpi({ label: t('day.sold'), value: S.fmt.n(s.soldCount), sub: s.soldArea ? S.fmt.n(s.soldArea) + ' ' + t('u.m2') : t('day.none0'), tone: s.soldCount ? 'plus' : 'muted' }),
+        S.ui.kpi({ label: t('day.received'), value: S.fmt.money(s.receivedTjs, 'TJS'), valueTone: s.receivedTjs ? 'plus' : null, sub: s.receivedUsd ? '+ ' + S.fmt.money(s.receivedUsd, 'USD') : null, tone: 'plus' }),
+        S.ui.kpi({ label: t('day.bookings'), value: S.fmt.n(s.newBookings), sub: t('day.cancels', { n: s.cancellations }), tone: s.cancellations ? 'minus' : 'muted' }),
+        S.ui.kpi({ label: t('day.debt'), value: S.fmt.money(s.debtEndOfDay, 'TJS'), valueTone: s.debtEndOfDay ? 'minus' : null, sub: t('day.debtNote'), tone: 'muted', onClick: () => go('debts') }));
+      if (!d.events.length) { feed.replaceChildren(S.ui.empty(t('day.noEvents'))); return; }
+      feed.replaceChildren(h('ul', { class: 'day-feed' }, d.events.map((e) => {
+        const minus = /Cancelled|reversal/.test(e.kind);
+        const unit = e.apartmentNumber != null ? S.aptShort({ apartmentNumber: e.apartmentNumber, blockCode: e.blockCode }) : null;
+        const what = [unit, e.subject].filter(Boolean).join(' · ');
+        const sum = e.kind === 'price' ? S.fmt.money(e.before, e.currency) + ' → ' + S.fmt.money(e.after, e.currency) : e.amount != null ? S.ui.signed(e.amount, e.currency) : '';
+        const item = h('li', { class: 'day-ev k-' + e.kind + (minus ? ' minus' : '') },
+          h('span', { class: 'day-time num' }, new Date(e.at).toLocaleTimeString(S.lang === 'en' ? 'en-GB' : 'ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dushanbe' })),
+          h('span', { class: 'day-ico', 'aria-hidden': 'true' }, ICON_OF[e.kind] || '•'),
+          h('span', { class: 'day-t' }, h('b', null, t('day.k.' + e.kind)), what ? h('span', { class: 'day-what' }, what) : null,
+            h('small', null, e.bySystem ? t('day.bySystem') : t('day.by', { n: e.actor || '—' }))),
+          h('b', { class: 'num day-sum' + (e.kind === 'payment' ? ' plus' : minus ? ' minus' : '') }, sum));
+        if (e.dealId && S.crmOpenDeal) { item.classList.add('pm-link'); item.tabIndex = 0; item.setAttribute('role', 'button'); item.addEventListener('click', () => S.crmOpenDeal(e.dealId)); item.addEventListener('keydown', (k) => { if (k.key === 'Enter') S.crmOpenDeal(e.dealId); }); }
+        return item;
+      })));
+    }
+    async function loadSeries() {
+      chart.replaceChildren(S.skeleton(1, 220));
+      let r; try { r = await S.api.ownerDaySeries(days); } catch (e) { chart.replaceChildren(S.errorCard(e)); return; }
+      chart.replaceChildren(daily(r.days));
+    }
+    loadDay(); loadSeries();
+  }
+
+  // Продано (столбики), поступления (медная линия, своя шкала), отмены (красные точки внизу). SVG, без библиотек (CSP).
+  function daily(list) {
+    const any = list.some((d) => d.sold || d.received || d.cancelled);
+    if (!any) return S.ui.empty(t('day.noSeries'));
+    const SVG = 'http://www.w3.org/2000/svg';
+    const sv = (tag, a, ...kids) => { const e = document.createElementNS(SVG, tag); Object.entries(a || {}).forEach(([k, v]) => v != null && e.setAttribute(k, v)); kids.flat().forEach((k) => k != null && e.append(k)); return e; };
+    const narrow = window.innerWidth < 600; const W = narrow ? 400 : 720, H = narrow ? 260 : 240, pad = 10, top = 16, bottom = 28, n = list.length;
+    const step = (W - pad * 2) / n, bw = Math.max(2, Math.min(14, step * 0.6));
+    const x = (i) => pad + step * i + step / 2;
+    const maxS = Math.max(1, ...list.map((d) => d.sold)), maxR = Math.max(1, ...list.map((d) => +d.received));
+    const yS = (v) => H - bottom - (v / maxS) * (H - top - bottom) * 0.7;
+    const yR = (v) => H - bottom - (v / maxR) * (H - top - bottom);
+    const line = list.map((d, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + yR(+d.received).toFixed(1)).join(' ');
+    const lbl = (d) => { const [y, m, dd] = d.date.split('-'); return dd + '.' + m; };
+    const tip = h('div', { class: 'pm-tip', hidden: true });
+    const svg = sv('svg', { class: 'pm-chart', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': t('day.chart') + ': ' + list.filter((d) => d.sold || d.received || d.cancelled).map((d) => lbl(d) + ' ' + t('day.sold') + ' ' + d.sold + ', ' + S.fmt.money(d.received, 'TJS') + (d.cancelled ? ', ' + t('day.cancelsShort') + ' ' + d.cancelled : '')).join('; ') },
+      sv('line', { class: 'pm-base', x1: pad, x2: W - pad, y1: H - bottom, y2: H - bottom }),
+      list.map((d, i) => {
+        const g = sv('g', { class: 'pm-bar-g', tabindex: '0', 'aria-label': lbl(d) + ': ' + d.sold + ', ' + S.fmt.money(d.received, 'TJS') },
+          d.sold ? sv('rect', { class: 'pm-bar', x: x(i) - bw / 2, y: yS(d.sold), width: bw, height: H - bottom - yS(d.sold), rx: 2 }) : null,
+          d.cancelled ? sv('circle', { class: 'day-cancel', cx: x(i), cy: H - bottom + 6, r: Math.min(4, 2 + d.cancelled) }) : null,
+          (i % Math.ceil(n / (narrow ? 4 : 8)) === 0 && n - 1 - i >= Math.ceil(n / (narrow ? 8 : 16)) || i === n - 1) ? sv('text', { class: 'pm-axis', x: x(i), y: H - 6, 'text-anchor': 'middle' }, lbl(d)) : null,
+          sv('rect', { class: 'pm-hit', x: pad + step * i, y: 0, width: step, height: H, fill: 'transparent' }));
+        const show = () => { tip.hidden = false; tip.replaceChildren(h('b', null, S.fmt.date(d.date)), h('span', null, t('day.sold') + ': ' + d.sold), h('span', null, t('day.received') + ': ' + S.fmt.money(d.received, 'TJS')), d.cancelled ? h('span', null, t('day.cancelsShort') + ': ' + d.cancelled) : null); const bx = svg.getBoundingClientRect(); tip.style.left = Math.min(Math.max((x(i) / W) * bx.width, 70), bx.width - 70) + 'px'; tip.style.top = '0px'; };
+        g.addEventListener('mouseenter', show); g.addEventListener('focus', show); g.addEventListener('click', show);
+        g.addEventListener('mouseleave', () => { tip.hidden = true; }); g.addEventListener('blur', () => { tip.hidden = true; });
+        return g;
+      }),
+      sv('path', { d: line, class: 'pm-line' }));
+    return h('div', { class: 'pm-chart-wrap' }, tip, svg, h('div', { class: 'pm-legend' }, h('span', null, h('i', { class: 'lg-bar' }), t('day.sold')), h('span', null, h('i', { class: 'lg-line' }), t('day.received')), h('span', null, h('i', { class: 'lg-cancel' }), t('day.cancelsShort'))));
+  }
+
+  S.owner = { PAGES, views: { ownOverview: overview, ownDay: day, ownMoney: money, ownSales: sales, ownObjects: objects } };
 })();

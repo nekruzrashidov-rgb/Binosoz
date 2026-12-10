@@ -126,6 +126,8 @@ Binosoz/
         ├── siyosati-mahfiyat-script.js ← /privacy: политика конфиденциальности (тексты privacy.*; сверять с кодом при изменениях)
         ├── kabineti-xaridor-script.js ← вход и кабинет покупателя
         ├── crm-script.js, panelho-crm-script.js ← CRM и её боковые панели
+        ├── shaxmatka-crm-script.js    ← шахматка (S.chess): блок × этаж × квартира, карточка, фильтры, Excel/PDF, стороны, 3D с окраской по оплате
+        ├── kabineti-sohib-script.js   ← кабинет владельца «Премиум»: Обзор, День, Деньги, Продажи, Объекты (Сводка / Шахматка и 3D)
         ├── superadmin-platform-script.js ← раздел платформы (SuperAdmin)
         ├── pardoxt-script.js          ← payment.html (тестовый банк)
         ├── ui-premium.js              ← дизайн «Премиум»: S.ui (фильтры, KPI, герой, SVG-графики, лента); палитра — область .pm

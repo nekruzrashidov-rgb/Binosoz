@@ -657,6 +657,12 @@
     stats() { return request('GET', '/stats/dashboard'); },
     // The owner's cabinet (Обзор / Деньги / Продажи / Объекты): one request per screen with the page's filters.
     ownerDashboard(q) { return request('GET', '/dashboard/owner', { query: q }); },
+    // Шахматка (блок или все дома), её выгрузка (xlsx | pdf), стороны квартир по позиции на этаже; «День» владельца.
+    chessboard(buildingId) { return request('GET', '/dashboard/chessboard', { query: buildingId ? { buildingId } : undefined }); },
+    chessboardExport(buildingId, format) { return api.openDoc('/dashboard/chessboard/export', Object.assign({ format }, buildingId ? { buildingId } : {}), 'shakhmatka'); },
+    saveSides(buildingId, body) { return request('PUT', '/buildings/' + buildingId + '/sides', { body }); },
+    ownerDay(date) { return request('GET', '/dashboard/day', { query: date ? { date } : undefined }); },
+    ownerDaySeries(days) { return request('GET', '/dashboard/day/series', { query: { days } }); },
     statsSales(from, to) { return request('GET', '/stats/sales', { query: from ? { from, to } : undefined }).then(arr); },
     statsBuildings() { return request('GET', '/stats/buildings').then(arr); },
     async summary() {
