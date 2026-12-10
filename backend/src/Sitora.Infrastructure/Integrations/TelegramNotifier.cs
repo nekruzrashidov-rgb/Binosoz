@@ -33,6 +33,10 @@ public class TelegramOptions
 public interface ITelegramTransport
 {
     Task SendAsync(string token, long chatId, string markdown, CancellationToken ct);
+
+    // Кнопки под сообщением (inline-клавиатура, одна строка); без поддержки — просто текст.
+    Task SendButtonsAsync(string token, long chatId, string markdown, IReadOnlyList<(string Text, string Data)> buttons, CancellationToken ct) =>
+        SendAsync(token, chatId, markdown, ct);
 }
 
 public sealed class TelegramBotTransport(IHttpClientFactory httpClients) : ITelegramTransport
@@ -43,6 +47,14 @@ public sealed class TelegramBotTransport(IHttpClientFactory httpClients) : ITele
     {
         var bot = new TelegramBotClient(token, httpClients.CreateClient(HttpClientName));
         await bot.SendMessage(chatId, markdown, parseMode: ParseMode.Markdown, cancellationToken: ct);
+    }
+
+    public async Task SendButtonsAsync(string token, long chatId, string markdown, IReadOnlyList<(string Text, string Data)> buttons, CancellationToken ct)
+    {
+        var bot = new TelegramBotClient(token, httpClients.CreateClient(HttpClientName));
+        var keyboard = new Telegram.Bot.Types.ReplyMarkups.InlineKeyboardMarkup(
+            buttons.Select(b => Telegram.Bot.Types.ReplyMarkups.InlineKeyboardButton.WithCallbackData(b.Text, b.Data)));
+        await bot.SendMessage(chatId, markdown, parseMode: ParseMode.Markdown, replyMarkup: keyboard, cancellationToken: ct);
     }
 }
 
@@ -78,6 +90,21 @@ public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegra
                 logger.LogInformation("Telegram не ответил, повтор через {Delay}", o.RetryDelay);
                 await Task.Delay(o.RetryDelay, ct);
             }
+        }
+    }
+
+    public async Task SendWithButtonsAsync(long chatId, string message, IReadOnlyList<(string Text, string Data)> buttons, CancellationToken ct = default)
+    {
+        var o = options.Value;
+        if (chatId == 0 || string.IsNullOrWhiteSpace(o.BotToken))
+            return;
+        try
+        {
+            await transport.SendButtonsAsync(o.BotToken, chatId, message, buttons, ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            logger.LogWarning(e, "Не удалось отправить сообщение с кнопками в Telegram (чат {ChatId})", chatId);
         }
     }
 

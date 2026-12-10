@@ -79,7 +79,7 @@ Binosoz/
 │   │   │   │   ...
 │   │   │   ├── Integrations/       ← Telegram (TelegramNotifier, Bot API; TelegramGatewayClient — коды входа), SMS (заглушка),
 │   │   │   │                          курс НБТ (NbtRateProvider, XML nbt.tj), QuestPDF, файлы (диск/S3)
-│   │   │   ├── Jobs/               ← ExpireBookingsJob, UpdateRatesJob, PaymentReminderJob, OverduePaymentJob, BookingExpiryNoticeJob (Hangfire)
+│   │   │   ├── Jobs/               ← ExpireBookingsJob, UpdateRatesJob, PaymentReminderJob, OverduePaymentJob, BookingExpiryNoticeJob, OwnerDailySummaryJob (Hangfire)
 │   │   │   └── Security/           ← JwtTokenService, EncryptionService (AES-256-GCM)
 │   │   └── Sitora.WebApi/          ← HTTP-слой
 │   │       ├── Controllers/        ← 43 файла тонких контроллеров (принял DTO → сервис → ответ)
@@ -128,6 +128,8 @@ Binosoz/
         ├── crm-script.js, panelho-crm-script.js ← CRM и её боковые панели
         ├── shaxmatka-crm-script.js    ← шахматка (S.chess): блок × этаж × квартира, карточка, фильтры, Excel/PDF, стороны, 3D с окраской по оплате
         ├── kabineti-sohib-script.js   ← кабинет владельца «Премиум»: Обзор, День, Деньги, Продажи, Объекты (Сводка / Шахматка и 3D)
+        ├── kontrol-crm-script.js      ← «Контроль» владельца (запросы на одобрение, настройки) и «Журнал действий» с фильтрами
+        ├── poisk-crm-script.js        ← поиск Ctrl+K в шапке CRM (S.search): разделы + GET /search
         ├── superadmin-platform-script.js ← раздел платформы (SuperAdmin)
         ├── pardoxt-script.js          ← payment.html (тестовый банк)
         ├── ui-premium.js              ← дизайн «Премиум»: S.ui (фильтры, KPI, герой, SVG-графики, лента); палитра — область .pm
@@ -195,7 +197,10 @@ Binosoz/
   Бронь с сайта (гость или покупатель, не сотрудник): одна активная на телефон (409) и не больше `Booking__GuestActivePerIp` (3)
   активных на IP (`Booking.ClientIp`, 429 `booking_ip_limit`); лимит формы `PublicForms` снят только для сотрудников.
 - **Статус квартиры** — меняют только `Book()`, `ReleaseBooking()`, `Sell()`, `SetOnRequest()` на сущности. Через PUT статус не меняется.
-- **AuditLog** — любое изменение статуса, цены, платежа, документа пишется в той же транзакции.
+- **AuditLog** — любое изменение статуса, цены, платежа, документа пишется в той же транзакции. Журнал только дополняется: триггер базы запрещает UPDATE/DELETE/TRUNCATE `AuditLog`.
+- **Контроль владельца** — критичные действия (`[Critical(ControlKind)]` на методе API, `ControlFilter`): после успеха — колокольчик и
+  Telegram владельцу; вид из «требует одобрения» (`/owner/control-settings`) у не-владельца → 202 `approval_required`, действие
+  сохраняется и выполняется от имени сотрудника только после «Да» (`ApprovalExecutor`, CRM или кнопка в Telegram). Сводка дня — `OwnerDailySummaryJob`.
 - **Права** — проверяются на сервере в каждом запросе. Чужая сделка → 404 (не 403).
 - **Клиент/заявка «без дома»** (`HomeBuildingId`/`BuildingId` null) видны всем сотрудникам продаж организации (`ScopeSales`);
   дом проставляется бронью, заявкой по дому, сделкой и не перезаписывается; у клиента со сделкой дом задан всегда (`docs/DECISIONS.md`).

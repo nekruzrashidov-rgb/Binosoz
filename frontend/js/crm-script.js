@@ -127,6 +127,8 @@
     const OWNER_ICONS = { ownOverview: 'gauge', ownDay: 'clock', ownMoney: 'coins', ownSales: 'trend', ownObjects: 'blocks' };
     S.owner && S.owner.PAGES.forEach((k) => add(k, t('pm.nav.' + k), OWNER_ICONS[k], t('crm.g.owner'), ownerPages));
     // «День» (лента и итоги дня по своим домам) — и руководителю дома, у которого нет кабинета владельца.
+    // «Контроль»: запросы сотрудников на критичные действия и настройки контроля (только владелец).
+    add('ownControl', t('ctl.title'), 'shield', t('crm.g.owner'), ownerPages && !!S.control);
     add('ownDay', t('pm.nav.ownDay'), 'clock', t('crm.g.sales'), !!S.owner && !ownerPages && (S.api.user.roles || []).includes('ObjectAdmin') && !S.isDemo());
     add('dashboard', t('crm.dashboard'), 'chart', t('crm.g.sales'), has('Manager', 'Accountant'));
     add('pipeline', t('crm.pipeline'), 'kanban', t('crm.g.sales'), has('Manager'));
@@ -166,7 +168,7 @@
     // people, audit, contracts, settings). The rest stays reachable — «Все разделы» or «Войти как» a staff member;
     // server rights do not change. A link to a hidden section (/crm#leads) opens the full menu.
     const OWNER_CORE = ownerPages
-      ? ['ownOverview', 'ownDay', 'ownMoney', 'ownSales', 'ownObjects', 'workers', 'debts', 'reviews', 'users', 'audit', 'contracts', 'settings']
+      ? ['ownOverview', 'ownDay', 'ownMoney', 'ownSales', 'ownObjects', 'ownControl', 'workers', 'debts', 'reviews', 'users', 'audit', 'contracts', 'settings']
       : ['dashboard', 'project', 'objects', 'workers', 'debts', 'reviews', 'users', 'audit', 'contracts', 'settings'];
     const FULL_KEY = 'binosoz.crm.fullMenu';
     const shortable = S.api.isOwner() && !S.api.impersonating && items.some((i) => !OWNER_CORE.includes(i.key));
@@ -191,6 +193,8 @@
       ws.go(k);
     };
     S.crmGo = openTab;
+    // The sections for the Ctrl+K search (only the ones this person has).
+    S.crmItems = () => items.map((i) => ({ key: i.key, label: i.label, group: i.group }));
     // The apartment card of the chessboard and the day feed open a deal here.
     S.crmOpenDeal = (id) => dealDrawer(id, null);
     // Unread messages from buyers across all conversations, on the section's label.
@@ -201,6 +205,7 @@
     /* ---------- views ---------- */
     const views = {
       ...(S.owner ? S.owner.views : {}),
+      ...(S.control ? S.control.views : {}),
       async dashboard(body) {
         body.replaceChildren(S.skeleton(4, 80));
         // Statistics for everyone who sees the overview; the sales funnel below only for sales. An accountant gets a financial
@@ -1002,6 +1007,8 @@
       },
 
       async audit(body) {
+        // «Журнал действий»: фильтры по сотруднику, типу, дому и датам, было → стало, IP и устройство (kontrol-crm-script.js).
+        if (S.control && !S.isDemo()) { S.control.journal(body); return; }
         // Entity names as the server writes them (class names); the demo calls users "User".
         const userEntity = S.isDemo() ? 'User' : 'AppUser';
         const ent = (e) => [e, t('audit.ent.' + e, null, e)];
