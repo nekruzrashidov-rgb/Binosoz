@@ -195,6 +195,10 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Outlook")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
                     b.Property<int>("PlanSlot")
                         .HasColumnType("integer");
 
@@ -208,6 +212,10 @@ namespace Sitora.Infrastructure.Data.Migrations
 
                     b.Property<int>("Rooms")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Side")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
 
                     b.Property<string>("Status")
                         .IsRequired()

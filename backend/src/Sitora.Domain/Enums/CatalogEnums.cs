@@ -23,3 +23,19 @@ public enum Currency
     TJS,
     USD
 }
+
+// Сторона света, куда выходят окна квартиры (шахматка владельца, карточка квартиры). Не задана — не показывается.
+public enum ApartmentSide
+{
+    North,
+    South,
+    East,
+    West
+}
+
+// Окна во двор или на улицу. Не задано — не показывается.
+public enum ApartmentOutlook
+{
+    Courtyard,
+    Street
+}

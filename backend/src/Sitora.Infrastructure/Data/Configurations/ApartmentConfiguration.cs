@@ -20,6 +20,8 @@ public class ApartmentConfiguration : IEntityTypeConfiguration<Apartment>
         builder.Property(a => a.LayoutCode).HasMaxLength(Layout.CodeMaxLength);
         // Вид помещения строкой, по умолчанию — квартира (у всех прежних строк).
         builder.Property(a => a.Kind).HasConversion<string>().HasMaxLength(16).HasDefaultValue(Sitora.Domain.Enums.ApartmentKind.Residential);
+        builder.Property(a => a.Side).HasConversion<string>().HasMaxLength(8);
+        builder.Property(a => a.Outlook).HasConversion<string>().HasMaxLength(12);
         builder.HasIndex(a => new { a.FloorId, a.Number }).IsUnique();
         // BuildingId — дом этажа; ставит AppDbContext при сохранении (ApartmentBuildings), seed.sql — сам.
         builder.HasIndex(a => new { a.BuildingId, a.Number }, HomeNumberIndex).IsUnique()

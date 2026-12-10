@@ -126,8 +126,10 @@
     const add = (key, label, icon, group, ok) => { if (ok) items.push({ key, label, icon, group }); };
     // The owner's cabinet in the «Премиум» design: four pages instead of one long overview (owner's decision of 05.12).
     const ownerPages = (S.api.user.roles || []).includes('Owner') && !S.isDemo() && !!S.owner;
-    const OWNER_ICONS = { ownOverview: 'gauge', ownMoney: 'coins', ownSales: 'trend', ownObjects: 'blocks' };
+    const OWNER_ICONS = { ownOverview: 'gauge', ownDay: 'clock', ownMoney: 'coins', ownSales: 'trend', ownObjects: 'blocks' };
     S.owner && S.owner.PAGES.forEach((k) => add(k, t('pm.nav.' + k), OWNER_ICONS[k], t('crm.g.owner'), ownerPages));
+    // «День» (лента и итоги дня по своим домам) — и руководителю дома, у которого нет кабинета владельца.
+    add('ownDay', t('pm.nav.ownDay'), 'clock', t('crm.g.sales'), !!S.owner && !ownerPages && (S.api.user.roles || []).includes('ObjectAdmin') && !S.isDemo());
     add('dashboard', t('crm.dashboard'), 'chart', t('crm.g.sales'), has('Manager', 'Accountant'));
     add('pipeline', t('crm.pipeline'), 'kanban', t('crm.g.sales'), has('Manager'));
     add('leads', t('crm.leads'), 'inbox', t('crm.g.sales'), has('Manager'));
@@ -166,7 +168,7 @@
     // people, audit, contracts, settings). The rest stays reachable — «Все разделы» or «Войти как» a staff member;
     // server rights do not change. A link to a hidden section (/crm#leads) opens the full menu.
     const OWNER_CORE = ownerPages
-      ? ['ownOverview', 'ownMoney', 'ownSales', 'ownObjects', 'workers', 'debts', 'reviews', 'users', 'audit', 'contracts', 'settings']
+      ? ['ownOverview', 'ownDay', 'ownMoney', 'ownSales', 'ownObjects', 'workers', 'debts', 'reviews', 'users', 'audit', 'contracts', 'settings']
       : ['dashboard', 'project', 'objects', 'workers', 'debts', 'reviews', 'users', 'audit', 'contracts', 'settings'];
     const FULL_KEY = 'binosoz.crm.fullMenu';
     const shortable = S.api.isOwner() && !S.api.impersonating && items.some((i) => !OWNER_CORE.includes(i.key));
@@ -191,6 +193,8 @@
       ws.go(k);
     };
     S.crmGo = openTab;
+    // The apartment card of the chessboard and the day feed open a deal here.
+    S.crmOpenDeal = (id) => dealDrawer(id, null);
     // Unread messages from buyers across all conversations, on the section's label.
     const chatsItem = items.find((i) => i.key === 'chats');
     S.crmChatBadge = () => { if (chatsItem) S.api.chats().then((l) => { chatsItem.badge = l.reduce((s, c) => s + (c.unread || 0), 0) || null; ws.redraw(); }).catch(() => {}); };
@@ -1053,7 +1057,7 @@
         };
         const detail = (b) => {
           const pane = h('div', { class: 'stack' });
-          const seg = h('div', { class: 'seg obj-tabs', role: 'tablist' }, [['apts', 'obj.tab.apts'], ['staff', 'obj.tab.staff'], ['stats', 'obj.tab.stats']].filter(([k]) => k !== 'staff' || S.api.isLeader()).map(([k, key]) =>
+          const seg = h('div', { class: 'seg obj-tabs', role: 'tablist' }, [['apts', 'obj.tab.apts'], ['chess', 'obj.tab.chess'], ['staff', 'obj.tab.staff'], ['stats', 'obj.tab.stats']].filter(([k]) => (k !== 'staff' || S.api.isLeader()) && (k !== 'chess' || (!!S.chess && !S.isDemo()))).map(([k, key]) =>
             h('button', { class: tab === k ? 'on' : '', role: 'tab', 'aria-selected': String(tab === k), 'data-k': k, onclick: () => { tab = k; S.$$('button', seg).forEach((x) => { x.classList.toggle('on', x.dataset.k === k); x.setAttribute('aria-selected', String(x.dataset.k === k)); }); show(); } }, t(key))));
           const show = () => panes[tab](pane, b, () => detail(b)).catch((e) => pane.replaceChildren(h('div', { class: 'form-err' }, e.message)));
           body.replaceChildren(h('button', { class: 'btn ghost sm', style: { alignSelf: 'flex-start' }, onclick: () => list() }, '← ' + t('obj.all')),
@@ -1061,7 +1065,10 @@
             seg, pane);
           show();
         };
+        let chessView = null;
         const panes = {
+          // The chessboard of this building (floor × apartment), its totals and the apartment card; 3D — in the owner's «Объекты».
+          async chess(pane, b) { if (chessView) chessView.destroy(); chessView = S.chess.view({ buildingId: b.id }); pane.replaceChildren(chessView.el); },
           async apts(pane, b, again) {
             pane.replaceChildren(S.skeleton(5, 38));
             const floors = await S.api.floors(b.id);
