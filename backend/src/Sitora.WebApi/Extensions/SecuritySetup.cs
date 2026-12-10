@@ -16,6 +16,8 @@ public class RateLimitSettings
     public int PublicFormsPerHour { get; set; } = 30;
     // Заявки застройщиков с /register: каждую рассматривает человек, поэтому лимит строже.
     public int ApplicationsPerHour { get; set; } = 3;
+    // Страница проверки документа по QR (/verify): перебор кодов не даёт ничего, но и не бесплатен.
+    public int VerifyPerMinute { get; set; } = 30;
 
     // AI-помощник: каждое сообщение — платный запрос к Claude, поэтому лимит на пользователя.
     public int AiPerHour { get; set; } = 60;
@@ -42,6 +44,7 @@ public static class RateLimitPolicies
     public const string Ai = "ai";
     // Помощник на публичном сайте: по IP, минутный и суточный счётчики сразу.
     public const string AiPublic = "ai-public";
+    public const string Verify = "verify";
 }
 
 public static class SecuritySetup
@@ -67,6 +70,9 @@ public static class SecuritySetup
                     ? RateLimitPartition.GetNoLimiter("staff")
                     : PerIp(context, s => s.PublicFormsPerHour, TimeSpan.FromHours(1)));
             // Свой счётчик, отдельный от заявок на квартиры и броней.
+            options.AddPolicy(RateLimitPolicies.Verify, context =>
+                PerIp(context, s => s.VerifyPerMinute, TimeSpan.FromMinutes(1), "verify:"));
+
             options.AddPolicy(RateLimitPolicies.Applications, context =>
                 PerIp(context, s => s.ApplicationsPerHour, TimeSpan.FromHours(1), "applications:"));
 

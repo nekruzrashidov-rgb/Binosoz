@@ -63,8 +63,21 @@ public class DocumentConfiguration : IEntityTypeConfiguration<Document>
         builder.Property(d => d.FileName).HasMaxLength(255).IsRequired();
         builder.Property(d => d.ContentType).HasMaxLength(100).IsRequired();
         builder.Property(d => d.ContractNumber).HasMaxLength(64);
+        builder.Property(d => d.Lang).HasMaxLength(2);
+        builder.Property(d => d.VerifyCode).HasMaxLength(24);
+        builder.Property(d => d.SeriesKey).HasMaxLength(80);
+        builder.Property(d => d.TriggerKey).HasMaxLength(80);
+        builder.Property(d => d.Status).HasConversion<string>().HasMaxLength(16).HasDefaultValue(Sitora.Domain.Enums.DocumentStatus.Valid);
         builder.HasIndex(d => d.DealId);
+        builder.HasIndex(d => d.BookingId).HasFilter("\"BookingId\" IS NOT NULL");
+        builder.HasIndex(d => new { d.OrganizationId, d.SeriesKey }).HasFilter("\"SeriesKey\" IS NOT NULL");
+        // Код проверки (QR) — уникален на всей платформе; триггер — один документ на ключ в организации.
+        builder.HasIndex(d => d.VerifyCode).IsUnique().HasFilter("\"VerifyCode\" IS NOT NULL");
+        builder.HasIndex(d => new { d.OrganizationId, d.TriggerKey }).IsUnique().HasFilter("\"TriggerKey\" IS NOT NULL");
         builder.HasOne(d => d.Deal).WithMany().HasForeignKey(d => d.DealId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(d => d.Booking).WithMany().HasForeignKey(d => d.BookingId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Organization>().WithMany().HasForeignKey(d => d.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Building>().WithMany().HasForeignKey(d => d.BuildingId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

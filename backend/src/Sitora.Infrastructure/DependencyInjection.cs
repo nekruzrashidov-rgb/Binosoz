@@ -132,6 +132,9 @@ public static class DependencyInjection
         services.AddScoped<WeeklyOwnerReportJob>();
         services.AddScoped<IDocumentService, DocumentService>();
         services.AddScoped<IContractService, ContractService>();
+        services.AddScoped<DocumentFrames>();
+        services.AddScoped<BuyerIdentityService>();
+        services.AddScoped<OfficialDocumentService>();
         services.AddScoped<IConstructionService, ConstructionService>();
         services.AddScoped<IWorkerService, WorkerService>();
         services.AddScoped<IMaterialService, MaterialService>();
@@ -178,6 +181,7 @@ public static class DependencyInjection
         services.AddScoped<PaymentAlertService>();
         services.AddScoped<TemplateMessageService>();
         services.AddScoped<OverduePaymentJob>();
+        services.AddScoped<DebtNoticeJob>();
         services.AddScoped<PaymentReminderJob>();
         services.AddScoped<BookingExpiryNoticeJob>();
         services.AddScoped<BuyerNotifier>();
@@ -198,6 +202,7 @@ public static class DependencyInjection
         jobs.AddOrUpdate<UpdateRatesJob>(UpdateRatesJob.Id, job => job.RunAsync(CancellationToken.None), UpdateRatesJob.Schedule);
         jobs.AddOrUpdate<HealthAlertJob>(HealthAlertJob.Id, job => job.RunAsync(CancellationToken.None), HealthAlertJob.Schedule);
         jobs.AddOrUpdate<OverduePaymentJob>(OverduePaymentJob.Id, job => job.RunAsync(CancellationToken.None), OverduePaymentJob.Schedule);
+        jobs.AddOrUpdate<DebtNoticeJob>(DebtNoticeJob.Id, job => job.RunAsync(CancellationToken.None), DebtNoticeJob.Schedule);
         jobs.AddOrUpdate<PaymentReminderJob>(PaymentReminderJob.Id, job => job.RunAsync(CancellationToken.None), PaymentReminderJob.Schedule);
         jobs.AddOrUpdate<BookingExpiryNoticeJob>(BookingExpiryNoticeJob.Id, job => job.RunAsync(CancellationToken.None), BookingExpiryNoticeJob.Schedule);
         jobs.AddOrUpdate<WeeklyOwnerReportJob>(WeeklyOwnerReportJob.Id, job => job.RunAsync(CancellationToken.None), WeeklyOwnerReportJob.Schedule);

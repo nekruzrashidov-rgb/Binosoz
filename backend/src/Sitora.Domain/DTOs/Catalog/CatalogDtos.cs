@@ -52,7 +52,12 @@ public record BuildingResponse(
     int CommercialUnits = 0,
     int ParkingSpots = 0,
     // Дом на публичном сайте; false — скрыт (сотрудники видят его в CRM с пометкой).
-    bool IsPublished = true);
+    bool IsPublished = true,
+    // Дата ввода в эксплуатацию; не задана — поля нет (акт приёма-передачи не формируется).
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateOnly? CommissionedOn = null);
+
+// PUT /buildings/{id}/commissioning: дата ввода дома в эксплуатацию (null — снять).
+public record CommissioningRequest(DateOnly? CommissionedOn);
 
 // PUT /buildings/{id}/published: показать дом на сайте или скрыть (сделки, графики и платежи не меняются).
 public record SetPublishedRequest(bool IsPublished);

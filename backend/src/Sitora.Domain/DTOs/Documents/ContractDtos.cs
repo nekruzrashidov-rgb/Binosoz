@@ -27,7 +27,9 @@ public record RequisitesDto(
     string? BankAccount,
     string? Bik,
     string? Director,
-    string? LegalAddress);
+    string? LegalAddress,
+    string? Rym = null,
+    string? DirectorPosition = null);
 
 public record GenerateContractRequest(Guid TemplateId);
 
@@ -48,6 +50,17 @@ public record ContractDocumentData(
     IReadOnlyList<Sitora.Domain.Common.ContractBlock> Blocks,
     Currency Currency,
     IReadOnlyList<ContractScheduleRow> Schedule,
-    DateTime GeneratedAtUtc);
+    DateTime GeneratedAtUtc,
+    DocumentFrame? Frame = null);
 
 public record ContractScheduleRow(int No, DateOnly DueDate, ScheduleItemKind Kind, decimal Amount);
+
+// Общая рамка документа (все PDF): шапка с логотипом, названием и реквизитами организации; внизу — номер документа,
+// страница «1 / 3» и QR-код проверки. Null-поля не рисуются (документ на лету — без номера и QR).
+public record DocumentFrame(
+    string OrganizationName,
+    byte[]? Logo,
+    string? RequisitesLine,
+    string? Number,
+    string? VerifyUrl,
+    string Lang = "ru");

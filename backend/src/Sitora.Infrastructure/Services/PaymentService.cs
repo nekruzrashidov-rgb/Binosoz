@@ -23,6 +23,7 @@ public class PaymentService(
     TimeProvider timeProvider,
     StatsCache stats,
     PdfIssueRecorder pdfIssues,
+    OfficialDocumentService documents,
     ILogger<PaymentService> logger) : IPaymentService
 {
     private const string DealNotFound = "Сделка не найдена";
@@ -178,6 +179,8 @@ public class PaymentService(
             $"Получен платёж {payment.Amount:0.00} {payment.Currency} от {payment.PaidAt:dd.MM.yyyy}", ct);
         await telegram.PaymentReceivedAsync(payment.Id, ct);
         await buyers.PaymentReceivedAsync(payment.Id, ct);
+        // Последний платёж графика — справка о полной оплате (один раз на сделку).
+        await documents.AutoPaymentCertificateAsync(dealId, ct);
         return ToResponse(payment, false);
     }
 

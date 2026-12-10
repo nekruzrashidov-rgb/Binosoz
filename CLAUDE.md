@@ -79,7 +79,7 @@ Binosoz/
 │   │   │   │   ...
 │   │   │   ├── Integrations/       ← Telegram (TelegramNotifier, Bot API; TelegramGatewayClient — коды входа), SMS (заглушка),
 │   │   │   │                          курс НБТ (NbtRateProvider, XML nbt.tj), QuestPDF, файлы (диск/S3)
-│   │   │   ├── Jobs/               ← ExpireBookingsJob, UpdateRatesJob, PaymentReminderJob, OverduePaymentJob, BookingExpiryNoticeJob (Hangfire)
+│   │   │   ├── Jobs/               ← ExpireBookingsJob, UpdateRatesJob, PaymentReminderJob, OverduePaymentJob, BookingExpiryNoticeJob, DebtNoticeJob (Hangfire)
 │   │   │   └── Security/           ← JwtTokenService, EncryptionService (AES-256-GCM)
 │   │   └── Sitora.WebApi/          ← HTTP-слой
 │   │       ├── Controllers/        ← 43 файла тонких контроллеров (принял DTO → сервис → ответ)
@@ -130,6 +130,8 @@ Binosoz/
         ├── kabineti-sohib-script.js   ← кабинет владельца «Премиум»: Обзор, День, Деньги, Продажи, Объекты (Сводка / Шахматка и 3D)
         ├── superadmin-platform-script.js ← раздел платформы (SuperAdmin)
         ├── pardoxt-script.js          ← payment.html (тестовый банк)
+        ├── hujjatho-script.js         ← документы системы: «Данные покупателя», «Создать документ», условия документов,
+        │                                 паспортные данные в кабинете, страница /verify/{код} (verify.html)
         ├── ui-premium.js              ← дизайн «Премиум»: S.ui (фильтры, KPI, герой, SVG-графики, лента); палитра — область .pm
         ├── kabineti-sohib-script.js   ← кабинет владельца: Обзор / Деньги / Продажи / Объекты (GET /dashboard/owner)
         ├── ai-assistent.js, pwa-sabt.js ← AI-ассистент (кабинет/CRM/платформа и публичный режим на страницах ЖК), регистрация Service Worker
@@ -273,8 +275,23 @@ Claude__ApiKey=                  # ключ Anthropic: AI-помощник в к
 Claude__PublicDailyLimit=300     # вопросов гостей к помощнику на сайте в сутки на организацию; на IP — RateLimiting__AiPublicPerMinute/PerDay (6/40)
 Claude__Building3dDailyLimit=20   # разборов 3D-помощника (CRM, новый дом) в сутки на организацию; модель — Claude__Building3dModel (claude-sonnet-5-5)
 Booking__GuestActivePerIp=3      # активных броней с сайта на один IP; 0 — без лимита
+RateLimiting__VerifyPerMinute=30     # проверок документа по QR в минуту на IP
 ForwardedHeaders__ClientIpHeader=  # заголовок с IP клиента от доверенного прокси (CF-Connecting-IP); пусто — X-Forwarded-For (docs/DECISIONS.md, A-15)
 ```
+
+## Документы сделки (`OfficialDocumentService`, `docs/DECISIONS.md`)
+- Все PDF — A4, поля 20 мм, шапка организации (логотип, название, реквизиты), внизу номер, «стр. 1 / 3» и QR → `/verify/{код}`.
+- Документы системы: подтверждение брони (БР-, само при брони), уведомление о задолженности (ОГ-, Hangfire `debt-notices`
+  через 7 дней просрочки, потом раз в 30), справка о полной оплате (СП-, после последнего платежа), акт приёма-передачи
+  (СҚ-, когда у дома `CommissionedOn`), соглашение о расторжении (БК-, при отмене сделки с договором). Кнопки — CRM
+  «Документы → Создать документ», бронь, кабинет.
+- Реквизиты — только из настроек (`OrganizationRequisites`, нужны все, кроме БИК): нет — 422 `requisites_missing`.
+  Покупатель — сторона (договор, справка, акт, расторжение): окно «Данные покупателя» (`/deals/{id}/buyer-identity`,
+  `Customer.IdentityEncrypted`), нет данных — 422 `buyer_data_missing`. Условия (удержание, неустойка, сроки, язык) —
+  `/owner/document-settings`; не заданы — документ не создаётся. Ничего не подставлять «по умолчанию».
+- Номер — сквозной по организации, серии и году (`DocumentNumbering`); повтор — тот же номер, версия + 1, прежняя —
+  `Replaced`; триггер — `TriggerKey` (ровно один документ). В таджикском тексте — только «сохтмончӣ», никогда «домсоз».
+- `/verify` — без персональных данных и сумм.
 
 ## Уведомления покупателю
 - `BuyerNotifier` → таблица `BuyerMessages` (очередь и журнал: событие × канал, `DedupeKey` от дублей) → задача Hangfire

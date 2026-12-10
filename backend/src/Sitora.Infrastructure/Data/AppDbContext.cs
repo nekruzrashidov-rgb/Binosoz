@@ -100,7 +100,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
         ByBuilding<WeeklyReport>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
         ByBuilding<FloorPlan>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
         ByBuilding<Review>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
-        ByBuilding<Document>(builder, x => x.Deal.Apartment.Floor.Building.OrganizationId, x => x.Deal.Apartment.Floor.BuildingId);
+        // Документ хранит свою организацию и дом (документ брони — до сделки, документ организации — без дома).
+        builder.Entity<Document>().HasQueryFilter(x => ScopeAll || (x.OrganizationId == ScopeOrganizationId
+            && (ScopeAllBuildings || (x.BuildingId != null && ScopeBuildingIds.Contains(x.BuildingId.Value)))));
         ByBuilding<ChatMessage>(builder, x => x.Deal.Apartment.Floor.Building.OrganizationId, x => x.Deal.Apartment.Floor.BuildingId);
         ByBuilding<ConstructionStage>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
         ByBuilding<ConstructionPhoto>(builder, x => x.Stage.Building.OrganizationId, x => x.Stage.BuildingId);
