@@ -276,6 +276,7 @@
         }));
         const [rate, brand, real] = await Promise.all([S.api.rate().catch(() => null), blocks.length ? S.api.publicBrand().catch(() => null) : null, S.api.publicLayouts().catch(() => [])]);
         if (S.plans && S.plans.setReal) S.plans.setReal((real || []).map((x) => ({ code: x.code, layout: x.layout })));
+        S.setExplications(real);
         if (!alive) return;
         st.blocks = loaded.map((x) => x.b);
         st.building = st.blocks[0];
@@ -540,6 +541,7 @@
             a.terraceArea ? h('div', null, h('dt', null, t('unit.terrace')), h('dd', null, S.fmt.area(a.terraceArea))) : null,
             a.kind === 'penthouse' ? h('div', null, h('dt', null, t('unit.ceiling')), h('dd', null, t('unit.ceilingEst', { h: String(S.PENTHOUSE_CEILING).replace('.', ',') }))) : null),
           a.terraceArea ? h('p', { class: 'nr-detail-note' }, t('unit.terraceNote')) : null,
+          S.isHome(a) && a.layoutCode ? S.explicationView(S.explications[a.layoutCode], a.area) : null,
           h('div', { class: 'nr-detail-label' }, t('nr.cat.price')),
           h('div', { class: 'nr-detail-price' }, S.fmt.money(a.price, cur())),
           eq ? h('div', { class: 'nr-detail-note' }, eq + ' · ' + t('price.estimate')) : null,

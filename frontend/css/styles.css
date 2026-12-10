@@ -3738,3 +3738,11 @@ tr.wk-inactive > * { color: var(--muted); }
 .cab-cert { gap: 12px; flex-wrap: wrap; border-left: 3px solid var(--good); }
 .cab-accept { border-left: 3px solid var(--info); }
 .odoc-building h3 { margin: 0; }
+/* Экспликация помещений (карточка квартиры на сайте, кабинет, редактор планировки в CRM) */
+.expl { margin-top: 12px; }
+.expl-title { margin: 0 0 6px; font-size: 15px; color: var(--ink); }
+.expl-table { width: 100%; border-collapse: collapse; font-variant-numeric: lining-nums; }
+.expl-table td, .expl-table th { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; color: var(--ink-2); font-weight: 400; }
+.expl-table .num { text-align: right; white-space: nowrap; }
+.expl-total th, .expl-total td { font-weight: 700; color: var(--ink); }
+.expl-warn { margin: 6px 0 0; padding-left: 8px; font-size: 13px; color: var(--ink); border-left: 3px solid var(--warn); }

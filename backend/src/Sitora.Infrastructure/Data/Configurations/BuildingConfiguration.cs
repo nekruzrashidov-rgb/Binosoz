@@ -23,6 +23,11 @@ public class BuildingConfiguration : IEntityTypeConfiguration<Building>
         builder.Property(b => b.Longitude).HasPrecision(9, 6);
         builder.Property(b => b.FloorHeight).HasPrecision(4, 2);
         builder.Property(b => b.Amenities).HasColumnType("text[]").HasDefaultValueSql("'{}'::text[]").IsRequired();
+        builder.Property(b => b.Handover).HasColumnType("text[]").HasDefaultValueSql("'{}'::text[]").IsRequired();
+        builder.Property(b => b.PermitNumber).HasMaxLength(64);
+        builder.Property(b => b.PermitIssuer).HasMaxLength(300);
+        builder.Property(b => b.ObjectDescriptionRu).HasMaxLength(2000);
+        builder.Property(b => b.ObjectDescriptionTg).HasMaxLength(2000);
         // Блок ЖК: контур, место на участке и уступы — jsonb; буква блока до 4 символов.
         builder.Property(b => b.Footprint).HasJson();
         builder.Property(b => b.SitePosition).HasJson();

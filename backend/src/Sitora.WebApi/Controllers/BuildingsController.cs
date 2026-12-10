@@ -132,6 +132,16 @@ public class BuildingsController(ICatalogService catalog) : ControllerBase
     public Task<BuildingResponse> SetCommissioning(Guid id, CommissioningRequest request, CancellationToken ct) =>
         catalog.SetCommissionedAsync(id, request.CommissionedOn, ct);
 
+    /// <summary>Данные дома для договора долевого участия (руководители): разрешение на строительство (№, дата, кем выдано —
+    /// без него договор не создаётся), описание объекта, состояние квартиры при передаче (ключи: entranceDoor, windows,
+    /// electricity, water, heating, noPlaster, noScreed, noInnerDoors, noPlumbing, plaster, screed). Журнал ContractInfoChanged.</summary>
+    [HttpPut("{id:guid}/contract-info")]
+    [Authorize(Roles = Roles.Leaders)]
+    [ProducesResponseType<BuildingResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public Task<BuildingResponse> SetContractInfo(Guid id, Sitora.Domain.DTOs.Documents.BuildingContractInfoDto request, CancellationToken ct) =>
+        catalog.SetContractInfoAsync(id, request, ct);
+
     [HttpPut("{id:guid}/price-rule")]
     [Authorize(Roles = Roles.Leaders)]
     [ProducesResponseType<BuildingResponse>(StatusCodes.Status200OK)]

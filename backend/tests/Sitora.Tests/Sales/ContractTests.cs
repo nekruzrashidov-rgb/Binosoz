@@ -58,6 +58,7 @@ public class ContractTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFa
         // Сделка без паспорта и без графика, реквизиты не заполнены (другой тест класса мог их задать — очищаем):
         // проверка называет все недостающие поля.
         (await owner.PutAsJsonAsync("/api/v1/owner/requisites", new RequisitesDto(null, null, null, null, null, null, null))).EnsureSuccessStatusCode();
+        await TestScenarios.SetPermitsAsync(owner);
         var bare = await TestScenarios.CreateDealAsync(factory);
         var preview = await TestScenarios.ReadAsync<ContractPreviewResponse>(await manager.PostAsJsonAsync(
             $"/api/v1/deals/{bare.DealId}/contracts/preview", new GenerateContractRequest(template.Id)));
