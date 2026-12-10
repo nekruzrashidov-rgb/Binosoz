@@ -69,7 +69,7 @@
 
   const M = (S.map = {
     building(b) {
-      return { id: b.id, name: pick(b, ['name', 'title'], '') || pick(b, ['nameRu'], ''), nameRu: pick(b, ['nameRu'], ''), nameTg: pick(b, ['nameTg'], ''), description: pick(b, ['description'], '') || pick(b, ['descriptionRu'], ''), descriptionRu: pick(b, ['descriptionRu'], ''), descriptionTg: pick(b, ['descriptionTg'], ''), nameEn: pick(b, ['nameEn'], ''), descriptionEn: pick(b, ['descriptionEn'], ''), address: pick(b, ['address'], ''), deliveryDate: pick(b, ['deliveryDate', 'completionDate', 'deadline'], ''), floorsCount: num(pick(b, ['floorsCount', 'floors', 'floorCount'], 0)), modelUrl: pick(b, ['modelUrl'], null), total: num(pick(b, ['totalApartments', 'apartmentsCount', 'total'], 0)), free: num(pick(b, ['freeApartments', 'freeCount', 'free'], 0)), completionYear: pick(b, ['completionYear'], null), plannedApartments: pick(b, ['plannedApartments'], null), eco: b.eco || null, isDemo: !!b.isDemo,
+      return { id: b.id, name: pick(b, ['name', 'title'], '') || pick(b, ['nameRu'], ''), nameRu: pick(b, ['nameRu'], ''), nameTg: pick(b, ['nameTg'], ''), description: pick(b, ['description'], '') || pick(b, ['descriptionRu'], ''), descriptionRu: pick(b, ['descriptionRu'], ''), descriptionTg: pick(b, ['descriptionTg'], ''), nameEn: pick(b, ['nameEn'], ''), descriptionEn: pick(b, ['descriptionEn'], ''), address: pick(b, ['address'], ''), deliveryDate: pick(b, ['deliveryDate', 'completionDate', 'deadline'], ''), floorsCount: num(pick(b, ['floorsCount', 'floors', 'floorCount'], 0)), modelUrl: pick(b, ['modelUrl'], null), total: num(pick(b, ['totalApartments', 'apartmentsCount', 'total'], 0)), free: num(pick(b, ['freeApartments', 'freeCount', 'free'], 0)), completionYear: pick(b, ['completionYear'], null), plannedApartments: pick(b, ['plannedApartments'], null), commissionedOn: pick(b, ['commissionedOn'], null), eco: b.eco || null, isDemo: !!b.isDemo,
         // Amenities (keys of BuildingAmenities) and the developer's installment terms: only what the API has.
         amenities: Array.isArray(b.amenities) ? b.amenities : [], installment: b.installment || null,
         // The point on the map and the floor height (3D model): null — not set (no surroundings; the height is an estimate).
@@ -99,7 +99,7 @@
       // The deal itself has no paid/remaining in the real API; they come from the schedule (see api.deal).
       const paid = pick(d, ['paid', 'paidAmount', 'totalPaid'], null);
       const remaining = pick(d, ['remaining', 'remainingAmount', 'balance'], null);
-      return { id: d.id, stage: normStage(pick(d, ['stage', 'status'], 'Lead')), stageReason: pick(d, ['stageReason', 'cancelReason'], ''), price, discount: disc, discountReason: pick(d, ['discountReason'], ''), currency: String(pick(d, ['currency', 'contractCurrency'], 'TJS')).toUpperCase(), apartmentId: pick(d, ['apartmentId'], apt.id), apartmentNumber: pick(d, ['apartmentNumber'], apt.number), blockCode: pick(d, ['blockCode'], null), apartmentKind: pick(d, ['apartmentKind'], null), floor: pick(d, ['floor', 'floorNumber'], apt.floorNumber !== undefined ? apt.floorNumber : apt.floor), rooms: pick(d, ['rooms'], apt.rooms), area: pick(d, ['area'], apt.area), buildingId: pick(d, ['buildingId'], apt.buildingId || null), buildingName: pick(d, ['buildingName'], ''), customerId: pick(d, ['customerId'], cu.id), customerName: pick(d, ['customerName'], cu.fullName || cu.name || ''), customerPhone: pick(d, ['customerPhone'], cu.phone || ''), managerName: pick(d, ['managerName', 'manager'], ''), managerId: pick(d, ['managerId'], null), createdAt: pick(d, ['createdAt'], ''), paid: paid === null ? null : num(paid), remaining: remaining === null ? (paid === null ? null : price - disc - num(paid)) : num(remaining), hasPlan: pick(d, ['hasPlan'], true) };
+      return { id: d.id, stage: normStage(pick(d, ['stage', 'status'], 'Lead')), stageReason: pick(d, ['stageReason', 'cancelReason'], ''), price, discount: disc, discountReason: pick(d, ['discountReason'], ''), currency: String(pick(d, ['currency', 'contractCurrency'], 'TJS')).toUpperCase(), apartmentId: pick(d, ['apartmentId'], apt.id), apartmentNumber: pick(d, ['apartmentNumber'], apt.number), blockCode: pick(d, ['blockCode'], null), apartmentKind: pick(d, ['apartmentKind'], null), floor: pick(d, ['floor', 'floorNumber'], apt.floorNumber !== undefined ? apt.floorNumber : apt.floor), rooms: pick(d, ['rooms'], apt.rooms), area: pick(d, ['area'], apt.area), buildingId: pick(d, ['buildingId'], apt.buildingId || null), bookingId: pick(d, ['bookingId'], null), buildingName: pick(d, ['buildingName'], ''), customerId: pick(d, ['customerId'], cu.id), customerName: pick(d, ['customerName'], cu.fullName || cu.name || ''), customerPhone: pick(d, ['customerPhone'], cu.phone || ''), managerName: pick(d, ['managerName', 'manager'], ''), managerId: pick(d, ['managerId'], null), createdAt: pick(d, ['createdAt'], ''), paid: paid === null ? null : num(paid), remaining: remaining === null ? (paid === null ? null : price - disc - num(paid)) : num(remaining), hasPlan: pick(d, ['hasPlan'], true) };
     },
     schedule(s) {
       let monthly = 0;
@@ -126,7 +126,7 @@
       const me = auth && auth.user ? String(auth.user.id) : null;
       return { id: m.id, text: pick(m, ['text', 'body', 'message'], ''), sender: fromCustomer === null ? String(pick(m, ['sender', 'senderRole', 'from'], '')).toLowerCase() : fromCustomer ? 'customer' : 'staff', senderName: pick(m, ['senderName', 'authorName', 'author'], ''), createdAt: pick(m, ['createdAt', 'sentAt'], ''), mine: m.senderId && me ? String(m.senderId) === me : pick(m, ['mine', 'isMine'], undefined), read: !!(m.readAt || pick(m, ['read', 'isRead'], false)) };
     },
-    doc(d) { return { id: d.id, name: pick(d, ['fileName', 'name', 'title'], ''), type: pick(d, ['type', 'contentType'], ''), contentType: pick(d, ['contentType'], ''), size: num(pick(d, ['sizeBytes', 'size'], 0)), signedAt: pick(d, ['signedAt'], ''), createdAt: pick(d, ['createdAt', 'uploadedAt'], ''), uploadedBy: pick(d, ['uploadedBy', 'author'], ''), contractNumber: pick(d, ['contractNumber'], ''), version: num(pick(d, ['version'], 0)) }; },
+    doc(d) { return { id: d.id, name: pick(d, ['fileName', 'name', 'title'], ''), type: pick(d, ['type', 'contentType'], ''), contentType: pick(d, ['contentType'], ''), size: num(pick(d, ['sizeBytes', 'size'], 0)), signedAt: pick(d, ['signedAt'], ''), createdAt: pick(d, ['createdAt', 'uploadedAt'], ''), uploadedBy: pick(d, ['uploadedBy', 'author'], ''), contractNumber: pick(d, ['contractNumber'], ''), version: num(pick(d, ['version'], 0)), status: pick(d, ['status'], 'Valid'), lang: pick(d, ['lang'], ''), verifyCode: pick(d, ['verifyCode'], ''), bookingId: pick(d, ['bookingId'], '') }; },
     stage(s) { return { id: s.id, title: pick(s, ['name', 'title'], ''), percent: num(pick(s, ['percent', 'progress'], 0)), order: num(pick(s, ['sortOrder', 'order'], 0)), description: pick(s, ['description'], ''), date: day(pick(s, ['updatedAt', 'date'], '')), photos: arr(s.photos).map((p) => ({ id: p.id, url: p.url, caption: p.caption || '' })) }; },
     user(u) {
       const active = pick(u, ['isActive'], null);
@@ -477,6 +477,21 @@
     saveRequisites(b) { return request('PUT', '/owner/requisites', { body: b }); },
     previewContract(dealId, templateId) { return request('POST', '/deals/' + dealId + '/contracts/preview', { body: { templateId }, query: { lang: S.lang || 'ru' } }); },
     generateContract(dealId, templateId) { return request('POST', '/deals/' + dealId + '/contracts', { body: { templateId } }); },
+    addDefaultTemplates() { return request('POST', '/contract-templates/defaults'); },
+    // Documents the system forms (booking confirmation, debt notice, full-payment certificate, acceptance act, termination),
+    // the buyer's data for them, the organization's document terms and the public check by QR.
+    documentSettings() { return request('GET', '/owner/document-settings'); },
+    saveDocumentSettings(b) { return request('PUT', '/owner/document-settings', { body: b }); },
+    generateDocument(dealId, b) { return request('POST', '/deals/' + dealId + '/documents/generate', { body: b }); },
+    bookingConfirmation(bookingId, lang) { return request('POST', '/bookings/' + bookingId + '/confirmation', { body: { lang: lang || null } }); },
+    async bookingDocuments(bookingId) { return arr(await request('GET', '/bookings/' + bookingId + '/documents')).map(M.doc); },
+    buyerIdentity(dealId) { return request('GET', '/deals/' + dealId + '/buyer-identity'); },
+    saveBuyerIdentity(dealId, b) { return request('PUT', '/deals/' + dealId + '/buyer-identity', { body: b }); },
+    requestBuyerIdentity(dealId) { return request('POST', '/deals/' + dealId + '/buyer-identity/request'); },
+    myIdentity() { return request('GET', '/profile/identity'); },
+    saveMyIdentity(b) { return request('PUT', '/profile/identity', { body: b }); },
+    setCommissioning(buildingId, date) { return request('PUT', '/buildings/' + buildingId + '/commissioning', { body: { commissionedOn: date || null } }); },
+    checkDocument(code) { return request('GET', '/public/documents/verify/' + encodeURIComponent(code), { auth: false }); },
     salesAnalytics() { return request('GET', '/crm/analytics/sales'); },
     projectCards() { return request('GET', '/crm/analytics/project'); },
     async organizationDetails(id) { const d = await request('GET', '/platform/organizations/' + id); return Object.assign({}, d, { organization: M.organization(d.organization) }); },

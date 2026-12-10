@@ -12,7 +12,7 @@ namespace Sitora.WebApi.Controllers;
 [Produces("application/json")]
 public class BookingsController(IBookingService bookings) : ControllerBase
 {
-    /// <summary>Бронь на 48 часов. Гость указывает имя и телефон, менеджер может указать клиента.</summary>
+    /// <summary>Бронь на срок организации (по умолчанию 48 часов). Гость указывает имя и телефон, менеджер может указать клиента.</summary>
     [HttpPost("apartments/{apartmentId:guid}/bookings")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.PublicForms)]

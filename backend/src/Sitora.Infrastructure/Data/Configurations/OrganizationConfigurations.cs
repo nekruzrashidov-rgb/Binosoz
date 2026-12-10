@@ -60,8 +60,24 @@ public class OrganizationConfiguration : IEntityTypeConfiguration<Organization>
             r.Property(x => x.Bik).HasColumnName("RequisitesBik").HasMaxLength(32);
             r.Property(x => x.Director).HasColumnName("RequisitesDirector").HasMaxLength(200);
             r.Property(x => x.LegalAddress).HasColumnName("RequisitesLegalAddress").HasMaxLength(300);
+            r.Property(x => x.Rym).HasColumnName("RequisitesRym").HasMaxLength(32);
+            r.Property(x => x.DirectorPosition).HasColumnName("RequisitesDirectorPosition").HasMaxLength(120);
         });
         builder.Navigation(o => o.Requisites).IsRequired();
+
+        // Условия документов — столбцы Doc*; не заданы — null (документ, которому цифра нужна, не создаётся).
+        builder.OwnsOne(o => o.Documents, d =>
+        {
+            d.Property(x => x.TerminationRetentionPct).HasColumnName("DocTerminationRetentionPct").HasPrecision(5, 2);
+            d.Property(x => x.PenaltyDailyPct).HasColumnName("DocPenaltyDailyPct").HasPrecision(6, 3);
+            d.Property(x => x.PenaltyCapPct).HasColumnName("DocPenaltyCapPct").HasPrecision(5, 2);
+            d.Property(x => x.BookingHours).HasColumnName("DocBookingHours");
+            d.Property(x => x.RefundDays).HasColumnName("DocRefundDays");
+            d.Property(x => x.AcceptanceDays).HasColumnName("DocAcceptanceDays");
+            d.Property(x => x.DefaultLang).HasColumnName("DocDefaultLang").HasMaxLength(2);
+            d.Ignore(x => x.Lang);
+        });
+        builder.Navigation(o => o.Documents).IsRequired();
     }
 }
 

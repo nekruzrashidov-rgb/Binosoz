@@ -25,7 +25,9 @@ const types = {
 
 createServer(async (req, res) => {
   try {
-    const path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+    let path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+    // Проверка документа по QR: /verify/{код} — одна страница verify.html (как rewrite на Vercel и маршрут в API).
+    if (/^\/verify\/[^/]+$/.test(path)) path = '/verify.html';
     let file = normalize(join(root, path));
     // Не выпускаем запрос за пределы frontend/.
     if (file !== root && !file.startsWith(root + sep)) {

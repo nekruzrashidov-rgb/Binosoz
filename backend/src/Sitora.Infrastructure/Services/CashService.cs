@@ -18,6 +18,7 @@ public class CashService(
     ICurrentUser currentUser,
     IAuditService audit,
     IPdfGenerator pdf,
+    DocumentFrames frames,
     TimeProvider timeProvider) : ICashService
 {
     private const string BuildingNotFound = "Дом не найден";
@@ -186,14 +187,16 @@ public class CashService(
     public async Task<byte[]> GetReceiptPdfAsync(Guid buildingId, Guid transactionId, CancellationToken ct = default)
     {
         var building = await db.Buildings.Where(b => b.Id == buildingId)
-            .Select(b => new { b.NameRu, Organization = b.Organization.Name })
+            .Select(b => new { b.NameRu, Organization = b.Organization.Name, b.OrganizationId })
             .FirstOrDefaultAsync(ct) ?? throw new NotFoundException(BuildingNotFound);
         var tx = await Project(db.CashTransactions.Where(t => t.Id == transactionId && t.BuildingId == buildingId)).FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException(TransactionNotFound);
 
         var dealText = tx.DealId is { } dealId ? (await DealTextsAsync([dealId], ct)).GetValueOrDefault(dealId) : null;
         var data = new CashReceiptData(building.Organization, building.NameRu, Number(tx.Id), tx, CategoryText(tx.Category), dealText,
-            tx.ReversalOfId is { } of ? Number(of) : null, timeProvider.GetUtcNow().UtcDateTime);
+            tx.ReversalOfId is { } of ? Number(of) : null, timeProvider.GetUtcNow().UtcDateTime,
+            await frames.ForAsync(await db.Organizations.IgnoreQueryFilters().AsNoTracking().SingleAsync(o => o.Id == building.OrganizationId, ct),
+                "ru", Number(tx.Id), null, ct));
         return pdf.RenderCashReceipt(data);
     }
 

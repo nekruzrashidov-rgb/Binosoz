@@ -25,7 +25,9 @@
     const orgMissing = (items) => items.some((m) => String(m.key || '').startsWith('org.'));
     const toRequisites = () => { md.close(); S.crmGo('contracts'); setTimeout(() => { const c = document.querySelector('.ctr-req'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 500); };
     const missingBox = (items) => h('div', { class: 'form-err ctr-missing' }, h('b', null, t('ctr.gen.missing')), h('ul', null, items.map((m) => h('li', null, m.label))),
-      orgMissing(items) ? (S.api.isOwner() ? h('p', null, h('button', { class: 'btn ghost sm', type: 'button', onclick: toRequisites }, t('ctr.gen.fillRequisites'))) : h('p', null, t('ctr.gen.askOwner'))) : null);
+      orgMissing(items) ? (S.api.isOwner() ? h('p', null, h('button', { class: 'btn ghost sm', type: 'button', onclick: toRequisites }, t('ctr.gen.fillRequisites'))) : h('p', null, t('ctr.gen.askOwner'))) : null,
+      // The buyer is a party of the contract: their passport data are filled in the «Данные покупателя» window.
+      items.some((m) => m.key === 'buyer.identity') ? h('p', null, h('button', { class: 'btn ghost sm', type: 'button', onclick: async () => { if (await S.docs.buyerModal(dealId)) check(); } }, t('odoc.id.fill'))) : null);
     const check = async () => {
       go.disabled = true; info.replaceChildren(S.skeleton(2, 24));
       try {
@@ -435,13 +437,15 @@
         const loadReq = async () => {
           let r;
           try { r = await S.api.requisites(); } catch (e) { req.replaceChildren(h('div', { class: 'form-err' }, e.message)); return; }
-          const keys = ['legalName', 'inn', 'bankName', 'bankAccount', 'bik', 'director', 'legalAddress'];
+          const keys = ['legalName', 'inn', 'rym', 'bankName', 'bankAccount', 'bik', 'director', 'directorPosition', 'legalAddress'];
           const inputs = Object.fromEntries(keys.map((k) => [k, S.input(k, { value: r[k] || '', maxlength: k === 'legalName' || k === 'legalAddress' ? 300 : 200 })]));
           const btn = h('button', { class: 'btn', type: 'submit' }, t('common.save'));
           const form = h('form', { class: 'stack', novalidate: true },
-            h('div', { class: 'grid g2' }, S.field(t('ctr.req.legalName'), inputs.legalName), S.field(t('ctr.req.inn'), inputs.inn)),
+            S.field(t('ctr.req.legalName'), inputs.legalName),
+            h('div', { class: 'grid g2' }, S.field(t('ctr.req.inn'), inputs.inn), S.field(t('ctr.req.rym'), inputs.rym)),
             h('div', { class: 'grid g2' }, S.field(t('ctr.req.bankName'), inputs.bankName), S.field(t('ctr.req.bankAccount'), inputs.bankAccount)),
-            h('div', { class: 'grid g2' }, S.field(t('ctr.req.bik'), inputs.bik), S.field(t('ctr.req.director'), inputs.director)),
+            h('div', { class: 'grid g2' }, S.field(t('ctr.req.director'), inputs.director), S.field(t('ctr.req.directorPosition'), inputs.directorPosition)),
+            S.field(t('ctr.req.bik'), inputs.bik),
             S.field(t('ctr.req.legalAddress'), inputs.legalAddress), h('div', null, btn));
           form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try {
             await S.api.saveRequisites(Object.fromEntries(keys.map((k) => [k, inputs[k].value.trim() || null]))); S.toast(t('common.saved'), 'ok');
@@ -481,7 +485,9 @@
               h('div', { class: 'row ctr-fields', style: { gap: '6px' } }, fields.map((f) => h('button', { class: 'btn soft sm', type: 'button', title: '{{' + f.key + '}}', onclick: () => insert('{{' + f.key + '}}') }, f.label)))),
             err), actions: [save] });
         }
-        body.replaceChildren(req, h('div', { class: 'toolbar' }, h('h3', { style: { margin: 0 } }, t('ctr.tpl.title')), h('span', { class: 'spacer' }), h('button', { class: 'btn', type: 'button', onclick: () => form(null) }, t('ctr.tpl.new'))), holder);
+        const defaults = h('button', { class: 'btn ghost', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => {
+          try { const added = await S.api.addDefaultTemplates(); S.toast(added.length ? t('odoc.tplAdded', { n: added.length }) : t('odoc.tplNone'), 'ok'); load(); } catch (er) { S.err(er); } }) }, t('odoc.tplDefaults'));
+        body.replaceChildren(req, S.docs.settingsCard(), h('div', { class: 'toolbar' }, h('h3', { style: { margin: 0 } }, t('ctr.tpl.title')), h('span', { class: 'spacer' }), defaults, h('button', { class: 'btn', type: 'button', onclick: () => form(null) }, t('ctr.tpl.new'))), holder);
         loadReq(); load();
       },
 
@@ -1241,10 +1247,17 @@
       })();
     }
 
+    // «Подтверждение брони» (PDF with a number and QR): every press forms a new version; the system formed the first one.
+    function confirmationBtn(bookingId) {
+      return h('button', { class: 'btn soft', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => {
+        try { const d = await S.api.bookingConfirmation(bookingId); S.toast(t('odoc.created', { n: d.contractNumber || '', v: d.version || 1 }), 'ok'); await S.api.openSigned(d.id, d.fileName); }
+        catch (er) { S.modal({ title: t('doc.type.BookingConfirmation'), body: S.docs.problem(er, null) }); } }) }, h('span', { 'aria-hidden': 'true' }, '📄 '), t('doc.type.BookingConfirmation'));
+    }
+
     function bookingModal(it, done) {
       const reasonBtn = async () => { const r = await S.askReason(t('book.cancelTitle'), t('book.cancelReason')); if (r === null) return; try { await S.api.cancelBooking(it.id, r); S.toast(t('common.saved'), 'ok'); md.close(); done && done(); } catch (e) { S.err(e); } };
       const md = S.modal({ title: t('book.cardTitle'), body: h('div', { class: 'stack' }, h('dl', { class: 'kv' }, h('dt', null, t('deal.apt')), h('dd', null, it.title), h('dt', null, t('f.phone')), h('dd', null, it.subtitle || it.phone || '—'), h('dt', null, t('book.left')), h('dd', null, it.expiresAt ? S.cd(it.expiresAt) : '—'))),
-        actions: ro() ? [] : [h('button', { class: 'btn danger', onclick: reasonBtn }, t('book.cancel')), h('button', { class: 'btn ghost', onclick: async (e) => { await S.busy(e.currentTarget, async () => { try { await S.api.extendBooking(it.id); S.toast(t('book.extended'), 'ok'); md.close(); done && done(); } catch (er) { S.err(er); } }); } }, t('book.extend')), h('button', { class: 'btn', onclick: () => { md.close(); newDealModal(done, it); } }, t('deal.fromBooking'))] });
+        actions: ro() ? [] : [confirmationBtn(it.id), h('button', { class: 'btn danger', onclick: reasonBtn }, t('book.cancel')), h('button', { class: 'btn ghost', onclick: async (e) => { await S.busy(e.currentTarget, async () => { try { await S.api.extendBooking(it.id); S.toast(t('book.extended'), 'ok'); md.close(); done && done(); } catch (er) { S.err(er); } }); } }, t('book.extend')), h('button', { class: 'btn', onclick: () => { md.close(); newDealModal(done, it); } }, t('deal.fromBooking'))] });
     }
 
     // Clients from Excel (Имя | Телефон | Email | Комментарий): the file is checked first (nothing is saved),
@@ -1385,7 +1398,7 @@
       if (sales()) {
         if (a.status === 'free') actions.push(h('button', { class: 'btn', type: 'button', onclick: close(() => bookForm(a, again)) }, t('apt.book')), h('button', { class: 'btn ghost', type: 'button', onclick: close(() => newDealModal(again, { apartmentId: a.id })) }, t('deal.new')));
         if (card && card.kind === 'booking') {
-          actions.push(h('button', { class: 'btn', type: 'button', onclick: close(() => newDealModal(again, card)) }, t('deal.fromBooking')),
+          actions.push(h('button', { class: 'btn', type: 'button', onclick: close(() => newDealModal(again, card)) }, t('deal.fromBooking')), confirmationBtn(card.id),
             run(t('book.extend'), async () => { await S.api.extendBooking(card.id); S.toast(t('book.extended'), 'ok'); md.close(); again(); }, 'ghost'),
             run(t('apt.unbook'), async () => { const r = await S.askReason(t('book.cancelTitle'), t('book.cancelReason')); if (r === null) return; await S.api.cancelBooking(card.id, r); S.toast(t('common.saved'), 'ok'); md.close(); again(); }, 'danger'));
         }
@@ -1814,7 +1827,18 @@
       if (bs.length < 2 && !S.api.isOwner() && !a3d) return null;
       const sel = buildingSelect(bs, () => S.crmGo(tab)); sel.value = bid;
       return h('div', { class: 'toolbar' }, bs.length > 1 ? h('div', { style: { minWidth: '240px' } }, S.field(t('cust.building'), sel)) : null, h('span', { class: 'spacer' }), a3d,
+        cur && tab === 'catalog' && S.api.isLeader() && !ro() ? h('button', { class: 'btn ghost', type: 'button', onclick: () => commissioningForm(cur, () => { S.crmBuildings = null; S.crmGo(tab); }) },
+          cur.commissionedOn ? t('odoc.comm.done', { d: S.fmt.date(cur.commissionedOn) }) : t('odoc.comm.btn')) : null,
         S.api.isOwner() ? h('button', { class: 'btn ghost', onclick: () => buildingForm(() => S.crmGo(tab)) }, t('cat.newBuilding')) : null);
+    }
+
+    // Date the building was put into operation: with it the acceptance act of the apartments opens (leaders).
+    function commissioningForm(b, done) {
+      const date = S.input('commissionedOn', { type: 'date', value: b.commissionedOn || '', max: S.today() });
+      const save = h('button', { class: 'btn', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => {
+        try { await S.api.setCommissioning(b.id, date.value || null); S.toast(t('common.saved'), 'ok'); md.close(); done && done(); } catch (er) { S.err(er); } }) }, t('common.save'));
+      const md = S.modal({ title: t('odoc.comm.title'), body: h('div', { class: 'stack' }, h('p', { class: 'hint', style: { margin: 0 } }, t('odoc.comm.hint')), S.field(t('odoc.comm.date'), date)),
+        actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), save] });
     }
 
     // Reminders to the buyer: «Напомнить сейчас» for an unpaid schedule item (with a confirmation, once a day) and the log —
@@ -1909,7 +1933,12 @@
         },
         // Sales and leaders form a contract from a template: the check names what is missing, then the PDF is a document.
         docs(c) {
-          const draw = () => c.replaceChildren(...(sales() && !S.isDemo() ? [h('div', { class: 'row', style: { marginBottom: '10px' } }, h('button', { class: 'btn soft sm ctr-gen', type: 'button', onclick: () => generateContract(id, draw) }, S.icon('file'), t('ctr.gen.btn')))] : []), S.panels.documents(id, !ro(), { verify: sales() }));
+          // «Создать документ» — the documents the system forms (sales and accounting; the debt notice is the accountant's too).
+          const staff = (sales() || money()) && !S.isDemo();
+          const draw = () => c.replaceChildren(...(staff ? [h('div', { class: 'row', style: { marginBottom: '10px', gap: '8px' } },
+            sales() ? h('button', { class: 'btn soft sm ctr-gen', type: 'button', onclick: () => generateContract(id, draw) }, S.icon('file'), t('ctr.gen.btn')) : null,
+            h('button', { class: 'btn soft sm odoc-gen', type: 'button', onclick: () => S.docs.createModal({ id, bookingId: d.bookingId, stage: d.stage, area: d.area }, draw) }, S.icon('file'), t('odoc.btn')),
+            h('button', { class: 'btn ghost sm odoc-buyer', type: 'button', onclick: () => S.docs.buyerModal(id) }, t('odoc.id.title')))] : []), S.panels.documents(id, !ro(), { verify: sales() }));
           draw();
         },
         chat(c) { c.append(h('div', { class: 'card flat' }, S.panels.chat(id, 'staff'))); },

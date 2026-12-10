@@ -9,7 +9,7 @@
   const page = document.body.dataset.page;
   const guarded = page === 'cabinet' || page === 'crm' || page === 'platform';
   // The buyer-facing pages are always dark: the design of the showroom is built for it.
-  const isPublic = page === 'home' || page === 'apartments' || page === 'gallery' || page === 'about' || page === 'contact' || page === 'privacy' || page === 'register' || page === 'accept-invite' || page === 'notfound';
+  const isPublic = page === 'home' || page === 'apartments' || page === 'gallery' || page === 'about' || page === 'contact' || page === 'privacy' || page === 'register' || page === 'accept-invite' || page === 'notfound' || page === 'verify';
   const app = document.getElementById('app');
   const header = h('header', { class: 'top' });
   // The page content is the <main> landmark — except where the view draws its own (the login page, the CRM and platform workspaces).
@@ -307,7 +307,7 @@
   }
 
   // The tab title in the chosen language: the page's name and the brand (the landing keeps the complex's name).
-  const TITLES = { apartments: 'nav.apartments', gallery: 'nav.gallery', about: 'nav.project', contact: 'nav.contact', login: 'nav.login', cabinet: 'nav.cabinet', crm: 'nav.crm', platform: 'nav.platform', register: 'reg2.title', 'accept-invite': 'audit.ent.Invitation', notfound: 'errp.notFound', privacy: 'privacy.title' };
+  const TITLES = { apartments: 'nav.apartments', gallery: 'nav.gallery', about: 'nav.project', contact: 'nav.contact', login: 'nav.login', cabinet: 'nav.cabinet', crm: 'nav.crm', platform: 'nav.platform', register: 'reg2.title', 'accept-invite': 'audit.ent.Invitation', notfound: 'errp.notFound', privacy: 'privacy.title', verify: 'verify.title' };
   const htmlTitle = document.title;
   // meta description in the page language (search engines read the Russian one from the HTML; this is for sharing
   // and the browser after a language switch).

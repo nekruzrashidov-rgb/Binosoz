@@ -47,6 +47,22 @@ public class ContractsController(IContractService contracts) : ControllerBase
     [Authorize(Roles = Roles.OrganizationLeaders)]
     public Task<RequisitesDto> UpdateRequisites(RequisitesDto request, CancellationToken ct) => contracts.UpdateRequisitesAsync(request, ct);
 
+    /// <summary>Условия документов: удержание при расторжении, неустойка в день и потолок, сроки брони, возврата, приёмки, язык.</summary>
+    [HttpGet("owner/document-settings")]
+    [Authorize(Roles = Roles.OrganizationLeaders)]
+    public Task<DocumentSettingsDto> DocumentSettings(CancellationToken ct) => contracts.GetDocumentSettingsAsync(ct);
+
+    [HttpPut("owner/document-settings")]
+    [Authorize(Roles = Roles.OrganizationLeaders)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public Task<DocumentSettingsDto> UpdateDocumentSettings(DocumentSettingsDto request, CancellationToken ct) =>
+        contracts.UpdateDocumentSettingsAsync(request, ct);
+
+    /// <summary>Добавить готовые шаблоны договора (ru и tg): только те, которых ещё нет по названию; активными — если своего активного нет.</summary>
+    [HttpPost("contract-templates/defaults")]
+    [Authorize(Roles = Roles.OrganizationLeaders)]
+    public Task<IReadOnlyList<ContractTemplateResponse>> AddDefaults(CancellationToken ct) => contracts.AddDefaultTemplatesAsync(ct);
+
     /// <summary>Проверка перед генерацией: каких данных не хватает и какой номер получит договор (номер не резервируется).</summary>
     [HttpPost("deals/{dealId:guid}/contracts/preview")]
     [Authorize(Roles = Roles.Sales)]
