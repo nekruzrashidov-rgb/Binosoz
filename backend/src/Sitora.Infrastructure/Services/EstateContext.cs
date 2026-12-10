@@ -39,7 +39,7 @@ public class EstateContext(AppDbContext db, IExchangeRateService rates, TimeProv
     {
         var org = await db.Organizations.IgnoreQueryFilters().AsNoTracking()
             .Where(o => o.Id == organizationId)
-            .Select(o => new { o.Name, o.Phone, o.Telegram, o.Email, o.Address, o.Installment })
+            .Select(o => new { o.Name, o.Phone, o.Telegram, o.Email, o.Address, o.Installment, o.Documents })
             .SingleAsync(ct);
 
         var buildings = await db.Buildings.IgnoreQueryFilters().AsNoTracking()
@@ -122,7 +122,7 @@ public class EstateContext(AppDbContext db, IExchangeRateService rates, TimeProv
             : "Installment plan: terms are not set in the database — ask the manager.");
 
         lines.Add("How to buy: choose an apartment in the catalog /apartments (3D model and floor plans) → book it online " +
-                  $"(booking is free and holds the apartment for {(int)Booking.Duration.TotalHours} hours) → contract with the manager → " +
+                  $"(booking is free and holds the apartment for {org.Documents.BookingHours ?? (int)Booking.Duration.TotalHours} hours) → contract with the manager → " +
                   "payment schedule. The contract, payment schedule and documents are available online in the buyer's personal cabinet after sign-in.");
         if (usd is not null)
             lines.Add($"USD rate of the National Bank of Tajikistan on {usd.Date.ToString("dd.MM.yyyy", Invariant)}: " +

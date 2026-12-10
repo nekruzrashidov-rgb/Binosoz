@@ -51,4 +51,5 @@ public record CashReceiptData(
     string CategoryText,
     string? DealText,
     string? ReversalOfNumber,
-    DateTime GeneratedAtUtc);
+    DateTime GeneratedAtUtc,
+    Sitora.Domain.DTOs.Documents.DocumentFrame? Frame = null);

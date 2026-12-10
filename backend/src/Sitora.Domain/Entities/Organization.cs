@@ -49,6 +49,9 @@ public class Organization : BaseEntity
     // Реквизиты для договоров и счетов (поле {{org.requisites}} и отдельные {{org.*}}).
     public OrganizationRequisites Requisites { get; set; } = new();
 
+    // Условия документов: удержание при расторжении, неустойка, сроки, язык (столбцы Doc*).
+    public OrganizationDocumentSettings Documents { get; set; } = new();
+
     public List<Building> Buildings { get; set; } = [];
 }
 

@@ -21,6 +21,9 @@ public class Building : BaseEntity
     public int? CompletionYear { get; set; }
     public int? PlannedApartments { get; set; }
 
+    // Дата ввода дома в эксплуатацию (акт госкомиссии); пока не задана — акт приёма-передачи квартир не формируется.
+    public DateOnly? CommissionedOn { get; set; }
+
     // Эко-паспорт (null — не заполнен). Меняется только через PUT /buildings/{id}/eco.
     public BuildingEcoInfo? Eco { get; set; }
 

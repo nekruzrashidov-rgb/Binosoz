@@ -14,6 +14,12 @@ public class Customer : BaseEntity
 
     public string? PassportDataEncrypted { get; set; }
 
+    // Данные покупателя для документов (паспорт полностью, дата рождения, адрес регистрации) — JSON BuyerIdentity,
+    // зашифрованный AES-256-GCM. Видят только Owner/ObjectAdmin/Manager/Accountant его дома и сам покупатель;
+    // каждое изменение — в журнал (без значений).
+    public string? IdentityEncrypted { get; set; }
+    public DateTime? IdentityUpdatedAt { get; set; }
+
     public Guid? UserId { get; set; }
     public AppUser? User { get; set; }
 

@@ -5,7 +5,10 @@ namespace Sitora.Domain.Entities;
 
 public class Booking : BaseEntity
 {
+    // Срок брони по умолчанию; организация задаёт свой в условиях документов (Organization.Documents.BookingHours).
     public static readonly TimeSpan Duration = TimeSpan.FromHours(48);
+
+    public static TimeSpan DurationFor(int? hours) => hours is > 0 ? TimeSpan.FromHours(hours.Value) : Duration;
 
     public Guid ApartmentId { get; set; }
     public Apartment Apartment { get; set; } = null!;
@@ -22,10 +25,10 @@ public class Booking : BaseEntity
     public BookingStatus Status { get; private set; } = BookingStatus.Active;
     public string? CancelReason { get; private set; }
 
-    public void Extend(DateTime now)
+    public void Extend(DateTime now, TimeSpan? duration = null)
     {
         EnsureActive();
-        ExpiresAt = (ExpiresAt > now ? ExpiresAt : now).Add(Duration);
+        ExpiresAt = (ExpiresAt > now ? ExpiresAt : now).Add(duration ?? Duration);
     }
 
     public void Cancel(string reason)

@@ -28,10 +28,13 @@ public class FixDemoContractsTests(SitoraApiFactory factory) : IClassFixture<Sit
         var regular = (await TestScenarios.CreateDealAsync(factory)).DealId;
         await factory.WithDbAsync(async db =>
         {
-            db.Documents.Add(new Document { DealId = withDoc, Type = DocumentType.Contract, FileKey = "documents/old.pdf",
+            db.Documents.Add(new Document { DealId = withDoc, OrganizationId = Organization.DefaultId, Type = DocumentType.Contract, FileKey = "documents/old.pdf",
                 FileName = "Договор.pdf", ContentType = "application/pdf", SizeBytes = 10 });
             await db.SaveChangesAsync();
         });
+
+        // Реквизиты организации — обязательны для любого документа.
+        await TestScenarios.SetRequisitesAsync(await factory.CreateAdminClientAsync());
 
         // Шаблона ещё нет: ничего не создаётся, по строке на сделку.
         var (code, lines) = await RunAsync();
@@ -90,6 +93,10 @@ public class FixDemoContractsTests(SitoraApiFactory factory) : IClassFixture<Sit
                 await db.Database.ExecuteSqlAsync(
                     $"""UPDATE "Deals" SET "StageReason" = {FixDemoContractsCommand.DemoStageReason} WHERE "Id" = {deal.DealId}""");
         });
+        // Данные покупателя для договора (ФИО — то же, по нему команда узнаёт демо-сделку).
+        var manager = await factory.CreateManagerClientAsync();
+        (await manager.PutAsJsonAsync($"/api/v1/deals/{deal.DealId}/buyer-identity",
+            TestScenarios.Identity(deal.Phone, fullName: customer), TestJson.Options)).EnsureSuccessStatusCode();
         return deal.DealId;
     }
 

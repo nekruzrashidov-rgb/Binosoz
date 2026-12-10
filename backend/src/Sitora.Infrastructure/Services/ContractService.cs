@@ -29,6 +29,8 @@ public partial class ContractService(
     EncryptionService encryption,
     INotificationSender notifications,
     BuyerNotifier buyers,
+    BuyerIdentityService identities,
+    DocumentFrames frames,
     TimeProvider time,
     ILogger<ContractService> logger) : IContractService
 {
@@ -92,6 +94,35 @@ public partial class ContractService(
         await SaveAsync(ct);
         await transaction.CommitAsync(ct);
         return ToResponse(template);
+    }
+
+    public async Task<IReadOnlyList<ContractTemplateResponse>> AddDefaultTemplatesAsync(CancellationToken ct = default)
+    {
+        var organizationId = currentUser.OrganizationId
+            ?? throw new BusinessRuleException("Выберите организацию: войдите как её владелец");
+        var existing = await db.ContractTemplates.AsNoTracking().Where(t => t.OrganizationId == organizationId)
+            .Select(t => new { t.Name, t.Kind, t.Lang, t.IsActive }).ToListAsync(ct);
+        var added = new List<ContractTemplate>();
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        foreach (var item in DefaultContractTemplates.All)
+        {
+            if (existing.Any(e => e.Name == item.Name))
+                continue;
+            var template = new ContractTemplate
+            {
+                OrganizationId = organizationId, Kind = item.Kind, Lang = item.Lang, Name = item.Name, Body = item.Body,
+                NumberMask = item.Kind.DefaultMask(),
+                // Активным — только если своего активного шаблона этого вида и языка у организации ещё нет.
+                IsActive = !existing.Any(e => e.Kind == item.Kind && e.Lang == item.Lang && e.IsActive)
+            };
+            db.ContractTemplates.Add(template);
+            audit.Record(nameof(ContractTemplate), template.Id, "Created", null,
+                new { template.Kind, template.Lang, template.Name, template.NumberMask, template.Version, template.IsActive, Default = true });
+            added.Add(template);
+        }
+        await SaveAsync(ct);
+        await transaction.CommitAsync(ct);
+        return added.Select(ToResponse).ToList();
     }
 
     public IReadOnlyList<ContractFieldResponse> Fields(string lang) =>
@@ -204,6 +235,8 @@ public partial class ContractService(
         r.Bik = Clean(request.Bik, 32, "БИК");
         r.Director = Clean(request.Director, 200, "Руководитель");
         r.LegalAddress = Clean(request.LegalAddress, 300, "Юридический адрес");
+        r.Rym = Clean(request.Rym, 32, "РЯМ");
+        r.DirectorPosition = Clean(request.DirectorPosition, 120, "Должность руководителя");
         var after = ToDto(r);
         audit.Record(nameof(Organization), org.Id, "RequisitesUpdated", before, after, org.Id);
         await db.SaveChangesAsync(ct);
@@ -230,7 +263,41 @@ public partial class ContractService(
     }
 
     private static RequisitesDto ToDto(OrganizationRequisites r) =>
-        new(r.LegalName, r.Inn, r.BankName, r.BankAccount, r.Bik, r.Director, r.LegalAddress);
+        new(r.LegalName, r.Inn, r.BankName, r.BankAccount, r.Bik, r.Director, r.LegalAddress, r.Rym, r.DirectorPosition);
+
+    // ---------- условия документов ----------
+
+    public async Task<DocumentSettingsDto> GetDocumentSettingsAsync(CancellationToken ct = default)
+    {
+        var org = await CurrentOrganizationAsync(ct, tracking: false);
+        return ToDto(org.Documents);
+    }
+
+    public async Task<DocumentSettingsDto> UpdateDocumentSettingsAsync(DocumentSettingsDto request, CancellationToken ct = default)
+    {
+        static decimal? Pct(decimal? v, decimal max, string field) =>
+            v is null ? null : v < 0 || v > max ? throw new BusinessRuleException($"{field} — от 0 до {max.ToString(CultureInfo.InvariantCulture)}") : Math.Round(v.Value, 3);
+        static int? Days(int? v, int min, int max, string field) =>
+            v is null ? null : v < min || v > max ? throw new BusinessRuleException($"{field} — от {min} до {max}") : v;
+        var org = await CurrentOrganizationAsync(ct, tracking: true);
+        var before = ToDto(org.Documents);
+        var d = org.Documents;
+        d.TerminationRetentionPct = Pct(request.TerminationRetentionPct, 100, "Удержание при расторжении, %");
+        d.PenaltyDailyPct = Pct(request.PenaltyDailyPct, 5, "Неустойка в день, %");
+        d.PenaltyCapPct = Pct(request.PenaltyCapPct, 100, "Потолок неустойки, %");
+        d.BookingHours = Days(request.BookingHours, 1, 720, "Срок брони, часов");
+        d.RefundDays = Days(request.RefundDays, 1, 365, "Срок возврата, дней");
+        d.AcceptanceDays = Days(request.AcceptanceDays, 1, 365, "Срок приёмки, дней");
+        var lang = request.DefaultLang?.Trim().ToLowerInvariant();
+        d.DefaultLang = string.IsNullOrEmpty(lang) ? null : Langs.Contains(lang) ? lang : throw new BusinessRuleException("Язык документов — ru или tg");
+        var after = ToDto(d);
+        audit.Record(nameof(Organization), org.Id, "DocumentSettingsUpdated", before, after, org.Id);
+        await db.SaveChangesAsync(ct);
+        return after;
+    }
+
+    private static DocumentSettingsDto ToDto(OrganizationDocumentSettings d) =>
+        new(d.TerminationRetentionPct, d.PenaltyDailyPct, d.PenaltyCapPct, d.BookingHours, d.RefundDays, d.AcceptanceDays, d.DefaultLang);
 
     // ---------- договор по сделке ----------
 
@@ -246,11 +313,12 @@ public partial class ContractService(
         {
             var year = Today.Year;
             var last = await db.ContractNumberCounters.AsNoTracking()
-                .Where(c => c.OrganizationId == source.OrganizationId && c.Kind == template.Kind && c.Year == year)
+                .Where(c => c.OrganizationId == source.OrganizationId && c.Kind == template.Kind.ToString() && c.Year == year)
                 .Select(c => (int?)c.LastValue).FirstOrDefaultAsync(ct) ?? 0;
             number = FormatNumber(template.NumberMask, year, last + 1);
         }
-        return new ContractPreviewResponse(template.Id, template.Kind, number, existing is null, Missing(template.Body, values, lang));
+        return new ContractPreviewResponse(template.Id, template.Kind, number, existing is null,
+            await AllMissingAsync(template, values, source, lang, ct));
     }
 
     public async Task<GeneratedContractResponse> GenerateAsync(Guid dealId, Guid templateId, CancellationToken ct = default)
@@ -267,7 +335,7 @@ public partial class ContractService(
             var existing = await ExistingNumberAsync(dealId, template.Kind, ct);
             var number = existing ?? FormatNumber(template.NumberMask, Today.Year, await NextNumberAsync(source.OrganizationId, template.Kind, Today.Year, ct));
             var values = await ValuesAsync(source, template, number, ct);
-            var missing = Missing(template.Body, values, template.Lang);
+            var missing = await AllMissingAsync(template, values, source, template.Lang, ct);
             if (missing.Count > 0)
             {
                 var error = new BusinessRuleException("Не заполнены данные для договора: " + string.Join(", ", missing.Select(m => m.Label)));
@@ -275,16 +343,25 @@ public partial class ContractService(
                 throw error;
             }
 
-            var version = existing is null ? 1
-                : (await db.Documents.Where(d => d.DealId == dealId && d.ContractKind == template.Kind).MaxAsync(d => d.Version, ct) ?? 0) + 1;
+            var previous = await db.Documents.IgnoreQueryFilters()
+                .Where(d => d.DealId == dealId && d.ContractKind == template.Kind).ToListAsync(ct);
+            var version = existing is null ? 1 : (previous.Max(d => d.Version) ?? 0) + 1;
+            var code = DocumentNumbering.NewVerifyCode();
 
             var blocks = ContractMarkup.Render(template.Body, values);
+            var frame = await frames.ForAsync(source.Organization, template.Lang, number, code, ct);
             var bytes = pdf.RenderContract(new ContractDocumentData(template.Lang, number, blocks, source.Currency, source.Schedule,
-                time.GetUtcNow().UtcDateTime));
+                time.GetUtcNow().UtcDateTime, frame));
 
             document = new Document
             {
                 DealId = dealId,
+                OrganizationId = source.OrganizationId,
+                BuildingId = source.BuildingId,
+                Lang = template.Lang,
+                DocumentDate = Today,
+                VerifyCode = code,
+                SeriesKey = $"contract:{dealId:N}:{template.Kind}",
                 Type = template.Kind.DocumentType(),
                 FileName = SafeName($"{number} v{version}.pdf"),
                 ContentType = "application/pdf",
@@ -302,6 +379,12 @@ public partial class ContractService(
             using (var stream = new MemoryStream(bytes))
                 await storage.SaveAsync(document.FileKey, stream, ct);
 
+            foreach (var old in previous.Where(d => d.Status == DocumentStatus.Valid))
+            {
+                old.Status = DocumentStatus.Replaced;
+                audit.Record(nameof(Document), old.Id, "Replaced", new { Status = DocumentStatus.Valid },
+                    new { old.Status, ReplacedBy = document.Id }, source.OrganizationId);
+            }
             db.Documents.Add(document);
             audit.Record(nameof(Document), document.Id, "ContractGenerated", null,
                 new { document.DealId, document.Type, document.ContractKind, document.ContractNumber, document.Version,
@@ -319,9 +402,7 @@ public partial class ContractService(
         }
 
         await NotifyCustomerAsync(dealId, source.CustomerUserId, document.FileName, ct);
-        var response = new DocumentResponse(document.Id, dealId, document.Type, document.FileName, document.ContentType,
-            document.SizeBytes, document.SignedAt, document.CreatedAt, document.ContractNumber, document.Version);
-        return new GeneratedContractResponse(response, document.ContractNumber!, document.Version!.Value);
+        return new GeneratedContractResponse(DocumentService.ToResponseOf(document), document.ContractNumber!, document.Version!.Value);
     }
 
     private async Task<string?> ExistingNumberAsync(Guid dealId, ContractKind kind, CancellationToken ct) =>
@@ -330,21 +411,14 @@ public partial class ContractService(
 
     // Следующий номер счётчика (организация × вид × год): строка создаётся при первом договоре года, UPDATE … RETURNING
     // берёт блокировку строки до конца транзакции — параллельные генерации получают разные номера.
-    private async Task<int> NextNumberAsync(Guid organizationId, ContractKind kind, int year, CancellationToken ct)
-    {
-        var kindText = kind.ToString();
-        await db.Database.ExecuteSqlAsync(
-            $"""INSERT INTO "ContractNumberCounters" ("OrganizationId", "Kind", "Year", "LastValue") VALUES ({organizationId}, {kindText}, {year}, 0) ON CONFLICT DO NOTHING""",
-            ct);
-        return (await db.Database.SqlQuery<int>(
-            $"""UPDATE "ContractNumberCounters" SET "LastValue" = "LastValue" + 1 WHERE "OrganizationId" = {organizationId} AND "Kind" = {kindText} AND "Year" = {year} RETURNING "LastValue" AS "Value" """)
-            .ToListAsync(ct)).Single();
-    }
+    private Task<int> NextNumberAsync(Guid organizationId, ContractKind kind, int year, CancellationToken ct) =>
+        DocumentNumbering.NextAsync(db, organizationId, kind.ToString(), year, ct);
 
     // Сделка со всем, что нужно договору (без паспорта — он расшифровывается отдельно, только при надобности).
     private record DealSource(
         Guid DealId,
         Guid OrganizationId,
+        Guid BuildingId,
         string CustomerName,
         string CustomerPhone,
         string? CustomerEmail,
@@ -378,6 +452,7 @@ public partial class ContractService(
             {
                 d.Id,
                 OrganizationId = d.Apartment.Floor.Building.OrganizationId,
+                d.Apartment.Floor.BuildingId,
                 d.Customer.FullName, d.Customer.Phone, d.Customer.Email, CustomerId = d.Customer.Id, d.Customer.UserId,
                 d.Apartment.Floor.Building.BlockCode, d.Apartment.Kind, d.Apartment.Number, Floor = d.Apartment.Floor.Number,
                 d.Apartment.Rooms, d.Apartment.Area,
@@ -396,7 +471,7 @@ public partial class ContractService(
         var rows = plan is null ? [] : plan.Items.OrderBy(i => i.DueDate).ThenBy(i => i.Kind)
             .Select((i, n) => new ContractScheduleRow(n + 1, i.DueDate, i.Kind, i.AmountDue)).ToList();
 
-        return (template, new DealSource(deal.Id, deal.OrganizationId, deal.FullName, deal.Phone, deal.Email, deal.CustomerId, deal.UserId,
+        return (template, new DealSource(deal.Id, deal.OrganizationId, deal.BuildingId, deal.FullName, deal.Phone, deal.Email, deal.CustomerId, deal.UserId,
             deal.BlockCode, deal.Kind, deal.Number, deal.Floor, deal.Rooms, deal.Area, deal.NameRu, deal.NameTg, deal.Address,
             deal.Price, deal.Discount, deal.Price - deal.Discount, deal.Currency, rows, plan?.Months, organization));
     }
@@ -454,7 +529,29 @@ public partial class ContractService(
             ["org.legalAddress"] = r.LegalAddress ?? "",
             ["org.phone"] = s.Organization.Phone ?? "",
             ["org.requisites"] = RequisitesBlock(r, lang),
+            ["org.rym"] = r.Rym ?? "",
+            ["org.directorPosition"] = r.DirectorPosition ?? "",
+            ["buyer.birthDate"] = "",
+            ["buyer.address"] = "",
+            ["terms.retentionPct"] = Pct(s.Organization.Documents.TerminationRetentionPct),
+            ["terms.penaltyDailyPct"] = Pct(s.Organization.Documents.PenaltyDailyPct),
+            ["terms.penaltyCapPct"] = Pct(s.Organization.Documents.PenaltyCapPct),
+            ["terms.refundDays"] = s.Organization.Documents.RefundDays?.ToString(CultureInfo.InvariantCulture) ?? "",
+            ["terms.acceptanceDays"] = s.Organization.Documents.AcceptanceDays?.ToString(CultureInfo.InvariantCulture) ?? "",
+            ["terms.bookingHours"] = (s.Organization.Documents.BookingHours ?? 48).ToString(CultureInfo.InvariantCulture),
         };
+
+        // Данные покупателя для документов (окно «Данные покупателя»): паспорт полностью, дата рождения, адрес.
+        var (identity, identityMissing) = await identities.LoadAsync(s.CustomerId, ct);
+        if (identityMissing.Count == 0)
+        {
+            values["buyer.fullName"] = identity.FullName!;
+            values["buyer.phone"] = identity.Phone!;
+            values["buyer.passport"] = BuyerIdentityService.PassportLine(identity, lang);
+            values["buyer.birthDate"] = identity.BirthDate!.Value.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+            values["buyer.address"] = identity.RegistrationAddress!;
+            return values;
+        }
 
         // Паспорт — только если он нужен этому шаблону.
         if (ContractMarkup.Placeholders(template.Body).Contains("buyer.passport"))
@@ -484,6 +581,26 @@ public partial class ContractService(
         if (!string.IsNullOrWhiteSpace(r.Director))
             sb.Append('\n').Append(tg ? "Роҳбар: " : "Руководитель: ").Append(r.Director);
         return sb.ToString();
+    }
+
+    private static string Pct(decimal? v) => v?.ToString("0.###", Num) ?? "";
+
+    // Чего не хватает договору: поля шаблона, обязательные реквизиты организации (все, даже если их нет в тексте — они
+    // в шапке) и данные покупателя (договор — документ, где покупатель сторона).
+    private async Task<List<ContractFieldResponse>> AllMissingAsync(ContractTemplate template, IReadOnlyDictionary<string, string> values,
+        DealSource s, string lang, CancellationToken ct)
+    {
+        var missing = Missing(template.Body, values, lang);
+        foreach (var key in s.Organization.Requisites.MissingForDocuments().Select(k => "org." + k))
+            if (missing.All(m => m.Key != key) && ContractFields.Find(key) is { } f)
+                missing.Add(new ContractFieldResponse(f.Key, Label(f, lang), false));
+        var (_, identityMissing) = await identities.LoadAsync(s.CustomerId, ct);
+        if (identityMissing.Count > 0 && missing.All(m => m.Key != "buyer.identity"))
+        {
+            missing.RemoveAll(m => m.Key is "buyer.passport" or "buyer.birthDate" or "buyer.address");
+            missing.Add(new ContractFieldResponse("buyer.identity", Label(ContractFields.Find("buyer.identity")!, lang), false));
+        }
+        return missing;
     }
 
     private static List<ContractFieldResponse> Missing(string body, IReadOnlyDictionary<string, string> values, string lang) =>

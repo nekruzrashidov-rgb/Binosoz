@@ -19,6 +19,7 @@ public class WeeklyReportService(
     ICurrentUser currentUser,
     IAuditService audit,
     IPdfGenerator pdf,
+    DocumentFrames frames,
     TelegramAlertService telegram,
     TimeProvider timeProvider,
     ILogger<WeeklyReportService> logger) : IWeeklyReportService
@@ -140,7 +141,9 @@ public class WeeklyReportService(
         return new WeeklyReportData(summary,
             payments.Select(p => new WeeklyPaymentRow(p.PaidAt, p.FullName, p.Number, p.Amount, p.Currency, ReportService.MethodText(p.Method), p.ReversalOfId != null)).ToList(),
             cash.Select(t => new WeeklyCashRow(t.OperationDate, CashService.CategoryText(t.Category), t.Direction, t.Amount, t.Currency, t.AmountTjs, t.Description)).ToList(),
-            overdueRows, debtors, timeProvider.GetUtcNow().UtcDateTime);
+            overdueRows, debtors, timeProvider.GetUtcNow().UtcDateTime,
+            await frames.ForAsync(await db.Organizations.IgnoreQueryFilters().AsNoTracking().SingleAsync(o => o.Id == building.OrganizationId, ct),
+                "ru", null, null, ct));
     }
 
     // Последняя завершённая неделя: с понедельника по воскресенье перед текущей неделей.

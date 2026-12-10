@@ -635,6 +635,9 @@
             h('dl', { class: 'cab-money' }, h('div', null, h('dt', null, t('cab.price')), h('dd', null, S.fmt.money(booking.price, booking.currency)))),
             h('p', { class: 'cab-booking-note' }, t('cab.nb.bookedSub', { apt: bookingName(booking), d: bookingUntil(booking) })),
             countdown(booking, h('p', { class: 'cab-countdown', role: 'timer', 'aria-live': 'off' })),
+            // The booking confirmation (PDF, number and QR): the one the system formed, or formed now.
+            h('div', { class: 'row' }, h('button', { class: 'btn soft sm', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => {
+              try { const d = await S.api.bookingConfirmation(booking.bookingId); await S.api.openSigned(d.id, d.fileName); } catch (er) { S.err(er); } }) }, h('span', { 'aria-hidden': 'true' }, '📄 '), t('odoc.my.bookingPdf'))),
             h('div', { class: 'row' }, h('button', { class: 'btn gold', type: 'button', onclick: () => go('chat') }, '💬 ' + t('cab.nb.write')), h('a', { class: 'btn ghost', href: '/apartments' }, '🗺️ ' + t('cab.plan'))));
         }
         return card(t('cab.nb.aptTitle'), 'home', h('p', { class: 'muted' }, t('cab.nb.aptText')),
@@ -825,13 +828,19 @@
     /* ---- 📄 documents ---- */
     async function docsTab() {
       const docs = (await S.api.documents(deal.dealId)).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-      if (!docs.length) return h('div', { class: 'card' }, S.empty(t('cab.noDocs'), 'file'));
+      // Paid in full: the certificate of full payment (the formed one, or formed now from the passport data in «Настройки»).
+      const paidUp = deal.stage !== 'Cancelled' && deal.paid > 0 && deal.remaining <= 0;
+      const certificate = paidUp ? h('div', { class: 'card row between cab-cert' }, h('span', null, t('odoc.my.certHint')),
+        h('button', { class: 'btn sm', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => {
+          try { const r = await S.api.generateDocument(deal.dealId, { type: 'PaymentCertificate' }); await S.api.openSigned(r.document.id, r.document.fileName); }
+          catch (er) { if (er.code === 'buyer_data_missing') { S.toast(er.message, 'warn'); tab = 'settings'; drawShell(); } else S.err(er); } }) }, h('span', { 'aria-hidden': 'true' }, '📄 '), t('doc.type.PaymentCertificate'))) : null;
+      if (!docs.length) return h('div', { class: 'stack' }, certificate, h('div', { class: 'card' }, S.empty(t('cab.noDocs'), 'file')));
       const fresh = Date.now() - NEW_DAYS * 86400000;
-      return h('div', { class: 'card cab-docs' }, docs.map((d) => h('div', { class: 'cab-doc' },
+      return h('div', { class: 'stack' }, certificate, h('div', { class: 'card cab-docs' }, docs.map((d) => h('div', { class: 'cab-doc' + (d.status !== 'Valid' ? ' old' : '') },
         h('span', { class: 'cab-doc-i', 'aria-hidden': 'true' }, '📄'),
-        h('div', { class: 'cab-doc-txt' }, h('b', null, d.name, new Date(d.createdAt).getTime() > fresh ? h('span', { class: 'cab-new' }, t('cab.new')) : null),
-          h('small', { class: 'muted' }, [t('cab.dt.' + d.type, null, ''), S.fmt.date(d.createdAt), S.fmt.size(d.size)].filter(Boolean).join(' · '))),
-        h('button', { class: 'btn soft sm', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.openSigned(d.id, d.name); } catch (er) { S.err(er); } }) }, '⬇ ' + t('cab.download')))));
+        h('div', { class: 'cab-doc-txt' }, h('b', null, d.name, new Date(d.createdAt).getTime() > fresh && d.status === 'Valid' ? h('span', { class: 'cab-new' }, t('cab.new')) : null, S.docs.statusChip(d)),
+          h('small', { class: 'muted' }, [t('cab.dt.' + d.type, null, '') || t('doc.type.' + d.type, null, ''), S.fmt.date(d.createdAt), S.fmt.size(d.size)].filter(Boolean).join(' · '))),
+        h('button', { class: 'btn soft sm', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.openSigned(d.id, d.name); } catch (er) { S.err(er); } }) }, '⬇ ' + t('cab.download'))))));
     }
 
     /* ---- 🧰 materials of the apartment: photo, name, quantity — the server sends no prices ---- */
@@ -919,7 +928,7 @@
     /* ---- ⚙️ settings: devices (sign-ins of this account) ---- */
     async function settingsTab() {
       const parts = await Promise.all([notificationsCard(), devicesCard()]);
-      return h('div', { class: 'stack cab-settings' }, parts);
+      return h('div', { class: 'stack cab-settings' }, S.docs.myIdentityCard(), parts);
     }
 
     // Notifications: Telegram (linked through the bot: a one-time link t.me/<bot>?start=…, 15 minutes) and e-mail — both by

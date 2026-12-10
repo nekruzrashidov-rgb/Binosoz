@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using Sitora.Domain.Common;
+using Sitora.Domain.DTOs.Documents;
 using Sitora.Domain.DTOs.Payments;
 using Sitora.Domain.DTOs.Sales;
 using Sitora.Domain.Enums;
@@ -37,6 +38,26 @@ public static class TestScenarios
         Currency currency = Currency.TJS, DateOnly? paidAt = null) =>
         await accountant.PostAsJsonAsync($"/api/v1/deals/{dealId}/payments",
             new CreatePaymentRequest(amount, currency, paidAt ?? Today, PaymentMethod.BankTransfer, null), TestJson.Options);
+
+    // Полные реквизиты организации владельца (все обязательные для документов) — тестовые значения.
+    public static readonly RequisitesDto FullRequisites = new("ООО «Тест Строй»", "020012345", "Алиф Банк", "20202972000000000123",
+        "350101626", "Рахимов Рустам Каримович", "г. Душанбе, ул. Рудаки, 1", "0110012345", "Директор");
+
+    public static async Task SetRequisitesAsync(HttpClient owner) =>
+        (await owner.PutAsJsonAsync("/api/v1/owner/requisites", FullRequisites)).EnsureSuccessStatusCode();
+
+    public static async Task SetDocumentSettingsAsync(HttpClient owner, string lang = "ru") =>
+        (await owner.PutAsJsonAsync("/api/v1/owner/document-settings",
+            new DocumentSettingsDto(10m, 0.1m, 10m, null, 30, 10, lang))).EnsureSuccessStatusCode();
+
+    // Данные покупателя для документов (тестовые; номер паспорта уникален на вызов — его ищут в журнале).
+    public static BuyerIdentityDto Identity(string phone, string number = "1234567", string fullName = "Каримов Фаррух Рустамович") =>
+        new(fullName, "A", number, "ОВД района Сино", new DateOnly(2018, 3, 1), new DateOnly(1990, 5, 12),
+            "г. Душанбе, ул. Айни, 12, кв. 5", phone);
+
+    public static async Task<BuyerIdentityResponse> SetIdentityAsync(HttpClient staff, DealScenario deal, string number = "1234567") =>
+        await ReadAsync<BuyerIdentityResponse>(await staff.PutAsJsonAsync($"/api/v1/deals/{deal.DealId}/buyer-identity",
+            Identity(deal.Phone, number), TestJson.Options));
 
     public static async Task<T> ReadAsync<T>(HttpResponseMessage response)
     {

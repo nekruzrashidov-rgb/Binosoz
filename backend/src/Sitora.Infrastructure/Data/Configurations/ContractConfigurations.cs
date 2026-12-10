@@ -27,6 +27,7 @@ public class ContractNumberCounterConfiguration : IEntityTypeConfiguration<Contr
     {
         builder.ToTable("ContractNumberCounters");
         builder.HasKey(c => new { c.OrganizationId, c.Kind, c.Year });
+        builder.Property(c => c.Kind).HasMaxLength(32);
         builder.HasOne<Organization>().WithMany().HasForeignKey(c => c.OrganizationId).OnDelete(DeleteBehavior.Cascade);
     }
 }

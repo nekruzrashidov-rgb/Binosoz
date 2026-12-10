@@ -71,4 +71,6 @@ public interface IPdfGenerator
     byte[] RenderCashReceipt(CashReceiptData data);
     byte[] RenderWeeklyReport(WeeklyReportData data);
     byte[] RenderContract(ContractDocumentData data);
+    // Документ системы (подтверждение брони, уведомление о долге, справка, акт, расторжение): общая рамка, блоки, подписи.
+    byte[] RenderOfficial(OfficialDocumentData data);
 }

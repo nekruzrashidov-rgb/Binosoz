@@ -7,7 +7,7 @@ using Sitora.Infrastructure.Data;
 namespace Sitora.Infrastructure.Services;
 
 // Акт сверки на дату: всё считается по графику и платежам не позже этой даты.
-public class StatementService(AppDbContext db, IPdfGenerator pdf, TimeProvider timeProvider)
+public class StatementService(AppDbContext db, IPdfGenerator pdf, DocumentFrames frames, TimeProvider timeProvider)
 {
     // Шапка документов по сделке (акт сверки, график).
     public Task<DealHeader> GetDealHeaderAsync(Guid dealId, CancellationToken ct) =>
@@ -51,7 +51,16 @@ public class StatementService(AppDbContext db, IPdfGenerator pdf, TimeProvider t
             plan.Total - paid,
             payments,
             deal.BlockCode,
-            deal.ApartmentKind);
+            deal.ApartmentKind,
+            await FrameAsync(dealId, ct));
+    }
+
+    // Шапка организации сделки (логотип, название, реквизиты); документ на лету — без номера и QR.
+    private async Task<Sitora.Domain.DTOs.Documents.DocumentFrame> FrameAsync(Guid dealId, CancellationToken ct)
+    {
+        var organizationId = await db.OrganizationOfDealAsync(dealId, ct);
+        var org = await db.Organizations.IgnoreQueryFilters().AsNoTracking().SingleAsync(o => o.Id == organizationId, ct);
+        return await frames.ForAsync(org, "ru", null, null, ct);
     }
 
     public byte[] Render(StatementData data) => pdf.RenderStatement(data);
@@ -59,6 +68,7 @@ public class StatementService(AppDbContext db, IPdfGenerator pdf, TimeProvider t
     public async Task<byte[]> RenderScheduleAsync(Guid dealId, ScheduleResponse schedule, DateOnly asOf, CancellationToken ct)
     {
         var header = await GetDealHeaderAsync(dealId, ct);
-        return pdf.RenderSchedule(new ScheduleDocumentData(header, schedule, asOf, timeProvider.GetUtcNow().UtcDateTime));
+        return pdf.RenderSchedule(new ScheduleDocumentData(header, schedule, asOf, timeProvider.GetUtcNow().UtcDateTime,
+            await FrameAsync(dealId, ct)));
     }
 }

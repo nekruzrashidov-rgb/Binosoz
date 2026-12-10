@@ -126,6 +126,9 @@ public static class ContractFields
         new("buyer.passport", "Покупатель: паспорт", "Харидор: шиноснома", "Buyer: passport"),
         new("buyer.phone", "Покупатель: телефон", "Харидор: телефон", "Buyer: phone"),
         new("buyer.email", "Покупатель: почта", "Харидор: почта", "Buyer: e-mail"),
+        new("buyer.birthDate", "Покупатель: дата рождения", "Саҳмгузор: санаи таваллуд", "Buyer: date of birth"),
+        new("buyer.address", "Покупатель: адрес регистрации", "Саҳмгузор: суроғаи бақайдгирӣ", "Buyer: registration address"),
+        new("buyer.identity", "Данные покупателя (паспорт полностью, дата рождения, адрес)", "Маълумоти саҳмгузор (шиноснома, санаи таваллуд, суроға)", "Buyer details (passport, date of birth, address)"),
         new("apartment.block", "Блок", "Блок", "Block"),
         new("apartment.number", "Номер помещения (A-45)", "Рақами бино (A-45)", "Unit number (A-45)"),
         new("apartment.full", "Помещение полностью (Блок A, кв. 45)", "Бино пурра (Блоки A, хонаи 45)", "Unit in full (Block A, apt. 45)"),
@@ -152,6 +155,14 @@ public static class ContractFields
         new("org.legalAddress", "Организация: юридический адрес", "Ташкилот: суроғаи ҳуқуқӣ", "Organization: legal address"),
         new("org.phone", "Организация: телефон", "Ташкилот: телефон", "Organization: phone"),
         new("org.requisites", "Реквизиты организации (блок)", "Деталҳои ташкилот (блок)", "Organization details (block)"),
+        new("org.rym", "Организация: РЯМ", "Ташкилот: РЯМ", "Organization: state registry number"),
+        new("org.directorPosition", "Организация: должность руководителя", "Ташкилот: вазифаи роҳбар", "Organization: director's position"),
+        new("terms.retentionPct", "Удержание при расторжении, %", "Нигоҳдорӣ ҳангоми бекоркунӣ, %", "Retention on termination, %"),
+        new("terms.penaltyDailyPct", "Неустойка в день, %", "Ҷарима дар як рӯз, %", "Penalty per day, %"),
+        new("terms.penaltyCapPct", "Потолок неустойки, %", "Ҳадди ниҳоии ҷарима, %", "Penalty cap, %"),
+        new("terms.refundDays", "Срок возврата при расторжении, дней", "Мӯҳлати баргардонидан, рӯз", "Refund term, days"),
+        new("terms.acceptanceDays", "Срок приёмки помещения, дней", "Мӯҳлати қабули манзил, рӯз", "Acceptance term, days"),
+        new("terms.bookingHours", "Срок брони, часов", "Мӯҳлати бронь, соат", "Booking term, hours"),
     ];
 
     public static readonly IReadOnlySet<string> Known = All.Select(f => f.Key).ToHashSet(StringComparer.Ordinal);

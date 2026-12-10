@@ -34,4 +34,5 @@ public record WeeklyReportData(
     IReadOnlyList<WeeklyCashRow> Cash,
     IReadOnlyList<WeeklyOverdueRow> Overdue,
     IReadOnlyList<WeeklyDebtorRow> TopDebtors,
-    DateTime GeneratedAtUtc);
+    DateTime GeneratedAtUtc,
+    Sitora.Domain.DTOs.Documents.DocumentFrame? Frame = null);

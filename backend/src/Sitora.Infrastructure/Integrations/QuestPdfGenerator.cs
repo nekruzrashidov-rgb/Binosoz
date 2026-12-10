@@ -37,12 +37,11 @@ public class QuestPdfGenerator : IPdfGenerator
     {
         return QuestDocument.Create(container => container.Page(page =>
         {
-            page.Size(PageSizes.A4);
-            page.Margin(1.5f, Unit.Centimetre);
-            page.DefaultTextStyle(style => style.FontSize(10).FontFamily("Lato"));
+            Setup(page, 10);
 
             page.Header().Column(column =>
             {
+                OrgHeader(column, data.Frame);
                 column.Item().Text("Акт сверки взаиморасчётов").FontSize(16).Bold();
                 column.Item().Text($"на {data.AsOf:dd.MM.yyyy}");
             });
@@ -98,7 +97,7 @@ public class QuestPdfGenerator : IPdfGenerator
                 Total(column, "Остаток по договору", data.Remaining, data.Currency);
             });
 
-            Footer(page, data.GeneratedAtUtc);
+            Footer(page, data.Frame, data.GeneratedAtUtc);
         })).GeneratePdf();
     }
 
@@ -109,12 +108,11 @@ public class QuestPdfGenerator : IPdfGenerator
 
         return QuestDocument.Create(container => container.Page(page =>
         {
-            page.Size(PageSizes.A4);
-            page.Margin(1.5f, Unit.Centimetre);
-            page.DefaultTextStyle(style => style.FontSize(10).FontFamily("Lato"));
+            Setup(page, 10);
 
             page.Header().Column(column =>
             {
+                OrgHeader(column, data.Frame);
                 column.Item().Text("График платежей").FontSize(16).Bold();
                 column.Item().Text($"по состоянию на {data.AsOf:dd.MM.yyyy}");
             });
@@ -180,24 +178,25 @@ public class QuestPdfGenerator : IPdfGenerator
                 }
             });
 
-            Footer(page, data.GeneratedAtUtc);
+            Footer(page, data.Frame, data.GeneratedAtUtc);
         })).GeneratePdf();
     }
 
-    // Кассовая квитанция на A5: приходный или расходный ордер; у сторно — красная полоса «СТОРНО» поверх.
+    // Кассовая квитанция (A4, как все документы): приходный или расходный ордер; у сторно — красная полоса «СТОРНО» поверх.
     public byte[] RenderCashReceipt(CashReceiptData data)
     {
         var tx = data.Transaction;
         var income = tx.Direction == CashDirection.Income;
         return QuestDocument.Create(container => container.Page(page =>
         {
-            page.Size(PageSizes.A5);
-            page.Margin(1.2f, Unit.Centimetre);
-            page.DefaultTextStyle(style => style.FontSize(10).FontFamily("Lato"));
+            Setup(page, 10);
 
             page.Header().Column(column =>
             {
-                column.Item().Text(data.OrganizationName).SemiBold();
+                if (data.Frame is null)
+                    column.Item().Text(data.OrganizationName).SemiBold();
+                else
+                    OrgHeader(column, data.Frame);
                 column.Item().Text(data.BuildingName).FontSize(9);
                 column.Item().PaddingTop(8).Text(income ? "Приходный кассовый ордер" : "Расходный кассовый ордер").FontSize(14).Bold();
                 column.Item().Text($"№ {data.Number} от {tx.OperationDate:dd.MM.yyyy}");
@@ -233,20 +232,22 @@ public class QuestPdfGenerator : IPdfGenerator
                     .Background(Colors.Red.Medium).PaddingVertical(6).PaddingHorizontal(40)
                     .Text("СТОРНО").FontSize(32).Bold().FontColor(Colors.White);
 
-            Footer(page, data.GeneratedAtUtc);
+            Footer(page, data.Frame, data.GeneratedAtUtc);
         })).GeneratePdf();
     }
 
     // Договор из шаблона: блоки текста (ContractMarkup) по порядку, {{schedule.table}} — таблица графика; внизу — номер
     // договора и страница «2 / 5». Язык подписей таблицы — язык шаблона (ru / tg).
-    public byte[] RenderContract(ContractDocumentData data)
+    public byte[] RenderContract(ContractDocumentData data) => Contract(data).GeneratePdf();
+
+    private static QuestDocument Contract(ContractDocumentData data)
     {
         var tg = data.Lang == "tg";
         return QuestDocument.Create(container => container.Page(page =>
         {
-            page.Size(PageSizes.A4);
-            page.Margin(2, Unit.Centimetre);
-            page.DefaultTextStyle(style => style.FontSize(10.5f).FontFamily("Lato").LineHeight(1.25f));
+            Setup(page, 10.5f);
+            if (data.Frame is not null)
+                page.Header().Column(column => OrgHeader(column, data.Frame));
 
             page.Content().Column(column =>
             {
@@ -293,18 +294,8 @@ public class QuestPdfGenerator : IPdfGenerator
                 }
             });
 
-            page.Footer().Row(row =>
-            {
-                row.RelativeItem().Text(data.ContractNumber).FontSize(8);
-                row.RelativeItem().AlignRight().Text(t =>
-                {
-                    t.DefaultTextStyle(x => x.FontSize(8));
-                    t.CurrentPageNumber();
-                    t.Span(" / ");
-                    t.TotalPages();
-                });
-            });
-        })).GeneratePdf();
+            Footer(page, data.Frame ?? new DocumentFrame("", null, null, data.ContractNumber, null, data.Lang), data.GeneratedAtUtc);
+        }));
     }
 
     private static void Runs(TextDescriptor text, ContractBlock block, float? size, bool bold)
@@ -326,17 +317,14 @@ public class QuestPdfGenerator : IPdfGenerator
         var s = data.Summary;
         return QuestDocument.Create(container => container.Page(page =>
         {
-            page.Size(PageSizes.A4);
-            page.Margin(1.5f, Unit.Centimetre);
-            page.DefaultTextStyle(style => style.FontSize(10).FontFamily("Lato"));
+            Setup(page, 10);
 
             page.Header().Column(column =>
             {
-                column.Item().Row(row =>
-                {
-                    row.RelativeItem().Text("Binosoz").FontSize(22).Bold().FontColor(gold);
-                    row.RelativeItem().AlignRight().AlignBottom().Text(s.OrganizationName).FontSize(9).FontColor(Colors.Grey.Darken1);
-                });
+                if (data.Frame is not null)
+                    OrgHeader(column, data.Frame);
+                else
+                    column.Item().Text(s.OrganizationName).FontSize(13).Bold();
                 column.Item().PaddingTop(6).Text($"Еженедельный отчёт: {s.BuildingName}").FontSize(15).Bold();
                 column.Item().Text($"Неделя {s.PeriodStart:dd.MM.yyyy} — {s.PeriodEnd:dd.MM.yyyy}").FontColor(Colors.Grey.Darken2);
                 column.Item().PaddingTop(6).LineHorizontal(1.5f).LineColor(gold);
@@ -384,8 +372,131 @@ public class QuestPdfGenerator : IPdfGenerator
                     });
             });
 
-            Footer(page, data.GeneratedAtUtc);
+            Footer(page, data.Frame, data.GeneratedAtUtc);
         })).GeneratePdf();
+    }
+
+    // Документ системы: шапка организации, заголовок и номер по центру, место и дата, блоки, подписи с пустыми линиями.
+    public byte[] RenderOfficial(OfficialDocumentData data) => Official(data).GeneratePdf();
+
+    // Первая страница документа картинкой (PNG) — для скриншотов в docs/screens/documents (тест DocumentScreens).
+    public static byte[] OfficialFirstPagePng(OfficialDocumentData data) => FirstPage(Official(data));
+
+    public static byte[] ContractFirstPagePng(ContractDocumentData data) => FirstPage(Contract(data));
+
+    private static byte[] FirstPage(QuestDocument document) =>
+        document.GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = 110 }).First();
+
+    private static QuestDocument Official(OfficialDocumentData data)
+    {
+        return QuestDocument.Create(container => container.Page(page =>
+        {
+            Setup(page, 10.5f);
+            page.Header().Column(column => OrgHeader(column, data.Frame));
+
+            page.Content().Column(column =>
+            {
+                column.Spacing(6);
+                column.Item().AlignCenter().Text(data.Title).FontSize(15).Bold();
+                column.Item().AlignCenter().Text(data.NumberLine).FontSize(11).SemiBold();
+                column.Item().PaddingBottom(4).AlignRight().Text(data.PlaceAndDate);
+
+                foreach (var block in data.Blocks)
+                {
+                    switch (block.Kind)
+                    {
+                        case OfficialBlockKind.Heading:
+                            column.Item().PaddingTop(6).Text(block.Text ?? "").FontSize(11.5f).Bold();
+                            break;
+                        case OfficialBlockKind.Paragraph:
+                            column.Item().Text(t => { t.Justify(); t.Span(block.Text ?? ""); });
+                            break;
+                        case OfficialBlockKind.Note:
+                            column.Item().Text(block.Text ?? "").FontSize(8.5f).Italic().FontColor(Colors.Grey.Darken2);
+                            break;
+                        case OfficialBlockKind.Total:
+                            column.Item().Background(Colors.Grey.Lighten4).Padding(6).Text(block.Text ?? "").FontSize(11).Bold();
+                            break;
+                        case OfficialBlockKind.Fields:
+                            column.Item().Table(table =>
+                            {
+                                table.ColumnsDefinition(c => { c.RelativeColumn(2); c.RelativeColumn(5); });
+                                foreach (var f in block.Fields ?? [])
+                                {
+                                    table.Cell().PaddingVertical(2).PaddingRight(6).Text(f.Label).FontColor(Colors.Grey.Darken2);
+                                    table.Cell().PaddingVertical(2).Text(f.Value);
+                                }
+                            });
+                            break;
+                        case OfficialBlockKind.Table:
+                            var headers = block.Headers ?? [];
+                            var right = block.RightColumns ?? [];
+                            column.Item().PaddingVertical(2).Table(table =>
+                            {
+                                table.ColumnsDefinition(c =>
+                                {
+                                    for (var i = 0; i < headers.Count; i++)
+                                    {
+                                        if (i == 0 && headers[0] == "№")
+                                            c.ConstantColumn(26);
+                                        else
+                                            c.RelativeColumn();
+                                    }
+                                });
+                                table.Header(h =>
+                                {
+                                    for (var i = 0; i < headers.Count; i++)
+                                    {
+                                        var cell = h.Cell().Background(Colors.Grey.Lighten3).Padding(3);
+                                        (right.Contains(i) ? cell.AlignRight() : cell).Text(headers[i]).SemiBold().FontSize(9.5f);
+                                    }
+                                });
+                                foreach (var r in block.Rows ?? [])
+                                {
+                                    for (var i = 0; i < headers.Count; i++)
+                                    {
+                                        var cell = table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(3);
+                                        (right.Contains(i) ? cell.AlignRight() : cell).Text(i < r.Count ? r[i] : "").FontSize(9.5f);
+                                    }
+                                }
+                            });
+                            break;
+                    }
+                }
+
+                if (data.Signatures.Count > 0)
+                {
+                    column.Item().PaddingTop(22).ShowEntire().Row(row =>
+                    {
+                        row.Spacing(24);
+                        foreach (var sign in data.Signatures)
+                        {
+                            row.RelativeItem().Column(c =>
+                            {
+                                c.Spacing(3);
+                                c.Item().Text(sign.Party).Bold();
+                                // Строка должности есть у всех сторон (пустая — без должности): линии подписей на одной высоте.
+                                c.Item().Text(string.IsNullOrWhiteSpace(sign.Position) ? " " : sign.Position).FontSize(9.5f);
+                                c.Item().PaddingTop(18).Text("__________________ / " + ShortName(sign.Name) + " /");
+                                if (sign.Stamp)
+                                    c.Item().PaddingTop(4).Text(data.Frame.Lang == "tg" ? "Ҷ.М." : "М.П.").FontSize(9);
+                            });
+                        }
+                    });
+                }
+            });
+
+            Footer(page, data.Frame, data.GeneratedAtUtc);
+        }));
+    }
+
+    // «Рахимов Рустам Каримович» → «Рахимов Р.К.»; одно слово — как есть.
+    public static string ShortName(string fullName)
+    {
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length < 2)
+            return fullName.Trim();
+        return parts[0] + " " + string.Concat(parts.Skip(1).Take(2).Select(p => char.ToUpper(p[0]) + "."));
     }
 
     private static void Card(IContainer container, string title, string value, string color) =>
@@ -418,9 +529,94 @@ public class QuestPdfGenerator : IPdfGenerator
         _ => "ожидается"
     };
 
-    private static void Footer(PageDescriptor page, DateTime generatedAtUtc) =>
-        page.Footer().AlignCenter().Text(
-            $"Сформировано {DushanbeTime.ToLocal(generatedAtUtc):dd.MM.yyyy HH:mm} (Душанбе)").FontSize(8);
+    // Страница всех документов: A4 книжная, поля 20 мм, Lato.
+    private static void Setup(PageDescriptor page, float fontSize)
+    {
+        page.Size(PageSizes.A4);
+        page.Margin(20, Unit.Millimetre);
+        page.DefaultTextStyle(style => style.FontSize(fontSize).FontFamily("Lato").LineHeight(1.2f));
+    }
+
+    // Шапка: логотип и название организации, реквизиты мелко, тонкая линия. Логотип, который не читается, пропускается.
+    private static void OrgHeader(ColumnDescriptor column, DocumentFrame? frame)
+    {
+        if (frame is null || string.IsNullOrWhiteSpace(frame.OrganizationName))
+            return;
+        column.Item().PaddingBottom(8).Row(row =>
+        {
+            if (frame.Logo is { Length: > 0 } logo && LogoFits(logo))
+                row.ConstantItem(40).Height(40).AlignMiddle().Element(e => DrawLogo(e, logo));
+            row.RelativeItem().PaddingLeft(frame.Logo is null ? 0 : 8).AlignMiddle().Column(c =>
+            {
+                c.Item().Text(frame.OrganizationName).FontSize(12).Bold();
+                if (!string.IsNullOrWhiteSpace(frame.RequisitesLine))
+                    c.Item().Text(frame.RequisitesLine).FontSize(7.5f).FontColor(Colors.Grey.Darken2);
+            });
+        });
+        column.Item().PaddingBottom(8).LineHorizontal(0.75f).LineColor(Colors.Grey.Medium);
+    }
+
+    private static bool LogoFits(byte[] logo)
+    {
+        if (IsSvg(logo))
+            return true;
+        try
+        {
+            using var _ = QuestPDF.Infrastructure.Image.FromBinaryData(logo);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool IsSvg(byte[] bytes)
+    {
+        var head = System.Text.Encoding.UTF8.GetString(bytes, 0, Math.Min(bytes.Length, 256)).TrimStart('\uFEFF', ' ', '\r', '\n', '\t');
+        return head.StartsWith('<');
+    }
+
+    private static void DrawLogo(IContainer container, byte[] logo)
+    {
+        if (IsSvg(logo))
+            container.Svg(System.Text.Encoding.UTF8.GetString(logo)).FitArea();
+        else
+            container.Image(logo).FitArea();
+    }
+
+    // Низ каждой страницы: номер документа, «1 / 3», дата формирования; у документа с кодом проверки — QR и адрес.
+    private static void Footer(PageDescriptor page, DocumentFrame? frame, DateTime generatedAtUtc)
+    {
+        var tg = frame?.Lang == "tg";
+        page.Footer().PaddingTop(6).Row(row =>
+        {
+            if (!string.IsNullOrWhiteSpace(frame?.VerifyUrl))
+            {
+                row.ConstantItem(46).Height(46).Image(QrCodes.Png(frame.VerifyUrl)).FitArea();
+                row.ConstantItem(8);
+            }
+            row.RelativeItem().AlignBottom().Column(c =>
+            {
+                c.Item().Text(t =>
+                {
+                    t.DefaultTextStyle(x => x.FontSize(8));
+                    if (!string.IsNullOrWhiteSpace(frame?.Number))
+                        t.Span("№ " + frame.Number + "   ").SemiBold();
+                    t.Span(tg ? "Саҳ. " : "Стр. ");
+                    t.CurrentPageNumber();
+                    t.Span(" / ");
+                    t.TotalPages();
+                });
+                if (!string.IsNullOrWhiteSpace(frame?.VerifyUrl))
+                    c.Item().Text((tg ? "Санҷиши ҳаққонияти ҳуҷҷат: " : "Проверка подлинности: ") + frame.VerifyUrl)
+                        .FontSize(7).FontColor(Colors.Grey.Darken2);
+                c.Item().Text((tg ? "Таҳия шуд " : "Сформировано ") +
+                              $"{DushanbeTime.ToLocal(generatedAtUtc):dd.MM.yyyy HH:mm}" + (tg ? " (Душанбе)" : " (Душанбе)"))
+                    .FontSize(7).FontColor(Colors.Grey.Darken1);
+            });
+        });
+    }
 
     private static void Total(ColumnDescriptor column, string title, decimal amount, Currency currency) =>
         column.Item().Text(t =>

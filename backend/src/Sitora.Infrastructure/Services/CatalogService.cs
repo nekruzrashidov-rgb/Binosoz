@@ -428,6 +428,22 @@ public class CatalogService(
         return await GetBuildingAsync(id, ct);
     }
 
+    // Дата ввода дома в эксплуатацию (руководители): с ней открывается акт приёма-передачи. Будущая дата — нельзя.
+    public async Task<BuildingResponse> SetCommissionedAsync(Guid id, DateOnly? commissionedOn, CancellationToken ct = default)
+    {
+        var building = await db.Buildings.FirstOrDefaultAsync(b => b.Id == id, ct)
+            ?? throw new NotFoundException(BuildingNotFound);
+        if (commissionedOn is { } date && date > DushanbeTime.Today(timeProvider.GetUtcNow().UtcDateTime))
+            throw new BusinessRuleException("Дата ввода в эксплуатацию не может быть в будущем");
+        if (building.CommissionedOn != commissionedOn)
+        {
+            audit.Record(nameof(Building), building.Id, "CommissioningChanged", new { building.CommissionedOn }, new { CommissionedOn = commissionedOn });
+            building.CommissionedOn = commissionedOn;
+            await SaveAsync("Дом изменён другим пользователем", ct);
+        }
+        return await GetBuildingAsync(id, ct);
+    }
+
     private static object ShapeSnapshot(Building b) => new { b.BlockCode, b.SortOrder, b.Footprint, b.SitePosition, b.Setbacks };
 
     public async Task<SitePlan?> GetSitePlanAsync(CancellationToken ct = default)
@@ -686,7 +702,8 @@ public class CatalogService(
         b.ElevatorsCount,
         b.Floors.SelectMany(f => f.Apartments).Count(a => a.Kind == ApartmentKind.Commercial),
         b.Floors.SelectMany(f => f.Apartments).Count(a => a.Kind == ApartmentKind.Parking),
-        b.IsPublished);
+        b.IsPublished,
+        b.CommissionedOn);
 
     private static readonly Expression<Func<Floor, FloorResponse>> ToFloorResponse = f => new FloorResponse(
         f.Id,

@@ -13,6 +13,7 @@ public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(c => c.Phone).HasMaxLength(20).IsRequired();
         builder.Property(c => c.Email).HasMaxLength(256);
         builder.Property(c => c.PassportDataEncrypted).HasColumnName("PassportData").HasMaxLength(2000);
+        builder.Property(c => c.IdentityEncrypted).HasMaxLength(4000);
         // Телефон уникален в пределах застройщика: у двух застройщиков один человек — две записи.
         builder.HasIndex(c => new { c.OrganizationId, c.Phone }).IsUnique();
         // Одна учётная запись покупателя может быть привязана к клиентам разных застройщиков.
