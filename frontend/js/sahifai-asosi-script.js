@@ -304,6 +304,18 @@
       const inBlock = (a) => !st.blockSel || a.block === st.blockSel;
       st.floor = residential.find((n) => st.apts.some((a) => inBlock(a) && a.floor === n && a.status === 'free')) || residential[0] || null;
       st.sel = firstFree(st.floor);
+      // A selection in the tour is a hint. Resolve it against the current inventory.
+      const requested = new URLSearchParams(location.search);
+      const building = st.blocks.find(b => String(b.id) === requested.get('building'));
+      const selected = building && st.units.find(a => a.block === (building.blockCode || null)
+        && String(a.number) === requested.get('unit') && String(a.floor) === requested.get('floor'));
+      if (selected) {
+        st.blockSel = selected.block;
+        st.wholeComplex = false;
+        st.floors = st.floorsAll.filter(f => f.block === selected.block);
+        st.floor = selected.floor;
+        st.sel = selected;
+      }
       const askedRooms = new URLSearchParams(location.search).get('rooms');
       if (askedRooms && roomOptions(st.apts).some(([v]) => v !== 'all' && v === askedRooms)) st.rooms = askedRooms;
       renderAll();
@@ -755,7 +767,7 @@
      one honest card «Продажи скоро откроются». The pictures are renders of the site's 3D model, signed as such. */
   // A render of the 3D model (frontend/tools/renders): WebP 800/1600/2400.
   function renderImg(name, sizes, alt, eager) {
-    const src = (w) => '/img/renders/' + name + '-' + w + '.webp';
+    const src = () => name.includes('night') ? '/img/night.jpg' : name.includes('day') ? '/img/day.jpg' : '/img/concept.png';
     const tall = /tall/.test(name);
     return h('img', { src: src(1600), srcset: [800, 1600, 2400].map((w) => src(w) + ' ' + w + 'w').join(', '), sizes,
       width: 2400, height: tall ? 3000 : 1350, alt, loading: eager ? 'eager' : 'lazy', decoding: 'async', fetchpriority: eager ? 'high' : null });
@@ -816,7 +828,7 @@
         h('div', { class: 'nr-hero-text' }, heroKicker, heroTitle, heroSub, heroBlocks,
           h('div', { class: 'nr-actions' },
             h('a', { class: 'btn nr-btn nr-btn--primary', href: '/apartments' }, t('wow.hero.pick'), arrow()),
-            h('a', { class: 'btn nr-btn nr-btn--light', href: '/apartments#3d' }, t('wow.hero.3d')))),
+            h('a', { class: 'btn nr-btn nr-btn--light', href: '/tour.html' }, t('wow.hero.3d')))),
         heroStats));
 
     // 2. About the house: the description, amenities and the eco passport from the API; the render on the right.
