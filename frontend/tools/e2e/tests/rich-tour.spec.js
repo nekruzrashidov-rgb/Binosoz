@@ -25,7 +25,9 @@ function watchErrors(page) {
 const ready = (page) => page.waitForFunction(() => window.RT && window.RT.started && window.RT.state && !window.RT.data.pending, null, { timeout: 45_000 });
 const state = (page) => page.evaluate(() => window.RT.state());
 
-test.describe('3D tour with the API', () => {
+// The whole file is one group «3D tour»: CI runs it in the 3D jobs (one worker), not with the site's tests.
+test.describe('3D tour', () => {
+test.describe('with the API', () => {
   test.beforeEach(async ({ page }) => { await mockComplex(page); await mockRest(page); });
 
   test('loads: a real progress bar, then the scene; no console errors', async ({ page }) => {
@@ -197,4 +199,5 @@ test('no console errors on /, /apartments, /tour.html and /tour.html?film=1', as
     else await page.waitForLoadState('networkidle');
     expect(errors, url).toEqual([]);
   }
+});
 });
