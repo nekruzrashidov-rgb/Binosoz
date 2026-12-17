@@ -1,17 +1,3 @@
-window.addEventListener("message", (event) => {
-  if (event.source !== window || event.origin !== location.origin) return;
-  if (event.data === "catalog") location.assign("/apartments");
-  if (event.data?.catalog) {
-    const i = ["A", "B", "C"].indexOf(event.data.block);
-    if (i < 0) return;
-    const query = new URLSearchParams({
-      building: ["d7318bba-96c2-4eed-9a74-0c93024830ed", "9ac40265-52a0-45d6-8bb5-c05a8c3e0854", "bf709036-3d0d-4e41-a814-0682ee5231df"][i],
-      unit: event.data.number,
-      floor: event.data.floor,
-    });
-    location.assign("/apartments?" + query);
-  }
-});
 const icons = {
   pin: "M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM9 10a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
   heart: "M12 21 3 12a5.9 5.9 0 0 1 9-7.6A5.9 5.9 0 0 1 21 12Z",
@@ -33,8 +19,9 @@ const icons = {
 };
 for (let el of document.querySelectorAll("[data-icon]"))
   el.insertAdjacentHTML("afterbegin", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icons[el.dataset.icon] + '"/></svg>');
+// An error while the scene is being built (no WebGL 2, a shader that does not compile): the card «3D недоступно».
 window.addEventListener("error", () => {
-  document.getElementById("wait").textContent = "Барои намоиши 3D файлро дар Chrome ё Edge бо WebGL 2 кушоед.";
+  window.RT && !RT.started && RT.fail && RT.fail();
 });
 (() => {
   /**
@@ -21662,494 +21649,486 @@ void main() {
         (k.obj.rotation.y = k.axis ? (-k.dir * Math.PI) / 2 : (k.name.startsWith("Car"), k.dir > 0 ? 0 : Math.PI));
     return { scene: n, mats: s, trees: o, cars: c, people: l, lamps: d, signs: f, fountains: u, categories: a };
   }
-  var Mh = [
-      "\u049A\u0430\u04B3\u0432\u0430\u0445\u043E\u043D\u0430",
-      "\u041A\u0438\u0442\u043E\u0431\u0444\u0443\u0440\u04EF\u0448\u04E3",
-      "\u0413\u0443\u043B\u0444\u0443\u0440\u04EF\u0448\u04E3",
-      "\u0414\u04EF\u043A\u043E\u043D\u0438 \u043B\u0438\u0431\u043E\u0441",
-      "\u041E\u0440\u043E\u0438\u0448\u0438 \u0445\u043E\u043D\u0430",
-      "\u0414\u04EF\u043A\u043E\u043D\u0438 \u0442\u0443\u04B3\u0444\u0430\u04B3\u043E",
-    ],
-    rn = (i) =>
-      "$" +
-      Math.round(i)
-        .toString()
-        .replace(/\B(?=(\d{3})+(?!\d))/g, " "),
-    dr = (i) => i.toFixed(2).replace(".", ",") + " \u043C\xB2",
+  var rtT = (k, p) => (window.RT && RT.t ? RT.t(k, p) : k),
+    esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]),
+    rn = (i, c) => (i == null ? "\u2014" : window.S && S.fmt ? S.fmt.money(i, String(c || "TJS").toUpperCase()) : String(Math.round(i))),
+    dr = (i) => (i == null ? "\u2014" : String(+(+i).toFixed(2)).replace(".", ",") + " " + rtT("m2")),
+    // The model's units: block, floor, place on the floor, number, rooms, the module size (m², only for the 3D geometry,
+    // never shown) and the kind. Prices, areas and statuses come only from the API (RT.data, rtApply below).
     ha = [
-      [0, 1, 0, 1, 0, 162.4, 1500, 243600, "Free", "Commercial"],
-      [0, 1, 1, 2, 0, 108.3, 1500, 162500, "Free", "Commercial"],
-      [0, 1, 2, 3, 0, 135.3, 1500, 203e3, "Free", "Commercial"],
-      [0, 1, 3, 4, 0, 162.4, 1500, 243600, "Free", "Commercial"],
-      [0, 1, 4, 5, 0, 108.3, 1500, 162500, "Free", "Commercial"],
-      [0, 1, 5, 6, 0, 135.3, 1500, 203e3, "Free", "Commercial"],
-      [0, 2, 0, 7, 0, 162.4, 1500, 243600, "Free", "Commercial"],
-      [0, 2, 1, 8, 0, 108.3, 1500, 162500, "Free", "Commercial"],
-      [0, 2, 2, 9, 0, 135.3, 1500, 203e3, "Free", "Commercial"],
-      [0, 2, 3, 10, 0, 162.4, 1500, 243600, "Free", "Commercial"],
-      [0, 2, 4, 11, 0, 108.3, 1500, 162500, "Free", "Commercial"],
-      [0, 2, 5, 12, 0, 135.3, 1500, 203e3, "Free", "Commercial"],
-      [0, 3, 4, 1, 4, 158.7, 1200, 190400, "Free", "Residential"],
-      [0, 3, 5, 2, 0, 32, 1200, 38400, "Free", "Residential"],
-      [0, 3, 6, 3, 2, 60.5, 1200, 72600, "Free", "Residential"],
-      [0, 3, 7, 4, 4, 153, 1200, 183600, "Free", "Residential"],
-      [0, 3, 0, 5, 1, 41.7, 1200, 5e4, "Free", "Residential"],
-      [0, 3, 1, 6, 4, 154, 1200, 184800, "Free", "Residential"],
-      [0, 3, 2, 7, 2, 67.6, 1200, 81100, "Free", "Residential"],
-      [0, 3, 3, 8, 1, 47.9, 1200, 57500, "Free", "Residential"],
-      [0, 4, 4, 9, 4, 158.7, 1200, 190400, "Free", "Residential"],
-      [0, 4, 5, 10, 0, 32, 1200, 38400, "Free", "Residential"],
-      [0, 4, 6, 11, 2, 60.5, 1200, 72600, "Free", "Residential"],
-      [0, 4, 7, 12, 4, 153, 1200, 183600, "Free", "Residential"],
-      [0, 4, 0, 13, 1, 41.7, 1200, 5e4, "Free", "Residential"],
-      [0, 4, 1, 14, 4, 154, 1200, 184800, "Free", "Residential"],
-      [0, 4, 2, 15, 2, 67.6, 1200, 81100, "Free", "Residential"],
-      [0, 4, 3, 16, 1, 47.9, 1200, 57500, "Free", "Residential"],
-      [0, 5, 4, 17, 4, 158.7, 1200, 190400, "Free", "Residential"],
-      [0, 5, 5, 18, 0, 32, 1200, 38400, "Free", "Residential"],
-      [0, 5, 6, 19, 2, 60.5, 1200, 72600, "Free", "Residential"],
-      [0, 5, 7, 20, 4, 153, 1200, 183600, "Free", "Residential"],
-      [0, 5, 0, 21, 1, 41.7, 1200, 5e4, "Sold", "Residential"],
-      [0, 5, 1, 22, 4, 154, 1200, 184800, "Free", "Residential"],
-      [0, 5, 2, 23, 2, 67.6, 1200, 81100, "Free", "Residential"],
-      [0, 5, 3, 24, 1, 47.9, 1200, 57500, "Free", "Residential"],
-      [0, 6, 4, 25, 4, 158.7, 1200, 190400, "Free", "Residential"],
-      [0, 6, 5, 26, 0, 32, 1200, 38400, "Free", "Residential"],
-      [0, 6, 6, 27, 2, 60.5, 1200, 72600, "Free", "Residential"],
-      [0, 6, 7, 28, 4, 153, 1200, 183600, "Free", "Residential"],
-      [0, 6, 0, 29, 1, 41.7, 1200, 5e4, "Free", "Residential"],
-      [0, 6, 1, 30, 4, 154, 1200, 184800, "Free", "Residential"],
-      [0, 6, 2, 31, 2, 67.6, 1200, 81100, "Free", "Residential"],
-      [0, 6, 3, 32, 1, 47.9, 1200, 57500, "Free", "Residential"],
-      [0, 7, 4, 33, 4, 158.7, 1177, 186800, "Free", "Residential"],
-      [0, 7, 5, 34, 0, 32, 1177, 37700, "Sold", "Residential"],
-      [0, 7, 6, 35, 2, 60.5, 1177, 71200, "Free", "Residential"],
-      [0, 7, 7, 36, 4, 153, 1177, 180100, "Free", "Residential"],
-      [0, 7, 0, 37, 1, 41.7, 1177, 49100, "Free", "Residential"],
-      [0, 7, 1, 38, 4, 154, 1177, 181300, "Free", "Residential"],
-      [0, 7, 2, 39, 2, 67.6, 1177, 79600, "Free", "Residential"],
-      [0, 7, 3, 40, 1, 47.9, 1177, 56400, "Free", "Residential"],
-      [0, 8, 4, 41, 4, 158.7, 1154, 183100, "Free", "Residential"],
-      [0, 8, 5, 42, 0, 32, 1154, 36900, "Free", "Residential"],
-      [0, 8, 6, 43, 2, 60.5, 1154, 69800, "Free", "Residential"],
-      [0, 8, 7, 44, 4, 153, 1154, 176600, "Free", "Residential"],
-      [0, 8, 0, 45, 1, 41.7, 1154, 48100, "Free", "Residential"],
-      [0, 8, 1, 46, 4, 154, 1154, 177700, "Free", "Residential"],
-      [0, 8, 2, 47, 2, 67.6, 1154, 78e3, "Free", "Residential"],
-      [0, 8, 3, 48, 1, 47.9, 1154, 55300, "Free", "Residential"],
-      [0, 9, 4, 49, 4, 158.7, 1131, 179500, "Free", "Residential"],
-      [0, 9, 5, 50, 0, 32, 1131, 36200, "Free", "Residential"],
-      [0, 9, 6, 51, 2, 60.5, 1131, 68400, "Sold", "Residential"],
-      [0, 9, 7, 52, 4, 153, 1131, 173e3, "Free", "Residential"],
-      [0, 9, 0, 53, 1, 41.7, 1131, 47200, "Free", "Residential"],
-      [0, 9, 1, 54, 4, 154, 1131, 174200, "Free", "Residential"],
-      [0, 9, 2, 55, 2, 67.6, 1131, 76500, "Free", "Residential"],
-      [0, 9, 3, 56, 1, 47.9, 1131, 54200, "Free", "Residential"],
-      [0, 10, 4, 57, 4, 158.7, 1108, 175800, "Free", "Residential"],
-      [0, 10, 5, 58, 0, 32, 1108, 35500, "Free", "Residential"],
-      [0, 10, 6, 59, 2, 60.5, 1108, 67e3, "Free", "Residential"],
-      [0, 10, 7, 60, 4, 153, 1108, 169500, "Free", "Residential"],
-      [0, 10, 0, 61, 1, 41.7, 1108, 46200, "Sold", "Residential"],
-      [0, 10, 1, 62, 4, 154, 1108, 170600, "Free", "Residential"],
-      [0, 10, 2, 63, 2, 67.6, 1108, 74900, "Free", "Residential"],
-      [0, 10, 3, 64, 1, 47.9, 1108, 53100, "Free", "Residential"],
-      [0, 11, 4, 65, 4, 158.7, 1085, 172200, "Free", "Residential"],
-      [0, 11, 5, 66, 0, 32, 1085, 34700, "Free", "Residential"],
-      [0, 11, 6, 67, 2, 60.5, 1085, 65600, "Free", "Residential"],
-      [0, 11, 7, 68, 4, 153, 1085, 166e3, "Free", "Residential"],
-      [0, 11, 0, 69, 1, 41.7, 1085, 45200, "Free", "Residential"],
-      [0, 11, 1, 70, 4, 154, 1085, 167100, "Free", "Residential"],
-      [0, 11, 2, 71, 2, 67.6, 1085, 73300, "Free", "Residential"],
-      [0, 11, 3, 72, 1, 47.9, 1085, 52e3, "Free", "Residential"],
-      [0, 12, 4, 73, 4, 158.7, 1062, 168500, "Sold", "Residential"],
-      [0, 12, 5, 74, 0, 32, 1062, 34e3, "Free", "Residential"],
-      [0, 12, 6, 75, 2, 60.5, 1062, 64300, "Free", "Residential"],
-      [0, 12, 7, 76, 4, 153, 1062, 162500, "Free", "Residential"],
-      [0, 12, 0, 77, 1, 41.7, 1062, 44300, "Free", "Residential"],
-      [0, 12, 1, 78, 4, 154, 1062, 163500, "Free", "Residential"],
-      [0, 12, 2, 79, 2, 67.6, 1062, 71800, "Free", "Residential"],
-      [0, 12, 3, 80, 1, 47.9, 1062, 50900, "Free", "Residential"],
-      [0, 13, 4, 81, 4, 158.7, 1038, 164700, "Free", "Residential"],
-      [0, 13, 5, 82, 0, 32, 1038, 33200, "Free", "Residential"],
-      [0, 13, 6, 83, 2, 60.5, 1038, 62800, "Free", "Residential"],
-      [0, 13, 7, 84, 4, 153, 1038, 158800, "Free", "Residential"],
-      [0, 13, 0, 85, 1, 41.7, 1038, 43300, "Free", "Residential"],
-      [0, 13, 1, 86, 4, 154, 1038, 159900, "Free", "Residential"],
-      [0, 13, 2, 87, 2, 67.6, 1038, 70200, "Free", "Residential"],
-      [0, 13, 3, 88, 1, 47.9, 1038, 49700, "Free", "Residential"],
-      [0, 14, 4, 89, 4, 158.7, 1015, 161100, "Free", "Residential"],
-      [0, 14, 5, 90, 0, 32, 1015, 32500, "Free", "Residential"],
-      [0, 14, 6, 91, 2, 60.5, 1015, 61400, "Sold", "Residential"],
-      [0, 14, 7, 92, 4, 153, 1015, 155300, "Free", "Residential"],
-      [0, 14, 0, 93, 1, 41.7, 1015, 42300, "Free", "Residential"],
-      [0, 14, 1, 94, 4, 154, 1015, 156300, "Free", "Residential"],
-      [0, 14, 2, 95, 2, 67.6, 1015, 68600, "Free", "Residential"],
-      [0, 14, 3, 96, 1, 47.9, 1015, 48600, "Free", "Residential"],
-      [0, 15, 4, 97, 4, 158.7, 992, 157400, "Free", "Residential"],
-      [0, 15, 5, 98, 0, 32, 992, 31700, "Free", "Residential"],
-      [0, 15, 6, 99, 2, 60.5, 992, 6e4, "Free", "Residential"],
-      [0, 15, 7, 100, 4, 153, 992, 151800, "Free", "Residential"],
-      [0, 15, 0, 101, 1, 41.7, 992, 41400, "Free", "Residential"],
-      [0, 15, 1, 102, 4, 154, 992, 152800, "Free", "Residential"],
-      [0, 15, 2, 103, 2, 67.6, 992, 67100, "Free", "Residential"],
-      [0, 15, 3, 104, 1, 47.9, 992, 47500, "Free", "Residential"],
-      [0, 16, 4, 105, 4, 158.7, 969, 153800, "Sold", "Residential"],
-      [0, 16, 5, 106, 0, 32, 969, 31e3, "Free", "Residential"],
-      [0, 16, 6, 107, 2, 60.5, 969, 58600, "Free", "Residential"],
-      [0, 16, 7, 108, 4, 153, 969, 148300, "Free", "Residential"],
-      [0, 16, 0, 109, 1, 41.7, 969, 40400, "Free", "Residential"],
-      [0, 16, 1, 110, 4, 154, 969, 149200, "Free", "Residential"],
-      [0, 16, 2, 111, 2, 67.6, 969, 65500, "Free", "Residential"],
-      [0, 16, 3, 112, 1, 47.9, 969, 46400, "Free", "Residential"],
-      [0, 17, 4, 113, 4, 158.7, 946, 150100, "Free", "Residential"],
-      [0, 17, 5, 114, 0, 32, 946, 30300, "Free", "Residential"],
-      [0, 17, 6, 115, 2, 60.5, 946, 57200, "Free", "Residential"],
-      [0, 17, 7, 116, 4, 153, 946, 144700, "Free", "Residential"],
-      [0, 17, 0, 117, 1, 41.7, 946, 39400, "Free", "Residential"],
-      [0, 17, 1, 118, 4, 154, 946, 145700, "Free", "Residential"],
-      [0, 17, 2, 119, 2, 67.6, 946, 63900, "Free", "Residential"],
-      [0, 17, 3, 120, 1, 47.9, 946, 45300, "Free", "Residential"],
-      [0, 18, 4, 121, 4, 158.7, 923, 146500, "Free", "Residential"],
-      [0, 18, 5, 122, 0, 32, 923, 29500, "Free", "Residential"],
-      [0, 18, 6, 123, 2, 60.5, 923, 55800, "Sold", "Residential"],
-      [0, 18, 7, 124, 4, 153, 923, 141200, "Free", "Residential"],
-      [0, 18, 0, 125, 1, 41.7, 923, 38500, "Free", "Residential"],
-      [0, 18, 1, 126, 4, 154, 923, 142100, "Free", "Residential"],
-      [0, 18, 2, 127, 2, 67.6, 923, 62400, "Free", "Residential"],
-      [0, 18, 3, 128, 1, 47.9, 923, 44200, "Free", "Residential"],
-      [0, 19, 4, 129, 4, 158.7, 900, 142800, "Free", "Residential"],
-      [0, 19, 5, 130, 0, 32, 900, 28800, "Free", "Residential"],
-      [0, 19, 6, 131, 2, 60.5, 900, 54500, "Free", "Residential"],
-      [0, 19, 7, 132, 4, 153, 900, 137700, "Free", "Residential"],
-      [0, 19, 0, 133, 1, 41.7, 900, 37500, "Free", "Residential"],
-      [0, 19, 1, 134, 4, 154, 900, 138600, "Free", "Residential"],
-      [0, 19, 2, 135, 2, 67.6, 900, 60800, "Free", "Residential"],
-      [0, 19, 3, 136, 1, 47.9, 900, 43100, "Free", "Residential"],
-      [0, 20, 4, 137, 4, 158.7, 900, 142800, "Free", "Residential"],
-      [0, 20, 5, 138, 0, 32, 900, 28800, "Free", "Residential"],
-      [0, 20, 6, 139, 2, 60.5, 900, 54500, "Free", "Residential"],
-      [0, 20, 7, 140, 4, 153, 900, 137700, "Free", "Residential"],
-      [0, 20, 0, 141, 1, 41.7, 900, 37500, "Free", "Residential"],
-      [0, 20, 1, 142, 4, 154, 900, 138600, "Free", "Residential"],
-      [0, 20, 2, 143, 2, 67.6, 900, 60800, "Free", "Residential"],
-      [0, 20, 3, 144, 1, 47.9, 900, 43100, "Free", "Residential"],
-      [0, 21, 4, 145, 4, 158.7, 900, 142800, "Free", "Residential"],
-      [0, 21, 5, 146, 0, 32, 900, 28800, "Free", "Residential"],
-      [0, 21, 6, 147, 2, 60.5, 900, 54500, "Free", "Residential"],
-      [0, 21, 7, 148, 4, 153, 900, 137700, "Free", "Residential"],
-      [0, 21, 0, 149, 1, 41.7, 900, 37500, "Free", "Residential"],
-      [0, 21, 1, 150, 4, 154, 900, 138600, "Free", "Residential"],
-      [0, 21, 2, 151, 2, 67.6, 900, 60800, "Free", "Residential"],
-      [0, 21, 3, 152, 1, 47.9, 900, 43100, "Free", "Residential"],
-      [0, 22, 1, 153, 4, 178.4, 1400, 249800, "Sold", "Penthouse"],
-      [0, 22, 2, 154, 4, 178.4, 1400, 249800, "Free", "Penthouse"],
-      [0, 22, 3, 155, 4, 174.9, 1400, 244900, "Free", "Penthouse"],
-      [0, 22, 0, 156, 4, 167.9, 1400, 235100, "Free", "Penthouse"],
-      [1, 1, 0, 1, 0, 157.2, 1500, 235800, "Free", "Commercial"],
-      [1, 1, 1, 2, 0, 104.8, 1500, 157200, "Free", "Commercial"],
-      [1, 1, 2, 3, 0, 131, 1500, 196500, "Free", "Commercial"],
-      [1, 1, 3, 4, 0, 157.2, 1500, 235800, "Free", "Commercial"],
-      [1, 1, 4, 5, 0, 104.8, 1500, 157200, "Free", "Commercial"],
-      [1, 1, 5, 6, 0, 131, 1500, 196500, "Free", "Commercial"],
-      [1, 2, 0, 7, 0, 157.2, 1500, 235800, "Free", "Commercial"],
-      [1, 2, 1, 8, 0, 104.8, 1500, 157200, "Free", "Commercial"],
-      [1, 2, 2, 9, 0, 131, 1500, 196500, "Free", "Commercial"],
-      [1, 2, 3, 10, 0, 157.2, 1500, 235800, "Free", "Commercial"],
-      [1, 2, 4, 11, 0, 104.8, 1500, 157200, "Free", "Commercial"],
-      [1, 2, 5, 12, 0, 131, 1500, 196500, "Free", "Commercial"],
-      [1, 3, 5, 1, 1, 51.9, 1200, 62300, "Free", "Residential"],
-      [1, 3, 6, 2, 4, 158.6, 1200, 190300, "Free", "Residential"],
-      [1, 3, 7, 3, 3, 94.9, 1200, 113900, "Free", "Residential"],
-      [1, 3, 0, 4, 1, 41.1, 1200, 49300, "Free", "Residential"],
-      [1, 3, 1, 5, 1, 51.1, 1200, 61300, "Free", "Residential"],
-      [1, 3, 2, 6, 4, 160, 1200, 192e3, "Free", "Residential"],
-      [1, 3, 3, 7, 3, 108.4, 1200, 130100, "Free", "Residential"],
-      [1, 3, 4, 8, 0, 28.4, 1200, 34100, "Free", "Residential"],
-      [1, 4, 5, 9, 1, 51.9, 1200, 62300, "Free", "Residential"],
-      [1, 4, 6, 10, 4, 158.6, 1200, 190300, "Free", "Residential"],
-      [1, 4, 7, 11, 3, 94.9, 1200, 113900, "Free", "Residential"],
-      [1, 4, 0, 12, 1, 41.1, 1200, 49300, "Free", "Residential"],
-      [1, 4, 1, 13, 1, 51.1, 1200, 61300, "Free", "Residential"],
-      [1, 4, 2, 14, 4, 160, 1200, 192e3, "Free", "Residential"],
-      [1, 4, 3, 15, 3, 108.4, 1200, 130100, "Free", "Residential"],
-      [1, 4, 4, 16, 0, 28.4, 1200, 34100, "Free", "Residential"],
-      [1, 5, 5, 17, 1, 51.9, 1200, 62300, "Free", "Residential"],
-      [1, 5, 6, 18, 4, 158.6, 1200, 190300, "Free", "Residential"],
-      [1, 5, 7, 19, 3, 94.9, 1200, 113900, "Free", "Residential"],
-      [1, 5, 0, 20, 1, 41.1, 1200, 49300, "Free", "Residential"],
-      [1, 5, 1, 21, 1, 51.1, 1200, 61300, "Free", "Residential"],
-      [1, 5, 2, 22, 4, 160, 1200, 192e3, "Free", "Residential"],
-      [1, 5, 3, 23, 3, 108.4, 1200, 130100, "Free", "Residential"],
-      [1, 5, 4, 24, 0, 28.4, 1200, 34100, "Free", "Residential"],
-      [1, 6, 5, 25, 1, 51.9, 1200, 62300, "Free", "Residential"],
-      [1, 6, 6, 26, 4, 158.6, 1200, 190300, "Free", "Residential"],
-      [1, 6, 7, 27, 3, 94.9, 1200, 113900, "Free", "Residential"],
-      [1, 6, 0, 28, 1, 41.1, 1200, 49300, "Free", "Residential"],
-      [1, 6, 1, 29, 1, 51.1, 1200, 61300, "Free", "Residential"],
-      [1, 6, 2, 30, 4, 160, 1200, 192e3, "Free", "Residential"],
-      [1, 6, 3, 31, 3, 108.4, 1200, 130100, "Free", "Residential"],
-      [1, 6, 4, 32, 0, 28.4, 1200, 34100, "Free", "Residential"],
-      [1, 7, 5, 33, 1, 51.9, 1177, 61100, "Free", "Residential"],
-      [1, 7, 6, 34, 4, 158.6, 1177, 186700, "Free", "Residential"],
-      [1, 7, 7, 35, 3, 94.9, 1177, 111700, "Free", "Residential"],
-      [1, 7, 0, 36, 1, 41.1, 1177, 48400, "Free", "Residential"],
-      [1, 7, 1, 37, 1, 51.1, 1177, 60100, "Free", "Residential"],
-      [1, 7, 2, 38, 4, 160, 1177, 188300, "Free", "Residential"],
-      [1, 7, 3, 39, 3, 108.4, 1177, 127600, "Free", "Residential"],
-      [1, 7, 4, 40, 0, 28.4, 1177, 33400, "Free", "Residential"],
-      [1, 8, 5, 41, 1, 51.9, 1154, 59900, "Free", "Residential"],
-      [1, 8, 6, 42, 4, 158.6, 1154, 183e3, "Free", "Residential"],
-      [1, 8, 7, 43, 3, 94.9, 1154, 109500, "Free", "Residential"],
-      [1, 8, 0, 44, 1, 41.1, 1154, 47400, "Free", "Residential"],
-      [1, 8, 1, 45, 1, 51.1, 1154, 59e3, "Free", "Residential"],
-      [1, 8, 2, 46, 4, 160, 1154, 184600, "Free", "Residential"],
-      [1, 8, 3, 47, 3, 108.4, 1154, 125100, "Free", "Residential"],
-      [1, 8, 4, 48, 0, 28.4, 1154, 32800, "Free", "Residential"],
-      [1, 9, 5, 49, 1, 51.9, 1131, 58700, "Free", "Residential"],
-      [1, 9, 6, 50, 4, 158.6, 1131, 179400, "Free", "Residential"],
-      [1, 9, 7, 51, 3, 94.9, 1131, 107300, "Free", "Residential"],
-      [1, 9, 0, 52, 1, 41.1, 1131, 46500, "Free", "Residential"],
-      [1, 9, 1, 53, 1, 51.1, 1131, 57800, "Free", "Residential"],
-      [1, 9, 2, 54, 4, 160, 1131, 181e3, "Free", "Residential"],
-      [1, 9, 3, 55, 3, 108.4, 1131, 122600, "Free", "Residential"],
-      [1, 9, 4, 56, 0, 28.4, 1131, 32100, "Free", "Residential"],
-      [1, 10, 5, 57, 1, 51.9, 1108, 57500, "Free", "Residential"],
-      [1, 10, 6, 58, 4, 158.6, 1108, 175700, "Free", "Residential"],
-      [1, 10, 7, 59, 3, 94.9, 1108, 105100, "Free", "Residential"],
-      [1, 10, 0, 60, 1, 41.1, 1108, 45500, "Free", "Residential"],
-      [1, 10, 1, 61, 1, 51.1, 1108, 56600, "Free", "Residential"],
-      [1, 10, 2, 62, 4, 160, 1108, 177300, "Free", "Residential"],
-      [1, 10, 3, 63, 3, 108.4, 1108, 120100, "Free", "Residential"],
-      [1, 10, 4, 64, 0, 28.4, 1108, 31500, "Free", "Residential"],
-      [1, 11, 5, 65, 1, 51.9, 1085, 56300, "Free", "Residential"],
-      [1, 11, 6, 66, 4, 158.6, 1085, 172100, "Free", "Residential"],
-      [1, 11, 7, 67, 3, 94.9, 1085, 103e3, "Free", "Residential"],
-      [1, 11, 0, 68, 1, 41.1, 1085, 44600, "Free", "Residential"],
-      [1, 11, 1, 69, 1, 51.1, 1085, 55400, "Free", "Residential"],
-      [1, 11, 2, 70, 4, 160, 1085, 173600, "Free", "Residential"],
-      [1, 11, 3, 71, 3, 108.4, 1085, 117600, "Free", "Residential"],
-      [1, 11, 4, 72, 0, 28.4, 1085, 30800, "Free", "Residential"],
-      [1, 12, 5, 73, 1, 51.9, 1062, 55100, "Free", "Residential"],
-      [1, 12, 6, 74, 4, 158.6, 1062, 168400, "Free", "Residential"],
-      [1, 12, 7, 75, 3, 94.9, 1062, 100800, "Free", "Residential"],
-      [1, 12, 0, 76, 1, 41.1, 1062, 43600, "Free", "Residential"],
-      [1, 12, 1, 77, 1, 51.1, 1062, 54300, "Free", "Residential"],
-      [1, 12, 2, 78, 4, 160, 1062, 169900, "Free", "Residential"],
-      [1, 12, 3, 79, 3, 108.4, 1062, 115100, "Free", "Residential"],
-      [1, 12, 4, 80, 0, 28.4, 1062, 30200, "Free", "Residential"],
-      [1, 13, 5, 81, 1, 51.9, 1038, 53900, "Free", "Residential"],
-      [1, 13, 6, 82, 4, 158.6, 1038, 164600, "Free", "Residential"],
-      [1, 13, 7, 83, 3, 94.9, 1038, 98500, "Free", "Residential"],
-      [1, 13, 0, 84, 1, 41.1, 1038, 42700, "Free", "Residential"],
-      [1, 13, 1, 85, 1, 51.1, 1038, 53e3, "Free", "Residential"],
-      [1, 13, 2, 86, 4, 160, 1038, 166100, "Free", "Residential"],
-      [1, 13, 3, 87, 3, 108.4, 1038, 112500, "Free", "Residential"],
-      [1, 13, 4, 88, 0, 28.4, 1038, 29500, "Free", "Residential"],
-      [1, 14, 5, 89, 1, 51.9, 1015, 52700, "Free", "Residential"],
-      [1, 14, 6, 90, 4, 158.6, 1015, 161e3, "Free", "Residential"],
-      [1, 14, 7, 91, 3, 94.9, 1015, 96300, "Free", "Residential"],
-      [1, 14, 0, 92, 1, 41.1, 1015, 41700, "Free", "Residential"],
-      [1, 14, 1, 93, 1, 51.1, 1015, 51900, "Free", "Residential"],
-      [1, 14, 2, 94, 4, 160, 1015, 162400, "Free", "Residential"],
-      [1, 14, 3, 95, 3, 108.4, 1015, 11e4, "Free", "Residential"],
-      [1, 14, 4, 96, 0, 28.4, 1015, 28800, "Free", "Residential"],
-      [1, 15, 5, 97, 1, 51.9, 992, 51500, "Free", "Residential"],
-      [1, 15, 6, 98, 4, 158.6, 992, 157300, "Free", "Residential"],
-      [1, 15, 7, 99, 3, 94.9, 992, 94100, "Free", "Residential"],
-      [1, 15, 0, 100, 1, 41.1, 992, 40800, "Free", "Residential"],
-      [1, 15, 1, 101, 1, 51.1, 992, 50700, "Free", "Residential"],
-      [1, 15, 2, 102, 4, 160, 992, 158700, "Free", "Residential"],
-      [1, 15, 3, 103, 3, 108.4, 992, 107500, "Free", "Residential"],
-      [1, 15, 4, 104, 0, 28.4, 992, 28200, "Free", "Residential"],
-      [1, 16, 5, 105, 1, 51.9, 969, 50300, "Free", "Residential"],
-      [1, 16, 6, 106, 4, 158.6, 969, 153700, "Free", "Residential"],
-      [1, 16, 7, 107, 3, 94.9, 969, 92e3, "Free", "Residential"],
-      [1, 16, 0, 108, 1, 41.1, 969, 39800, "Free", "Residential"],
-      [1, 16, 1, 109, 1, 51.1, 969, 49500, "Free", "Residential"],
-      [1, 16, 2, 110, 4, 160, 969, 155e3, "Free", "Residential"],
-      [1, 16, 3, 111, 3, 108.4, 969, 105e3, "Free", "Residential"],
-      [1, 16, 4, 112, 0, 28.4, 969, 27500, "Free", "Residential"],
-      [1, 17, 5, 113, 1, 51.9, 946, 49100, "Free", "Residential"],
-      [1, 17, 6, 114, 4, 158.6, 946, 15e4, "Free", "Residential"],
-      [1, 17, 7, 115, 3, 94.9, 946, 89800, "Free", "Residential"],
-      [1, 17, 0, 116, 1, 41.1, 946, 38900, "Free", "Residential"],
-      [1, 17, 1, 117, 1, 51.1, 946, 48300, "Free", "Residential"],
-      [1, 17, 2, 118, 4, 160, 946, 151400, "Free", "Residential"],
-      [1, 17, 3, 119, 3, 108.4, 946, 102500, "Free", "Residential"],
-      [1, 17, 4, 120, 0, 28.4, 946, 26900, "Free", "Residential"],
-      [1, 18, 5, 121, 1, 51.9, 923, 47900, "Free", "Residential"],
-      [1, 18, 6, 122, 4, 158.6, 923, 146400, "Free", "Residential"],
-      [1, 18, 7, 123, 3, 94.9, 923, 87600, "Free", "Residential"],
-      [1, 18, 0, 124, 1, 41.1, 923, 37900, "Free", "Residential"],
-      [1, 18, 1, 125, 1, 51.1, 923, 47200, "Free", "Residential"],
-      [1, 18, 2, 126, 4, 160, 923, 147700, "Free", "Residential"],
-      [1, 18, 3, 127, 3, 108.4, 923, 100100, "Free", "Residential"],
-      [1, 18, 4, 128, 0, 28.4, 923, 26200, "Free", "Residential"],
-      [1, 19, 5, 129, 1, 51.9, 900, 46700, "Free", "Residential"],
-      [1, 19, 6, 130, 4, 158.6, 900, 142700, "Free", "Residential"],
-      [1, 19, 7, 131, 3, 94.9, 900, 85400, "Free", "Residential"],
-      [1, 19, 0, 132, 1, 41.1, 900, 37e3, "Free", "Residential"],
-      [1, 19, 1, 133, 1, 51.1, 900, 46e3, "Free", "Residential"],
-      [1, 19, 2, 134, 4, 160, 900, 144e3, "Free", "Residential"],
-      [1, 19, 3, 135, 3, 108.4, 900, 97600, "Free", "Residential"],
-      [1, 19, 4, 136, 0, 28.4, 900, 25600, "Free", "Residential"],
-      [1, 20, 2, 137, 4, 184, 1400, 257600, "Free", "Penthouse"],
-      [1, 20, 3, 138, 4, 184, 1400, 257600, "Free", "Penthouse"],
-      [1, 20, 0, 139, 4, 184, 1400, 257600, "Free", "Penthouse"],
-      [1, 20, 1, 140, 4, 184, 1400, 257600, "Free", "Penthouse"],
-      [2, 1, 0, 1, 0, 193.2, 1500, 289800, "Free", "Commercial"],
-      [2, 1, 1, 2, 0, 128.8, 1500, 193200, "Free", "Commercial"],
-      [2, 1, 2, 3, 0, 161, 1500, 241500, "Free", "Commercial"],
-      [2, 1, 3, 4, 0, 193.2, 1500, 289800, "Free", "Commercial"],
-      [2, 1, 4, 5, 0, 128.8, 1500, 193200, "Free", "Commercial"],
-      [2, 1, 5, 6, 0, 161, 1500, 241500, "Free", "Commercial"],
-      [2, 2, 0, 7, 0, 193.2, 1500, 289800, "Free", "Commercial"],
-      [2, 2, 1, 8, 0, 128.8, 1500, 193200, "Free", "Commercial"],
-      [2, 2, 2, 9, 0, 161, 1500, 241500, "Free", "Commercial"],
-      [2, 2, 3, 10, 0, 193.2, 1500, 289800, "Free", "Commercial"],
-      [2, 2, 4, 11, 0, 128.8, 1500, 193200, "Free", "Commercial"],
-      [2, 2, 5, 12, 0, 161, 1500, 241500, "Free", "Commercial"],
-      [2, 3, 6, 1, 4, 177.7, 1200, 213200, "Free", "Residential"],
-      [2, 3, 7, 2, 1, 47.4, 1200, 56900, "Free", "Residential"],
-      [2, 3, 0, 3, 1, 49, 1200, 58800, "Free", "Residential"],
-      [2, 3, 1, 4, 4, 178, 1200, 213600, "Free", "Residential"],
-      [2, 3, 2, 5, 3, 109.5, 1200, 131400, "Free", "Residential"],
-      [2, 3, 3, 6, 2, 77.3, 1200, 92800, "Free", "Residential"],
-      [2, 3, 4, 7, 2, 77.2, 1200, 92600, "Free", "Residential"],
-      [2, 3, 5, 8, 3, 109.5, 1200, 131400, "Free", "Residential"],
-      [2, 4, 6, 9, 4, 177.7, 1200, 213200, "Free", "Residential"],
-      [2, 4, 7, 10, 1, 47.4, 1200, 56900, "Free", "Residential"],
-      [2, 4, 0, 11, 1, 49, 1200, 58800, "Free", "Residential"],
-      [2, 4, 1, 12, 4, 178, 1200, 213600, "Free", "Residential"],
-      [2, 4, 2, 13, 3, 109.5, 1200, 131400, "Free", "Residential"],
-      [2, 4, 3, 14, 2, 77.3, 1200, 92800, "Free", "Residential"],
-      [2, 4, 4, 15, 2, 77.2, 1200, 92600, "Free", "Residential"],
-      [2, 4, 5, 16, 3, 109.5, 1200, 131400, "Free", "Residential"],
-      [2, 5, 6, 17, 4, 177.7, 1200, 213200, "Free", "Residential"],
-      [2, 5, 7, 18, 1, 47.4, 1200, 56900, "Free", "Residential"],
-      [2, 5, 0, 19, 1, 49, 1200, 58800, "Free", "Residential"],
-      [2, 5, 1, 20, 4, 178, 1200, 213600, "Free", "Residential"],
-      [2, 5, 2, 21, 3, 109.5, 1200, 131400, "Free", "Residential"],
-      [2, 5, 3, 22, 2, 77.3, 1200, 92800, "Free", "Residential"],
-      [2, 5, 4, 23, 2, 77.2, 1200, 92600, "Free", "Residential"],
-      [2, 5, 5, 24, 3, 109.5, 1200, 131400, "Free", "Residential"],
-      [2, 6, 6, 25, 4, 177.7, 1200, 213200, "Free", "Residential"],
-      [2, 6, 7, 26, 1, 47.4, 1200, 56900, "Free", "Residential"],
-      [2, 6, 0, 27, 1, 49, 1200, 58800, "Free", "Residential"],
-      [2, 6, 1, 28, 4, 178, 1200, 213600, "Free", "Residential"],
-      [2, 6, 2, 29, 3, 109.5, 1200, 131400, "Free", "Residential"],
-      [2, 6, 3, 30, 2, 77.3, 1200, 92800, "Free", "Residential"],
-      [2, 6, 4, 31, 2, 77.2, 1200, 92600, "Free", "Residential"],
-      [2, 6, 5, 32, 3, 109.5, 1200, 131400, "Free", "Residential"],
-      [2, 7, 6, 33, 4, 177.7, 1177, 209200, "Free", "Residential"],
-      [2, 7, 7, 34, 1, 47.4, 1177, 55800, "Free", "Residential"],
-      [2, 7, 0, 35, 1, 49, 1177, 57700, "Free", "Residential"],
-      [2, 7, 1, 36, 4, 178, 1177, 209500, "Free", "Residential"],
-      [2, 7, 2, 37, 3, 109.5, 1177, 128900, "Free", "Residential"],
-      [2, 7, 3, 38, 2, 77.3, 1177, 91e3, "Free", "Residential"],
-      [2, 7, 4, 39, 2, 77.2, 1177, 90900, "Free", "Residential"],
-      [2, 7, 5, 40, 3, 109.5, 1177, 128900, "Free", "Residential"],
-      [2, 8, 6, 41, 4, 177.7, 1154, 205100, "Free", "Residential"],
-      [2, 8, 7, 42, 1, 47.4, 1154, 54700, "Free", "Residential"],
-      [2, 8, 0, 43, 1, 49, 1154, 56500, "Free", "Residential"],
-      [2, 8, 1, 44, 4, 178, 1154, 205400, "Free", "Residential"],
-      [2, 8, 2, 45, 3, 109.5, 1154, 126400, "Free", "Residential"],
-      [2, 8, 3, 46, 2, 77.3, 1154, 89200, "Free", "Residential"],
-      [2, 8, 4, 47, 2, 77.2, 1154, 89100, "Free", "Residential"],
-      [2, 8, 5, 48, 3, 109.5, 1154, 126400, "Free", "Residential"],
-      [2, 9, 6, 49, 4, 177.7, 1131, 201e3, "Free", "Residential"],
-      [2, 9, 7, 50, 1, 47.4, 1131, 53600, "Free", "Residential"],
-      [2, 9, 0, 51, 1, 49, 1131, 55400, "Free", "Residential"],
-      [2, 9, 1, 52, 4, 178, 1131, 201300, "Free", "Residential"],
-      [2, 9, 2, 53, 3, 109.5, 1131, 123800, "Free", "Residential"],
-      [2, 9, 3, 54, 2, 77.3, 1131, 87400, "Free", "Residential"],
-      [2, 9, 4, 55, 2, 77.2, 1131, 87300, "Free", "Residential"],
-      [2, 9, 5, 56, 3, 109.5, 1131, 123800, "Free", "Residential"],
-      [2, 10, 6, 57, 4, 177.7, 1108, 196900, "Free", "Residential"],
-      [2, 10, 7, 58, 1, 47.4, 1108, 52500, "Free", "Residential"],
-      [2, 10, 0, 59, 1, 49, 1108, 54300, "Free", "Residential"],
-      [2, 10, 1, 60, 4, 178, 1108, 197200, "Free", "Residential"],
-      [2, 10, 2, 61, 3, 109.5, 1108, 121300, "Free", "Residential"],
-      [2, 10, 3, 62, 2, 77.3, 1108, 85600, "Free", "Residential"],
-      [2, 10, 4, 63, 2, 77.2, 1108, 85500, "Free", "Residential"],
-      [2, 10, 5, 64, 3, 109.5, 1108, 121300, "Free", "Residential"],
-      [2, 11, 6, 65, 4, 177.7, 1085, 192800, "Free", "Residential"],
-      [2, 11, 7, 66, 1, 47.4, 1085, 51400, "Free", "Residential"],
-      [2, 11, 0, 67, 1, 49, 1085, 53200, "Free", "Residential"],
-      [2, 11, 1, 68, 4, 178, 1085, 193100, "Free", "Residential"],
-      [2, 11, 2, 69, 3, 109.5, 1085, 118800, "Free", "Residential"],
-      [2, 11, 3, 70, 2, 77.3, 1085, 83900, "Free", "Residential"],
-      [2, 11, 4, 71, 2, 77.2, 1085, 83800, "Free", "Residential"],
-      [2, 11, 5, 72, 3, 109.5, 1085, 118800, "Free", "Residential"],
-      [2, 12, 6, 73, 4, 177.7, 1062, 188700, "Free", "Residential"],
-      [2, 12, 7, 74, 1, 47.4, 1062, 50300, "Free", "Residential"],
-      [2, 12, 0, 75, 1, 49, 1062, 52e3, "Free", "Residential"],
-      [2, 12, 1, 76, 4, 178, 1062, 189e3, "Free", "Residential"],
-      [2, 12, 2, 77, 3, 109.5, 1062, 116300, "Free", "Residential"],
-      [2, 12, 3, 78, 2, 77.3, 1062, 82100, "Free", "Residential"],
-      [2, 12, 4, 79, 2, 77.2, 1062, 82e3, "Free", "Residential"],
-      [2, 12, 5, 80, 3, 109.5, 1062, 116300, "Free", "Residential"],
-      [2, 13, 6, 81, 4, 177.7, 1038, 184500, "Free", "Residential"],
-      [2, 13, 7, 82, 1, 47.4, 1038, 49200, "Free", "Residential"],
-      [2, 13, 0, 83, 1, 49, 1038, 50900, "Free", "Residential"],
-      [2, 13, 1, 84, 4, 178, 1038, 184800, "Free", "Residential"],
-      [2, 13, 2, 85, 3, 109.5, 1038, 113700, "Free", "Residential"],
-      [2, 13, 3, 86, 2, 77.3, 1038, 80200, "Free", "Residential"],
-      [2, 13, 4, 87, 2, 77.2, 1038, 80100, "Free", "Residential"],
-      [2, 13, 5, 88, 3, 109.5, 1038, 113700, "Free", "Residential"],
-      [2, 14, 6, 89, 4, 177.7, 1015, 180400, "Free", "Residential"],
-      [2, 14, 7, 90, 1, 47.4, 1015, 48100, "Free", "Residential"],
-      [2, 14, 0, 91, 1, 49, 1015, 49700, "Free", "Residential"],
-      [2, 14, 1, 92, 4, 178, 1015, 180700, "Free", "Residential"],
-      [2, 14, 2, 93, 3, 109.5, 1015, 111100, "Free", "Residential"],
-      [2, 14, 3, 94, 2, 77.3, 1015, 78500, "Free", "Residential"],
-      [2, 14, 4, 95, 2, 77.2, 1015, 78400, "Free", "Residential"],
-      [2, 14, 5, 96, 3, 109.5, 1015, 111100, "Free", "Residential"],
-      [2, 15, 6, 97, 4, 177.7, 992, 176300, "Free", "Residential"],
-      [2, 15, 7, 98, 1, 47.4, 992, 47e3, "Free", "Residential"],
-      [2, 15, 0, 99, 1, 49, 992, 48600, "Free", "Residential"],
-      [2, 15, 1, 100, 4, 178, 992, 176600, "Free", "Residential"],
-      [2, 15, 2, 101, 3, 109.5, 992, 108600, "Free", "Residential"],
-      [2, 15, 3, 102, 2, 77.3, 992, 76700, "Free", "Residential"],
-      [2, 15, 4, 103, 2, 77.2, 992, 76600, "Free", "Residential"],
-      [2, 15, 5, 104, 3, 109.5, 992, 108600, "Free", "Residential"],
-      [2, 16, 6, 105, 4, 177.7, 969, 172200, "Free", "Residential"],
-      [2, 16, 7, 106, 1, 47.4, 969, 45900, "Free", "Residential"],
-      [2, 16, 0, 107, 1, 49, 969, 47500, "Free", "Residential"],
-      [2, 16, 1, 108, 4, 178, 969, 172500, "Free", "Residential"],
-      [2, 16, 2, 109, 3, 109.5, 969, 106100, "Free", "Residential"],
-      [2, 16, 3, 110, 2, 77.3, 969, 74900, "Free", "Residential"],
-      [2, 16, 4, 111, 2, 77.2, 969, 74800, "Free", "Residential"],
-      [2, 16, 5, 112, 3, 109.5, 969, 106100, "Free", "Residential"],
-      [2, 17, 6, 113, 4, 177.7, 946, 168100, "Free", "Residential"],
-      [2, 17, 7, 114, 1, 47.4, 946, 44800, "Free", "Residential"],
-      [2, 17, 0, 115, 1, 49, 946, 46400, "Free", "Residential"],
-      [2, 17, 1, 116, 4, 178, 946, 168400, "Free", "Residential"],
-      [2, 17, 2, 117, 3, 109.5, 946, 103600, "Free", "Residential"],
-      [2, 17, 3, 118, 2, 77.3, 946, 73100, "Free", "Residential"],
-      [2, 17, 4, 119, 2, 77.2, 946, 73e3, "Free", "Residential"],
-      [2, 17, 5, 120, 3, 109.5, 946, 103600, "Free", "Residential"],
-      [2, 18, 6, 121, 4, 177.7, 923, 164e3, "Free", "Residential"],
-      [2, 18, 7, 122, 1, 47.4, 923, 43800, "Free", "Residential"],
-      [2, 18, 0, 123, 1, 49, 923, 45200, "Free", "Residential"],
-      [2, 18, 1, 124, 4, 178, 923, 164300, "Free", "Residential"],
-      [2, 18, 2, 125, 3, 109.5, 923, 101100, "Free", "Residential"],
-      [2, 18, 3, 126, 2, 77.3, 923, 71300, "Free", "Residential"],
-      [2, 18, 4, 127, 2, 77.2, 923, 71300, "Free", "Residential"],
-      [2, 18, 5, 128, 3, 109.5, 923, 101100, "Free", "Residential"],
-      [2, 19, 6, 129, 4, 177.7, 900, 159900, "Free", "Residential"],
-      [2, 19, 7, 130, 1, 47.4, 900, 42700, "Free", "Residential"],
-      [2, 19, 0, 131, 1, 49, 900, 44100, "Free", "Residential"],
-      [2, 19, 1, 132, 4, 178, 900, 160200, "Free", "Residential"],
-      [2, 19, 2, 133, 3, 109.5, 900, 98600, "Free", "Residential"],
-      [2, 19, 3, 134, 2, 77.3, 900, 69600, "Free", "Residential"],
-      [2, 19, 4, 135, 2, 77.2, 900, 69500, "Free", "Residential"],
-      [2, 19, 5, 136, 3, 109.5, 900, 98600, "Free", "Residential"],
-      [2, 20, 2, 137, 4, 228.2, 1400, 319500, "Free", "Penthouse"],
-      [2, 20, 3, 138, 4, 228.2, 1400, 319500, "Free", "Penthouse"],
-      [2, 20, 0, 139, 4, 161.8, 1400, 226500, "Free", "Penthouse"],
-      [2, 20, 1, 140, 4, 211.6, 1400, 296200, "Free", "Penthouse"],
-    ].map(([i, e, t, n, s, r, a, o, c, l]) => {
+      [0, 1, 0, 1, 0, 162.4, "Commercial"],
+      [0, 1, 1, 2, 0, 108.3, "Commercial"],
+      [0, 1, 2, 3, 0, 135.3, "Commercial"],
+      [0, 1, 3, 4, 0, 162.4, "Commercial"],
+      [0, 1, 4, 5, 0, 108.3, "Commercial"],
+      [0, 1, 5, 6, 0, 135.3, "Commercial"],
+      [0, 2, 0, 7, 0, 162.4, "Commercial"],
+      [0, 2, 1, 8, 0, 108.3, "Commercial"],
+      [0, 2, 2, 9, 0, 135.3, "Commercial"],
+      [0, 2, 3, 10, 0, 162.4, "Commercial"],
+      [0, 2, 4, 11, 0, 108.3, "Commercial"],
+      [0, 2, 5, 12, 0, 135.3, "Commercial"],
+      [0, 3, 4, 1, 4, 158.7, "Residential"],
+      [0, 3, 5, 2, 0, 32, "Residential"],
+      [0, 3, 6, 3, 2, 60.5, "Residential"],
+      [0, 3, 7, 4, 4, 153, "Residential"],
+      [0, 3, 0, 5, 1, 41.7, "Residential"],
+      [0, 3, 1, 6, 4, 154, "Residential"],
+      [0, 3, 2, 7, 2, 67.6, "Residential"],
+      [0, 3, 3, 8, 1, 47.9, "Residential"],
+      [0, 4, 4, 9, 4, 158.7, "Residential"],
+      [0, 4, 5, 10, 0, 32, "Residential"],
+      [0, 4, 6, 11, 2, 60.5, "Residential"],
+      [0, 4, 7, 12, 4, 153, "Residential"],
+      [0, 4, 0, 13, 1, 41.7, "Residential"],
+      [0, 4, 1, 14, 4, 154, "Residential"],
+      [0, 4, 2, 15, 2, 67.6, "Residential"],
+      [0, 4, 3, 16, 1, 47.9, "Residential"],
+      [0, 5, 4, 17, 4, 158.7, "Residential"],
+      [0, 5, 5, 18, 0, 32, "Residential"],
+      [0, 5, 6, 19, 2, 60.5, "Residential"],
+      [0, 5, 7, 20, 4, 153, "Residential"],
+      [0, 5, 0, 21, 1, 41.7, "Residential"],
+      [0, 5, 1, 22, 4, 154, "Residential"],
+      [0, 5, 2, 23, 2, 67.6, "Residential"],
+      [0, 5, 3, 24, 1, 47.9, "Residential"],
+      [0, 6, 4, 25, 4, 158.7, "Residential"],
+      [0, 6, 5, 26, 0, 32, "Residential"],
+      [0, 6, 6, 27, 2, 60.5, "Residential"],
+      [0, 6, 7, 28, 4, 153, "Residential"],
+      [0, 6, 0, 29, 1, 41.7, "Residential"],
+      [0, 6, 1, 30, 4, 154, "Residential"],
+      [0, 6, 2, 31, 2, 67.6, "Residential"],
+      [0, 6, 3, 32, 1, 47.9, "Residential"],
+      [0, 7, 4, 33, 4, 158.7, "Residential"],
+      [0, 7, 5, 34, 0, 32, "Residential"],
+      [0, 7, 6, 35, 2, 60.5, "Residential"],
+      [0, 7, 7, 36, 4, 153, "Residential"],
+      [0, 7, 0, 37, 1, 41.7, "Residential"],
+      [0, 7, 1, 38, 4, 154, "Residential"],
+      [0, 7, 2, 39, 2, 67.6, "Residential"],
+      [0, 7, 3, 40, 1, 47.9, "Residential"],
+      [0, 8, 4, 41, 4, 158.7, "Residential"],
+      [0, 8, 5, 42, 0, 32, "Residential"],
+      [0, 8, 6, 43, 2, 60.5, "Residential"],
+      [0, 8, 7, 44, 4, 153, "Residential"],
+      [0, 8, 0, 45, 1, 41.7, "Residential"],
+      [0, 8, 1, 46, 4, 154, "Residential"],
+      [0, 8, 2, 47, 2, 67.6, "Residential"],
+      [0, 8, 3, 48, 1, 47.9, "Residential"],
+      [0, 9, 4, 49, 4, 158.7, "Residential"],
+      [0, 9, 5, 50, 0, 32, "Residential"],
+      [0, 9, 6, 51, 2, 60.5, "Residential"],
+      [0, 9, 7, 52, 4, 153, "Residential"],
+      [0, 9, 0, 53, 1, 41.7, "Residential"],
+      [0, 9, 1, 54, 4, 154, "Residential"],
+      [0, 9, 2, 55, 2, 67.6, "Residential"],
+      [0, 9, 3, 56, 1, 47.9, "Residential"],
+      [0, 10, 4, 57, 4, 158.7, "Residential"],
+      [0, 10, 5, 58, 0, 32, "Residential"],
+      [0, 10, 6, 59, 2, 60.5, "Residential"],
+      [0, 10, 7, 60, 4, 153, "Residential"],
+      [0, 10, 0, 61, 1, 41.7, "Residential"],
+      [0, 10, 1, 62, 4, 154, "Residential"],
+      [0, 10, 2, 63, 2, 67.6, "Residential"],
+      [0, 10, 3, 64, 1, 47.9, "Residential"],
+      [0, 11, 4, 65, 4, 158.7, "Residential"],
+      [0, 11, 5, 66, 0, 32, "Residential"],
+      [0, 11, 6, 67, 2, 60.5, "Residential"],
+      [0, 11, 7, 68, 4, 153, "Residential"],
+      [0, 11, 0, 69, 1, 41.7, "Residential"],
+      [0, 11, 1, 70, 4, 154, "Residential"],
+      [0, 11, 2, 71, 2, 67.6, "Residential"],
+      [0, 11, 3, 72, 1, 47.9, "Residential"],
+      [0, 12, 4, 73, 4, 158.7, "Residential"],
+      [0, 12, 5, 74, 0, 32, "Residential"],
+      [0, 12, 6, 75, 2, 60.5, "Residential"],
+      [0, 12, 7, 76, 4, 153, "Residential"],
+      [0, 12, 0, 77, 1, 41.7, "Residential"],
+      [0, 12, 1, 78, 4, 154, "Residential"],
+      [0, 12, 2, 79, 2, 67.6, "Residential"],
+      [0, 12, 3, 80, 1, 47.9, "Residential"],
+      [0, 13, 4, 81, 4, 158.7, "Residential"],
+      [0, 13, 5, 82, 0, 32, "Residential"],
+      [0, 13, 6, 83, 2, 60.5, "Residential"],
+      [0, 13, 7, 84, 4, 153, "Residential"],
+      [0, 13, 0, 85, 1, 41.7, "Residential"],
+      [0, 13, 1, 86, 4, 154, "Residential"],
+      [0, 13, 2, 87, 2, 67.6, "Residential"],
+      [0, 13, 3, 88, 1, 47.9, "Residential"],
+      [0, 14, 4, 89, 4, 158.7, "Residential"],
+      [0, 14, 5, 90, 0, 32, "Residential"],
+      [0, 14, 6, 91, 2, 60.5, "Residential"],
+      [0, 14, 7, 92, 4, 153, "Residential"],
+      [0, 14, 0, 93, 1, 41.7, "Residential"],
+      [0, 14, 1, 94, 4, 154, "Residential"],
+      [0, 14, 2, 95, 2, 67.6, "Residential"],
+      [0, 14, 3, 96, 1, 47.9, "Residential"],
+      [0, 15, 4, 97, 4, 158.7, "Residential"],
+      [0, 15, 5, 98, 0, 32, "Residential"],
+      [0, 15, 6, 99, 2, 60.5, "Residential"],
+      [0, 15, 7, 100, 4, 153, "Residential"],
+      [0, 15, 0, 101, 1, 41.7, "Residential"],
+      [0, 15, 1, 102, 4, 154, "Residential"],
+      [0, 15, 2, 103, 2, 67.6, "Residential"],
+      [0, 15, 3, 104, 1, 47.9, "Residential"],
+      [0, 16, 4, 105, 4, 158.7, "Residential"],
+      [0, 16, 5, 106, 0, 32, "Residential"],
+      [0, 16, 6, 107, 2, 60.5, "Residential"],
+      [0, 16, 7, 108, 4, 153, "Residential"],
+      [0, 16, 0, 109, 1, 41.7, "Residential"],
+      [0, 16, 1, 110, 4, 154, "Residential"],
+      [0, 16, 2, 111, 2, 67.6, "Residential"],
+      [0, 16, 3, 112, 1, 47.9, "Residential"],
+      [0, 17, 4, 113, 4, 158.7, "Residential"],
+      [0, 17, 5, 114, 0, 32, "Residential"],
+      [0, 17, 6, 115, 2, 60.5, "Residential"],
+      [0, 17, 7, 116, 4, 153, "Residential"],
+      [0, 17, 0, 117, 1, 41.7, "Residential"],
+      [0, 17, 1, 118, 4, 154, "Residential"],
+      [0, 17, 2, 119, 2, 67.6, "Residential"],
+      [0, 17, 3, 120, 1, 47.9, "Residential"],
+      [0, 18, 4, 121, 4, 158.7, "Residential"],
+      [0, 18, 5, 122, 0, 32, "Residential"],
+      [0, 18, 6, 123, 2, 60.5, "Residential"],
+      [0, 18, 7, 124, 4, 153, "Residential"],
+      [0, 18, 0, 125, 1, 41.7, "Residential"],
+      [0, 18, 1, 126, 4, 154, "Residential"],
+      [0, 18, 2, 127, 2, 67.6, "Residential"],
+      [0, 18, 3, 128, 1, 47.9, "Residential"],
+      [0, 19, 4, 129, 4, 158.7, "Residential"],
+      [0, 19, 5, 130, 0, 32, "Residential"],
+      [0, 19, 6, 131, 2, 60.5, "Residential"],
+      [0, 19, 7, 132, 4, 153, "Residential"],
+      [0, 19, 0, 133, 1, 41.7, "Residential"],
+      [0, 19, 1, 134, 4, 154, "Residential"],
+      [0, 19, 2, 135, 2, 67.6, "Residential"],
+      [0, 19, 3, 136, 1, 47.9, "Residential"],
+      [0, 20, 4, 137, 4, 158.7, "Residential"],
+      [0, 20, 5, 138, 0, 32, "Residential"],
+      [0, 20, 6, 139, 2, 60.5, "Residential"],
+      [0, 20, 7, 140, 4, 153, "Residential"],
+      [0, 20, 0, 141, 1, 41.7, "Residential"],
+      [0, 20, 1, 142, 4, 154, "Residential"],
+      [0, 20, 2, 143, 2, 67.6, "Residential"],
+      [0, 20, 3, 144, 1, 47.9, "Residential"],
+      [0, 21, 4, 145, 4, 158.7, "Residential"],
+      [0, 21, 5, 146, 0, 32, "Residential"],
+      [0, 21, 6, 147, 2, 60.5, "Residential"],
+      [0, 21, 7, 148, 4, 153, "Residential"],
+      [0, 21, 0, 149, 1, 41.7, "Residential"],
+      [0, 21, 1, 150, 4, 154, "Residential"],
+      [0, 21, 2, 151, 2, 67.6, "Residential"],
+      [0, 21, 3, 152, 1, 47.9, "Residential"],
+      [0, 22, 1, 153, 4, 178.4, "Penthouse"],
+      [0, 22, 2, 154, 4, 178.4, "Penthouse"],
+      [0, 22, 3, 155, 4, 174.9, "Penthouse"],
+      [0, 22, 0, 156, 4, 167.9, "Penthouse"],
+      [1, 1, 0, 1, 0, 157.2, "Commercial"],
+      [1, 1, 1, 2, 0, 104.8, "Commercial"],
+      [1, 1, 2, 3, 0, 131, "Commercial"],
+      [1, 1, 3, 4, 0, 157.2, "Commercial"],
+      [1, 1, 4, 5, 0, 104.8, "Commercial"],
+      [1, 1, 5, 6, 0, 131, "Commercial"],
+      [1, 2, 0, 7, 0, 157.2, "Commercial"],
+      [1, 2, 1, 8, 0, 104.8, "Commercial"],
+      [1, 2, 2, 9, 0, 131, "Commercial"],
+      [1, 2, 3, 10, 0, 157.2, "Commercial"],
+      [1, 2, 4, 11, 0, 104.8, "Commercial"],
+      [1, 2, 5, 12, 0, 131, "Commercial"],
+      [1, 3, 5, 1, 1, 51.9, "Residential"],
+      [1, 3, 6, 2, 4, 158.6, "Residential"],
+      [1, 3, 7, 3, 3, 94.9, "Residential"],
+      [1, 3, 0, 4, 1, 41.1, "Residential"],
+      [1, 3, 1, 5, 1, 51.1, "Residential"],
+      [1, 3, 2, 6, 4, 160, "Residential"],
+      [1, 3, 3, 7, 3, 108.4, "Residential"],
+      [1, 3, 4, 8, 0, 28.4, "Residential"],
+      [1, 4, 5, 9, 1, 51.9, "Residential"],
+      [1, 4, 6, 10, 4, 158.6, "Residential"],
+      [1, 4, 7, 11, 3, 94.9, "Residential"],
+      [1, 4, 0, 12, 1, 41.1, "Residential"],
+      [1, 4, 1, 13, 1, 51.1, "Residential"],
+      [1, 4, 2, 14, 4, 160, "Residential"],
+      [1, 4, 3, 15, 3, 108.4, "Residential"],
+      [1, 4, 4, 16, 0, 28.4, "Residential"],
+      [1, 5, 5, 17, 1, 51.9, "Residential"],
+      [1, 5, 6, 18, 4, 158.6, "Residential"],
+      [1, 5, 7, 19, 3, 94.9, "Residential"],
+      [1, 5, 0, 20, 1, 41.1, "Residential"],
+      [1, 5, 1, 21, 1, 51.1, "Residential"],
+      [1, 5, 2, 22, 4, 160, "Residential"],
+      [1, 5, 3, 23, 3, 108.4, "Residential"],
+      [1, 5, 4, 24, 0, 28.4, "Residential"],
+      [1, 6, 5, 25, 1, 51.9, "Residential"],
+      [1, 6, 6, 26, 4, 158.6, "Residential"],
+      [1, 6, 7, 27, 3, 94.9, "Residential"],
+      [1, 6, 0, 28, 1, 41.1, "Residential"],
+      [1, 6, 1, 29, 1, 51.1, "Residential"],
+      [1, 6, 2, 30, 4, 160, "Residential"],
+      [1, 6, 3, 31, 3, 108.4, "Residential"],
+      [1, 6, 4, 32, 0, 28.4, "Residential"],
+      [1, 7, 5, 33, 1, 51.9, "Residential"],
+      [1, 7, 6, 34, 4, 158.6, "Residential"],
+      [1, 7, 7, 35, 3, 94.9, "Residential"],
+      [1, 7, 0, 36, 1, 41.1, "Residential"],
+      [1, 7, 1, 37, 1, 51.1, "Residential"],
+      [1, 7, 2, 38, 4, 160, "Residential"],
+      [1, 7, 3, 39, 3, 108.4, "Residential"],
+      [1, 7, 4, 40, 0, 28.4, "Residential"],
+      [1, 8, 5, 41, 1, 51.9, "Residential"],
+      [1, 8, 6, 42, 4, 158.6, "Residential"],
+      [1, 8, 7, 43, 3, 94.9, "Residential"],
+      [1, 8, 0, 44, 1, 41.1, "Residential"],
+      [1, 8, 1, 45, 1, 51.1, "Residential"],
+      [1, 8, 2, 46, 4, 160, "Residential"],
+      [1, 8, 3, 47, 3, 108.4, "Residential"],
+      [1, 8, 4, 48, 0, 28.4, "Residential"],
+      [1, 9, 5, 49, 1, 51.9, "Residential"],
+      [1, 9, 6, 50, 4, 158.6, "Residential"],
+      [1, 9, 7, 51, 3, 94.9, "Residential"],
+      [1, 9, 0, 52, 1, 41.1, "Residential"],
+      [1, 9, 1, 53, 1, 51.1, "Residential"],
+      [1, 9, 2, 54, 4, 160, "Residential"],
+      [1, 9, 3, 55, 3, 108.4, "Residential"],
+      [1, 9, 4, 56, 0, 28.4, "Residential"],
+      [1, 10, 5, 57, 1, 51.9, "Residential"],
+      [1, 10, 6, 58, 4, 158.6, "Residential"],
+      [1, 10, 7, 59, 3, 94.9, "Residential"],
+      [1, 10, 0, 60, 1, 41.1, "Residential"],
+      [1, 10, 1, 61, 1, 51.1, "Residential"],
+      [1, 10, 2, 62, 4, 160, "Residential"],
+      [1, 10, 3, 63, 3, 108.4, "Residential"],
+      [1, 10, 4, 64, 0, 28.4, "Residential"],
+      [1, 11, 5, 65, 1, 51.9, "Residential"],
+      [1, 11, 6, 66, 4, 158.6, "Residential"],
+      [1, 11, 7, 67, 3, 94.9, "Residential"],
+      [1, 11, 0, 68, 1, 41.1, "Residential"],
+      [1, 11, 1, 69, 1, 51.1, "Residential"],
+      [1, 11, 2, 70, 4, 160, "Residential"],
+      [1, 11, 3, 71, 3, 108.4, "Residential"],
+      [1, 11, 4, 72, 0, 28.4, "Residential"],
+      [1, 12, 5, 73, 1, 51.9, "Residential"],
+      [1, 12, 6, 74, 4, 158.6, "Residential"],
+      [1, 12, 7, 75, 3, 94.9, "Residential"],
+      [1, 12, 0, 76, 1, 41.1, "Residential"],
+      [1, 12, 1, 77, 1, 51.1, "Residential"],
+      [1, 12, 2, 78, 4, 160, "Residential"],
+      [1, 12, 3, 79, 3, 108.4, "Residential"],
+      [1, 12, 4, 80, 0, 28.4, "Residential"],
+      [1, 13, 5, 81, 1, 51.9, "Residential"],
+      [1, 13, 6, 82, 4, 158.6, "Residential"],
+      [1, 13, 7, 83, 3, 94.9, "Residential"],
+      [1, 13, 0, 84, 1, 41.1, "Residential"],
+      [1, 13, 1, 85, 1, 51.1, "Residential"],
+      [1, 13, 2, 86, 4, 160, "Residential"],
+      [1, 13, 3, 87, 3, 108.4, "Residential"],
+      [1, 13, 4, 88, 0, 28.4, "Residential"],
+      [1, 14, 5, 89, 1, 51.9, "Residential"],
+      [1, 14, 6, 90, 4, 158.6, "Residential"],
+      [1, 14, 7, 91, 3, 94.9, "Residential"],
+      [1, 14, 0, 92, 1, 41.1, "Residential"],
+      [1, 14, 1, 93, 1, 51.1, "Residential"],
+      [1, 14, 2, 94, 4, 160, "Residential"],
+      [1, 14, 3, 95, 3, 108.4, "Residential"],
+      [1, 14, 4, 96, 0, 28.4, "Residential"],
+      [1, 15, 5, 97, 1, 51.9, "Residential"],
+      [1, 15, 6, 98, 4, 158.6, "Residential"],
+      [1, 15, 7, 99, 3, 94.9, "Residential"],
+      [1, 15, 0, 100, 1, 41.1, "Residential"],
+      [1, 15, 1, 101, 1, 51.1, "Residential"],
+      [1, 15, 2, 102, 4, 160, "Residential"],
+      [1, 15, 3, 103, 3, 108.4, "Residential"],
+      [1, 15, 4, 104, 0, 28.4, "Residential"],
+      [1, 16, 5, 105, 1, 51.9, "Residential"],
+      [1, 16, 6, 106, 4, 158.6, "Residential"],
+      [1, 16, 7, 107, 3, 94.9, "Residential"],
+      [1, 16, 0, 108, 1, 41.1, "Residential"],
+      [1, 16, 1, 109, 1, 51.1, "Residential"],
+      [1, 16, 2, 110, 4, 160, "Residential"],
+      [1, 16, 3, 111, 3, 108.4, "Residential"],
+      [1, 16, 4, 112, 0, 28.4, "Residential"],
+      [1, 17, 5, 113, 1, 51.9, "Residential"],
+      [1, 17, 6, 114, 4, 158.6, "Residential"],
+      [1, 17, 7, 115, 3, 94.9, "Residential"],
+      [1, 17, 0, 116, 1, 41.1, "Residential"],
+      [1, 17, 1, 117, 1, 51.1, "Residential"],
+      [1, 17, 2, 118, 4, 160, "Residential"],
+      [1, 17, 3, 119, 3, 108.4, "Residential"],
+      [1, 17, 4, 120, 0, 28.4, "Residential"],
+      [1, 18, 5, 121, 1, 51.9, "Residential"],
+      [1, 18, 6, 122, 4, 158.6, "Residential"],
+      [1, 18, 7, 123, 3, 94.9, "Residential"],
+      [1, 18, 0, 124, 1, 41.1, "Residential"],
+      [1, 18, 1, 125, 1, 51.1, "Residential"],
+      [1, 18, 2, 126, 4, 160, "Residential"],
+      [1, 18, 3, 127, 3, 108.4, "Residential"],
+      [1, 18, 4, 128, 0, 28.4, "Residential"],
+      [1, 19, 5, 129, 1, 51.9, "Residential"],
+      [1, 19, 6, 130, 4, 158.6, "Residential"],
+      [1, 19, 7, 131, 3, 94.9, "Residential"],
+      [1, 19, 0, 132, 1, 41.1, "Residential"],
+      [1, 19, 1, 133, 1, 51.1, "Residential"],
+      [1, 19, 2, 134, 4, 160, "Residential"],
+      [1, 19, 3, 135, 3, 108.4, "Residential"],
+      [1, 19, 4, 136, 0, 28.4, "Residential"],
+      [1, 20, 2, 137, 4, 184, "Penthouse"],
+      [1, 20, 3, 138, 4, 184, "Penthouse"],
+      [1, 20, 0, 139, 4, 184, "Penthouse"],
+      [1, 20, 1, 140, 4, 184, "Penthouse"],
+      [2, 1, 0, 1, 0, 193.2, "Commercial"],
+      [2, 1, 1, 2, 0, 128.8, "Commercial"],
+      [2, 1, 2, 3, 0, 161, "Commercial"],
+      [2, 1, 3, 4, 0, 193.2, "Commercial"],
+      [2, 1, 4, 5, 0, 128.8, "Commercial"],
+      [2, 1, 5, 6, 0, 161, "Commercial"],
+      [2, 2, 0, 7, 0, 193.2, "Commercial"],
+      [2, 2, 1, 8, 0, 128.8, "Commercial"],
+      [2, 2, 2, 9, 0, 161, "Commercial"],
+      [2, 2, 3, 10, 0, 193.2, "Commercial"],
+      [2, 2, 4, 11, 0, 128.8, "Commercial"],
+      [2, 2, 5, 12, 0, 161, "Commercial"],
+      [2, 3, 6, 1, 4, 177.7, "Residential"],
+      [2, 3, 7, 2, 1, 47.4, "Residential"],
+      [2, 3, 0, 3, 1, 49, "Residential"],
+      [2, 3, 1, 4, 4, 178, "Residential"],
+      [2, 3, 2, 5, 3, 109.5, "Residential"],
+      [2, 3, 3, 6, 2, 77.3, "Residential"],
+      [2, 3, 4, 7, 2, 77.2, "Residential"],
+      [2, 3, 5, 8, 3, 109.5, "Residential"],
+      [2, 4, 6, 9, 4, 177.7, "Residential"],
+      [2, 4, 7, 10, 1, 47.4, "Residential"],
+      [2, 4, 0, 11, 1, 49, "Residential"],
+      [2, 4, 1, 12, 4, 178, "Residential"],
+      [2, 4, 2, 13, 3, 109.5, "Residential"],
+      [2, 4, 3, 14, 2, 77.3, "Residential"],
+      [2, 4, 4, 15, 2, 77.2, "Residential"],
+      [2, 4, 5, 16, 3, 109.5, "Residential"],
+      [2, 5, 6, 17, 4, 177.7, "Residential"],
+      [2, 5, 7, 18, 1, 47.4, "Residential"],
+      [2, 5, 0, 19, 1, 49, "Residential"],
+      [2, 5, 1, 20, 4, 178, "Residential"],
+      [2, 5, 2, 21, 3, 109.5, "Residential"],
+      [2, 5, 3, 22, 2, 77.3, "Residential"],
+      [2, 5, 4, 23, 2, 77.2, "Residential"],
+      [2, 5, 5, 24, 3, 109.5, "Residential"],
+      [2, 6, 6, 25, 4, 177.7, "Residential"],
+      [2, 6, 7, 26, 1, 47.4, "Residential"],
+      [2, 6, 0, 27, 1, 49, "Residential"],
+      [2, 6, 1, 28, 4, 178, "Residential"],
+      [2, 6, 2, 29, 3, 109.5, "Residential"],
+      [2, 6, 3, 30, 2, 77.3, "Residential"],
+      [2, 6, 4, 31, 2, 77.2, "Residential"],
+      [2, 6, 5, 32, 3, 109.5, "Residential"],
+      [2, 7, 6, 33, 4, 177.7, "Residential"],
+      [2, 7, 7, 34, 1, 47.4, "Residential"],
+      [2, 7, 0, 35, 1, 49, "Residential"],
+      [2, 7, 1, 36, 4, 178, "Residential"],
+      [2, 7, 2, 37, 3, 109.5, "Residential"],
+      [2, 7, 3, 38, 2, 77.3, "Residential"],
+      [2, 7, 4, 39, 2, 77.2, "Residential"],
+      [2, 7, 5, 40, 3, 109.5, "Residential"],
+      [2, 8, 6, 41, 4, 177.7, "Residential"],
+      [2, 8, 7, 42, 1, 47.4, "Residential"],
+      [2, 8, 0, 43, 1, 49, "Residential"],
+      [2, 8, 1, 44, 4, 178, "Residential"],
+      [2, 8, 2, 45, 3, 109.5, "Residential"],
+      [2, 8, 3, 46, 2, 77.3, "Residential"],
+      [2, 8, 4, 47, 2, 77.2, "Residential"],
+      [2, 8, 5, 48, 3, 109.5, "Residential"],
+      [2, 9, 6, 49, 4, 177.7, "Residential"],
+      [2, 9, 7, 50, 1, 47.4, "Residential"],
+      [2, 9, 0, 51, 1, 49, "Residential"],
+      [2, 9, 1, 52, 4, 178, "Residential"],
+      [2, 9, 2, 53, 3, 109.5, "Residential"],
+      [2, 9, 3, 54, 2, 77.3, "Residential"],
+      [2, 9, 4, 55, 2, 77.2, "Residential"],
+      [2, 9, 5, 56, 3, 109.5, "Residential"],
+      [2, 10, 6, 57, 4, 177.7, "Residential"],
+      [2, 10, 7, 58, 1, 47.4, "Residential"],
+      [2, 10, 0, 59, 1, 49, "Residential"],
+      [2, 10, 1, 60, 4, 178, "Residential"],
+      [2, 10, 2, 61, 3, 109.5, "Residential"],
+      [2, 10, 3, 62, 2, 77.3, "Residential"],
+      [2, 10, 4, 63, 2, 77.2, "Residential"],
+      [2, 10, 5, 64, 3, 109.5, "Residential"],
+      [2, 11, 6, 65, 4, 177.7, "Residential"],
+      [2, 11, 7, 66, 1, 47.4, "Residential"],
+      [2, 11, 0, 67, 1, 49, "Residential"],
+      [2, 11, 1, 68, 4, 178, "Residential"],
+      [2, 11, 2, 69, 3, 109.5, "Residential"],
+      [2, 11, 3, 70, 2, 77.3, "Residential"],
+      [2, 11, 4, 71, 2, 77.2, "Residential"],
+      [2, 11, 5, 72, 3, 109.5, "Residential"],
+      [2, 12, 6, 73, 4, 177.7, "Residential"],
+      [2, 12, 7, 74, 1, 47.4, "Residential"],
+      [2, 12, 0, 75, 1, 49, "Residential"],
+      [2, 12, 1, 76, 4, 178, "Residential"],
+      [2, 12, 2, 77, 3, 109.5, "Residential"],
+      [2, 12, 3, 78, 2, 77.3, "Residential"],
+      [2, 12, 4, 79, 2, 77.2, "Residential"],
+      [2, 12, 5, 80, 3, 109.5, "Residential"],
+      [2, 13, 6, 81, 4, 177.7, "Residential"],
+      [2, 13, 7, 82, 1, 47.4, "Residential"],
+      [2, 13, 0, 83, 1, 49, "Residential"],
+      [2, 13, 1, 84, 4, 178, "Residential"],
+      [2, 13, 2, 85, 3, 109.5, "Residential"],
+      [2, 13, 3, 86, 2, 77.3, "Residential"],
+      [2, 13, 4, 87, 2, 77.2, "Residential"],
+      [2, 13, 5, 88, 3, 109.5, "Residential"],
+      [2, 14, 6, 89, 4, 177.7, "Residential"],
+      [2, 14, 7, 90, 1, 47.4, "Residential"],
+      [2, 14, 0, 91, 1, 49, "Residential"],
+      [2, 14, 1, 92, 4, 178, "Residential"],
+      [2, 14, 2, 93, 3, 109.5, "Residential"],
+      [2, 14, 3, 94, 2, 77.3, "Residential"],
+      [2, 14, 4, 95, 2, 77.2, "Residential"],
+      [2, 14, 5, 96, 3, 109.5, "Residential"],
+      [2, 15, 6, 97, 4, 177.7, "Residential"],
+      [2, 15, 7, 98, 1, 47.4, "Residential"],
+      [2, 15, 0, 99, 1, 49, "Residential"],
+      [2, 15, 1, 100, 4, 178, "Residential"],
+      [2, 15, 2, 101, 3, 109.5, "Residential"],
+      [2, 15, 3, 102, 2, 77.3, "Residential"],
+      [2, 15, 4, 103, 2, 77.2, "Residential"],
+      [2, 15, 5, 104, 3, 109.5, "Residential"],
+      [2, 16, 6, 105, 4, 177.7, "Residential"],
+      [2, 16, 7, 106, 1, 47.4, "Residential"],
+      [2, 16, 0, 107, 1, 49, "Residential"],
+      [2, 16, 1, 108, 4, 178, "Residential"],
+      [2, 16, 2, 109, 3, 109.5, "Residential"],
+      [2, 16, 3, 110, 2, 77.3, "Residential"],
+      [2, 16, 4, 111, 2, 77.2, "Residential"],
+      [2, 16, 5, 112, 3, 109.5, "Residential"],
+      [2, 17, 6, 113, 4, 177.7, "Residential"],
+      [2, 17, 7, 114, 1, 47.4, "Residential"],
+      [2, 17, 0, 115, 1, 49, "Residential"],
+      [2, 17, 1, 116, 4, 178, "Residential"],
+      [2, 17, 2, 117, 3, 109.5, "Residential"],
+      [2, 17, 3, 118, 2, 77.3, "Residential"],
+      [2, 17, 4, 119, 2, 77.2, "Residential"],
+      [2, 17, 5, 120, 3, 109.5, "Residential"],
+      [2, 18, 6, 121, 4, 177.7, "Residential"],
+      [2, 18, 7, 122, 1, 47.4, "Residential"],
+      [2, 18, 0, 123, 1, 49, "Residential"],
+      [2, 18, 1, 124, 4, 178, "Residential"],
+      [2, 18, 2, 125, 3, 109.5, "Residential"],
+      [2, 18, 3, 126, 2, 77.3, "Residential"],
+      [2, 18, 4, 127, 2, 77.2, "Residential"],
+      [2, 18, 5, 128, 3, 109.5, "Residential"],
+      [2, 19, 6, 129, 4, 177.7, "Residential"],
+      [2, 19, 7, 130, 1, 47.4, "Residential"],
+      [2, 19, 0, 131, 1, 49, "Residential"],
+      [2, 19, 1, 132, 4, 178, "Residential"],
+      [2, 19, 2, 133, 3, 109.5, "Residential"],
+      [2, 19, 3, 134, 2, 77.3, "Residential"],
+      [2, 19, 4, 135, 2, 77.2, "Residential"],
+      [2, 19, 5, 136, 3, 109.5, "Residential"],
+      [2, 20, 2, 137, 4, 228.2, "Penthouse"],
+      [2, 20, 3, 138, 4, 228.2, "Penthouse"],
+      [2, 20, 0, 139, 4, 161.8, "Penthouse"],
+      [2, 20, 1, 140, 4, 211.6, "Penthouse"],
+    ].map(([i, e, t, n, s, r, l]) => {
       let u = l === "Commercial",
         d = l === "Penthouse",
         f = u ? 0 : Math.max(1, s),
@@ -22174,29 +22153,19 @@ void main() {
         id: T,
         shop: u,
         ph: d,
-        area: r,
-        rate: a,
+        geoArea: r,
+        modelRooms: f,
+        area: null,
+        rate: null,
         rooms: f,
-        price: o,
-        state:
-          c === "Free"
-            ? "\u041E\u0437\u043E\u0434"
-            : c === "Sold"
-              ? "\u0424\u0443\u0440\u04EF\u0445\u0442\u0430"
-              : "\u0411\u0430\u043D\u0434",
-        kind: u
-          ? Mh[t]
-          : d
-            ? "\u041F\u0435\u043D\u0442\u04B3\u0430\u0443\u0441"
-            : s
-              ? f + " \u04B3\u0443\u04B7\u0440\u0430"
-              : "\u0421\u0442\u0443\u0434\u0438\u044F",
-        label:
-          (u
-            ? "\u041C\u0430\u0493\u043E\u0437\u0430 "
-            : d
-              ? "\u041F\u0435\u043D\u0442\u04B3\u0430\u0443\u0441 "
-              : "\u0425\u043E\u043D\u0430 ") + T,
+        price: null,
+        cur: null,
+        status: null,
+        api: null,
+        number: String(n),
+        state: "",
+        kind: "",
+        label: "",
         w: x,
         d: m,
         L: y,
@@ -22208,9 +22177,28 @@ void main() {
         bay: v,
         variant: p,
         style: g,
-        view: t < (u ? 3 : d ? 2 : 4) ? "\u04B2\u0430\u0432\u043B\u04E3" : "\u041A\u04EF\u04B3\u04B3\u043E",
       };
     });
+  // The API's data on the model: «A|floor|number» of RT.data.units (rich-tour-boot.js). No match — the unit has no price,
+  // no area, no status (shown as «нет данных»); the 3D geometry keeps the model's module (geoArea, modelRooms).
+  function rtApply(D) {
+    let U = (D && D.units) || {};
+    for (let T of ha) {
+      let a = U["ABC"[T.i] + "|" + T.f + "|" + T.no] || null;
+      (T.api = a),
+        (T.area = a ? a.area : null),
+        (T.price = a ? a.price : null),
+        (T.cur = a ? a.currency : null),
+        (T.rate = a ? a.pricePerSqm : null),
+        (T.status = a ? a.status : null),
+        (T.rooms = a ? (T.shop ? 0 : a.rooms) : T.modelRooms),
+        (T.number = a ? String(a.number) : String(T.no)),
+        (T.state = rtT("st." + (T.status || "none"))),
+        (T.kind = T.shop ? rtT("kind.shop") : T.ph ? rtT("kind.penthouse") : T.rooms ? rtT("kind.rooms", { n: T.rooms }) : rtT("kind.studio")),
+        (T.label = rtT(T.shop ? "label.shop" : T.ph ? "label.penthouse" : "label.flat", { c: "ABC"[T.i], n: T.number }));
+    }
+  }
+  rtApply(window.RT && RT.data);
   function Jn(i, e) {
     return ha.filter((t) => t.i === i && t.f === e).sort((t, n) => t.u - n.u);
   }
@@ -22232,20 +22220,14 @@ void main() {
       a = new Set(),
       o = null;
     try {
-      a = new Set(JSON.parse(localStorage.getItem("vistaLikes") || "[]"));
+      a = new Set(JSON.parse(localStorage.getItem("richTourLikes") || "[]"));
     } catch {}
-    try {
-      a = new Set(JSON.parse(window.frameElement?.dataset.likes || "[]"));
-    } catch {}
-    window.addEventListener("message", (h) => {
-      h.source === window.parent && Array.isArray(h.data?.syncLikes) && ((a = new Set(h.data.syncLikes)), l());
-    });
     function c(h) {
       a.has(h) ? a.delete(h) : a.add(h);
       try {
-        localStorage.setItem("vistaLikes", JSON.stringify([...a]));
+        localStorage.setItem("richTourLikes", JSON.stringify([...a]));
       } catch {}
-      window.parent.postMessage({ likes: [...a] }, "*"), l();
+      l();
     }
     function l() {
       (s("loveCount").textContent = a.size || ""),
@@ -22254,84 +22236,54 @@ void main() {
     }
     function u() {
       (s("catalog").hidden = !0),
-        s("finance").close(),
         document.body.classList.remove("shopping"),
         document.querySelectorAll("nav button").forEach((h) => h.classList.toggle("active", h.id === "complex"));
     }
     function d(h) {
-      return (
-        '<span class="status s' +
-        ["\u041E\u0437\u043E\u0434", "\u0411\u0430\u043D\u0434", "\u0424\u0443\u0440\u04EF\u0445\u0442\u0430"].indexOf(h.state) +
-        '">' +
-        h.state +
-        "</span>"
-      );
+      return '<span class="status st-' + (h.status || "none") + '">' + esc(h.state) + "</span>";
     }
     function f() {
-      let h = ha.filter(
+      let ok = window.RT && RT.data && RT.data.ok,
+        h = ha.filter(
           (T) =>
+            T.api &&
             (r === "saved" ? a.has(T.id) : r === "shop" ? T.shop : !T.shop) &&
             (!s("which").value || s("which").value === String(T.i)) &&
             (!s("bedrooms").value || +s("bedrooms").value === T.rooms) &&
             (!s("levelFilter").value || +s("levelFilter").value === T.f) &&
-            (!s("maxCost").value || T.price <= +s("maxCost").value) &&
-            (!s("onlyFree").checked || T.state === "\u041E\u0437\u043E\u0434"),
+            (!s("maxCost").value || (T.price != null && T.price <= +s("maxCost").value)) &&
+            (!s("onlyFree").checked || T.status === "free"),
         ),
-        v = s("sort").value;
-      v !== "default" && h.sort((T, y) => (v === "cheap" ? T.price - y.price : v === "big" ? y.area - T.area : y.price - T.price)),
-        (s("found").textContent =
-          h.length + " \u0430\u0437 " + (r === "saved" ? a.size : ha.filter((T) => T.shop === (r === "shop")).length)),
-        (s("matches").innerHTML = h.length
-          ? h
-              .map(
-                (T) =>
-                  '<div class="listing"><button data-go="' +
-                  T.id +
-                  '"><div><b>' +
-                  T.label +
-                  "</b>" +
-                  d(T) +
-                  "</div><div>" +
-                  T.kind +
-                  " \xB7 " +
-                  dr(T.area) +
-                  "<small>\u0411\u043B\u043E\u043A " +
-                  T.id[0] +
-                  " \xB7 \u041E\u0448\u0451\u043D\u0430\u0438 " +
-                  T.f +
-                  "</small></div><div><b>" +
-                  rn(T.price) +
-                  "</b><small>" +
-                  rn(T.rate) +
-                  ' / \u043C\xB2</small></div></button><button title="\u0411\u0430 \u043F\u0438\u0441\u0430\u043D\u0434\u0438\u0434\u0430\u04B3\u043E" class="love ' +
-                  (a.has(T.id) ? "liked" : "") +
-                  '" data-save="' +
-                  T.id +
-                  '">' +
-                  s("heart").innerHTML +
-                  "</button></div>",
-              )
-              .join("")
-          : '<div class="zero">' +
-            (r === "saved" && !a.size
-              ? "\u04B2\u043E\u043B\u043E \u0440\u04EF\u0439\u0445\u0430\u0442 \u0445\u043E\u043B\u04E3 \u0430\u0441\u0442. \u0411\u0430\u0440\u043E\u0438 \u043D\u0438\u0433\u043E\u04B3 \u0434\u043E\u0448\u0442\u0430\u043D\u0438 \u043E\u0431\u044A\u0435\u043A\u0442 \u0434\u0438\u043B\u0447\u0430\u0440\u043E \u043F\u0430\u0445\u0448 \u043A\u0443\u043D\u0435\u0434."
-              : "\u041E\u0431\u044A\u0435\u043A\u0442 \u0451\u0444\u0442 \u043D\u0430\u0448\u0443\u0434. \u0424\u0438\u043B\u0442\u0440\u04B3\u043E\u0440\u043E \u0442\u0430\u0493\u0439\u0438\u0440 \u0434\u0438\u04B3\u0435\u0434.") +
-            "</div>");
+        v = s("sort").value,
+        P = (T) => (T.price == null ? Infinity : T.price);
+      v !== "default" &&
+        h.sort((T, y) => (v === "cheap" ? P(T) - P(y) : v === "big" ? (y.area || 0) - (T.area || 0) : (y.price || 0) - (T.price || 0)));
+      s("found").textContent = rtT("found", {
+        n: h.length,
+        of: r === "saved" ? a.size : ha.filter((T) => T.api && T.shop === (r === "shop")).length,
+      });
+      s("matches").innerHTML = h.length
+        ? h
+            .map(
+              (T) =>
+                '<div class="listing"><button data-go="' + T.id + '"><div><b>' + esc(T.label) + "</b>" + d(T) + "</div><div>" +
+                esc(T.kind) + " \xB7 " + dr(T.area) + "<small>" + esc(rtT("blockFloor", { c: "ABC"[T.i], f: T.f })) + "</small></div><div><b>" +
+                (T.price == null ? esc(rtT("priceOnRequest")) : rn(T.price, T.cur)) + "</b><small>" +
+                (T.rate != null ? rn(T.rate, T.cur) + " / " + rtT("m2") : "") + '</small></div></button><button title="' + esc(rtT("save")) +
+                '" aria-label="' + esc(rtT("save")) + '" class="love ' + (a.has(T.id) ? "liked" : "") + '" data-save="' + T.id + '">' + s("heart").innerHTML + "</button></div>",
+            )
+            .join("")
+        : '<div class="zero">' + esc(!ok ? rtT("soon") : r === "saved" && !a.size ? rtT("savedEmpty") : rtT("nothingFound")) + "</div>";
     }
     function p(h) {
       (r = h),
-        (s("catalogTitle").textContent =
-          h === "shop"
-            ? "\u041C\u0430\u0493\u043E\u0437\u0430\u04B3\u043E"
-            : h === "saved"
-              ? "\u041F\u0438\u0441\u0430\u043D\u0434\u0438\u0434\u0430\u04B3\u043E"
-              : "\u0425\u043E\u043D\u0430\u04B3\u043E"),
+        (s("catalogTitle").textContent = rtT(h === "shop" ? "nav.shops" : h === "saved" ? "nav.saved" : "nav.homes")),
         (s("bedrooms").hidden = h === "shop"),
         (s("levelFilter").innerHTML =
-          '<option value="">\u04B2\u0430\u043C\u0430\u0438 \u043E\u0448\u0451\u043D\u0430\u04B3\u043E</option>' +
+          '<option value="">' + esc(rtT("f.allFloors")) + "</option>" +
           Array.from({ length: 22 }, (v, T) => T + 1)
             .filter((v) => h === "saved" || v <= 2 == (h === "shop"))
-            .map((v) => '<option value="' + v + '">\u041E\u0448\u0451\u043D\u0430\u0438 ' + v + "</option>")
+            .map((v) => '<option value="' + v + '">' + esc(rtT("floorN", { f: v })) + "</option>")
             .join("")),
         s("filters").reset(),
         (s("catalog").hidden = !1),
@@ -22376,241 +22328,60 @@ void main() {
         h.target === s("catalog") && u();
       }),
       (s("heart").onclick = () => c(o.id)),
-      (s("inList").onclick = () => p(o.shop ? "shop" : "home")),
-      (s("saveArt").onclick = n),
       (s("goFlat").onclick = () => t(o.shop ? "shop" : "flat")),
       (s("goPlan").onclick = () => t(o.shop ? "shop" : "flat", 0)),
-      (s("calc").onclick = () => {
-        x(), s("finance").showModal();
-      }),
-      (s("closeCalc").onclick = () => s("finance").close()),
-      (s("finance").onclick = (h) => {
-        h.target === s("finance") && s("finance").close();
-      });
-    function x() {
-      let h = o,
-        v = Math.round((h.price * +s("advance").value) / 100),
-        T = +s("duration").value;
-      (s("calcTitle").textContent = h.label + " \xB7 " + rn(h.price)),
-        (s("pre").textContent = s("advance").value + "%  \xB7  " + rn(v)),
-        (s("owing").textContent = rn(h.price - v)),
-        (s("monthCost").textContent = rn((h.price - v) / T));
-    }
-    s("advance").oninput = s("duration").onchange = x;
+      void 0;
     function m(h, v, T) {
-      let y = (o = Bn(h, v, T));
-      (s("flat").innerHTML = "<strong>" + y.label + "</strong>" + d(y)),
-        (s("size").textContent = dr(y.area)),
-        (s("rooms").textContent = y.kind),
-        (s("total").textContent = rn(y.price)),
-        (s("rate").textContent = rn(y.rate) + " / \u043C\xB2"),
-        (s("level").textContent =
-          "\u041E\u0448\u0451\u043D\u0430\u0438 " +
-          v +
-          "  \xB7  " +
-          (y.shop
-            ? "\u0421\u0430\u0432\u0434\u043E"
-            : y.ph
-              ? "\u041F\u0435\u043D\u0442\u04B3\u0430\u0443\u0441"
-              : "\u0418\u0441\u0442\u0438\u049B\u043E\u043C\u0430\u0442")),
-        (s("unit").style.gridTemplateColumns = y.ph ? "1fr 1fr" : "repeat(3,1fr)"),
-        (s("unit").style.gridTemplateColumns = "repeat(" + Jn(h, v).length / 2 + ",1fr)"),
-        (s("unit").innerHTML = Jn(h, v)
-          .map((P) => P.u)
-          .map((P) => {
-            let C = Bn(h, v, P);
-            return (
-              '<button class="' +
-              (P === T ? "on" : "") +
-              '" data-i="' +
-              P +
-              '" title="' +
-              C.label +
-              " \xB7 " +
-              C.kind +
-              " \xB7 " +
-              C.state +
-              '"><span>' +
-              dr(C.area) +
-              "</span><small>" +
-              rn(C.price) +
-              "</small></button>"
-            );
-          })
-          .join("")),
-        s("unit")
-          .querySelectorAll("button")
-          .forEach((P) => (P.onclick = () => i(h, v, +P.dataset.i))),
-        s("blocks")
-          .querySelectorAll("button")
-          .forEach((P, C) => {
-            P.classList.toggle("on", C === h), (P.onclick = () => i(C, v, T));
-          }),
-        (s("goFlat").textContent = y.shop
-          ? "\u0414\u0438\u0434\u0430\u043D\u0438 \u043C\u0430\u0493\u043E\u0437\u0430"
-          : "\u0414\u0438\u0434\u0430\u043D\u0438 \u0445\u043E\u043D\u0430"),
-        l();
+      let y = (o = Bn(h, v, T)),
+        D = (window.RT && RT.data) || {},
+        B = (D.blocks || {})["ABC"[h]],
+        q = y.api && B ? "/apartments?" + new URLSearchParams({ building: B.id, floor: y.f, unit: y.number }) : "/apartments";
+      s("flat").innerHTML = "<strong>" + esc(y.label) + "</strong>" + d(y);
+      s("size").textContent = dr(y.area);
+      s("rooms").textContent = y.kind;
+      s("total").textContent = y.api ? (y.price == null ? rtT("priceOnRequest") : rn(y.price, y.cur)) : "";
+      s("rate").textContent = y.rate != null ? rn(y.rate, y.cur) + " / " + rtT("m2") : "";
+      let E = y.price != null && window.S && S.priceEq ? S.priceEq(y.price, y.cur, D.rate) : null;
+      s("eq").hidden = !E;
+      E && (s("eq").textContent = E + " \xB7 " + rtT("estimate"));
+      s("soon").hidden = !!D.ok || !!D.pending;
+      s("level").textContent = rtT("floorOf", { f: v, n: Ft[h].n }) + "  \xB7  " + rtT(y.shop ? "zone.shop" : y.ph ? "zone.penthouse" : "zone.home");
+      s("unit").style.gridTemplateColumns = "repeat(" + Jn(h, v).length / 2 + ",1fr)";
+      s("unit").innerHTML = Jn(h, v)
+        .map(
+          (C) =>
+            '<button class="st-' + (C.status || "none") + (C.u === T ? " on" : "") + '" data-i="' + C.u + '" aria-pressed="' + (C.u === T) +
+            '" title="' + esc(C.label + " \xB7 " + C.kind + " \xB7 " + C.state) + '"><span>' + (C.api ? dr(C.area) : "ABC"[C.i] + "\u2013" + C.number) + "</span><small>" +
+            esc(C.api ? (C.price == null ? C.state : rn(C.price, C.cur)) : C.state) + "</small></button>",
+        )
+        .join("");
+      s("unit")
+        .querySelectorAll("button")
+        .forEach((P) => (P.onclick = () => i(h, v, +P.dataset.i)));
+      s("blocks")
+        .querySelectorAll("button")
+        .forEach((P, C) => {
+          P.classList.toggle("on", C === h), P.setAttribute("aria-pressed", String(C === h)), (P.onclick = () => i(C, v, T));
+        });
+      let F = !!y.api && y.status === "free";
+      s("inList").href = q;
+      s("purchase").href = q;
+      s("purchase").classList.toggle("is-off", !F);
+      s("purchase").setAttribute("aria-disabled", String(!F));
+      s("purchase").textContent = rtT(F || !y.api ? "book" : "bookClosed");
+      s("goFlat").textContent = rtT(y.shop ? "goShop" : "goFlat");
+      l();
     }
     return (
       window.addEventListener(
         "keydown",
         (h) => {
-          if (s("finance").open) {
-            h.stopImmediatePropagation();
-            return;
-          }
           s("catalog").hidden || (h.key === "Escape" && u(), h.stopImmediatePropagation());
         },
         !0,
       ),
       { display: m, hide: u }
     );
-  }
-  function Bd(i, e, t) {
-    let n = innerWidth,
-      s = innerHeight;
-    i.render(e, t);
-    let r = (d) => String(d).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;"),
-      a = 0,
-      o = [
-        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="' +
-          n +
-          '" height="' +
-          s +
-          '" viewBox="0 0 ' +
-          n +
-          " " +
-          s +
-          '"><title>Somon \xB7 \u0414\u0443\u0448\u0430\u043D\u0431\u0435</title><image id="Scene3D" x="0" y="0" width="' +
-          n +
-          '" height="' +
-          s +
-          '" preserveAspectRatio="none" xlink:href="' +
-          i.domElement.toDataURL("image/jpeg", 0.96) +
-          '"/>',
-      ];
-    function c(d, f = "fill") {
-      let p = d.match(/[.\d]+/g);
-      return !p || p.length < 3 ? f + '="none"' : f + '="rgb(' + p.slice(0, 3).join(",") + ')" ' + f + '-opacity="' + (p[3] || 1) + '"';
-    }
-    o.push(
-      '<defs><linearGradient id="shade" x2="0" y2="1"><stop offset="0" stop-color="#201511" stop-opacity="0"/><stop offset="1" stop-color="#201511" stop-opacity=".56"/></linearGradient></defs><rect y="' +
-        s * 0.73 +
-        '" width="' +
-        n +
-        '" height="' +
-        s * 0.27 +
-        '" fill="url(#shade)"/>',
-    );
-    function l(d) {
-      if (d.nodeType === 3) {
-        let y = d.data.trim();
-        if (!y) return;
-        let P = document.createRange();
-        P.selectNodeContents(d);
-        let C = P.getBoundingClientRect(),
-          I = getComputedStyle(d.parentNode);
-        if (!C.width || !C.height) return;
-        o.push(
-          '<text x="' +
-            C.left +
-            '" y="' +
-            (C.top + C.height * 0.8) +
-            '" font-family="' +
-            r(I.fontFamily.split(",")[0].replaceAll('"', "")) +
-            '" font-size="' +
-            parseFloat(I.fontSize) +
-            '" font-weight="' +
-            I.fontWeight +
-            '" ' +
-            c(I.color) +
-            ">" +
-            r(y) +
-            "</text>",
-        );
-        return;
-      }
-      if (d.nodeType !== 1) return;
-      let { x: f, y: p, width: g, height: x } = d.getBoundingClientRect(),
-        m = getComputedStyle(d);
-      if (g === 0 || x === 0 || m.visibility === "hidden") return;
-      let h = d.id || d.tagName + "_" + ++a;
-      if (d.tagName === "svg") {
-        let y = d.cloneNode(!0);
-        y.setAttribute("x", f),
-          y.setAttribute("y", p),
-          y.setAttribute("width", g),
-          y.setAttribute("height", x),
-          y.setAttribute("fill", m.fill),
-          y.setAttribute("stroke", m.stroke),
-          y.setAttribute("stroke-width", m.strokeWidth),
-          y.removeAttribute("style"),
-          y.setAttribute("color", m.color),
-          o.push(y.outerHTML.replaceAll("currentColor", m.color));
-        return;
-      }
-      o.push('<g id="' + r(h) + '">');
-      let v = d.id === "topbar" ? "rgb(254,248,238)" : m.backgroundColor,
-        T = parseFloat(m.borderTopWidth);
-      if (
-        (o.push(
-          '<rect x="' +
-            f +
-            '" y="' +
-            p +
-            '" width="' +
-            g +
-            '" height="' +
-            x +
-            '" rx="' +
-            Math.min(g / 2, x / 2, parseFloat(m.borderRadius) || 0) +
-            '" ' +
-            c(v) +
-            (T ? " " + c(m.borderTopColor, "stroke") + ' stroke-width="' + T + '"' : "") +
-            "/>",
-        ),
-        d.type === "range")
-      ) {
-        let y = f + (g * (+d.value - +d.min)) / (+d.max - +d.min);
-        o.push(
-          '<path d="M' +
-            f +
-            " " +
-            (p + x / 2) +
-            "h" +
-            g +
-            '" stroke="#dac8b9" stroke-width="4"/><circle cx="' +
-            y +
-            '" cy="' +
-            (p + x / 2) +
-            '" r="7" fill="#a5451b"/>',
-        );
-      }
-      d.classList.contains("tag") &&
-        o.push(
-          '<path stroke="#fff" d="M' +
-            (f + g / 2) +
-            " " +
-            (p + g) +
-            "V" +
-            (p + x) +
-            '"/><circle cx="' +
-            (f + g / 2) +
-            '" cy="' +
-            (p + x) +
-            '" r="3" fill="#fff"/>',
-        ),
-        d.classList.contains("active") &&
-          o.push('<rect x="' + f + '" y="' + (p + x - 2) + '" width="' + g + '" height="2" fill="#ac4f21"/>');
-      for (let y of d.childNodes) l(y);
-      o.push("</g>");
-    }
-    document.querySelectorAll("#topbar,header,footer,#quick,#heroName,#tool,.tag,#info").forEach(l), o.push("</svg>");
-    let u = document.createElement("a");
-    (u.href = URL.createObjectURL(new Blob([o.join("")], { type: "image/svg+xml;charset=utf-8" }))),
-      (u.download = "Somon-Figma.svg"),
-      u.click(),
-      setTimeout(() => URL.revokeObjectURL(u.href), 3e4);
   }
   var ua = new L();
   function wn(i, e, t, n, s, r) {
@@ -23360,9 +23131,10 @@ void main() {
       D = new nr(16766624, 4, 9, 2);
     l.add(z, D);
     let $ = !0;
+    c("lamps").textContent = rtT("lamps.on");
     c("lamps").onclick = () => {
       ($ = !$),
-        (c("lamps").textContent = $ ? "\u0427\u0430\u0440\u043E\u0493 \u25CF" : "\u0427\u0430\u0440\u043E\u0493 \u25CB"),
+        (c("lamps").textContent = rtT($ ? "lamps.on" : "lamps.off")),
         c("lamps").setAttribute("aria-pressed", $);
     };
     let oe = r(1024, 1024, (w, F, R) => {
@@ -23505,11 +23277,11 @@ void main() {
         ][Ye];
       (se = [pe - 0.22, me - 0.22, -me - Z + 0.18]),
         (fe = [
-          ["\u041D\u0430\u049B\u0448\u0430\u0438 3D"],
-          ["\u0422\u043E\u043B\u043E\u0440", we, W + 0.31, Ae === 1 ? -0.12 : 0.12],
-          ["\u041E\u0448\u0445\u043E\u043D\u0430", -pe + 2.8, me - 2.73, 2.63],
-          ["\u04B2\u0430\u043C\u043C\u043E\u043C", pe - te + 0.43, me - 1.64, -2.05],
-          [qe ? "\u0410\u0439\u0432\u043E\u043D" : "\u0411\u0430\u043B\u043A\u043E\u043D", we, -me - Z * 0.49, 0],
+          [rtT("room.plan")],
+          [rtT("room.living"), we, W + 0.31, Ae === 1 ? -0.12 : 0.12],
+          [rtT("room.kitchen"), -pe + 2.8, me - 2.73, 2.63],
+          [rtT("room.bath"), pe - te + 0.43, me - 1.64, -2.05],
+          [rtT(qe ? "room.terrace" : "room.balcony"), we, -me - Z * 0.49, 0],
         ]),
         ee(ut, 0, -0.106, 0, w + 0.22, 0.2, F + 0.2),
         et(Le, de, 0, 0.002, 0, w, F, 1, 0, 0, -Ut / 2),
@@ -23522,7 +23294,7 @@ void main() {
       ee(At, 0, 1.5, me + 0.06, w + 0.2, 3, 0.12);
       let yi = 0;
       Be(ee(ut, yi, 1.14, me - 0.05, 1.05, 2.28, 0.12), () => yn("hall")),
-        ae("\u0411\u0410\u0420\u041E\u041C\u0410\u0414", yi, 1.57, me - 0.13, 0.81, 0.22, Ut, () => yn("hall")),
+        ae(rtT("sign.exit"), yi, 1.57, me - 0.13, 0.81, 0.22, Ut, () => yn("hall")),
         re(b, 0.41, 1.09, me - 0.145, 0.09, 0.09, 0.07),
         ee(9535853, 0, -0.1, -me - Z / 2, w, 0.2, Z);
       for (let Ue = 0; Ue < Z; Ue += 0.18) ee(ut, 0, 0.003, -me - Ue, w, 0.009, 0.012);
@@ -23553,7 +23325,7 @@ void main() {
         }
         ee(At, Jt, 2.69, W, 1.07, 0.62, 0.13);
         let Hi = Jt + 0.26;
-        fe.push(["\u0425\u043E\u0431\u0433\u043E\u04B3\u0438 " + (Ue + 1), Jt, W - 0.28, -0.12]),
+        fe.push([rtT("room.bedroom", { n: Ue + 1 }), Jt, W - 0.28, -0.12]),
           ue(ut, Hi, 0.29, Ve, 1.62, 0.45, 2.07),
           ue(k, Hi, 0.56, Ve, 1.64, 0.23, 2.08),
           ue(Ue % 2 ? wt : Ze, Hi, 0.72, Ve + 0.32, 1.67, 0.17, 1.37),
@@ -23662,7 +23434,7 @@ void main() {
       ee(V, w, 2.55, F, 2.23, 0.15, 0.29),
         ee(b, w + 1.34, 1.28, F, 0.21, 0.46, 0.12),
         re(le, w + 1.34, 1.3, F + 0.071, 0.12, 0.12, 0.05),
-        ae("\u041B\u0418\u0424\u0422  \u2191 \u2193", w, 2.79, F + 0.1, 1.32, 0.33, 0, () => yn("lift"));
+        ae(rtT("sign.lift"), w, 2.79, F + 0.1, 1.32, 0.33, 0, () => yn("lift"));
     }
     function mt() {
       N && l.remove(N), (N = new Gt()), l.add(N);
@@ -23680,7 +23452,7 @@ void main() {
         _(U * 3.94, 0, 3.91, 1.26);
       }
       ae(w.kind.toUpperCase(), 0, 2.48, -4.55, 3.86, 0.9),
-        ae("\u0411\u0410\u0420\u041E\u041C\u0410\u0414", 0, 2.66, 4.45, 1.49, 0.37, Ut, () => yn("hall"));
+        ae(rtT("sign.exit"), 0, 2.66, 4.45, 1.49, 0.37, Ut, () => yn("hall"));
       for (let U of [-1, 1]) Be(ee(b, U * 0.13, 1.24, 4.52, 0.044, 0.62, 0.076), () => yn("hall"));
       ue(F, 0, 0.52, -2.8, 3.9, 1.03, 0.89);
       for (let U = -18; U <= 18; U++) ee(De, U * 0.1, 0.54, -2.33, 0.053, 0.98, 0.054);
@@ -23737,7 +23509,7 @@ void main() {
             if (Ge === 2) _(U * 2.44, 0.95, 0.4 + W * 0.89, 0.79), re(W ? q : 15244689, U * 2.45, 1.89, 0.4 + W * 0.89, 0.34, 0.4, 0.34);
             else for (let Z = 0; Z < 4; Z++) ue(R[2 + Z], U * 2.44, 0.97 + 0.097 * Z, 0.4 + W * 0.86, 0.6, 0.09, 0.46, 0.09 * Z);
         }
-      (N.scale.x = w.area / (9.5 * 9.4)), N.updateMatrixWorld();
+      (N.scale.x = w.geoArea / (9.5 * 9.4)), N.updateMatrixWorld();
     }
     let tt = -1;
     function Et() {
@@ -23814,7 +23586,7 @@ void main() {
           ee(15981724, K * 2.98, 0.025, 0, 0.111, 0.017, 21);
         }
         for (let K = -4; K <= 4; K++) ee(16772014, 0, 0.018, K * 2, 0.13, 0.012, 1);
-        ae("P " + tt + "   \u2191 \u041B\u0418\u0424\u0422", 0, 2.63, -6, 3.31, 0.67);
+        ae(rtT("sign.liftP", { n: tt }), 0, 2.63, -6, 3.31, 0.67);
       } else if (ye) {
         Je(0, qe + 0.12), ee(U, 0, 0.01, 0, 19.9, 0.016, 1.55);
         for (let K of [-1, 1]) ee(W, 0, 0.022, K * 0.68, 19.9, 0.014, 0.05), ee(le, 0, 3.37, K * 1.91, 19.9, 0.06, 0.06);
@@ -23831,9 +23603,9 @@ void main() {
             wt = Be(ee(De, Ve, 1.17, 2.35 * we, 1.19, 2.34, 0.14), Ze);
           for (let At of [-1, 1]) ee(V, Ve + 0.62 * At, 1.2, 2.35 * we, 0.057, 2.4, 0.2);
           re(b, Ve + 0.43, 1.06, 2.24 * we, 0.1, 0.1, 0.11),
-            ae(Ee < 3 ? Mh[pe] : Bn(B.charCodeAt(0) - 65, Ee, pe).id, Ve, 1.72, 2.262 * we, 0.86, 0.24, we > 0 ? Ut : 0, Ze);
+            ae(B + "\u2013" + Bn(B.charCodeAt(0) - 65, Ee, pe).number, Ve, 1.72, 2.262 * we, 0.86, 0.24, we > 0 ? Ut : 0, Ze);
         }
-        ae("\u041E\u0428\u0401\u041D\u0410\u0418 " + Ee, -2.64, 1.85, -2.36, 2, 0.57);
+        ae(rtT("sign.floor", { n: Ee }), -2.64, 1.85, -2.36, 2, 0.57);
         for (let K of [-1, 1]) _(8.76 * K, 0, -1.63, 1.67);
       } else {
         for (let K = -28; K <= 28; K++) ee(K % 2 ? U : De, K * 0.2, 1.7, qe, 0.17, 3.4, 0.12);
@@ -23866,19 +23638,19 @@ void main() {
           ue(R ? V : U, 4.32, 0.59, 0, 1.97, 1.17, 4.2),
           ee(k, 4.32, 1.2, 0, 2.14, 0.125, 4.3),
           ee(V, 4.49, 1.61, -0.39, 0.082, 0.64, 1.02),
-          ae("S O M O N", 3.26, 0.73, 0.1, 2.18, 0.61, -Ut / 2);
+          ae("RICH TOWER", 3.26, 0.73, 0.1, 2.18, 0.61, -Ut / 2);
         for (let K = -3; K <= 3; K++) ee(5268846, K * 1.01, 1.39, 5.87, 0.97, 2.78, 0.089);
-        ae("\u0411\u0410\u0420\u041E\u041C\u0410\u0414", 0, 2.998, 5.82, 1.52, 0.34, Ut, () => xr());
+        ae(rtT("sign.exit"), 0, 2.998, 5.82, 1.52, 0.34, Ut, () => xr());
       }
     }
     let $l = [
-        "\u041D\u0430\u049B\u0448\u0430\u0438 3D",
-        "\u041C\u0435\u04B3\u043C\u043E\u043D\u0445\u043E\u043D\u0430",
-        "\u041E\u0448\u0445\u043E\u043D\u0430",
-        "\u0425\u043E\u0431\u0433\u043E\u04B3",
-        "\u04B2\u0430\u043C\u043C\u043E\u043C",
-        "\u0411\u0430\u043B\u043A\u043E\u043D",
-        "\u04B2\u0443\u04B7\u0440\u0430\u0438 \u0434\u0443\u044E\u043C",
+        rtT("room.plan"),
+        rtT("room.living"),
+        rtT("room.kitchen"),
+        rtT("room.bedroomOne"),
+        rtT("room.bath"),
+        rtT("room.balcony"),
+        rtT("room.second"),
       ],
       _i = [
         [0, 0, 0],
@@ -23937,33 +23709,24 @@ void main() {
             jn(xi, F, () => Vi(R), R === w);
           }),
         Se === "shop" &&
-          (jn(xi, "\u041D\u0430\u049B\u0448\u0430\u0438 3D", () => Vi(0), !w),
-          jn(xi, "\u0414\u0430\u0440 \u043C\u0430\u0493\u043E\u0437\u0430", () => Vi(1), !!w)),
+          (jn(xi, rtT("room.plan"), () => Vi(0), !w), jn(xi, rtT("room.shopIn"), () => Vi(1), !!w)),
         (xi.hidden = Se !== "flat" && Se !== "shop"),
-        (c("moveHint").textContent =
-          w === 0
-            ? "\u0411\u0430\u0440\u043E\u0438 \u0433\u0430\u0440\u0434\u0438\u0448 \u043A\u0430\u0448\u0435\u0434"
-            : Se === "lift"
-              ? "\u041E\u0448\u0451\u043D\u0430\u0440\u043E \u0438\u043D\u0442\u0438\u0445\u043E\u0431 \u043A\u0443\u043D\u0435\u0434"
-              : "W A S D  \xB7  \u0411\u0430\u0440\u043E\u0438 \u043D\u0438\u0433\u043E\u04B3 \u043A\u0430\u0440\u0434\u0430\u043D \u043A\u0430\u0448\u0435\u0434"),
+        (c("moveHint").textContent = rtT(w === 0 ? "hint.look" : Se === "lift" ? "hint.lift" : "hint.walk")),
         Se === "hall" &&
-          (c("moveHint").textContent =
-            Ee < 3
-              ? "\u0411\u0430\u0440\u043E\u0438 \u0434\u0438\u0434\u0430\u043D \u0434\u0430\u0440\u0438 \u043C\u0430\u0493\u043E\u0437\u0430\u0440\u043E \u043F\u0430\u0445\u0448 \u043A\u0443\u043D\u0435\u0434"
-              : "\u0411\u0430\u0440\u043E\u0438 \u0434\u0430\u0440\u043E\u043C\u0430\u0434\u0430\u043D \u0434\u0430\u0440\u0438 \u0445\u043E\u043D\u0430\u0440\u043E \u043F\u0430\u0445\u0448 \u043A\u0443\u043D\u0435\u0434"),
+          (c("moveHint").textContent = rtT(Ee < 3 ? "hint.shopDoor" : "hint.flatDoor")),
         (i.shadowMap.needsUpdate = !0);
     }
     function Sa() {
       _s.replaceChildren();
       for (let [w, F] of [
-        ["lobby", "\u0414\u0430\u0440\u043E\u043C\u0430\u0434\u0433\u043E\u04B3"],
-        ["lift", "\u041B\u0438\u0444\u0442"],
-        ["hall", "\u041E\u0448\u0451\u043D\u0430\u0438 " + Ee],
-        [Ee < 3 ? "shop" : "flat", Ee < 3 ? "\u041C\u0430\u0493\u043E\u0437\u0430" : "\u0425\u043E\u043D\u0430"],
+        ["lobby", rtT("lobby")],
+        ["lift", rtT("loc.lift")],
+        ["hall", rtT("floorN", { f: Ee })],
+        [Ee < 3 ? "shop" : "flat", rtT(Ee < 3 ? "loc.shop" : "loc.flat")],
         ["garage", "P " + tt],
       ])
         jn(_s, F, () => yn(w), w === Se);
-      jn(_s, "\u04B2\u0430\u0432\u043B\u04E3", xr);
+      jn(_s, rtT("loc.yard"), xr);
     }
     function yn(w, F = 1) {
       if (!We) {
@@ -23988,7 +23751,7 @@ void main() {
             R !== 0 &&
               jn(
                 c("floorList"),
-                R < 0 ? "P" + R : R < 3 ? R + "\u041C" : R === Re ? "PH" : String(R),
+                R < 0 ? "P" + R : R < 3 ? rtT("lift.shop", { n: R }) : R === Re ? "PH" : String(R),
                 () => {
                   We || ((We = { to: R, began: performance.now(), len: 1.22 + Math.abs(R - ge) * 0.082 }), (c("floorList").hidden = !0));
                 },
@@ -24006,16 +23769,15 @@ void main() {
           U.max.y > 0.27 && U.min.y < 1.69 && ke.push(U.expandByScalar(0.14));
         }
         (c("roomName").textContent =
-          "\u0411\u043B\u043E\u043A " +
-          B +
+          rtT("block", { c: B }) +
           "   \xB7   " +
           {
-            shop: Et().label + " \xB7 " + Et().area.toFixed(2).replace(".", ",") + " \u043C\xB2 \xB7 " + rn(Et().price),
-            flat: Et().label + " \xB7 " + Et().area.toFixed(2).replace(".", ",") + " \u043C\xB2 \xB7 " + rn(Et().price),
-            hall: "\u041E\u0448\u0451\u043D\u0430\u0438 " + Ee + (Ee < 3 ? " \xB7 \u0421\u0430\u0432\u0434\u043E" : ""),
-            lift: "\u041B\u0438\u0444\u0442",
-            lobby: "\u0414\u0430\u0440\u043E\u043C\u0430\u0434\u0433\u043E\u04B3",
-            garage: "\u041F\u0430\u0440\u043A\u0438\u043D\u0433 " + tt,
+            shop: Et().label + (Et().api ? " \xB7 " + dr(Et().area) + " \xB7 " + (Et().price == null ? Et().state : rn(Et().price, Et().cur)) : ""),
+            flat: Et().label + (Et().api ? " \xB7 " + dr(Et().area) + " \xB7 " + (Et().price == null ? Et().state : rn(Et().price, Et().cur)) : ""),
+            hall: rtT("floorN", { f: Ee }) + (Ee < 3 ? " \xB7 " + rtT("zone.shop") : ""),
+            lift: rtT("loc.lift"),
+            lobby: rtT("lobby"),
+            garage: rtT("garage", { n: tt }),
           }[w]),
           Vi(F);
       }
@@ -24038,7 +23800,7 @@ void main() {
         (Ee = R),
         (Re = F.n),
         (Ge = U),
-        (x = Et().rooms),
+        (x = Et().modelRooms),
         w === "garage" && (tt = -1),
         (y = W),
         (E = (an(B.charCodeAt(0) - 65, Ee, U).front ? Ut : 0) + (w === "shop" ? Ut : 0)),
@@ -24188,8 +23950,8 @@ void main() {
           for (let h = -1; h <= 1; h++) {
             let v =
                 m === 0 && h === 0
-                  ? "S O M O N   /   " + g.letter
-                  : ["CAF\xC9", "BOOKS", "FLORA", "ATLAS", "HOME", "GIFTS"][h + 1 + (x === 1 ? 0 : 3)],
+                  ? "RICH TOWER   \xB7   " + g.letter
+                  : "",
               T = r(512, 64, (P, C, I) => {
                 (P.textAlign = "center"), (P.fillStyle = "#ffdfa9"), (P.font = "bold 54px Georgia"), P.fillText(v, C / 2, 53);
               }),
@@ -24247,6 +24009,9 @@ void main() {
     }
     return { pedestrian: p, shopSigns: o };
   }
+  var RT_M = !!(window.RT && RT.mobile),
+    RT_R = !!(window.RT && RT.reduced),
+    rtRaf = 0;
   var Ke = (i) => document.getElementById(i),
     Ct = new Ki(),
     St = new Dt(32, 1, 0.27, 1700),
@@ -24269,25 +24034,30 @@ void main() {
     Ch = new ea().load(
       window.RT_SKY_URL || "/img/rich/sky-4096.webp",
       () => {
-        Ke("wait").hidden = !0;
+        window.RT && RT.ready ? RT.ready() : (Ke("wait").hidden = !0);
+      },
+      void 0,
+      () => {
+        window.RT && RT.ready ? RT.ready() : (Ke("wait").hidden = !0);
       },
     );
   Ch.wrapS = zs;
   Ch.colorSpace = jt;
-  var ma = { skyPic: { value: Ch }, darkness: { value: 0 }, dusk: { value: 1 }, clockTime: { value: 0 } },
+  var ma = { skyPic: { value: Ch }, darkness: { value: 0 }, dusk: { value: 1 }, clockTime: { value: 0 }, drift: { value: 0 }, sunDir: { value: new L(-0.427, 0.107, -1).normalize() } },
     nf = `
 uniform sampler2D skyPic;
-uniform float darkness,dusk,clockTime;
+uniform float darkness,dusk,clockTime,drift;
+uniform vec3 sunDir;
 float hsh(vec2 p){return fract(sin(dot(p,vec2(41.31,62.79)))*43758.5);}
 vec3 skyColor(vec3 D){
  float ht=min(1.,max(D.y,0.));
- vec2 tc=vec2(.634+atan(D.x,-D.z)*.159155+clockTime*.00016,asin(ht)*.90);
+ vec2 tc=vec2(.634+atan(D.x,-D.z)*.159155+drift,asin(ht)*.90);
  vec3 rgb=texture2D(skyPic,tc).rgb;
  vec3 blue=mix(vec3(.91,.85,.74),vec3(.12,.42,.73),smoothstep(0.,.42,ht));
  vec3 sunny=mix(blue,rgb, .55);
  vec3 tint=mix(vec3(1.44,.53,.22),vec3(.29,.29,.59),smoothstep(.0,.29,ht));
  vec3 evening=pow(rgb,vec3(1.38))*tint*1.74+vec3(.36,.081,.026)*exp(-ht*9.);
- float sun=distance(D,normalize(vec3(-.427,.107,-1.)));
+ float sun=distance(D,sunDir);
  evening+=vec3(1.,.59,.24)*(.38*exp(-sun*4.)+.9*exp(-sun*17.)+1.7*(1.-smoothstep(.014,.017,sun)));
  vec3 night=mix(vec3(.073,.098,.182),vec3(.001,.006,.031),smoothstep(0.,.36,ht))*rgb*1.42;
  vec2 starUV=vec2(atan(D.x,-D.z),asin(ht))*260.;
@@ -24316,7 +24086,7 @@ vec3 skyColor(vec3 D){
     $n = new is(16765603, 2.3);
   $n.position.set(-76, 80, 56);
   $n.castShadow = !0;
-  $n.shadow.mapSize.set(2048, 2048);
+  $n.shadow.mapSize.set(RT_M ? 1024 : 2048, RT_M ? 1024 : 2048);
   $n.shadow.bias = -24e-5;
   $n.shadow.normalBias = 0.067;
   Object.assign($n.shadow.camera, { left: -96, right: 96, bottom: -80, top: 100, near: 2, far: 255 });
@@ -24436,7 +24206,7 @@ varying vec3 wp;varying vec2 tex;
     return (s.colorSpace = jt), (s.anisotropy = Math.min(8, Tt.capabilities.getMaxAnisotropy())), s;
   }
   var sf = ga(768, 128, (i, e, t) => {
-    (i.textAlign = "center"), (i.fillStyle = "#ffdda0"), (i.font = "bold 93px Georgia"), i.fillText("S O M O N", e / 2, 96);
+    (i.textAlign = "center"), (i.fillStyle = "#ffdda0"), (i.font = "bold 93px Georgia"), i.fillText("RICH TOWER", e / 2, 96);
   });
   for (let [i, e, t] of a_) {
     let n = new _t(new nn(9.2, 1.54), new Pt({ map: sf, transparent: !0, depthWrite: !1 }));
@@ -24498,6 +24268,59 @@ varying vec3 wp;varying vec2 tex;
   of.frustumCulled = !1;
   Ct.add(of);
   var { shopSigns: h_, pedestrian: u_ } = Gd(Ct, ef, i_, Ih, rf, ga);
+  // Windows at night: lit only in sold units (warm light, each its own brightness); free and booked units and units
+  // without data stay dark. The model's glazing is matched to its units by position: block, floor, side, place on the facade.
+  var rtWin = Ft.map((F, k) => {
+    let g = Rh["Tower " + F.letter],
+      M = g && g.children.find((c) => c.name === "glass"),
+      out = [];
+    if (!M) return { M: null, out };
+    let m4 = new at(),
+      v = new L();
+    for (let j = 0; j < M.count; j++) {
+      M.getMatrixAt(j, m4), v.setFromMatrixPosition(m4);
+      let f = Math.floor((v.y - It) / ot) + 1,
+        U = f >= 1 && f <= F.n ? Jn(k, f) : [];
+      if (!U.length) continue;
+      let c = U.length / 2,
+        dx = v.x - F.x,
+        dz = v.z - F.z;
+      out.push([j, U[(dz >= 0 ? 0 : c) + Math.max(0, Math.min(c - 1, Math.floor(((dx + 13.8) * c) / 27.6)))], Xd()]);
+    }
+    return { M, out };
+  });
+  function rtWindows() {
+    let C = new $e(),
+      warm = [16760179, 16768670, 15045456, 16768935],
+      cold = [2178901, 2504516, 3164250, 6454404, 2571861];
+    for (let { M, out } of rtWin)
+      if (M) {
+        for (let [j, T, r] of out)
+          T.status === "sold" ? C.setHex(warm[Math.floor(r * 4)]).multiplyScalar(0.76 + 0.24 * r) : C.setHex(cold[Math.floor(r * 5)]), M.setColorAt(j, C);
+        M.instanceColor && (M.instanceColor.needsUpdate = !0);
+      }
+  }
+  rtWindows();
+  // Trees and bushes sway in the wind (a vertex shader, the same clock as the water); frozen with «Остановить движение».
+  Ah.green &&
+    ((Ah.green.onBeforeCompile = (n) => {
+      (n.uniforms.clockTime = ma.clockTime),
+        (n.vertexShader =
+          "uniform float clockTime;\n" +
+          n.vertexShader.replace(
+            "#include <begin_vertex>",
+            `#include <begin_vertex>
+ #ifdef USE_INSTANCING
+ vec3 ip = instanceMatrix[3].xyz;
+ #else
+ vec3 ip = vec3(0.);
+ #endif
+ float sway = (position.y + .5) * (.045 + .025 * sin(ip.x * .7 + ip.z * .3));
+ transformed.x += sway * sin(clockTime * 1.6 + ip.x * .37 + ip.z * .23);
+ transformed.z += sway * .6 * cos(clockTime * 1.25 + ip.x * .29);`,
+          ));
+    }),
+    (Ah.green.customProgramCacheKey = () => "green-wind"));
   function d_(i) {
     ma.clockTime.value = i;
     let e = Xl.geometry.attributes.position;
@@ -24518,8 +24341,7 @@ varying vec3 wp;varying vec2 tex;
     }
     Fh.attributes.position.needsUpdate = !0;
   }
-  var ds = 1,
-    st = -1,
+  var st = -1,
     ct = 10,
     Xt = 1,
     kn = null,
@@ -24534,11 +24356,79 @@ varying vec3 wp;varying vec2 tex;
       }),
     Yd = (i, e, t) => i + (e - i) * t,
     da = (i, e, t) => gr(i).lerp(gr(e), Kn).lerp(gr(t), _n);
+  // Time of day: the sun of Dushanbe (38.56° N, 68.78° E, UTC+5) for today's date — the same formula as the catalog's 3D
+  // (modeli-3d-bino-script.js). The model is not placed on a map: its north is −Z (the street side looks south).
+  // Presets: morning, day, evening (the sun 4° above the horizon), night; «Сутки» runs 24 hours in 60 seconds.
+  function rtSunAt(h) {
+    let R = Math.PI / 180,
+      now = new Date(Date.now() + 5 * 36e5),
+      D = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) + (h - 5) * 36e5),
+      d = (D.getTime() - Date.UTC(2e3, 0, 1, 12)) / 864e5,
+      g = (357.529 + 0.98560028 * d) * R,
+      q = 280.459 + 0.98564736 * d,
+      l = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * R,
+      e = (23.439 - 36e-8 * d) * R,
+      ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)),
+      dec = Math.asin(Math.sin(e) * Math.sin(l)),
+      gm = (((18.697374558 + 24.06570982441908 * d) % 24) + 24) % 24,
+      H = (gm * 15 + 68.78) * R - ra,
+      la = 38.56 * R,
+      el = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H)),
+      az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(H));
+    return { el, az };
+  }
+  var rtEvening = (() => {
+      let lo = 15, hi = 21.5;
+      for (let k = 0; k < 24; k++) {
+        let m = (lo + hi) / 2;
+        rtSunAt(m).el > (4 * Math.PI) / 180 ? (lo = m) : (hi = m);
+      }
+      return lo;
+    })(),
+    RT_HOURS = { morning: 8.5, day: 13, evening: rtEvening, night: 23 },
+    rtHour = rtEvening,
+    rtTarget = null,
+    rtCycle = !1,
+    rtSunV = new L(),
+    rtShadowAt = 0,
+    rtShadowSun = new L();
+  function rtPreset(k, jump) {
+    rtSetCycle(!1);
+    let h = RT_HOURS[k];
+    jump || RT_R ? ((rtHour = h), (rtTarget = null)) : (rtTarget = h);
+    document.querySelectorAll("#times button[data-hour]").forEach((b) => {
+      b.classList.toggle("on", b.dataset.hour === k), b.setAttribute("aria-pressed", String(b.dataset.hour === k));
+    });
+  }
+  function rtSetCycle(v) {
+    (rtCycle = v && !RT_R), (rtTarget = null);
+    let b = Ke("cycle");
+    b && (b.classList.toggle("on", rtCycle), b.setAttribute("aria-pressed", String(rtCycle)));
+    rtCycle && document.querySelectorAll("#times button[data-hour]").forEach((x) => (x.classList.remove("on"), x.setAttribute("aria-pressed", "false")));
+  }
   function f_(i) {
     let e = 1 - Math.exp(-i * 3.7);
-    (_n = Yd(_n, ds === 2 ? 1 : 0, e)),
-      (Kn = Yd(Kn, ds === 1 ? 1 : 0, e)),
-      (ma.darkness.value = _n),
+    if (rtCycle && !Ni) rtHour = (rtHour + i * 0.4) % 24;
+    else if (rtTarget != null) {
+      let w = (rtTarget - rtHour + 24) % 24;
+      w > 12 && (w -= 24), Math.abs(w) < 0.02 ? ((rtHour = rtTarget), (rtTarget = null)) : (rtHour = (rtHour + w * Math.min(1, i * 2.4) + 24) % 24);
+    }
+    let P = rtSunAt(rtHour),
+      el = (P.el * 180) / Math.PI,
+      sm = (a, b, x) => ((x = Math.min(1, Math.max(0, (x - a) / (b - a)))), x * x * (3 - 2 * x)),
+      dT = sm(-1, -11, el),
+      kT = el < 6 ? 1 - sm(-3, -10, el) : 1 - sm(6, 20, el);
+    (_n = Yd(_n, dT, e)), (Kn = Yd(Kn, kT, e));
+    let c = Math.cos(Math.max(P.el, 0.06));
+    rtSunV.set(Math.sin(P.az) * c, Math.sin(Math.max(P.el, 0.06)), -Math.cos(P.az) * c).normalize();
+    ma.sunDir.value.copy(rtSunV);
+    P.el > -0.05 ? $n.position.copy(rtSunV).multiplyScalar(130) : $n.position.set(40, 95, -60);
+    let now = performance.now();
+    now - rtShadowAt > 220 && rtShadowSun.distanceToSquared($n.position) > 0.6 && ((rtShadowAt = now), rtShadowSun.copy($n.position), (Tt.shadowMap.needsUpdate = !0));
+    let ck = Ke("clock"), hh = Math.floor(rtHour), mm = Math.floor((rtHour - hh) * 60);
+    ck && (ck.textContent = String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0"));
+    Ni || RT_R || (ma.drift.value = (ma.drift.value + i * 6e-4) % 1);
+    (ma.darkness.value = _n),
       (ma.dusk.value = Kn),
       Hl.color.copy(da(14871807, 16774650, 9547775)),
       Hl.groundColor.copy(da(16575704, 16764842, 7760529)),
@@ -24557,7 +24447,7 @@ varying vec3 wp;varying vec2 tex;
       return (
         (t.className = "tag"),
         (t.innerHTML = "<b>" + i + "</b>"),
-        (t.title = "\u0411\u043B\u043E\u043A " + i),
+        (t.title = rtT("block", { c: i })), t.setAttribute("aria-label", rtT("block", { c: i })),
         (t.onpointerdown = (n) => {
           n.stopPropagation(), n.button === 0 && (zi(!1), An(e));
         }),
@@ -24568,12 +24458,12 @@ varying vec3 wp;varying vec2 tex;
         t
       );
     }),
-    Vn = new _t(new Yt(27.59, ot, 21.6), new Pt({ color: 16757572, transparent: !0, opacity: 0.31, depthWrite: !1 })),
+    Vn = new _t(new Yt(27.59, ot, 21.6), new Pt({ color: 16757572, transparent: !0, opacity: 0.07, depthWrite: !1 })),
     m_ = new Js(new $s(Vn.geometry), new ji({ color: 16768145 }));
   Vn.add(m_);
   Ct.add(Vn);
   Vn.visible = !1;
-  var mi = new _t(new Yt(9.25, ot + 0.05, 10.87), new Pt({ color: 16765842, transparent: !0, opacity: 0.52, depthWrite: !1 }));
+  var mi = new _t(new Yt(9.25, ot + 0.05, 10.87), new Pt({ color: 16765842, transparent: !0, opacity: 0.06, depthWrite: !1 }));
   mi.add(new Js(new $s(mi.geometry), new ji({ color: 16774603 })));
   Ct.add(mi);
   mi.visible = !1;
@@ -24603,10 +24493,41 @@ varying vec3 wp;varying vec2 tex;
   function cf(i, e, t) {
     (i.visible = !0), i.position.set(Ft[e].x, It + (t - 0.5) * ot, Ft[e].z);
   }
+  // The units of the chosen floor, coloured by their status in the catalog (RT.data): free, booked, sold, on request;
+  // no data — grey. The chosen one is outlined (mi), the one under the pointer gets a light outline (rtHover).
+  // The same colours as the catalog's 3D (modeli-3d-bino-script.js, STATUS_COLOR) and the legend of the card.
+  var RT_COL = { free: 3135139, booked: 16756784, sold: 2436155, onrequest: 7310335, none: 10134445 },
+    rtBoxes = Array.from({ length: 8 }, () => {
+      let b = new _t(new Yt(1, ot - 0.2, 10.5), new Pt({ color: 16777215, transparent: !0, opacity: 0.55, depthWrite: !1 }));
+      return (b.visible = !1), (b.renderOrder = 3), Ct.add(b), b;
+    }),
+    rtHover = new _t(new Yt(1, ot + 0.02, 10.9), new Pt({ color: 16777215, transparent: !0, opacity: 0.2, depthWrite: !1 }));
+  rtHover.add(new Js(new $s(rtHover.geometry), new ji({ color: 16777215 })));
+  rtHover.visible = !1;
+  Ct.add(rtHover);
+  function rtPaint() {
+    rtBoxes.forEach((b) => (b.visible = !1));
+    if (st < 0 || zn) return;
+    let F = Ft[st];
+    Jn(st, ct).forEach((T, j) => {
+      let p = an(st, ct, T.u),
+        b = rtBoxes[j];
+      b &&
+        ((b.visible = !0),
+        (b.scale.x = 27.6 / p.n - 0.22),
+        b.position.set(F.x + p.x, It + (ct - 0.5) * ot, F.z + (p.front ? 5.45 : -5.45)),
+        b.material.color.setHex(RT_COL[T.status || "none"]),
+        (b.material.opacity = T.u === Xt ? 0.82 : 0.5));
+    });
+  }
+  function rtHoverAt(e) {
+    let p = an(e.i, e.f, e.u);
+    (rtHover.visible = !0), (rtHover.scale.x = 27.6 / p.n), rtHover.position.set(Ft[e.i].x + p.x, It + (e.f - 0.5) * ot, Ft[e.i].z + (p.front ? 5.45 : -5.45));
+  }
   var fs = null,
     ql = !1;
   function ps() {
-    (_a.visible = !1), (Ke("tip").hidden = !0), (Tt.domElement.style.cursor = "grab");
+    (_a.visible = rtHover.visible = !1), (Ke("tip").hidden = !0), (Tt.domElement.style.cursor = "grab");
   }
   Tt.domElement.onpointerdown = (i) => {
     gi.open || zn || ((fs = [i.clientX, i.clientY]), (ql = !1), ps(), (kn = null), zi(!1));
@@ -24623,11 +24544,11 @@ varying vec3 wp;varying vec2 tex;
       ps();
       return;
     }
-    cf(_a, e.i, e.f);
+    cf(_a, e.i, e.f), rtHoverAt(e);
     let t = Ke("tip");
     t.hidden = !1;
     let n = Bn(e.i, e.f, e.u);
-    (t.textContent = n.label + " \xB7 \u041E\u0448\u0451\u043D\u0430\u0438 " + e.f + " \xB7 " + dr(n.area) + " \xB7 " + rn(n.price)),
+    (t.textContent = n.label + " \xB7 " + rtT("floorN", { f: e.f }) + " \xB7 " + n.state + (n.api ? " \xB7 " + dr(n.area) + " \xB7 " + rn(n.price, n.cur) : "")),
       (t.style.left = Math.min(i.clientX + 14, innerWidth - 315) + "px"),
       (t.style.top = i.clientY - 39 + "px"),
       (Tt.domElement.style.cursor = "pointer");
@@ -24649,7 +24570,7 @@ varying vec3 wp;varying vec2 tex;
     (kn = null), zi(!1);
   });
   function pr(i, e, t = !1) {
-    if ((ht.update(), t)) {
+    if ((ht.update(), t || RT_R)) {
       St.position.copy(i), ht.target.copy(e), ht.update(), (kn = null);
       return;
     }
@@ -24692,12 +24613,12 @@ varying vec3 wp;varying vec2 tex;
       (St.aspect = innerWidth / innerHeight),
       (St.fov = (360 / _r) * Math.atan(0.28675 * Math.max(1, 0.91 / St.aspect))),
       St.updateProjectionMatrix(),
-      Tt.setPixelRatio(Math.min(devicePixelRatio, 1.8, Math.sqrt(3e6 / (innerWidth * innerHeight)))),
+      Tt.setPixelRatio(Math.min(devicePixelRatio, RT_M ? 1.5 : 1.8, Math.sqrt(3e6 / (innerWidth * innerHeight)))),
       Tt.setSize(innerWidth, innerHeight),
       zn || xa(!0);
   }
   function Bi(i) {
-    (Oi = i), (st = -1), Lh(), (Ke("info").hidden = !0), (mi.visible = Vn.visible = !1), ps(), zi(!1), Kl("#views button", i), xa();
+    (Oi = i), (st = -1), Lh(), (Ke("info").hidden = !0), (mi.visible = Vn.visible = !1), rtPaint(), ps(), zi(!1), Kl("#views button", i), xa();
   }
   function An(i, e, t = 1) {
     (st = i),
@@ -24718,25 +24639,22 @@ varying vec3 wp;varying vec2 tex;
       (mi.scale.x = 3 / an(st, ct, Xt).n),
       mi.position.set(i.x + an(st, ct, Xt).x, Vn.position.y, i.z + (an(st, ct, Xt).front ? 5.45 : -5.45)),
       on && (Vn.visible = !1),
-      (Ke("block").textContent = "\u0411\u043B\u043E\u043A " + i.letter),
+      (Ke("block").textContent = rtT("block", { c: i.letter })),
       (Ke("level").textContent = ct + " / " + i.n),
       (Ke("levelInput").max = i.n),
       (Ke("levelInput").value = ct),
       (Ke("minus").disabled = ct === 1),
       (Ke("plus").disabled = ct === i.n),
-      g_.display(st, ct, Xt);
+      g_.display(st, ct, Xt),
+      rtPaint();
   }
   Ke("minus").onclick = () => An(st, ct - 1, Xt);
   Ke("plus").onclick = () => An(st, ct + 1, Xt);
   Ke("levelInput").oninput = (i) => An(st, +i.target.value, Xt);
   Ke("exit").onclick = () => Bi(0);
   document.querySelectorAll("#views button").forEach((i, e) => (i.onclick = () => Bi(e)));
-  document.querySelectorAll("#times button").forEach(
-    (i, e) =>
-      (i.onclick = () => {
-        (ds = e), Kl("#times button", e);
-      }),
-  );
+  document.querySelectorAll("#times button[data-hour]").forEach((i) => (i.onclick = () => rtPreset(i.dataset.hour)));
+  Ke("cycle").onclick = () => rtSetCycle(!rtCycle);
   function zi(i) {
     (pa = i), Ke("spin").classList.toggle("on", pa), Ke("spin").setAttribute("aria-pressed", pa);
   }
@@ -24746,9 +24664,8 @@ varying vec3 wp;varying vec2 tex;
   Ke("freeze").onclick = () => {
     (Ni = !Ni),
       Ke("freeze").classList.toggle("on", Ni),
-      (Ke("freeze").title = Ni
-        ? "\u0418\u0434\u043E\u043C\u0430\u0438 \u04B3\u0430\u0440\u0430\u043A\u0430\u0442"
-        : "\u0422\u0430\u0432\u0430\u049B\u049B\u0443\u0444\u0438 \u04B3\u0430\u0440\u0430\u043A\u0430\u0442"),
+      (Ke("freeze").title = rtT(Ni ? "resume" : "freeze")),
+      Ke("freeze").setAttribute("aria-pressed", String(Ni)),
       Ke("freeze")
         .querySelector("path")
         .setAttribute("d", Ni ? "M7 4l12 8-12 8Z" : "M8 5v14M16 5v14"),
@@ -24861,7 +24778,6 @@ varying vec3 wp;varying vec2 tex;
       va(!1), Bi(0);
     },
     ms,
-    () => Bd(Tt, Ct, St),
   );
   Ke("goLobby").onclick = () => ms("lobby");
   Ke("goPark").onclick = () => ms("garage");
@@ -24942,26 +24858,26 @@ varying vec3 wp;varying vec2 tex;
   }
   var S_ = [
     [
-      "\u0414\u0443\u0448\u0430\u043D\u0431\u0435   /   \u0421\u043E\u043C\u043E\u043D",
+      rtT("film.1"),
       [96, 78, 155],
       [14, 42, 180],
       [0, 29, 0],
       [0, 31, -4],
       0,
     ],
-    ["\u041A\u04EF\u0447\u0430\u0438 \u0448\u0430\u04B3\u0440", [-33, 3.3, 61], [6, 4.8, 60], [-10, 3, 47], [25, 5, 38], 0],
-    ["\u0424\u0430\u0432\u0432\u043E\u0440\u0430 \u0432\u0430 \u0431\u043E\u0493", [8, 2.7, 40], [-6, 5.7, 36], [0, 3, 21], [0, 7, 12], 1],
+    [rtT("film.2"), [-33, 3.3, 61], [6, 4.8, 60], [-10, 3, 47], [25, 5, 38], 0],
+    [rtT("film.3"), [8, 2.7, 40], [-6, 5.7, 36], [0, 3, 21], [0, 7, 12], 1],
     [
-      "\u049A\u0430\u04B3\u0432\u0430\u0445\u043E\u043D\u0430\u0438 \u0442\u043E\u0431\u0438\u0441\u0442\u043E\u043D\u0430",
+      rtT("film.4"),
       [14, 1.9, 32],
       [16, 2.4, 27],
       [20, 1.8, 28],
       [28, 2, 28],
       1,
     ],
-    ["\u0427\u0430\u0440\u043E\u0493\u04B3\u043E\u0438 \u0448\u043E\u043C", [68, 23, 88], [43, 36, 122], [26, 21, 1], [4, 29, -3], 2],
+    [rtT("film.5"), [68, 23, 88], [43, 36, 122], [26, 21, 1], [4, 29, -3], 2],
     [
-      "\u041C\u0430\u043D\u0437\u0430\u0440\u0430\u0438 \u0448\u0430\u0431\u043E\u043D\u0430",
+      rtT("film.6"),
       [-22, 73, 160],
       [-96, 76, 129],
       [0, 30, -5],
@@ -24971,16 +24887,16 @@ varying vec3 wp;varying vec2 tex;
   ];
   function Ma(i) {
     i
-      ? ((Kd = ds),
+      ? ((Kd = { h: rtHour, c: rtCycle, k: document.querySelector("#times button.on")?.dataset.hour }),
         Bi(0),
         va(!1),
         (kn = null),
-        (Ni = !1),
-        Ke("freeze").classList.remove("on"),
+        (Ni = RT_R),
+        RT_R || Ke("freeze").classList.remove("on"),
         Ke("freeze").querySelector("path").setAttribute("d", "M8 5v14M16 5v14"),
         (mr = 0),
         (ht.minDistance = 1))
-      : ((ds = Kd), Kl("#times button", ds), xa(!0)),
+      : ((Kd && Kd.k ? rtPreset(Kd.k, !0) : ((rtHour = Kd ? Kd.h : rtEvening), rtSetCycle(!!(Kd && Kd.c)))), xa(!0)),
       (zn = i),
       (ht.enabled = !i),
       document.body.classList.toggle("film", i),
@@ -24994,9 +24910,11 @@ varying vec3 wp;varying vec2 tex;
     let e = Math.floor(mr / 6),
       t = mr / 6 - e,
       [n, s, r, a, o, c] = S_[e];
-    (ds = c),
-      St.position.lerpVectors(Nt(...s), Nt(...r), t),
-      ht.target.lerpVectors(Nt(...a), Nt(...o), t),
+    (rtHour = RT_HOURS[["day", "evening", "night"][c]]),
+      (rtTarget = null),
+      (rtCycle = !1),
+      St.position.lerpVectors(Nt(...s), Nt(...r), RT_R ? 0.5 : t),
+      ht.target.lerpVectors(Nt(...a), Nt(...o), RT_R ? 0.5 : t),
       St.aspect < 1.15 && [0, 4, 5].includes(e) && St.position.sub(ht.target).multiplyScalar(1.38).add(ht.target),
       St.lookAt(ht.target),
       (Ke("cinemaText").textContent = "0" + (e + 1) + "   /   " + n),
@@ -25013,9 +24931,10 @@ varying vec3 wp;varying vec2 tex;
     !0,
   );
   function Wl(i) {
+    if (window.RT && RT.disposed) return;
     let e = Math.max(0, Math.min((i - $d) * 0.001, 0.38));
-    if ((($d = i), document.hidden || !Ke("catalog").hidden || Ke("finance").open)) {
-      requestAnimationFrame(Wl);
+    if ((($d = i), document.hidden || !Ke("catalog").hidden)) {
+      (rtRaf = requestAnimationFrame(Wl));
       return;
     }
     if (
@@ -25030,7 +24949,7 @@ varying vec3 wp;varying vec2 tex;
       d_(jd),
       gi.open)
     ) {
-      gi.tick(Math.min(e, 0.12), _n), requestAnimationFrame(Wl);
+      gi.tick(Math.min(e, 0.12), _n), (rtRaf = requestAnimationFrame(Wl));
       return;
     }
     if (!zn && kn) {
@@ -25060,10 +24979,10 @@ varying vec3 wp;varying vec2 tex;
           Math.round(((1 - o.y) * innerHeight) / 2) +
           "px)");
     }
-    Tt.render(Ct, St), requestAnimationFrame(Wl);
+    Tt.render(Ct, St), window.RT && (RT.started = !0), (rtRaf = requestAnimationFrame(Wl));
   }
-  requestAnimationFrame(Wl);
-  var wh = window.frameElement?.dataset.unit;
+  (rtRaf = requestAnimationFrame(Wl));
+  var wh = new URLSearchParams(location.search).has("film") ? "film" : null;
   document.addEventListener(
     "keydown",
     (i) => {
@@ -25079,9 +24998,55 @@ varying vec3 wp;varying vec2 tex;
   Ke("pent").onclick = () => {
     An(st < 0 ? 1 : st, Ft[st < 0 ? 1 : st].n, 0), ms("flat");
   };
-  Ke("inList").onclick = () => window.parent.postMessage("catalog", "*");
-  Ke("purchase").onclick = () => window.parent.postMessage({ catalog: !0, block: "ABC"[st], number: Bn(st, ct, Xt).no, floor: ct }, "*");
+  // The API's data came (or changed): prices, statuses, the windows, the open card and list.
+  window.RT &&
+    ((RT.onData = (D) => {
+      rtApply(D), rtWindows(), st >= 0 && uf(), rtPaint(), Ke("catalog").hidden || Ke("filters").oninput();
+    }),
+    RT.data && !RT.data.pending && RT.onData(RT.data),
+    // For the e2e tests and debugging (like window.__house3d of the catalog): the tour's state, a selection, the windows.
+    (RT.state = () => ({
+      data: !!(RT.data && RT.data.ok),
+      units: ha.filter((T) => T.api).length,
+      block: st,
+      floor: ct,
+      unit: Xt,
+      view: Oi,
+      film: !!zn,
+      hour: rtHour,
+      number: st >= 0 ? Bn(st, ct, Xt).number : null,
+      boxes: rtBoxes.filter((b) => b.visible).map((b, j) => ({ number: Jn(st, ct)[j].number, color: b.material.color.getHex() })),
+    })),
+    (RT.select = (i, f, u) => An(i, f, u)),
+    (RT.windows = () => {
+      let lit = 0,
+        bad = 0;
+      for (let { M, out } of rtWin)
+        if (M)
+          for (let [j, T] of out) {
+            let C = new $e();
+            M.getColorAt(j, C), C.r > 0.72 && (lit++, T.status !== "sold" && bad++);
+          }
+      return { lit, litNotSold: bad };
+    }),
+    // Leaving the page: free the GPU memory.
+    (RT.dispose = () => {
+      if (RT.disposed) return;
+      (RT.disposed = !0), cancelAnimationFrame(rtRaf);
+      Ct.traverse((o) => {
+        o.geometry && o.geometry.dispose();
+        let m = o.material;
+        (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => {
+          for (let k in x) x[k] && x[k].isTexture && x[k].dispose();
+          x.dispose();
+        });
+      });
+      Ch.dispose(), Tt.dispose(), Tt.forceContextLoss();
+    }));
+  // Reduced motion: no wind, clouds, cars or fountain movement (frozen), no automatic flights.
+  RT_R && Ke("freeze").onclick();
+  Ke("purchase").onclick = (e) => {
+    Ke("purchase").getAttribute("aria-disabled") === "true" && e.preventDefault();
+  };
 })();
 
-if (new URLSearchParams(location.search).has("film")) document.getElementById("movie")?.click();
-document.getElementById("tour-return").addEventListener("click", () => location.assign("/"));
