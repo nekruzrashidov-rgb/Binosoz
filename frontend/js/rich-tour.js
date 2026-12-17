@@ -25013,11 +25013,17 @@ varying vec3 wp;varying vec2 tex;
       unit: Xt,
       view: Oi,
       film: !!zn,
+      shot: zn ? Math.floor(mr / 6) : -1,
+      filmTime: zn ? mr : 0,
       hour: rtHour,
       number: st >= 0 ? Bn(st, ct, Xt).number : null,
       boxes: rtBoxes.filter((b) => b.visible).map((b, j) => ({ number: Jn(st, ct)[j].number, color: b.material.color.getHex() })),
     })),
     (RT.select = (i, f, u) => An(i, f, u)),
+    // the film's own clock (seconds, 0–36): the tests move it forward on slow software rendering, never back
+    (RT.filmSeek = (t) => {
+      zn && t > mr && (mr = Math.min(t, 35.99));
+    }),
     (RT.windows = () => {
       let lit = 0,
         bad = 0;

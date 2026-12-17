@@ -101,8 +101,14 @@ test.describe('3D tour with the API', () => {
     await ready(page);
     await expect(page.locator('body')).toHaveClass(/film/);
     await expect(page.locator('#cinemaText')).toContainText('Rich Tower');
-    // the whole route: the film ends by itself after 36 s of its own clock
-    await page.waitForFunction(() => !window.RT.state().film, null, { timeout: 90_000 });
+    // the whole route, all six shots in order (on slow software rendering the film's clock is moved on), then it ends by itself
+    for (let shot = 0; shot < 6; shot++) {
+      await page.evaluate((t) => window.RT.filmSeek(t), shot * 6 + 0.5);
+      await page.waitForFunction((k) => window.RT.state().shot === k, shot, { timeout: 30_000 });
+      await expect(page.locator('#cinemaText')).toContainText('0' + (shot + 1));
+    }
+    await page.evaluate(() => window.RT.filmSeek(35.9));
+    await page.waitForFunction(() => !window.RT.state().film, null, { timeout: 60_000 });
     let s = await state(page);
     expect(s.block).toBe(-1);
     expect(s.view).toBe(0);
