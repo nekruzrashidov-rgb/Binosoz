@@ -99,6 +99,8 @@
       const cols = [{ label: t('mat.photo'), render: photo }, { label: t('mat.name'), render: (m) => h('b', null, m.name) }, { label: t('mat.qty'), r: true, num: true, render: qty },
         { label: t('mat.price'), r: true, num: true, render: (m) => money(m.pricePerUnit, m.currency) }, { label: t('mat.sum'), r: true, num: true, render: (m) => money(m.amount, m.currency) }];
       if (edit) cols.push({ label: '', r: true, render: (m) => h('span', { class: 'row', style: { justifyContent: 'flex-end', gap: '6px', flexWrap: 'nowrap' } },
+        // Акт приёма материалов по записи (PDF с номером и QR).
+        h('button', { class: 'btn soft sm', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { const d = await S.api.materialsAct(m.id); S.toast(t('odoc.created', { n: d.contractNumber, v: d.version || 1 }), 'ok'); await S.api.openSigned(d.id, d.fileName); } catch (er) { S.modal({ title: t('doc.type.MaterialsAct'), body: S.docs.problem(er, null) }); } }) }, t('odoc.mat.act')),
         h('button', { class: 'btn ghost sm', type: 'button', onclick: () => form(m) }, t('common.edit')),
         h('button', { class: 'btn ghost sm', type: 'button', onclick: () => remove(m) }, t('common.delete'))) });
       return withTotal(S.tbl(cols, list), t('mat.totalApt'), 4, cost(costOf(list)), edit);
@@ -116,6 +118,7 @@
       const q = S.input('quantity', { type: 'number', inputmode: 'decimal', min: '0.001', step: '0.001', value: m ? m.quantity : '' });
       const price = S.input('pricePerUnit', { type: 'number', inputmode: 'decimal', min: '0', step: '0.01', value: m ? m.pricePerUnit : '' });
       const cur = S.select('currency', [['TJS', 'TJS'], ['USD', 'USD']], m ? m.currency : 'TJS');
+      const supplier = S.input('supplier', { value: m && m.supplier ? m.supplier : '', maxlength: 200, autocomplete: 'organization' });
       const file = h('input', { type: 'file', id: 'mat-photo', accept: 'image/png,image/jpeg' });
       const btn = h('button', { class: 'btn', type: 'submit', form: 'matform' }, t('common.save'));
       const f = h('form', { class: 'stack', id: 'matform', novalidate: true },
@@ -123,6 +126,7 @@
         S.field(t('mat.name'), name),
         h('div', { class: 'grid g2' }, S.field(t('mat.qty'), q), S.field(t('mat.unit'), un)),
         h('div', { class: 'grid g2' }, S.field(t('mat.price'), price), S.field(t('mat.currency'), cur)),
+        S.field(t('odoc.mat.supplier'), supplier),
         S.field(t('mat.photo'), file, t(m && m.photoUrl ? 'mat.photoReplace' : 'con.photoHint')));
       const md = S.modal({ title: t(m ? 'mat.edit' : 'mat.new'), body: f, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), btn] });
       // Saved, but the photo did not upload: the next «Сохранить» continues with the same material, not a duplicate.
@@ -133,7 +137,7 @@
         if (problem) { S.showErrors(f, { message: t(problem) }); return; }
         await S.busy(btn, async () => {
           try {
-            const body = { name: name.value.trim(), unit: un.value, quantity: +q.value, pricePerUnit: +price.value, currency: cur.value };
+            const body = { name: name.value.trim(), unit: un.value, quantity: +q.value, pricePerUnit: +price.value, currency: cur.value, supplier: supplier.value.trim() || null };
             saved = await S.api.saveMaterial(saved ? saved.apartmentId : p.as.value, saved && saved.id, body);
             if (p) { p.fs.disabled = true; p.as.disabled = true; }
             if (file.files[0]) await S.api.uploadMaterialPhoto(saved.apartmentId, saved.id, file.files[0]);

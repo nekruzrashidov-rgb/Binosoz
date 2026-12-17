@@ -44,4 +44,7 @@ public class Document : BaseEntity
     public string? SeriesKey { get; set; }
     // Ключ автоматического создания («booking:…», «debt:…»): уникален в организации — триггер создаёт ровно один документ.
     public string? TriggerKey { get; set; }
+    // Снимок условий сделки на дату документа (договор, доп. соглашение, акт): цена, площадь, срок, график — JSON.
+    // По нему доп. соглашение показывает «было / стало».
+    public string? Snapshot { get; set; }
 }

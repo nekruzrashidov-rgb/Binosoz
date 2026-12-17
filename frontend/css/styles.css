@@ -3736,3 +3736,5 @@ tr.wk-inactive > * { color: var(--muted); }
 @media (max-width: 480px) { .verify-list { grid-template-columns: 1fr; gap: 2px; } .verify-list dd { margin-bottom: 8px; } }
 .cab-doc.old { opacity: .72; }
 .cab-cert { gap: 12px; flex-wrap: wrap; border-left: 3px solid var(--good); }
+.cab-accept { border-left: 3px solid var(--info); }
+.odoc-building h3 { margin: 0; }

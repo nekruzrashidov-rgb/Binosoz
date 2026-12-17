@@ -24,7 +24,9 @@ public enum OfficialBlockKind
     // Мелкий текст-пометка (источник курса, «оценочно»).
     Note,
     // Выделенная итоговая строка (сумма к оплате, к возврату).
-    Total
+    Total,
+    // Фотографии (ход стройки) — по три в ряд.
+    Images
 }
 
 public record DocField(string Label, string Value);
@@ -36,8 +38,10 @@ public record OfficialBlock(
     IReadOnlyList<string>? Headers = null,
     IReadOnlyList<IReadOnlyList<string>>? Rows = null,
     // Номера столбцов таблицы, выровненных вправо (суммы).
-    IReadOnlyList<int>? RightColumns = null)
+    IReadOnlyList<int>? RightColumns = null,
+    IReadOnlyList<byte[]>? Images = null)
 {
+    public static OfficialBlock Photos(IReadOnlyList<byte[]> images) => new(OfficialBlockKind.Images, Images: images);
     public static OfficialBlock Heading(string text) => new(OfficialBlockKind.Heading, text);
     public static OfficialBlock Paragraph(string text) => new(OfficialBlockKind.Paragraph, text);
     public static OfficialBlock Note(string text) => new(OfficialBlockKind.Note, text);
