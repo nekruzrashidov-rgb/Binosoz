@@ -44,7 +44,7 @@ test('home without data: no invented numbers, an honest "sales open soon" block'
   await expect(page.locator('#layouts')).toBeHidden();
   await expect(page.locator('#installment')).toBeHidden();
   await expect(page.locator('#about')).toBeHidden();
-  await expect(page.locator('.nr-hero .nr-render-note')).toHaveText('Визуализация 3D-модели, концепт');
+  await expect(page.locator('.nr-hero .nr-render-note')).toHaveText('Концепт · Иллюстрация');
   await expect(page.locator('h1')).toHaveText('Rich Tower');
 });
 
@@ -76,13 +76,20 @@ test('the complex name comes from the API', async ({ page }) => {
 
 // Claims that are not in the data must not come back on any public page (the redesign removed them).
 const INVENTED = ['бизнес-класса', 'Элитный', '10 лет на рынке', '5 минут от', 'Ключи в срок', 'Штрафные санкции', 'Охрана 24/7',
-  'Бассейн на крыше', 'Otis', 'в течение 15 минут', 'за 15 минут', 'Варзоб', 'Руководитель проекта', '[Имя'];
+  'Бассейн на крыше', 'Otis', 'в течение 15 минут', 'за 15 минут', 'Варзоб', 'Руководитель проекта', '[Имя',
+  // the 3D tour (tour.html): the old brand of the bundle, invented tenants and «sample prices»
+  'Somon', 'SOMON', 'Сомон', 'намунавӣ', 'CAFÉ', 'Қаҳвахона', 'Китобфурӯшӣ', 'Гулфурӯшӣ'];
 test('no invented claims on the public pages (without data)', async ({ page }) => {
-  for (const url of ['/', '/apartments', '/about', '/gallery', '/contact', '/login', '/register']) {
+  for (const url of ['/', '/apartments', '/about', '/gallery', '/contact', '/login', '/register', '/tour.html']) {
     await open(page, url);
+    if (url === '/tour.html') await page.waitForFunction(() => window.RT && (window.RT.started || !document.getElementById('no3d').hidden), null, { timeout: 45_000 });
     const text = await page.evaluate(() => document.body.innerText + ' ' + document.title + ' ' + (document.querySelector('meta[name=description]') || {}).content);
     for (const phrase of INVENTED) expect(text, url + ': «' + phrase + '»').not.toContain(phrase);
   }
+  // the tour's bundle itself: no price table, statuses or tenants left in the code (only the model's geometry)
+  const bundle = await (await page.request.get('/js/rich-tour.js')).text();
+  for (const phrase of INVENTED) expect(bundle, 'rich-tour.js: «' + phrase + '»').not.toContain(phrase);
+  expect(bundle).not.toMatch(/"(Free|Sold|Booked)", "(Residential|Commercial|Penthouse)"/);
 });
 
 test('about without data: no amenities, no construction progress, no team', async ({ page }) => {

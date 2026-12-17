@@ -12,7 +12,7 @@
 <!-- Sky map derived from Evening Road 01 (Pure Sky) by Poly Haven, CC0: https://polyhaven.com/a/evening_road_01_puresky (img/rich/CREDITS.md). -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Onest:wght@400;500;600;700&display=swap" media="print" data-fonts>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap" media="print" data-fonts>
 <link rel="stylesheet" href="/css/rich-tour.css">
 </head>
 <body class="rt-tour">
@@ -23,16 +23,16 @@
 <p data-t="tour.no3d.text">Браузер не смог запустить 3D (WebGL). Квартиры, цены и свободные варианты есть в каталоге.</p>
 <a class="rt-no3d-link" href="/apartments" data-t="tour.no3d.link">Открыть каталог квартир →</a></div></div>
 <div id="topbar">
-<button id="wordmark" aria-label="Rich Tower"><span class="rt-wordmark-mark" aria-hidden="true"></span>RICH TOWER</button>
+<button id="wordmark" aria-label="Rich Tower" translate="no"><span class="rt-wordmark-mark" aria-hidden="true"></span>RICH TOWER</button>
 <nav><button class="active" id="complex" data-t="tour.nav.complex">Комплекс</button><button id="homes" data-type="home" data-t="tour.nav.homes">Квартиры</button><button id="shops" data-type="shop" data-t="tour.nav.shops">Помещения</button></nav>
 <div id="selectBox"><button id="likes" data-t-title="tour.nav.saved" title="Избранное" data-icon="heart"><span id="loveCount"></span></button><button id="choice" data-t="tour.nav.choose">Выбрать</button></div></div>
-<div id="heroName">Rich Tower<small data-icon="pin" data-t="tour.city">Душанбе</small></div>
+<div id="heroName" translate="no">Rich Tower<small data-icon="pin" data-t="tour.city">Душанбе</small></div>
 <section id="catalog" hidden><article>
 <div class="row"><h1 id="catalogTitle"></h1><button id="back3d" data-icon="close" data-t-title="tour.back3d" title="Назад к 3D"></button></div>
 <form id="filters">
 <select id="which" data-t-aria="tour.f.block" aria-label="Блок"><option value="" data-t="tour.f.allBlocks">Все блоки</option><option value="0" data-t="tour.blockA">Блок A</option><option value="1" data-t="tour.blockB">Блок B</option><option value="2" data-t="tour.blockC">Блок C</option></select>
 <select id="bedrooms" data-t-aria="tour.f.rooms" aria-label="Комнаты"><option value="" data-t="tour.f.rooms">Комнаты</option><option value="1" data-t="tour.f.r1">1 комната</option><option value="2" data-t="tour.f.r2">2 комнаты</option><option value="3" data-t="tour.f.r3">3 комнаты</option><option value="4" data-t="tour.f.r4">4 комнаты</option></select>
-<select id="levelFilter" data-t-aria="tour.f.floor" aria-label="Этаж"></select><input id="maxCost" type="number" inputmode="numeric" data-t-ph="tour.f.maxPrice" placeholder="Цена до" min="0" data-t-aria="tour.f.maxPrice" aria-label="Цена до">
+<select id="levelFilter" data-t-aria="tour.f.floor" aria-label="Этаж"></select><input id="maxCost" name="maxPrice" type="number" inputmode="numeric" autocomplete="off" data-t-ph="tour.f.maxPrice" placeholder="Цена до" min="0" data-t-aria="tour.f.maxPrice" aria-label="Цена до">
 <select id="sort" data-t-aria="tour.f.sort" aria-label="Сортировка"><option value="default" data-t="tour.f.byNumber">По номеру</option><option value="cheap" data-t="tour.f.cheap">Сначала дешевле</option><option value="costly" data-t="tour.f.costly">Сначала дороже</option><option value="big" data-t="tour.f.big">Больше площадь</option></select>
 <label><input type="checkbox" id="onlyFree"> <span data-t="tour.f.onlyFree">Только свободные</span></label>
 </form>

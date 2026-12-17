@@ -1,14 +1,14 @@
 
 :root,html[data-theme=light],body[data-page]{
- --bg:#f4f6f7;--surface:#fff;--surface-2:#eaf0f3;--surface-3:#dbe5ea;--ink:#0c2635;--ink-2:#304653;--line:#d8e2e6;--field-line:#84979e;--muted:#536a78;--accent:#075c64;--accent-ink:white;--accent-soft:#def2f1;--accent-text:#006467;--gold:#076269;--gold-soft:#d7edeb;--accent-2:#dc9d59;--glass:#fffffff0;--shadow:0 8px 32px #1034410c;--shadow-lg:0 24px 65px #0f2c4221;--display:Georgia,"Times New Roman",serif;--font:"Segoe UI",Arial,sans-serif
+ --bg:#f4f6f7;--surface:#fff;--surface-2:#eaf0f3;--surface-3:#dbe5ea;--ink:#0c2635;--ink-2:#304653;--line:#d8e2e6;--field-line:#84979e;--muted:#4a5f6c;--accent:#075c64;--accent-ink:white;--accent-soft:#def2f1;--accent-text:#006467;--gold:#076269;--gold-soft:#d7edeb;--accent-2:#dc9d59;--glass:#fffffff0;--shadow:0 8px 32px #1034410c;--shadow-lg:0 24px 65px #0f2c4221;--display:Georgia,"Cormorant Garamond","Times New Roman",serif;--font:Onest,"Segoe UI",Arial,sans-serif
 }
-body{font-family:"Segoe UI",Arial,sans-serif!important;font-variant-numeric:tabular-nums}
+body{font-family:Onest,"Segoe UI",Arial,sans-serif!important;font-variant-numeric:tabular-nums}
 html[data-theme=dark] body[data-page],.nr-dark,.nr .nr-dark,.nr-hero,.lg-hero,.nr-band.nr-dark,.nr-calc--dark{
  --bg:#0a202d;--surface:#11313f;--surface-2:#193c4c;--surface-3:#294958;--ink:#fbfcfd;--ink-2:#e1eaf0;--muted:#bcd0da;--line:#ffffff2e;--accent:#ffcd8b;--accent-ink:#102635;--accent-text:#ffd094;--accent-soft:#ffffff16;--gold:#ffce88;--glass:#0b2331ed
 }
 body .top.lux-top{background:var(--glass);border:0;box-shadow:0 2px 18px #081b2710;backdrop-filter:blur(22px)}
 .lux-top .top-in{max-width:1800px;min-height:74px;padding-inline:3.3vw;gap:clamp(9px,1.5vw,30px)}
-.lux-top .brand-word,.lg-brand{font-family:"Segoe UI",sans-serif;font-weight:750;letter-spacing:-.045em}
+.lux-top .brand-word,.lg-brand{font-family:Onest,"Segoe UI",sans-serif;font-weight:750;letter-spacing:-.045em}
 .lux-top .brand-word b,.lux-top .brand-word small{font-size:23px;letter-spacing:-.045em;text-transform:none;font-weight:700}
 .lux-top .brand-word small{color:var(--accent-text)}
 .lux-nav{padding:4px;background:var(--surface-2);border-radius:32px;gap:1px!important}
@@ -27,7 +27,7 @@ body .nr-hero{margin:0 clamp(8px,1.38vw,28px);border-radius:30px;min-height:clam
 .nr .nr-hero-title{font-family:Georgia,serif;font-size:clamp(76px,8.7vw,158px);line-height:1;letter-spacing:-.065em;color:#fff;margin:20px 0 22px;font-weight:400}
 .nr .nr-hero-sub{font-size:clamp(17px,1.38vw,23px);max-width:min(40vw,545px);font-weight:400;line-height:1.52;margin-top:12px;color:#f1f7fb}
 .nr .nr-hero-blocks{font-size:15px;color:#fff3da;margin-top:16px}
-.nr .nr-kicker,.nr-kicker{font:700 12px/1.5 "Segoe UI",sans-serif;letter-spacing:.13em}
+.nr .nr-kicker,.nr-kicker{font:700 12px/1.5 Onest,"Segoe UI",sans-serif;letter-spacing:.13em}
 .nr .nr-hero .nr-kicker{color:#ffe1b0}
 .nr .nr-hero .nr-actions{margin-top:30px;gap:12px}
 .nr .nr-hero .nr-btn{min-height:54px;padding:0 24px;font-size:15px}
@@ -36,14 +36,14 @@ body .nr-hero{margin:0 clamp(8px,1.38vw,28px);border-radius:30px;min-height:clam
 .nr .nr-hero-stats{position:relative;background:#0b2438ae;backdrop-filter:blur(22px);border:1px solid #ffffff42;border-radius:21px;padding:20px 0;box-shadow:0 7px 30px #0002;margin:0}
 .nr .nr-stat{padding:2px 2.2vw;border:0;border-right:1px solid #ffffff36}
 .nr .nr-stat:last-child{border:0}
-.nr .nr-stat dd{font:500 clamp(23px,2.4vw,48px)/1.04 "Segoe UI",Arial,sans-serif;color:#fff;letter-spacing:-.045em}
+.nr .nr-stat dd{font:500 clamp(23px,2.4vw,48px)/1.04 Onest,"Segoe UI",Arial,sans-serif;color:#fff;letter-spacing:-.045em}
 .nr .nr-stat dt{font-size:12px;letter-spacing:.04em;text-transform:none;margin-top:7px;color:#d9e6eb}
 .nr .nr-hero .nr-render-note{position:absolute;top:22px;right:24px;bottom:auto;left:auto;z-index:2;color:#fff;background:#0723317a;border-radius:30px;padding:7px 13px;backdrop-filter:blur(14px);font-size:11px}
 .rt-scenes{position:absolute;right:4.5%;bottom:175px;z-index:4;display:flex;gap:7px;padding:6px;border-radius:48px;background:#041b2ab5;backdrop-filter:blur(18px);border:1px solid #ffffff4f}
-.rt-scenes button{border:0;padding:10px 16px;background:none;color:white;border-radius:34px;font:600 13px "Segoe UI",sans-serif;cursor:pointer}
+.rt-scenes button{border:0;padding:10px 16px;background:none;color:white;border-radius:34px;font:600 13px Onest,"Segoe UI",sans-serif;cursor:pointer}
 .rt-scenes button[aria-pressed=true]{background:white;color:#0d2939}
 .nr .nr-h2,.nr .nr-page-title,.nr-page-title,.lg-name{font-family:var(--display);letter-spacing:-.045em;line-height:1.05}
-.nr .nr-pagehead,.nr-pagehead{padding:40px 0 30px;background:linear-gradient(110deg,var(--surface-2),var(--bg));border:0}
+.nr .nr-pagehead,.nr-pagehead{padding:40px 0 30px;background:linear-gradient(110deg,var(--surface-2),var(--bg)) var(--surface-2);border:0}
 .nr .nr-page-title{font-size:clamp(47px,5.4vw,88px)}
 .nr .nr-sec{padding-block:clamp(48px,6vw,108px)}
 .nr .nr-sec--tight,.nr .nr-stage-sec{padding-block:28px}
@@ -58,7 +58,7 @@ body input:not([type=range]):not([type=checkbox]):not([type=radio]),body select,
 body .lg-shade{background:linear-gradient(0deg,#072333ed 0%,#0829383a 80%)}
 body .lg-brand,body .lg-name{color:white}.lg-hero .lg-pic img{object-position:68% center}
 .rt-demo{display:grid;gap:10px;margin:24px auto;padding:17px;border-radius:20px;border:1px solid var(--line);background:var(--surface);width:min(100%,520px)}
-.rt-demo div{display:flex;gap:7px;flex-wrap:wrap}.rt-demo a{padding:9px 13px;font:600 13px "Segoe UI";background:var(--accent-soft);color:var(--accent-text);border-radius:14px;text-decoration:none}
+.rt-demo div{display:flex;gap:7px;flex-wrap:wrap}.rt-demo a{padding:9px 13px;font:600 13px Onest,"Segoe UI",sans-serif;background:var(--accent-soft);color:var(--accent-text);border-radius:14px;text-decoration:none}
 .rt-demo small{color:var(--muted);line-height:1.45}
 @media(max-width:1250px){.lux-top .top-phone{display:none!important}.lux-top .top-in{gap:10px}.lux-top .lux-nav a{padding:9px 10px}}
 @media(max-width:1030px){.rt-scenes{position:static;width:max-content;margin-top:18px;pointer-events:auto}.nr .nr-hero-in{gap:34px}.nr .nr-hero-sub{max-width:480px}.nr .nr-hero{min-height:620px}.nr .nr-hero-stats{grid-template-columns:repeat(2,1fr);gap:18px 0}.nr .nr-stat{padding:2px 20px}.nr .nr-stat:nth-child(2n){border:0}}
@@ -66,7 +66,7 @@ body .lg-brand,body .lg-name{color:white}.lg-hero .lg-pic img{object-position:68
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 .lux-top .brand-word{flex-direction:row;gap:5px;align-items:baseline;white-space:nowrap}
-.lux-top .brand-word b,.lux-top .brand-word small{margin:0;font:750 22px/1.12 "Segoe UI",sans-serif;letter-spacing:-.055em}
+.lux-top .brand-word b,.lux-top .brand-word small{margin:0;font:750 22px/1.12 Onest,"Segoe UI",sans-serif;letter-spacing:-.055em}
 .lux-top .tower-logo{height:34px;width:30px}
 body .footer.lux-footer{background:#081e2c;color:#ebf3f7;border-top:0}
 .footer.lux-footer .foot-col h2,.footer.lux-footer .foot-brand svg{color:#ffcf8e}
@@ -77,7 +77,7 @@ body .footer.lux-footer{background:#081e2c;color:#ebf3f7;border-top:0}
 .nr .galpg-card{background:var(--surface);padding:8px 8px 18px;border:1px solid var(--line);box-shadow:var(--shadow);transition:.3s}
 .nr .galpg-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg)}
 .nr .galpg-shot,.galpg-shot img,.galpg-hover{border-radius:16px;overflow:hidden}
-.nr .galpg-title{padding:0 11px;font:600 18px/1.3 "Segoe UI",sans-serif;letter-spacing:-.02em}
+.nr .galpg-title{padding:0 11px;font:600 18px/1.3 Onest,"Segoe UI",sans-serif;letter-spacing:-.02em}
 .nr .nr-about-title{font-family:Georgia,serif;letter-spacing:-.055em}
 .nr .nr-unit,.nr .nr-block-floor-box{border-radius:14px}
 .nr .nr-unit-card-body{padding:21px}.nr .nr-unit-card:hover{border-color:var(--accent)}
@@ -99,4 +99,7 @@ body .lg-frame{border-radius:26px}
 .lg-side .rt-demo{margin-top:0;margin-bottom:18px}.lg-side:has(.rt-demo){justify-content:safe center;overflow-y:auto}
 
 
-.rich-mark{display:inline-block;flex:none;width:38px;height:38px;border-radius:8px;background:#19332d url(/img/rich-mark.webp) -17px -18px/65px 60px no-repeat}.rich-tour-links{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:12px}.rich-tour-links a{background:#173b33;color:white;border:1px solid #d9ba8d;border-radius:32px;padding:9px 18px;text-decoration:none}
+.rich-mark{display:inline-block;flex:none;width:38px;height:38px;border-radius:8px;background:#19332d url(/img/rich-mark.webp) -17px -18px/65px 60px no-repeat}.rich-tour-links{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:12px}.rich-tour-links a{background:#173b33;color:white;border:1px solid #d9ba8d;border-radius:32px;padding:9px 18px;text-decoration:none}/* Claude 17.12: the illustrations are <picture> (WebP + JPEG): the wrapper does not take part in the layout. */
+.rt-pic{display:contents}
+.nr .nr-figure img,.nr .nr-shot img{object-fit:cover}
+@media (prefers-reduced-motion:reduce){.nr .nr-hero-media img{animation:none}.rt-scenes button{transition:none}}

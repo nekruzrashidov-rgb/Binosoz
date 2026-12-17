@@ -765,18 +765,26 @@
      Everything that is a fact about the house comes from the API: name, floors, apartments, free ones, prices, year,
      description, amenities, eco passport, installment terms. Without the data a block is not shown; without a building —
      one honest card «Продажи скоро откроются». The pictures are renders of the site's 3D model, signed as such. */
-  // A render of the 3D model (frontend/tools/renders): WebP 800/1600/2400.
+  // A render of the 3D model (frontend/tools/renders): WebP 800/1600/2400 — «О проекте», the gallery, the catalog.
   function renderImg(name, sizes, alt, eager) {
-    const src = () => name.includes('night') ? '/img/night.jpg' : name.includes('day') ? '/img/day.jpg' : '/img/concept.png';
+    const src = (w) => '/img/renders/' + name + '-' + w + '.webp';
     const tall = /tall/.test(name);
     return h('img', { src: src(1600), srcset: [800, 1600, 2400].map((w) => src(w) + ' ' + w + 'w').join(', '), sizes,
       width: 2400, height: tall ? 3000 : 1350, alt, loading: eager ? 'eager' : 'lazy', decoding: 'async', fetchpriority: eager ? 'high' : null });
   }
-  // The hero: the wide frame, on a phone the tall one — a wide frame cut to a phone shows only a grid of windows.
+  // The complex's illustrations (the owner's decision 17.12, docs/DECISIONS.md «Rich Tower: иллюстрации на главной»): only on
+  // the home page and always signed «Концепт · Иллюстрация». WebP 800/1600/full width and a JPEG fallback; the real
+  // width and height of each picture keep the layout from shifting (CLS), object-fit: cover keeps it undistorted.
+  const RICH_IMG = { concept: [1860, 846], day: [1859, 423], night: [1859, 423] };
+  function richPicture(kind, sizes, alt, eager) {
+    const k = RICH_IMG[kind] ? kind : 'concept', [W, H] = RICH_IMG[k];
+    return h('picture', { class: 'rt-pic' },
+      h('source', { type: 'image/webp', srcset: [800, 1600, W].map((w) => '/img/rich/' + k + '-' + w + '.webp ' + w + 'w').join(', '), sizes }),
+      h('img', { src: '/img/rich/' + k + '-1600.jpg', width: W, height: H, alt, loading: eager ? 'eager' : 'lazy', decoding: 'async', fetchpriority: eager ? 'high' : null }));
+  }
+  // The hero: the concept illustration (the scene switcher of rich.js shows the morning and the night ones).
   function heroPicture() {
-    const src = (w) => '/img/renders/tower-dusk-tall-' + w + '.webp';
-    return h('picture', null, h('source', { media: '(max-width: 700px)', srcset: [800, 1600, 2400].map((w) => src(w) + ' ' + w + 'w').join(', '), sizes: '100vw' }),
-      renderImg('tower-dusk-wide', '100vw', t('nr.render.alt'), true));
+    return richPicture('concept', '100vw', t('rich.scene.alt'), true);
   }
   // Installment terms of the developer (GET /buildings → installment); null when the developer has set none.
   function siteTerms(b) {
@@ -822,13 +830,15 @@
     const heroStats = h('dl', { class: 'nr-hero-stats', hidden: true });
     const hero = h('section', { class: 'nr-hero nr-dark', id: 'top' },
       h('figure', { class: 'nr-hero-media' }, fromShell('heroImg') || heroPicture(),
-        h('figcaption', { class: 'nr-render-note' }, t('nr.render'))),
+        h('figcaption', { class: 'nr-render-note' }, t('rich.scene.caption'))),
       h('div', { class: 'nr-hero-shade', 'aria-hidden': 'true' }),
       h('div', { class: 'nr-wrap nr-hero-in' },
         h('div', { class: 'nr-hero-text' }, heroKicker, heroTitle, heroSub, heroBlocks,
           h('div', { class: 'nr-actions' },
             h('a', { class: 'btn nr-btn nr-btn--primary', href: '/apartments' }, t('wow.hero.pick'), arrow()),
-            h('a', { class: 'btn nr-btn nr-btn--light', href: '/tour.html' }, t('wow.hero.3d')))),
+            h('a', { class: 'btn nr-btn nr-btn--light', href: '/tour.html' }, t('wow.hero.3d'))),
+          // the links into the 3D tour are part of the hero (not added later by rich.js): nothing shifts after the first paint
+          h('div', { class: 'rich-tour-links' }, h('a', { href: '/tour.html' }, t('rich.scene.enter3d')), h('a', { href: '/tour.html?film=1' }, t('rich.scene.film')))),
         heroStats));
 
     // 2. About the house: the description, amenities and the eco passport from the API; the render on the right.
@@ -837,8 +847,8 @@
     const ecoHost = h('div', { class: 'nr-eco' });
     const about = h('section', { class: 'nr-sec', id: 'about' }, h('div', { class: 'nr-wrap nr-split' },
       h('div', { class: 'reveal' }, kicker(t('about.kicker')), h('h2', { class: 'nr-h2' }, t('nr.about.title')), aboutText, amenList, ecoHost),
-      h('figure', { class: 'nr-figure reveal' }, renderImg('tower-dusk-tall', '(max-width: 900px) 100vw, 600px', t('nr.render.alt')),
-        h('figcaption', { class: 'nr-figure-cap' }, t('nr.render') + ' · ' + t('nr.render.dusk')))));
+      h('figure', { class: 'nr-figure reveal' }, richPicture('concept', '(max-width: 900px) 100vw, 600px', t('rich.scene.alt')),
+        h('figcaption', { class: 'nr-figure-cap' }, t('rich.scene.caption')))));
 
     // 3. Dark band: what the platform really gives the buyer (no claims about the developer that the data does not hold).
     const whyGrid = h('div', { class: 'nr-why-grid' });
@@ -852,10 +862,10 @@
         h('p', { class: 'nr-head-note' }, t('layouts.sub'))),
       layoutGrid));
 
-    // 5. What the house looks like: three renders of the 3D model (not photos), each signed.
+    // 5. What the complex looks like: the three illustrations (not photos, not renders), each signed «Концепт · Иллюстрация».
     const shot = (name, key, cls) => h('figure', { class: 'nr-shot ' + (cls || '') },
-      renderImg(name, cls ? '(max-width: 900px) 100vw, 760px' : '(max-width: 900px) 100vw, 520px', t('nr.render.alt') + ' — ' + t(key)),
-      h('figcaption', null, t(key)));
+      richPicture(/night/.test(name) ? 'night' : /day/.test(name) ? 'day' : 'concept', cls ? '(max-width: 900px) 100vw, 760px' : '(max-width: 900px) 100vw, 520px', t('rich.scene.alt') + ' — ' + t(key)),
+      h('figcaption', null, t('rich.scene.caption') + ' · ' + t(key)));
     const visuals = h('section', { class: 'nr-sec nr-sec--tight', id: 'visuals' }, h('div', { class: 'nr-wrap' },
       h('div', { class: 'nr-head-row' }, h('div', null, kicker(t('nr.vis.kicker')), h('h2', { class: 'nr-h2' }, t('nr.vis.title'))),
         h('a', { class: 'nr-link', href: '/gallery' }, t('nr.vis.all'), arrow())),
@@ -1359,7 +1369,7 @@
     g.strokeStyle = copper; g.lineWidth = 4;
     lay.windows.forEach((w) => { g.beginPath(); g.moveTo(X(w.a.x), Y(w.a.y)); g.lineTo(X(w.b.x), Y(w.b.y)); g.stroke(); });
     const fit = (label, ww) => (label.length * 6 > ww - 6 ? label.slice(0, Math.max(3, Math.floor((ww - 6) / 6) - 1)) + '.' : label);
-    g.font = '600 10.5px Manrope, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '600 10.5px Onest, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     lay.rooms.forEach((r) => {
       const ww = r.w * s, hh = r.h * s;
       if (ww < 30 || hh < 18) return;
@@ -1407,7 +1417,7 @@
       g.lineWidth = a && a.id === selId ? 3 : 1.2; g.strokeStyle = a && a.id === selId ? tok('--accent-text', '#8a4e2a') : tok('--ink', '#1b1815'); g.stroke();
       if (a) {
         const c = u.poly.reduce((acc, p) => ({ x: acc.x + p.x / u.poly.length, y: acc.y + p.y / u.poly.length }), { x: 0, y: 0 });
-        g.fillStyle = tok('--ink', '#1b1815'); g.font = '700 11px Manrope, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = tok('--ink', '#1b1815'); g.font = '700 11px Onest, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(String(a.number), X(c.x), Y(c.y));
       }
     });

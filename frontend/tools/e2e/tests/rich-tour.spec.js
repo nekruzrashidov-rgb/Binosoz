@@ -153,20 +153,19 @@ test('a lost WebGL context shows the same card', async ({ page }) => {
   await expect(page.locator('#no3d')).toBeVisible();
 });
 
-test('mobile 375: controls ≥ 44 px, the card and the bars do not overlap', async ({ page, isMobile }) => {
-  test.skip(!isMobile, 'the phone layout');
+test('desktop and 375: the card and the bars do not overlap; on a phone controls ≥ 44 px', async ({ page, isMobile }) => {
   await mockComplex(page); await mockRest(page);
   await page.goto('/tour.html');
   await ready(page);
   const small = await page.evaluate(() => [...document.querySelectorAll('#times button, #tool button, #quick button, #views button, #full, .rt-return')]
     .filter((b) => b.offsetParent && getComputedStyle(b).visibility !== 'hidden')
     .map((b) => [b.id || b.textContent.trim(), b.getBoundingClientRect()]).filter(([, r]) => r.width < 44 || r.height < 44).map(([n, r]) => n + ' ' + r.width + '×' + r.height));
-  expect(small).toEqual([]);
-  await page.evaluate(() => window.RT.select(2, 9, 1));
-  await expect(page.locator('#info')).toBeVisible();
-  const overlaps = await page.evaluate(() => {
-    const vis = (el) => el && el.offsetParent !== null && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
-    const boxes = ['#info', 'header', '#quick', '.rt-return', '#tour-help'].map((s) => [s, document.querySelector(s)]).filter(([, el]) => vis(el)).map(([s, el]) => [s, el.getBoundingClientRect()]);
+  if (isMobile) expect(small).toEqual([]);
+  // the panels and bars that float over the scene (fixed: no offsetParent, so visibility comes from the box itself)
+  const overlaps = () => page.evaluate(() => {
+    const vis = (el) => { if (!el) return false; const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0 && !el.closest('[hidden]'); };
+    const sel = ['#info', '#times', '#full', '#quick', '#tool', '#views', 'footer .group', '.rt-return', '#tour-help'];
+    const boxes = sel.map((s) => [s, document.querySelector(s)]).filter(([, el]) => vis(el)).map(([s, el]) => [s, el.getBoundingClientRect()]);
     const out = [];
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
       const [a, A] = boxes[i], [b, B] = boxes[j];
@@ -174,9 +173,12 @@ test('mobile 375: controls ≥ 44 px, the card and the bars do not overlap', asy
     }
     return out;
   });
-  expect(overlaps).toEqual([]);
+  expect(await overlaps(), 'overview').toEqual([]);
+  await page.evaluate(() => window.RT.select(2, 9, 1));
+  await expect(page.locator('#info')).toBeVisible();
+  expect(await overlaps(), 'the card is open').toEqual([]);
   const btn = await page.locator('#info .actions .rt-act').first().boundingBox();
-  expect(btn.height).toBeGreaterThanOrEqual(44);
+  if (isMobile) expect(btn.height).toBeGreaterThanOrEqual(44);
 });
 
 test('no console errors on /, /apartments, /tour.html and /tour.html?film=1', async ({ page }) => {
