@@ -834,9 +834,14 @@
         h('button', { class: 'btn sm', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => {
           try { const r = await S.api.generateDocument(deal.dealId, { type: 'PaymentCertificate' }); await S.api.openSigned(r.document.id, r.document.fileName); }
           catch (er) { if (er.code === 'buyer_data_missing') { S.toast(er.message, 'warn'); tab = 'settings'; drawShell(); } else S.err(er); } }) }, h('span', { 'aria-hidden': 'true' }, '📄 '), t('doc.type.PaymentCertificate'))) : null;
-      if (!docs.length) return h('div', { class: 'stack' }, certificate, h('div', { class: 'card' }, S.empty(t('cab.noDocs'), 'file')));
+      // Дом введён в эксплуатацию — время приёмки; есть что платить — счёт на ближайший платёж.
+      const again = async () => { try { ov = await S.api.cabinetOverview(); deal = ov.deals.find((x) => x.dealId === deal.dealId) || deal; } catch (e) { /* keep */ } tab = 'docs'; drawShell(); };
+      const accept = S.docs.acceptanceCard(deal, again);
+      const invoice = deal.stage !== 'Cancelled' && deal.remaining > 0 ? h('div', { class: 'row', style: { justifyContent: 'flex-end' } }, h('button', { class: 'btn soft sm', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => {
+        try { const r = await S.api.generateDocument(deal.dealId, { type: 'Invoice' }); await S.api.openSigned(r.document.id, r.document.fileName); } catch (er) { S.err(er); } }) }, h('span', { 'aria-hidden': 'true' }, '📄 '), t('odoc.my.invoice'))) : null;
+      if (!docs.length) return h('div', { class: 'stack' }, accept, certificate, invoice, h('div', { class: 'card' }, S.empty(t('cab.noDocs'), 'file')));
       const fresh = Date.now() - NEW_DAYS * 86400000;
-      return h('div', { class: 'stack' }, certificate, h('div', { class: 'card cab-docs' }, docs.map((d) => h('div', { class: 'cab-doc' + (d.status !== 'Valid' ? ' old' : '') },
+      return h('div', { class: 'stack' }, accept, certificate, invoice, h('div', { class: 'card cab-docs' }, docs.map((d) => h('div', { class: 'cab-doc' + (d.status !== 'Valid' ? ' old' : '') },
         h('span', { class: 'cab-doc-i', 'aria-hidden': 'true' }, '📄'),
         h('div', { class: 'cab-doc-txt' }, h('b', null, d.name, new Date(d.createdAt).getTime() > fresh && d.status === 'Valid' ? h('span', { class: 'cab-new' }, t('cab.new')) : null, S.docs.statusChip(d)),
           h('small', { class: 'muted' }, [t('cab.dt.' + d.type, null, '') || t('doc.type.' + d.type, null, ''), S.fmt.date(d.createdAt), S.fmt.size(d.size)].filter(Boolean).join(' · '))),

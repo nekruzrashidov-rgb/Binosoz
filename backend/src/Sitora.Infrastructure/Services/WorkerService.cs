@@ -184,9 +184,12 @@ public class WorkerService(AppDbContext db, IAuditService audit, TimeProvider ti
         var specialty = Clean(request.Specialty);
         if (specialty is { Length: > 100 })
             throw new BusinessRuleException("Специальность — не длиннее 100 символов");
+        if (request.DailyRate is < 0 or > 100_000)
+            throw new BusinessRuleException("Ставка за день — от 0 до 100 000 сомони");
         worker.FullName = name;
         worker.Phone = phone;
         worker.Specialty = specialty;
+        worker.DailyRate = request.DailyRate is { } rate ? Math.Round(rate, 2, MidpointRounding.AwayFromZero) : null;
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -211,12 +214,12 @@ public class WorkerService(AppDbContext db, IAuditService audit, TimeProvider ti
         await db.Workers.Include(w => w.Building).FirstOrDefaultAsync(w => w.Id == workerId, ct)
             ?? throw new NotFoundException(WorkerNotFound);
 
-    private static object Snapshot(Worker w) => new { w.BuildingId, w.FullName, w.Phone, w.Specialty, w.IsActive };
+    private static object Snapshot(Worker w) => new { w.BuildingId, w.FullName, w.Phone, w.Specialty, w.IsActive, w.DailyRate };
 
     private static object Snapshot(WorkerAttendance a) => new { a.WorkerId, a.Date, a.CheckInTime, a.CheckOutTime, a.Note };
 
     private static WorkerResponse ToResponse(Worker w) =>
-        new(w.Id, w.BuildingId, w.FullName, w.Phone, w.Specialty, w.IsActive, w.CreatedAt);
+        new(w.Id, w.BuildingId, w.FullName, w.Phone, w.Specialty, w.IsActive, w.CreatedAt, w.DailyRate);
 
     private static AttendanceResponse ToResponse(WorkerAttendance a) =>
         new(a.Id, a.WorkerId, a.Date, a.CheckInTime, a.CheckOutTime, a.Note);

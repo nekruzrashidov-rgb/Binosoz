@@ -10,9 +10,9 @@
   const docs = (S.docs = S.docs || {});
 
   // Documents where the buyer is a party: the buyer data window opens first.
-  const PARTY = ['PaymentCertificate', 'AcceptanceAct', 'Termination'];
+  const PARTY = ['PaymentCertificate', 'AcceptanceAct', 'Termination', 'Annex'];
   const IDENTITY = ['fullName', 'passportSeries', 'passportNumber', 'passportIssuedBy', 'passportIssuedOn', 'birthDate', 'registrationAddress', 'phone'];
-  docs.TYPES = ['BookingConfirmation', 'DebtNotice', 'PaymentCertificate', 'AcceptanceAct', 'Termination'];
+  docs.TYPES = ['Invoice', 'BookingConfirmation', 'DebtNotice', 'PaymentCertificate', 'Annex', 'AcceptanceAct', 'Termination'];
   docs.typeName = (type) => t('doc.type.' + type, null, type);
 
   const langSelect = (name) => S.select(name || 'lang', [['', t('odoc.lang.default')], ['ru', t('ctr.lang.ru')], ['tg', t('ctr.lang.tg')]], '');
@@ -50,13 +50,17 @@
     const holder = h('div', { class: 'stack' }, S.skeleton(4, 40));
     const err = h('div', { class: 'form-err', hidden: true, role: 'alert' });
     const ask = h('input', { type: 'checkbox', id: 'odoc-ask-' + Math.random().toString(36).slice(2, 6) });
+    // opts.customerId — данные карточки клиента (новый покупатель при переуступке), без просьбы в кабинет.
+    const byCard = !!opts.customerId;
+    const load = () => (byCard ? S.api.customerIdentity(opts.customerId) : S.api.buyerIdentity(dealId));
+    const store = (b) => (byCard ? S.api.saveCustomerIdentity(opts.customerId, b) : S.api.saveBuyerIdentity(dealId, b));
     const save = h('button', { class: 'btn', type: 'button', disabled: true }, t('odoc.id.save'));
     let form = null;
     const md = S.modal({ title: t('odoc.id.title'), wide: true, onClose: () => fin(false),
       body: h('div', { class: 'stack' }, h('p', { class: 'hint', style: { margin: 0 } }, t('odoc.id.hint')), holder,
-        h('label', { class: 'row', style: { gap: '6px' }, for: ask.id }, ask, t('odoc.id.askBuyer')), err),
+        byCard ? null : h('label', { class: 'row', style: { gap: '6px' }, for: ask.id }, ask, t('odoc.id.askBuyer')), err),
       actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), save] });
-    S.api.buyerIdentity(dealId).then((r) => {
+    load().then((r) => {
       form = identityFields(r.identity || {});
       holder.replaceChildren(form.box);
       form.mark(opts.missing || r.missing || []);
@@ -65,8 +69,8 @@
     save.addEventListener('click', (e) => S.busy(e.currentTarget, async () => {
       err.hidden = true;
       try {
-        await S.api.saveBuyerIdentity(dealId, form.value());
-        if (ask.checked) { try { await S.api.requestBuyerIdentity(dealId); } catch (er) { S.toast(er.message, 'warn'); } }
+        await store(form.value());
+        if (!byCard && ask.checked) { try { await S.api.requestBuyerIdentity(dealId); } catch (er) { S.toast(er.message, 'warn'); } }
         S.toast(t('common.saved'), 'ok'); fin(true); md.close();
       } catch (ex) {
         form.mark(ex.data && Array.isArray(ex.data.missing) ? ex.data.missing : []);
@@ -108,14 +112,34 @@
       h('div', { class: 'grid g2' }, S.field(t('odoc.act.electricity'), act.el), S.field(t('odoc.act.gas'), act.gas)),
       h('div', { class: 'grid g2' }, S.field(t('odoc.act.cold'), act.cold), S.field(t('odoc.act.hot'), act.hot)),
       S.field(t('odoc.act.remarks'), act.remarks));
+    // Счёт: платёж графика (по умолчанию — ближайший неоплаченный); доп. соглашение: основание.
+    const item = S.select('scheduleItemId', [['', t('odoc.inv.next')]], '');
+    const itemBox = h('div', { hidden: true }, S.field(t('odoc.inv.item'), item));
+    let itemsLoaded = false;
+    const loadItems = async () => {
+      if (itemsLoaded) return; itemsLoaded = true;
+      try {
+        const sc = await S.api.schedule(deal.id);
+        sc.items.filter((i) => i.amountDue > i.amountPaid).forEach((i, n) => item.appendChild(h('option', { value: i.id },
+          (i.kind === 'Down' ? t('odoc.inv.down') : t('odoc.inv.monthly', { n: i.number })) + ' · ' + S.fmt.date(i.dueDate) + ' · ' + S.fmt.money(i.amountDue - i.amountPaid, sc.currency))));
+      } catch (e) { /* no schedule yet: the server says so on create */ }
+    };
+    const reason = h('textarea', { class: 'inp', name: 'reason', rows: 2, maxlength: 500 });
+    const reasonBox = h('div', { hidden: true }, S.field(t('odoc.annex.reason'), reason));
     const note = h('p', { class: 'hint', style: { margin: 0 } });
     const result = h('div', { 'aria-live': 'polite' });
-    const sync = () => { actBox.hidden = type.value !== 'AcceptanceAct'; note.textContent = t('odoc.about.' + type.value); result.replaceChildren(); };
+    const sync = () => {
+      actBox.hidden = type.value !== 'AcceptanceAct'; itemBox.hidden = type.value !== 'Invoice'; reasonBox.hidden = type.value !== 'Annex';
+      if (type.value === 'Invoice') loadItems();
+      note.textContent = t('odoc.about.' + type.value); result.replaceChildren();
+    };
     type.addEventListener('change', sync); sync();
     const go = h('button', { class: 'btn', type: 'button' }, t('odoc.create'));
     const run = async () => {
       result.replaceChildren();
       const body = { type: type.value, lang: lang.value || null };
+      if (type.value === 'Invoice' && item.value) body.scheduleItemId = item.value;
+      if (type.value === 'Annex' && reason.value.trim()) body.reason = reason.value.trim();
       if (type.value === 'AcceptanceAct') body.acceptance = { actualArea: +act.area.value || 0, electricityMeter: act.el.value.trim() || null, coldWaterMeter: act.cold.value.trim() || null, hotWaterMeter: act.hot.value.trim() || null, gasMeter: act.gas.value.trim() || null, keysCount: +act.keys.value || 0, remarks: act.remarks.value.trim() || null };
       try {
         const r = body.type === 'BookingConfirmation' ? { document: await S.api.bookingConfirmation(deal.bookingId, body.lang) } : await S.api.generateDocument(deal.id, body);
@@ -135,7 +159,7 @@
       await run();
     }));
     const md = S.modal({ title: t('odoc.title'), wide: true, body: h('div', { class: 'stack' },
-      h('div', { class: 'grid g2' }, S.field(t('odoc.kind'), type), S.field(t('odoc.lang'), lang)), note, actBox, result), actions: [go] });
+      h('div', { class: 'grid g2' }, S.field(t('odoc.kind'), type), S.field(t('odoc.lang'), lang)), note, itemBox, reasonBox, actBox, result), actions: [go] });
   };
 
   // The organization's document terms (owner, CRM «Договоры»): the numbers the contract and the documents take.
@@ -187,6 +211,72 @@
       card.replaceChildren(h('h3', null, t('odoc.my.title')), h('p', { class: 'hint', style: { margin: 0 } }, t(r.missing && r.missing.length ? 'odoc.my.fill' : 'odoc.my.ok')), f);
     })();
     return card;
+  };
+
+  // «Переуступка» (владелец): новый покупатель — из карточек клиентов, его данные — окно «Данные покупателя»,
+  // затем договор уступки; сделка переходит к новому покупателю, история остаётся.
+  docs.assignModal = (deal, done) => {
+    const search = S.input('search', { type: 'search', placeholder: t('odoc.assign.searchPh'), autocomplete: 'off' });
+    const pick = S.select('newCustomerId', [['', t('odoc.assign.pick')]], '');
+    const lang = langSelect();
+    const result = h('div', { 'aria-live': 'polite' });
+    let timer = 0;
+    const find = async () => {
+      const q = search.value.trim();
+      if (q.length < 2) return;
+      try {
+        const list = (await S.api.customers(q)).filter((c) => String(c.id) !== String(deal.customerId)).slice(0, 30);
+        pick.replaceChildren(h('option', { value: '' }, list.length ? t('odoc.assign.pick') : t('odoc.assign.none')), ...list.map((c) => h('option', { value: c.id }, c.fullName + ' · ' + c.phone)));
+      } catch (e) { result.replaceChildren(h('div', { class: 'form-err' }, e.message)); }
+    };
+    search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(find, 300); });
+    const go = h('button', { class: 'btn', type: 'button' }, t('odoc.assign.do'));
+    go.addEventListener('click', (e) => S.busy(e.currentTarget, async () => {
+      result.replaceChildren();
+      if (!pick.value) { result.replaceChildren(h('div', { class: 'form-err', role: 'alert' }, t('odoc.assign.pickFirst'))); return; }
+      if (!(await docs.buyerModal(deal.id, { customerId: pick.value }))) return;
+      try {
+        const d = await S.api.assignDeal(deal.id, pick.value, lang.value || null);
+        S.toast(t('odoc.created', { n: d.contractNumber || '', v: d.version || 1 }), 'ok'); md.close(); done && done();
+        S.api.openSigned(d.id, d.fileName).catch(S.err);
+      } catch (ex) { result.replaceChildren(docs.problem(ex, deal.id)); }
+    }));
+    const md = S.modal({ title: t('odoc.assign.title'), wide: true, body: h('div', { class: 'stack' },
+      h('p', { class: 'hint', style: { margin: 0 } }, t('odoc.assign.hint')),
+      h('div', { class: 'grid g2' }, S.field(t('odoc.assign.search'), search), S.field(t('odoc.assign.newBuyer'), pick)), S.field(t('odoc.lang'), lang), result), actions: [go] });
+  };
+
+  // Документы дома (CRM «Стройка»): отчёты о стройке, табели, акты материалов — с номером и версией.
+  docs.buildingDocs = async (box, buildingId) => {
+    box.replaceChildren(S.skeleton(2, 38));
+    try {
+      const list = await S.api.buildingDocuments(buildingId);
+      box.replaceChildren(h('section', { class: 'card stack odoc-building' }, h('h3', null, t('odoc.building.title')),
+        S.tbl([{ label: t('doc.name'), render: (d) => h('span', { class: 'row', style: { gap: '8px' } }, h('b', null, docs.typeName(d.type)), d.contractNumber, docs.statusChip(d)) },
+          { label: t('doc.date'), render: (d) => S.fmt.date(d.createdAt) },
+          { label: '', r: true, render: (d) => h('button', { class: 'btn soft sm', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.openSigned(d.id, d.name); } catch (er) { S.err(er); } }) }, t('doc.open')) }],
+        list, { empty: t('odoc.building.none') })));
+    } catch (e) { box.replaceChildren(h('div', { class: 'form-err' }, e.message)); }
+  };
+
+  // Кабинет: дом введён в эксплуатацию — покупатель выбирает время приёмки (пн–сб, 9:00–18:00 по Душанбе).
+  docs.acceptanceCard = (deal, done) => {
+    if (!deal.commissionedOn || deal.stage === 'Cancelled') return null;
+    const chosen = deal.acceptanceAt ? new Date(deal.acceptanceAt) : null;
+    const input = S.input('acceptanceAt', { type: 'datetime-local', step: 1800 });
+    const err = h('div', { class: 'form-err', hidden: true, role: 'alert' });
+    const btn = h('button', { class: 'btn sm', type: 'button' }, t('odoc.acc.save'));
+    btn.addEventListener('click', (e) => S.busy(e.currentTarget, async () => {
+      err.hidden = true;
+      if (!input.value) { err.textContent = t('odoc.acc.pick'); err.hidden = false; return; }
+      try { await S.api.setAcceptanceTime(deal.dealId, input.value + (input.value.length === 16 ? ':00' : '')); S.toast(t('common.saved'), 'ok'); done && done(); }
+      catch (ex) { err.textContent = ex.message; err.hidden = false; }
+    }));
+    return h('section', { class: 'card stack cab-accept' },
+      h('h3', null, t('odoc.acc.title')),
+      h('p', { class: 'hint', style: { margin: 0 } }, t('odoc.acc.hint', { d: S.fmt.date(deal.commissionedOn) })),
+      chosen ? h('p', { class: 'chip Active ok' }, t('odoc.acc.chosen', { d: S.fmt.dt(chosen.toISOString()) })) : null,
+      h('div', { class: 'row', style: { gap: '8px', alignItems: 'flex-end' } }, S.field(t('odoc.acc.when'), input), btn), err);
   };
 
   // Status chip of a document in the lists: «действует» or «заменён» / «аннулирован».
