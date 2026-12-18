@@ -34,4 +34,6 @@ public record DealResponse(
     string? BlockCode = null,
     ApartmentKind ApartmentKind = ApartmentKind.Residential,
     // Имя ответственного менеджера: карточка сделки в CRM показывает его, а не «—» (справочник сотрудников есть не у всех ролей).
-    string? ManagerName = null);
+    string? ManagerName = null,
+    // Время приёмки, выбранное покупателем в кабинете (после уведомления о готовности), UTC.
+    DateTime? AcceptanceAt = null);

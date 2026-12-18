@@ -3818,3 +3818,5 @@ tr.wk-inactive > * { color: var(--muted); }
   .ch-stage { height: 56vh; }
   .day-ev { grid-template-columns: 44px 1fr; } .day-ico { display: none; } .day-sum { grid-column: 2; }
 }
+.cab-accept { border-left: 3px solid var(--info); }
+.odoc-building h3 { margin: 0; }

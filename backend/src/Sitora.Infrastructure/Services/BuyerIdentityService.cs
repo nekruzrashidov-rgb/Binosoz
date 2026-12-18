@@ -89,6 +89,29 @@ public class BuyerIdentityService(
         return await (tracking ? query : query.AsNoTracking()).SingleAsync(c => c.Id == customerId, ct);
     }
 
+    // ---------- сотрудник по карточке клиента (новый покупатель при переуступке) ----------
+
+    public async Task<BuyerIdentityResponse> GetForCustomerAsync(Guid customerId, CancellationToken ct) =>
+        Response(await StaffCardAsync(customerId, tracking: false, ct));
+
+    public async Task<BuyerIdentityResponse> SaveForCustomerAsync(Guid customerId, BuyerIdentityDto dto, CancellationToken ct)
+    {
+        var customer = await StaffCardAsync(customerId, tracking: true, ct);
+        Apply(customer, dto);
+        await db.SaveChangesAsync(ct);
+        return Response(customer);
+    }
+
+    private async Task<Customer> StaffCardAsync(Guid customerId, bool tracking, CancellationToken ct)
+    {
+        var allowed = currentUser.IsInRole(RoleNames.Manager) || currentUser.IsInRole(RoleNames.Accountant)
+                      || currentUser.IsInRole(RoleNames.Owner) || currentUser.IsInRole(RoleNames.ObjectAdmin);
+        // Карточка — через фильтр доступа сотрудника (своя организация и дома).
+        var query = tracking ? db.Customers : db.Customers.AsNoTracking();
+        return (allowed ? await query.FirstOrDefaultAsync(c => c.Id == customerId, ct) : null)
+               ?? throw new NotFoundException("Клиент не найден");
+    }
+
     // ---------- покупатель в кабинете ----------
 
     public async Task<BuyerIdentityResponse> GetMineAsync(CancellationToken ct)

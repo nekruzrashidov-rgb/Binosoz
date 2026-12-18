@@ -182,6 +182,7 @@ public static class DependencyInjection
         services.AddScoped<TemplateMessageService>();
         services.AddScoped<OverduePaymentJob>();
         services.AddScoped<DebtNoticeJob>();
+        services.AddScoped<ConstructionReportJob>();
         services.AddScoped<PaymentReminderJob>();
         services.AddScoped<BookingExpiryNoticeJob>();
         services.AddScoped<BuyerNotifier>();
@@ -203,6 +204,7 @@ public static class DependencyInjection
         jobs.AddOrUpdate<HealthAlertJob>(HealthAlertJob.Id, job => job.RunAsync(CancellationToken.None), HealthAlertJob.Schedule);
         jobs.AddOrUpdate<OverduePaymentJob>(OverduePaymentJob.Id, job => job.RunAsync(CancellationToken.None), OverduePaymentJob.Schedule);
         jobs.AddOrUpdate<DebtNoticeJob>(DebtNoticeJob.Id, job => job.RunAsync(CancellationToken.None), DebtNoticeJob.Schedule);
+        jobs.AddOrUpdate<ConstructionReportJob>(ConstructionReportJob.Id, job => job.RunAsync(CancellationToken.None), ConstructionReportJob.Schedule);
         jobs.AddOrUpdate<PaymentReminderJob>(PaymentReminderJob.Id, job => job.RunAsync(CancellationToken.None), PaymentReminderJob.Schedule);
         jobs.AddOrUpdate<BookingExpiryNoticeJob>(BookingExpiryNoticeJob.Id, job => job.RunAsync(CancellationToken.None), BookingExpiryNoticeJob.Schedule);
         jobs.AddOrUpdate<WeeklyOwnerReportJob>(WeeklyOwnerReportJob.Id, job => job.RunAsync(CancellationToken.None), WeeklyOwnerReportJob.Schedule);
