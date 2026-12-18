@@ -1,0 +1,212 @@
+// The 3D tour of Rich Tower (tour.html, rich-tour.js + rich-tour-boot.js): loading, block → floor → apartment, the data
+// equal to the API (prices, areas, statuses, the colour of a unit in 3D), the film tour, no WebGL, 375 px, no console errors.
+// The API is mocked (complex-mock.js: the three blocks of the seed, numbering as in the seed). SwiftShader is slow:
+// the tests wait for the tour's own state (window.RT.state()), never for time.
+const { test, expect } = require('@playwright/test');
+const { mockComplex, BLOCKS, units, building } = require('./complex-mock');
+
+// The rest of the public API the pages ask for, answered as a real API with nothing to show would answer (no 404 noise).
+async function mockRest(page) {
+  await page.route('**/health/live', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"ok","version":"test"}' }));
+  await page.route('**/api/v1/public/*/ai/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"enabled":false}' }));
+  await page.route('**/api/v1/public/green-impact**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.route('**/api/v1/public/*/layouts', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  // a building without an energy estimate: the real API answers 204 (GreenController.Utility)
+  await page.route('**/api/v1/apartments/*/utility', (r) => r.fulfill({ status: 204, body: '' }));
+  await page.route('**/api/v1/public/buildings/*/progress', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"stages":[],"percent":0}' }));
+}
+function watchErrors(page) {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
+  return errors;
+}
+const ready = (page) => page.waitForFunction(() => window.RT && window.RT.started && window.RT.state && !window.RT.data.pending, null, { timeout: 45_000 });
+const state = (page) => page.evaluate(() => window.RT.state());
+
+// The whole file is one group «3D tour»: CI runs it in the 3D jobs (one worker), not with the site's tests.
+test.describe('3D tour', () => {
+test.describe('with the API', () => {
+  test.beforeEach(async ({ page }) => { await mockComplex(page); await mockRest(page); });
+
+  test('loads: a real progress bar, then the scene; no console errors', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/tour.html');
+    await expect(page.locator('#wait .rt-progress')).toBeAttached();
+    await ready(page);
+    await expect(page.locator('#wait')).toBeHidden();
+    await expect(page.locator('#no3d')).toBeHidden();
+    const s = await state(page);
+    expect(s.data).toBe(true);
+    expect(s.units).toBeGreaterThan(400);
+    expect(errors).toEqual([]);
+  });
+
+  test('block → floor → apartment: the card, the colour in 3D and the catalog link come from the API', async ({ page }) => {
+    await page.goto('/tour.html');
+    await ready(page);
+    await page.evaluate(() => window.RT.select(0, 5, 2));
+    await expect(page.locator('#info')).toBeVisible();
+    const b = BLOCKS.find((x) => x.code === 'A');
+    const api = units(b, 5);
+    const s = await state(page);
+    // the floor's units in 3D: one box per API unit, the colour is the status
+    const COL = { free: 0x2fd6a3, booked: 0xffb030, sold: 0x252c3b, onrequest: 0x6f8bff };
+    expect(s.boxes.length).toBe(api.length);
+    const byNumber = Object.fromEntries(api.map((u) => [String(u.number), u]));
+    for (const box of s.boxes) expect(box.color, 'unit ' + box.number).toBe(COL[byNumber[box.number].status.toLowerCase()]);
+    // the card: number, area, price of the chosen unit, exactly as in the API
+    const chosen = byNumber[s.number];
+    expect(chosen).toBeTruthy();
+    await expect(page.locator('#flat strong')).toHaveText('Квартира A–' + chosen.number);
+    await expect(page.locator('#size')).toHaveText(String(chosen.area).replace('.', ',') + ' м²');
+    await expect(page.locator('#total')).toHaveText('$' + chosen.price.toLocaleString('ru-RU').replace(/\s/g, ' '));
+    await expect(page.locator('#eq')).toContainText('оценочно по курсу');
+    const href = new URL(await page.locator('#inList').getAttribute('href'), 'http://x');
+    expect(href.pathname).toBe('/apartments');
+    expect(href.searchParams.get('building')).toBe(building(b).id);
+    expect(href.searchParams.get('floor')).toBe('5');
+    expect(href.searchParams.get('unit')).toBe(String(chosen.number));
+    expect(await page.locator('#purchase').getAttribute('href')).toBe(await page.locator('#inList').getAttribute('href'));
+    // the legend says it in words, not in colour alone
+    await expect(page.locator('#legend')).toContainText('Свободна');
+    await expect(page.locator('#legend')).toContainText('Продана');
+  });
+
+  test('the link opens the same apartment in the catalog', async ({ page }) => {
+    await page.goto('/tour.html');
+    await ready(page);
+    await page.evaluate(() => window.RT.select(1, 7, 3));
+    const href = await page.locator('#inList').getAttribute('href');
+    const number = new URL(href, 'http://x').searchParams.get('unit');
+    await page.goto(href);
+    const kicker = page.locator('.nr-detail-kicker').first();
+    await expect(kicker).toBeVisible({ timeout: 30_000 });
+    await expect(kicker).toContainText('B');
+    await expect(kicker).toContainText(number);
+    await expect(kicker).toContainText('7');
+  });
+
+  test('night: windows lit only in sold units', async ({ page }) => {
+    await page.goto('/tour.html');
+    await ready(page);
+    const w = await page.evaluate(() => window.RT.windows());
+    expect(w.lit).toBeGreaterThan(0);
+    expect(w.litNotSold).toBe(0);
+  });
+
+  test('the film tour runs the whole route, «Пропустить» ends it and the camera is back at the overview', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = watchErrors(page);
+    // every shot caption the film shows, recorded from the first frame on
+    await page.addInitScript(() => {
+      window.__shots = [];
+      document.addEventListener('DOMContentLoaded', () => {
+        const el = document.getElementById('cinemaText');
+        const note = () => { const n = parseInt(el.textContent, 10); if (n && window.__shots[window.__shots.length - 1] !== n) window.__shots.push(n); };
+        new MutationObserver(note).observe(el, { childList: true, characterData: true, subtree: true });
+      });
+    });
+    await page.goto('/tour.html?film=1');
+    await ready(page);
+    await expect(page.locator('body')).toHaveClass(/film/);
+    await expect(page.locator('#cinemaText')).toContainText('Rich Tower');
+    // the whole route, all six shots in order (on slow software rendering the film's clock is moved on), then it ends by itself
+    for (let shot = 1; shot < 6; shot++) {
+      await page.evaluate((t) => window.RT.filmSeek(t), shot * 6 + 0.5);
+      await page.waitForFunction((k) => window.RT.state().shot >= k || !window.RT.state().film, shot, { timeout: 30_000 });
+    }
+    await page.evaluate(() => window.RT.filmSeek(35.9));
+    await page.waitForFunction(() => !window.RT.state().film, null, { timeout: 60_000 });
+    expect(await page.evaluate(() => window.__shots)).toEqual([1, 2, 3, 4, 5, 6]);
+    let s = await state(page);
+    expect(s.block).toBe(-1);
+    expect(s.view).toBe(0);
+    // again, and skip
+    await page.locator('#movie').click();
+    await expect(page.locator('body')).toHaveClass(/film/);
+    await page.locator('#endFilm').click();
+    await expect(page.locator('body')).not.toHaveClass(/film/);
+    s = await state(page);
+    expect(s.film).toBe(false);
+    expect(errors).toEqual([]);
+  });
+});
+
+test('empty API: a model without prices and «Продажи скоро откроются», no invented numbers', async ({ page }) => {
+  await mockRest(page);
+  await page.route('**/api/v1/**', (r) => (new URL(r.request().url()).pathname.endsWith('/buildings')
+    ? r.fulfill({ status: 200, contentType: 'application/json', body: '{"items":[],"totalCount":0,"page":1,"pageSize":100}' })
+    : r.fulfill({ status: 404, contentType: 'application/json', body: '{}' })));
+  await page.goto('/tour.html');
+  await ready(page);
+  await page.evaluate(() => window.RT.select(0, 5, 1));
+  await expect(page.locator('#soon')).toBeVisible();
+  await expect(page.locator('#total')).toHaveText('');
+  const text = await page.evaluate(() => document.body.innerText);
+  expect(text).not.toMatch(/\$\s?\d|\d\s?TJS|намунавӣ/);
+  await expect(page.locator('#unit button').first()).toContainText('Нет данных');
+  await expect(page.locator('#purchase')).toHaveAttribute('aria-disabled', 'true');
+});
+
+test('no WebGL: the card «3D недоступно на этом устройстве» with the catalog link, not a white page', async ({ page }) => {
+  await page.addInitScript(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return /webgl/i.test(type) ? null : orig.call(this, type, ...rest); };
+  });
+  await page.goto('/tour.html');
+  await expect(page.locator('#no3d')).toBeVisible();
+  await expect(page.locator('#no3d h1')).toHaveText('3D недоступно на этом устройстве');
+  await expect(page.locator('#no3d a')).toHaveAttribute('href', '/apartments');
+  await expect(page.locator('#wait')).toBeHidden();
+});
+
+test('a lost WebGL context shows the same card', async ({ page }) => {
+  await mockComplex(page); await mockRest(page);
+  await page.goto('/tour.html');
+  await ready(page);
+  await page.evaluate(() => document.getElementById('view').dispatchEvent(new Event('webglcontextlost', { cancelable: true })));
+  await expect(page.locator('#no3d')).toBeVisible();
+});
+
+test('desktop and 375: the card and the bars do not overlap; on a phone controls ≥ 44 px', async ({ page, isMobile }) => {
+  await mockComplex(page); await mockRest(page);
+  await page.goto('/tour.html');
+  await ready(page);
+  const small = await page.evaluate(() => [...document.querySelectorAll('#times button, #tool button, #quick button, #views button, #full, .rt-return')]
+    .filter((b) => b.offsetParent && getComputedStyle(b).visibility !== 'hidden')
+    .map((b) => [b.id || b.textContent.trim(), b.getBoundingClientRect()]).filter(([, r]) => r.width < 44 || r.height < 44).map(([n, r]) => n + ' ' + r.width + '×' + r.height));
+  if (isMobile) expect(small).toEqual([]);
+  // the panels and bars that float over the scene (fixed: no offsetParent, so visibility comes from the box itself)
+  const overlaps = () => page.evaluate(() => {
+    const vis = (el) => { if (!el) return false; const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0 && !el.closest('[hidden]'); };
+    const sel = ['#info', '#times', '#full', '#quick', '#tool', '#views', 'footer .group', '.rt-return', '#tour-help'];
+    const boxes = sel.map((s) => [s, document.querySelector(s)]).filter(([, el]) => vis(el)).map(([s, el]) => [s, el.getBoundingClientRect()]);
+    const out = [];
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const [a, A] = boxes[i], [b, B] = boxes[j];
+      if (A.left < B.right - 1 && B.left < A.right - 1 && A.top < B.bottom - 1 && B.top < A.bottom - 1) out.push(a + ' × ' + b);
+    }
+    return out;
+  });
+  expect(await overlaps(), 'overview').toEqual([]);
+  await page.evaluate(() => window.RT.select(2, 9, 1));
+  await expect(page.locator('#info')).toBeVisible();
+  expect(await overlaps(), 'the card is open').toEqual([]);
+  const btn = await page.locator('#info .actions .rt-act').first().boundingBox();
+  if (isMobile) expect(btn.height).toBeGreaterThanOrEqual(44);
+});
+
+test('no console errors on /, /apartments, /tour.html and /tour.html?film=1', async ({ page }) => {
+  test.setTimeout(150_000);
+  await mockComplex(page); await mockRest(page);
+  const errors = watchErrors(page);
+  for (const url of ['/', '/apartments', '/tour.html', '/tour.html?film=1']) {
+    await page.goto(url);
+    if (url.startsWith('/tour')) await ready(page);
+    else await page.waitForLoadState('networkidle');
+    expect(errors, url).toEqual([]);
+  }
+});
+});

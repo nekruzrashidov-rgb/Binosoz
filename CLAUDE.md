@@ -95,13 +95,17 @@ Binosoz/
 │                                      gmail-token.mjs (refresh token Gmail), set-resend-key.ps1
 └── frontend/                   ← vanilla JS без сборщика; сайт отдаёт сам API (wwwroot) и копия на Vercel
     ├── index.html, apartments.html, about.html, gallery.html, contact.html, privacy.html ← публичные страницы ЖК
+    ├── tour.html                  ← 3D-тур Rich Tower (дизайн ChatGPT): блок → этаж → квартира, кинотур; данные — из API
     ├── login.html, register.html, accept-invite.html, cabinet.html, crm.html, platform.html, payment.html,
     │   404.html, offline.html     ← вход, кабинет, CRM, платформа, тестовый банк, ошибки
     ├── manifest.json, sw.js       ← PWA (Service Worker «сначала сеть»), robots.txt, sitemap.xml
     ├── img/gallery/               ← виды Душанбе с Wikimedia Commons (WebP 400/800/1200), авторы — CREDITS.md
     ├── img/renders/               ← кадры 3D-модели дома (WebP 800/1600/2400), подпись «Визуализация 3D-модели»
+    ├── img/rich/                  ← иллюстрации главной (WebP 800/1600/полная + JPEG), подпись «Концепт · Иллюстрация»;
+    │                                 небо тура (Poly Haven, CC0) — CREDITS.md рядом
     ├── data/                      ← context-<buildingId>.json — окружение дома из OpenStreetMap (ODbL, CREDITS.md); только при координатах
     ├── css/styles.css             ← токены (:root и [data-theme='dark']), все компоненты; новый дизайн — классы nr-*
+    ├── css/rich.css               ← дизайн Rich Tower (ChatGPT) поверх styles.css на сайте; css/rich-tour.css — только tour.html
     └── js/
         ├── tanzimot-api-url.js        ← config: API_BASE ('/api/v1'; Vercel → Render), ORG_SLUG, CONTACT (без адреса — он из API), INSTALLMENT
         ├── i18n/ru.js, tg.js, en.js   ← тексты (по 2216 ключей); ru — на каждой странице и запасной
@@ -110,7 +114,7 @@ Binosoz/
         ├── zaprosho-ba-backend.js     ← все вызовы API, токены (localStorage sitora.auth)
         ├── routing-va-navigatsiya.js  ← запуск страницы: шапка, тема, язык, мобильное меню, reveal
         ├── sahifai-asosi-script.js    ← публичный сайт: главная, каталог, калькулятор, контакты, футер
-        ├── modeli-3d-bino-script.js   ← 3D-дом каталога (Three.js r128, грузится лениво; единственный 3D-движок): камера,
+        ├── modeli-3d-bino-script.js   ← 3D-дом каталога (Three.js r128 с cdnjs, грузится лениво; у тура свой r180): камера,
         │                                 солнце Душанбе, окружение OSM, «внутри», «прогулка», FPS; хук window.__house3d
         │                                 (state().calm — сцена в покое; на программном WebGL неподвижная сцена не перерисовывается)
         ├── modeli-3d-rejim-script.js  ← «3D на весь экран» (/apartments#3d): ракурсы, время суток, список, карточка цены
@@ -133,7 +137,11 @@ Binosoz/
         ├── ui-premium.js              ← дизайн «Премиум»: S.ui (фильтры, KPI, герой, SVG-графики, лента); палитра — область .pm
         ├── kabineti-sohib-script.js   ← кабинет владельца: Обзор / Деньги / Продажи / Объекты (GET /dashboard/owner)
         ├── ai-assistent.js, pwa-sabt.js ← AI-ассистент (кабинет/CRM/платформа и публичный режим на страницах ЖК), регистрация Service Worker
-        └── offline-lang.js            ← язык offline.html без API (в прекэше Service Worker)
+        ├── offline-lang.js            ← язык offline.html без API (в прекэше Service Worker)
+        ├── rich.js                    ← главная: знак комплекса, переключатель «Панорама / Утро / Ночь», ссылки в 3D-тур
+        ├── rich-tour-boot.js          ← tour.html: тексты tour.*, проверка WebGL, данные S.api, прогресс, ленивый бандл; хук window.RT
+        └── rich-tour.js               ← бандл тура ChatGPT (Three.js r180 внутри, без исходника; отформатирован prettier) —
+                                          только tour.html; docs/DECISIONS.md «Rich Tower: дизайн ChatGPT…»
     └── tools/                  ← только разработка, НЕ публикуется (.vercelignore, .dockerignore):
         ├── serve-web.mjs          статик-сервер: node frontend/tools/serve-web.mjs 5500
         ├── namunavi-malumot-mock.js  старый demo-бэкенд; ни одна страница его не подключает (не публикуется)
@@ -145,7 +153,7 @@ Binosoz/
 ```
 
 ## Frontend: правила
-- **Дизайн** — по макету `docs/design/`: заголовки Cormorant Garamond (500), текст Manrope, надзаголовки `nr-kicker`.
+- **Дизайн** — по макету `docs/design/`: заголовки Cormorant Garamond (500), текст Onest (в Manrope нет таджикских ӣ ӯ ҳ қ ҷ ғ), надзаголовки `nr-kicker`.
   Цифры — обычные (`lnum`), не старинные. **Скругления — только токены** (решение владельца 29.11): `--r-sm` 8 px (мелкие
   кнопки-чипы и поля), `--r-md` 12 px (кнопки, поля ввода, списки), `--r-lg` 18 px (карточки, модалки, панели, картинки
   в карточках), `--r-pill` (чипы, бейджи, переключатели языка и темы); круги — 50 %. Кнопки: основная (`.btn`, `.btn.gold`,
@@ -166,7 +174,9 @@ Binosoz/
 - **Тёмная тема**: `[data-theme='dark']` меняет токены; рамки полей и кнопок-контуров — `--field-line` (контраст ≥ 3:1, WCAG 1.4.11); проверка — `frontend/tools/check-contrast.js` (0 текстов ниже AA в обеих темах).
 - **Честные данные**: цифры, цены, свободные квартиры, удобства, условия рассрочки, ход стройки — только из API (в config
   чисел о доме нет); пустой API — карточка «Продажи скоро откроются». Ничего не выдумывать (даты, отзывы, фото, людей).
-  Картинки дома — только рендеры 3D-модели с подписью; e2e-тест «no invented claims» ловит вернувшиеся выдумки.
+  Картинки дома — рендеры 3D-модели с подписью; на главной (и только там) разрешены иллюстрации комплекса с подписью
+  «Концепт · Иллюстрация» — решение владельца 17.12 (`img/rich/`). e2e-тест «no invented claims» ловит вернувшиеся выдумки
+  (и на `/tour.html`: в туре цены, статусы и площади — только из API, без данных — «Продажи скоро откроются»).
   3D: окружение и расстояния — только при координатах дома (OSM, по прямой); планировки — типовые, мебель — пример;
   высота этажа не задана — 3,0 м с пометкой «оценка»; $ — по курсу НБТ с подписью «оценочно по курсу».
   Пометок «демо» на публичных страницах нет (решение владельца 29.11): признак `isDemo` в базе и API остаётся, его видно
