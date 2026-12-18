@@ -3859,3 +3859,5 @@ tr.wk-inactive > * { color: var(--muted); }
 .pm-btn.primary { background: var(--accent-text); color: var(--bg); border-color: transparent; }
 .pm-btn.primary:hover { background: color-mix(in srgb, var(--accent-text) 88%, var(--ink)); }
 .pm-btn:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.cab-accept { border-left: 3px solid var(--info); }
+.odoc-building h3 { margin: 0; }
