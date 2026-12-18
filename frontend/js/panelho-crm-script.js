@@ -20,17 +20,25 @@
     const fromHash = top ? S.wsHash(items).key : '';
     let cur = items.some((i) => i.key === fromHash) ? fromHash : initial || items.filter((i) => !i.group)[0].key;
     const main = h('main', { class: 'main', id: 'ws-main' });
-    const side = h('nav', { class: 'side', 'aria-label': t('nav.sections') });
+    // The menu: the list of sections scrolls by itself; the AI assistant is the row under it (stage 2 «Премиум»: the ✦ never
+    // floats over the items or the numbers — at any window height the row stays below the list).
+    const list = h('div', { class: 'side-list' });
+    const foot = h('div', { class: 'side-foot' });
+    const side = h('nav', { class: 'side', 'aria-label': t('nav.sections') }, list, foot);
     const tabs = top ? null : h('div', { class: 'tabs mobile-only', style: { margin: 0, padding: '0 12px', background: 'var(--surface)' }, role: 'tablist' });
     const draw = () => {
-      side.replaceChildren(); let lastGroup = null;
+      list.replaceChildren(); let lastGroup = null;
       items.forEach((it) => {
-        if (it.group !== undefined && it.group !== lastGroup) { lastGroup = it.group; if (it.group) side.appendChild(h('div', { class: 'grp' }, it.group)); }
-        side.appendChild(h('button', { class: it.key === cur ? 'on' : '', 'data-key': it.key, onclick: () => go(it.key), 'aria-current': it.key === cur ? 'page' : null }, S.icon(it.icon || 'grid'), h('span', { class: 'grow' }, it.label), it.badge ? h('span', { class: 'badge' }, it.badge) : null));
+        if (it.group !== undefined && it.group !== lastGroup) { lastGroup = it.group; if (it.group) list.appendChild(h('div', { class: 'grp' }, it.group)); }
+        list.appendChild(h('button', { class: it.key === cur ? 'on' : '', 'data-key': it.key, onclick: () => go(it.key), 'aria-current': it.key === cur ? 'page' : null }, S.icon(it.icon || 'grid'), h('span', { class: 'grow' }, it.label), it.badge ? h('span', { class: 'badge' }, it.badge) : null));
       });
-      // CRM on a phone: the AI assistant is an item of the sections drawer, not a ✦ floating over the numbers.
-      const ai = top && document.querySelector('.ai-fab');
-      if (ai && !ai.classList.contains('hidden')) side.appendChild(h('button', { class: 'side-ai mob-only', type: 'button', onclick: () => { closeDrawer(); ai.click(); } }, h('span', { class: 'side-ai-i', 'aria-hidden': 'true' }, '✦'), h('span', { class: 'grow' }, t('ai.title'))));
+      // The AI assistant: the row under the menu (desktop and the phone's drawer); the ✦ bubble is hidden on these pages.
+      const ai = document.querySelector('.ai-fab');
+      if (ai && !ai.wsWatched) { ai.wsWatched = true; new MutationObserver(() => draw()).observe(ai, { attributes: true, attributeFilter: ['class'] }); }
+      const aiOn = !!ai && !ai.classList.contains('hidden');
+      foot.hidden = !aiOn;
+      side.classList.toggle('has-ai', aiOn);
+      foot.replaceChildren(aiOn ? h('button', { class: 'side-ai', type: 'button', 'aria-haspopup': 'dialog', onclick: () => { closeDrawer(); ai.click(); } }, h('span', { class: 'side-ai-i', 'aria-hidden': 'true' }, '✦'), h('span', { class: 'grow' }, t('ai.title'))) : null);
       if (tabs) tabs.replaceChildren(...items.map((it) => h('button', { class: it.key === cur ? 'on' : '', type: 'button', role: 'tab', 'aria-selected': String(it.key === cur), 'data-key': it.key, onclick: () => go(it.key) },
         it.label, it.badge ? h('span', { class: 'badge' }, it.badge) : null)));
     };
@@ -56,8 +64,8 @@
     };
     const el = h('div', null, tabs, h('div', { class: 'ws' + (top ? ' ws-crm' : '') }, side, main));
     draw();
-    // ai-assistent.js runs after the CRM: once its ✦ exists, redraw so the drawer gets the AI item.
-    if (top) setTimeout(draw, 0);
+    // ai-assistent.js runs after the workspace: once its ✦ exists, redraw so the menu gets the AI row.
+    setTimeout(draw, 0);
     // A section's inner tab into the address: #clients → #clients/new.
     const setSub = (sub) => { if (!top) return; const it = items.find((i) => i.key === cur); history.replaceState(null, '', '#' + ((it && it.hash) || cur) + (sub ? '/' + sub : '')); };
     return { el, main, go, setSub, get current() { return cur; }, get sub() { return top ? S.wsHash(items).sub : ''; }, redraw: draw, setItems(n) { items = n; draw(); } };

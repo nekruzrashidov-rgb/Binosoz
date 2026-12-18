@@ -13,13 +13,13 @@ const green = { documentsDigital: 120, pagesSaved: 840, onlineActions: 64, co2Kg
 const utility = { area: 50, kwhPerM2Year: 95, tariffKwhTjs: 0.29, kwhPerMonth: 396, kwhPerYear: 4750, costPerMonthTjs: 115, costPerYearTjs: 1378, baselineKwhPerYear: 9000, baselineCostPerYearTjs: 2610, savingKwhPerYear: 4250, savingCostPerYearTjs: 1232, baselineSource: DEMO_SOURCE, isDemo: true };
 const OWNER = { id: 'u1', email: 'owner@example.test', fullName: 'Владелец Тестов', roles: ['Owner'], role: 'Owner', organizationId: 'o1', organizationName: 'Тест', buildingIds: [] };
 
-async function mock(page) {
+async function mock(page, user = OWNER) {
   await page.addInitScript(() => { try { localStorage.setItem('sitora.3dHint', '1'); } catch (e) { /* private mode */ } });
   await page.route('**/health/live', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"Healthy"}' }));
   await page.route('**/api/v1/**', (route) => {
     const p = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '');
     const json = (b) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
-    if (p === '/auth/me') return json(OWNER);
+    if (p === '/auth/me') return json(user);
     if (p === '/buildings') return json({ items: [building], totalCount: 1, page: 1, pageSize: 100 });
     if (p === '/buildings/' + B) return json(building);
     if (p === '/buildings/' + B + '/floors') return json({ items: [1, 2].map((n) => ({ id: 'f' + n, buildingId: B, number: n, totalApartments: 2, freeApartments: 2 })), totalCount: 2 });
@@ -61,11 +61,13 @@ test('public pages: no «demo» marks next to the numbers, the photo credits sta
 });
 
 test('CRM: the demo numbers stay marked for the staff', async ({ page }) => {
-  await mock(page);
+  // The sales overview with the green card is the manager's: since «Премиум» stage 2 the owner has his own four pages.
+  const MANAGER = Object.assign({}, OWNER, { id: 'u2', email: 'manager@example.test', fullName: 'Менеджер Тестов', roles: ['Manager'], role: 'Manager' });
+  await mock(page, MANAGER);
   await page.addInitScript((u) => {
     const p = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 900 })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
     localStorage.setItem('sitora.auth', JSON.stringify({ accessToken: 'h.' + p + '.s', refreshToken: 'r1', user: Object.assign({ name: u.fullName }, u) }));
-  }, OWNER);
+  }, MANAGER);
   await page.goto('/crm#dashboard');
   const card = page.locator('.green-card');
   await expect(card).toBeVisible();
