@@ -131,11 +131,20 @@ public class OwnerDashboardService(AppDbContext db, ICurrentUser currentUser, IE
         var upcoming = upcomingRows.Select(i => new OwnerFeedItem(i.DueDate, "due", i.FullName + ", " + UnitNames.Short(i.BlockCode, i.Kind, i.Number),
             Out(Tjs(i.AmountDue - i.AmountPaid, i.Currency)), i.DealId, i.DueDate < today)).ToList();
 
+        // Касса за период целиком (с «Оплатой покупателя») — для бухгалтера; при фильтре менеджера или вида — нет.
+        var cashIncome = periodCash.Where(t => t.Direction == CashDirection.Income).Sum(t => t.AmountTjs);
+        var debtRows = late.GroupBy(i => i.DealId).Select(g => new { DealId = g.Key, Amount = g.Sum(i => Tjs(i.AmountDue - i.AmountPaid, i.Currency)), Oldest = g.Min(i => i.DueDate), Items = g.Count() })
+            .OrderByDescending(x => x.Amount).Take(8).ToList();
+        var debtIds = debtRows.Select(x => x.DealId).ToList();
+        var debtNames = await db.Deals.AsNoTracking().Where(d => debtIds.Contains(d.Id))
+            .Select(d => new { d.Id, d.Customer.FullName, d.Apartment.Number, d.Apartment.Kind, d.Apartment.Floor.Building.BlockCode }).ToListAsync(ct);
+        var debts = debtRows.Select(x => { var n = debtNames.First(d => d.Id == x.DealId); return new OwnerDebt(x.DealId, n.FullName, UnitNames.Short(n.BlockCode, n.Kind, n.Number), Out(x.Amount), x.Oldest, x.Items); }).ToList();
+
         var money = new OwnerMoney(Out(incomePayments + incomeOther), Out(incomePayments), Out(incomeOther), Out(expense),
             Out(incomePayments + incomeOther - expense),
             dueToDate == 0 ? null : Math.Round(paidToDate * 100m / dueToDate, 1), Out(dueToDate), Out(paidToDate),
             Out(contractsTotal), Out(received), Out(expected), Out(overdue), late.Select(i => i.DealId).Distinct().Count(),
-            months, incomeByCategory, expenseByCategory, recent, upcoming);
+            months, incomeByCategory, expenseByCategory, recent, upcoming, Out(cashIncome), Out(expense), debts);
 
         // ---------- продажи ----------
         var leadsInPeriod = await leads.Where(l => l.CreatedAt >= fromUtc && l.CreatedAt < toUtc)
@@ -154,15 +163,17 @@ public class OwnerDashboardService(AppDbContext db, ICurrentUser currentUser, IE
             await leads.CountAsync(l => l.CreatedAt >= weekAgo, ct),
             await deals.CountAsync(d => d.Stage != DealStage.Completed && d.Stage != DealStage.Cancelled, ct),
             await leads.CountAsync(l => l.ManagerId == null && (l.Status == LeadStatus.New || l.Status == LeadStatus.InProgress), ct),
-            periodDeals.Count, Out(periodDeals.Sum(d => Tjs(d.Price, d.Currency))));
+            periodDeals.Count, Out(periodDeals.Sum(d => Tjs(d.Price, d.Currency))),
+            leadsInPeriod.Count == 0 ? null : Math.Round(periodDeals.Count * 100m / leadsInPeriod.Count, 1));
 
         // ---------- объекты ----------
         var apartments = db.Apartments.AsNoTracking().Where(a => scope.Contains(a.Floor.BuildingId));
         if (q.Kind is { } k3) apartments = apartments.Where(a => a.Kind == k3);
         var statuses = await apartments.GroupBy(a => new { a.Floor.BuildingId, a.Status })
             .Select(g => new { g.Key.BuildingId, g.Key.Status, Count = g.Count() }).ToListAsync(ct);
-        var stages = await db.ConstructionStages.AsNoTracking().Where(s => scope.Contains(s.BuildingId))
-            .GroupBy(s => s.BuildingId).Select(g => new { BuildingId = g.Key, Count = g.Count(), Avg = g.Average(s => (double)s.Percent) }).ToListAsync(ct);
+        var stageRows = await db.ConstructionStages.AsNoTracking().Where(s => scope.Contains(s.BuildingId))
+            .Select(s => new { s.BuildingId, s.Name, s.Percent, s.SortOrder, Photos = s.Photos.Count }).ToListAsync(ct);
+        var stages = stageRows.GroupBy(s => s.BuildingId).Select(g => new { BuildingId = g.Key, Count = g.Count(), Avg = g.Average(s => (double)s.Percent) }).ToList();
         var materials = await db.ConstructionMaterials.AsNoTracking().Where(m => scope.Contains(m.Apartment.Floor.BuildingId))
             .GroupBy(m => new { m.Apartment.Floor.BuildingId, m.Currency })
             .Select(g => new { g.Key.BuildingId, g.Key.Currency, Sum = g.Sum(m => m.Quantity * m.PricePerUnit) }).ToListAsync(ct);
@@ -179,7 +190,9 @@ public class OwnerDashboardService(AppDbContext db, ICurrentUser currentUser, IE
             return new OwnerBuilding(id, name, block, total, Count(ApartmentStatus.Free), Count(ApartmentStatus.Booked), Count(ApartmentStatus.Sold),
                 Count(ApartmentStatus.OnRequest), total == 0 ? 0 : Math.Round(Count(ApartmentStatus.Sold) * 100m / total, 1), pct, stageCount,
                 Out(materials.Where(x => match(x.BuildingId)).Sum(x => Tjs(x.Sum, x.Currency))),
-                Out(soldByBuilding.Where(x => match(x.BuildingId)).Sum(x => Tjs(x.Sum, x.Currency))));
+                Out(soldByBuilding.Where(x => match(x.BuildingId)).Sum(x => Tjs(x.Sum, x.Currency))),
+                id is null ? null : stageRows.Where(s => match(s.BuildingId) && s.Percent < 100).OrderBy(s => s.SortOrder).Select(s => s.Name).FirstOrDefault(),
+                stageRows.Where(s => match(s.BuildingId)).Sum(s => s.Photos));
         }
         var rows = buildings.Where(b => scope.Contains(b.Id)).Select(b => Row(b.Id, b.Name, b.BlockCode, id => id == b.Id)).ToList();
         var objects = new OwnerObjects(rows, Row(null, "", null, id => scope.Contains(id)));
@@ -190,13 +203,38 @@ public class OwnerDashboardService(AppDbContext db, ICurrentUser currentUser, IE
             && b.Status == BookingStatus.Active && b.ExpiresAt > now && b.ExpiresAt <= soon, ct);
         var attention = new OwnerAttention(money.OverdueDeals, money.Overdue, expiring, sales.UnassignedLeads);
 
+        // Тот же период на свою длину в месяцах назад — сравнение с тем же числом дней.
+        var span = (to.Year - from.Year) * 12 + to.Month - from.Month + 1;
+        var prevFrom = from.AddMonths(-span); var prevTo = to.AddMonths(-span);
+        var prevPayments = await payments.Where(p => p.PaidAt >= prevFrom && p.PaidAt <= prevTo).SumAsync(p => (decimal?)p.AmountTjs, ct) ?? 0m;
+        var prevOther = cashFiltered
+            ? await cash.Where(t => t.OperationDate >= prevFrom && t.OperationDate <= prevTo && t.Direction == CashDirection.Income && t.Category != CashCategory.ApartmentPayment)
+                .SumAsync(t => (decimal?)t.AmountTjs, ct) ?? 0m
+            : 0m;
+        var prevFromUtc = UtcStart(prevFrom); var prevToUtc = UtcStart(prevTo.AddDays(1));
+        var previous = new OwnerPrevious(prevFrom, prevTo, Out(prevPayments + prevOther),
+            await deals.CountAsync(d => d.CreatedAt >= prevFromUtc && d.CreatedAt < prevToUtc && d.Stage != DealStage.Cancelled, ct),
+            await leads.CountAsync(l => l.CreatedAt >= prevFromUtc && l.CreatedAt < prevToUtc, ct));
+
+        // Стройплощадка: рабочие и кто отметился сегодня; брони, которые закончатся в ближайшие 48 часов.
+        var workers = await db.Workers.AsNoTracking().Where(w => w.IsActive && scope.Contains(w.BuildingId)).Select(w => w.Id).ToListAsync(ct);
+        var present = await db.WorkerAttendance.AsNoTracking().CountAsync(a => workers.Contains(a.WorkerId) && a.Date == today, ct);
+        var soon48 = now.AddHours(48);
+        var expiringRows = await db.Bookings.AsNoTracking()
+            .Where(b => scope.Contains(b.Apartment.Floor.BuildingId) && b.Status == BookingStatus.Active && b.ExpiresAt > now && b.ExpiresAt <= soon48)
+            .OrderBy(b => b.ExpiresAt).Take(8)
+            .Select(b => new { b.Id, b.Apartment.Number, b.Apartment.Kind, b.Apartment.Floor.Building.BlockCode, b.ExpiresAt,
+                Client = b.Customer != null ? b.Customer.FullName : b.Lead != null ? b.Lead.Name : null })
+            .ToListAsync(ct);
+        var expiringList = expiringRows.Select(b => new OwnerBookingItem(b.Id, UnitNames.Short(b.BlockCode, b.Kind, b.Number), b.Client, b.ExpiresAt)).ToList();
+
         var managers = await db.Deals.AsNoTracking().Where(d => scope.Contains(d.Apartment.Floor.BuildingId))
             .Select(d => new { d.ManagerId, d.Manager.FullName }).Distinct().OrderBy(x => x.FullName).ToListAsync(ct);
 
         return new OwnerDashboardResponse(now, from, to, currency, usd, rate?.Date,
             buildings.Select(b => new OwnerFilterOption(b.Id, b.Name, b.BlockCode)).ToList(),
             managers.Select(x => new OwnerFilterOption(x.ManagerId, x.FullName)).ToList(),
-            money, sales, objects, attention);
+            money, sales, objects, attention, previous, new OwnerWorkforce(workers.Count, present), expiringList);
     }
 
     private static DateTime UtcStart(DateOnly localDate) => localDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) - DushanbeTime.Offset;

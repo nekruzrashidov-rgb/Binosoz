@@ -111,9 +111,10 @@
     }
     const page = h('div', { class: 'page-in' }); root.appendChild(page);
     // Which developer and which buildings this workspace is about.
-    const ctx = h('div', { class: 'wrap ctx-line' });
-    page.appendChild(ctx);
-    if (ro()) page.appendChild(h('div', { class: 'wrap' }, h('p', { class: 'ro-banner', role: 'status' }, '👁 ', t('ro.banner'))));
+    // The context line («Организация: … · Дом: …» and «Все разделы») heads the content column, not the page: the menu then
+    // starts right under the top bar and its AI row stays on screen at any window height (stage 2, A1).
+    const ctx = h('div', { class: 'ctx-line' });
+    const roBanner = ro() ? h('p', { class: 'ro-banner', role: 'status' }, '👁 ', t('ro.banner')) : null;
     // Audit 03.12, item 42: the organization and the building(s) are labelled — «Организация: Rich Tower · Дом: Rich Towers».
     S.api.buildings().then((bs) => {
       S.crmBuildings = bs; const u = S.api.user;
@@ -128,7 +129,14 @@
     const ownerPages = (S.api.user.roles || []).includes('Owner') && !S.isDemo() && !!S.owner;
     const OWNER_ICONS = { ownOverview: 'gauge', ownMoney: 'coins', ownSales: 'trend', ownObjects: 'blocks' };
     S.owner && S.owner.PAGES.forEach((k) => add(k, t('pm.nav.' + k), OWNER_ICONS[k], t('crm.g.owner'), ownerPages));
-    add('dashboard', t('crm.dashboard'), 'chart', t('crm.g.sales'), has('Manager', 'Accountant'));
+    // Stage 2: the building admin and the accountant get their own «Обзор» in the «Премиум» design; the owner has his four
+    // pages, so the sales overview is not a second «Обзор» in his menu (C). The sales overview stays for managers.
+    const roles = S.api.user.roles || [];
+    const adminPage = !ownerPages && roles.includes('ObjectAdmin') && !S.isDemo() && !!S.owner;
+    const accPage = !ownerPages && !adminPage && roles.includes('Accountant') && !roles.includes('Manager') && !S.isDemo() && !!S.owner;
+    add('adminOverview', t('crm.dashboard'), 'gauge', t('crm.g.main'), adminPage);
+    add('accOverview', t('crm.dashboard'), 'gauge', t('crm.g.main'), accPage);
+    add('dashboard', t('crm.dashboard'), 'chart', t('crm.g.sales'), has('Manager', 'Accountant') && !ownerPages && !adminPage && !accPage);
     add('pipeline', t('crm.pipeline'), 'kanban', t('crm.g.sales'), has('Manager'));
     add('leads', t('crm.leads'), 'inbox', t('crm.g.sales'), has('Manager'));
     // An accountant reads deals too (to post the first payment); creating deals and moving stages stays with sales.
@@ -181,7 +189,7 @@
     } }, t(full ? 'crm.menuShort' : 'crm.menuFull')) : null;
     if (menuBtn) ctx.appendChild(menuBtn);
     const user = S.api.user;
-    const ws = S.workspace(visible(), visible()[0].key, (k, main) => { S.clear(main); main.append(h('h1', null, items.find((i) => i.key === k).label), h('p', { class: 'sub' }, t('crm.sub.' + k))); const body = h('div', { class: 'stack' }); main.appendChild(body); try { views[k](body); } catch (e) { body.appendChild(h('div', { class: 'form-err' }, e.message)); console.error(e); } }, { topTabs: true });
+    const ws = S.workspace(visible(), visible()[0].key, (k, main) => { S.clear(main); main.append(ctx); if (roBanner) main.append(roBanner); main.append(h('h1', null, items.find((i) => i.key === k).label), h('p', { class: 'sub' }, t('crm.sub.' + k))); const body = h('div', { class: 'stack' }); main.appendChild(body); try { views[k](body); } catch (e) { body.appendChild(h('div', { class: 'form-err' }, e.message)); console.error(e); } }, { topTabs: true });
     page.appendChild(ws.el);
     // The section from the address (/crm#leads) or the first one.
     queueMicrotask(() => ws.go(ws.current));
@@ -204,7 +212,8 @@
         // Statistics for everyone who sees the overview; the sales funnel below only for sales. An accountant gets a financial
         // overview instead (audit 03.12, item 40): receipts, debts, cash, upcoming payments — no leads or conversion.
         const [st, salesRows] = await Promise.all([S.api.stats(), S.api.statsSales().catch(() => [])]);
-        if (!has('Manager')) { body.replaceChildren(...financeOverview(st, salesRows)); return; }
+        // An accountant without sales rights has the «Премиум» finance overview (stage 2).
+        if (!has('Manager') && S.owner) { S.owner.views.accOverview(body); return; }
         const statsPart = statsBlock(st, salesRows);
         const [sumRaw, rate] = await Promise.all([S.api.summary(), S.api.rate().catch(() => null)]);
         const r = sumRaw || {};
@@ -1485,8 +1494,9 @@
       const fmt = o.fmt || ((v) => S.fmt.n(v));
       const num = h('div', { class: 'kpi-num' + (o.gold ? ' gold' : '') }, fmt(0));
       const spark = o.series && o.series.length > 1 ? h('canvas', { class: 'kpi-spark', 'aria-hidden': 'true' }) : null;
+      // Line icons of the «Премиум» design (stage 2, A6): the icon's name, not a colour emoji.
       const el = h('div', { class: 'card kpi-card' },
-        h('div', { class: 'kpi-icon', 'aria-hidden': 'true' }, icon), num, h('div', { class: 'kpi-label' }, label),
+        h('div', { class: 'kpi-icon', 'aria-hidden': 'true' }, S.icon(icon)), num, h('div', { class: 'kpi-label' }, label),
         o.delta ? h('span', { class: 'kpi-delta ' + (o.delta.up ? 'up' : 'down') }, o.delta.text) : o.note ? h('div', { class: 'kpi-note' }, o.note) : null,
         spark);
       const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1636,98 +1646,47 @@
     // «Деньги по договорам»: the ring of the collected share, contracts, collected and remaining.
     function moneyCard(st) {
       const total = statTjs(st.totalRevenue), got = statTjs(st.collectedRevenue);
-      const pct = total ? Math.min(100, Math.round(((got || 0) * 100) / total)) : 0;
-      const ring = h('div', { class: 'money-ring', style: { '--p': pct }, role: 'img', 'aria-label': t('stats.collectedPct', { p: pct }) }, h('b', null, pct + '%'), h('small', null, t('stats.collected')));
+      const raw = total ? Math.min(100, ((got || 0) * 100) / total) : 0;
+      const pct = Math.round(raw);
+      const ring = h('div', { class: 'money-ring', style: { '--p': pct }, role: 'img', 'aria-label': t('stats.collectedPct', { p: S.fmt.pct(raw) }) }, h('b', null, S.fmt.pct(raw)), h('small', null, t('stats.collected')));
       return h('div', { class: 'card' }, h('h3', null, t('stats.money')), h('div', { class: 'money-wrap' }, ring,
         h('dl', { class: 'kv money-legend' }, h('dt', null, t('stats.contracts')), h('dd', null, statMoney(st.totalRevenue)),
           h('dt', null, h('i', { class: 'dot gold' }), t('stats.collected')), h('dd', null, statMoney(st.collectedRevenue)),
           h('dt', null, h('i', { class: 'dot' }), t('stats.remaining')), h('dd', null, statMoney(st.remaining)))),
         total === null ? h('p', { class: 'hint' }, t('dash.usdNoRate')) : null);
     }
-    const kpiChange = (series) => {
-      if (series.length < 2) return null;
-      const cur = series[series.length - 1], prev = series[series.length - 2];
-      if (!prev) return null;
-      const p = Math.round(((cur - prev) * 100) / prev);
-      return { up: p >= 0, text: (p >= 0 ? '↑ +' : '↓ ') + p + '% ' + t('wow.kpi.month') };
-    };
+    // «Этот месяц» is not finished: no «−92% за месяц» against the whole previous month (stage 2, A4) — the note says which
+    // days it covers instead («1–8 дек»); the honest comparison with the same days is on the «Премиум» overviews.
+    const monthToDate = () => { const d = new Date(); return t('wow.kpi.mtd', { a: 1, b: d.getDate(), m: t('cab.month.' + d.getMonth()).slice(0, 3) }); };
     const rowTjs = (row) => statTjs(row.revenue) || 0;
 
     // The sales overview's top: apartments by status and this month's deals, receipts, leads and conversion. The one
     // chart «by month» is salesCharts() below (audit 03.12, item 1); the money card goes next to «Сделки по этапам».
     function statsBlock(st, rows) {
+      // One base for the line and the «Конверсия» tile: this month's new deals / this month's leads (B).
+      const conv = st.leadsThisMonth ? S.fmt.pct((st.newDealsThisMonth * 100) / st.leadsThisMonth) : '—';
       const head = h('div', { class: 'toolbar' },
         st.overduePayments > 0 ? S.chip('Overdue', t('stats.overdue', { n: st.overduePayments })) : S.chip('Active ok', t('stats.noOverdue')),
-        h('span', { class: 'hint' }, t('stats.week', { l: st.newLeadsThisWeek, d: st.newDealsThisMonth, c: Math.round((+st.conversionRate || 0) * 100) })),
+        h('span', { class: 'hint', title: t('pm.convFormula', { d: st.newDealsThisMonth, l: st.leadsThisMonth }) }, t('stats.monthLine', { l: st.leadsThisMonth, d: st.newDealsThisMonth, c: conv })),
         h('span', { class: 'spacer' }),
         canExport() ? exportRange() : null);
       // KPI tiles: an icon, the number counting up, a note under it; where a monthly series exists — the change against the
       // previous month and a sparkline of the last 7 months. Apartment statuses have no history: their note is the share of all.
-      const share = (n) => (st.totalApartments ? t('wow.kpi.share', { p: Math.round((n * 100) / st.totalApartments) }) : null);
+      const share = (n) => (st.totalApartments ? t('pm.ofAll', { p: S.fmt.pct((n * 100) / st.totalApartments) }) : null);
       const last7 = rows.slice(-7);
       const dealsSeries = last7.map((r) => r.deals), moneySeries = last7.map(rowTjs);
       const thisMonth = rows.length ? rows[rows.length - 1] : null;
       return [head,
         h('div', { class: 'kpis' },
-          kpiCard('🏢', t('stats.total'), st.totalApartments, { note: t('wow.kpi.inBuildings') }),
-          kpiCard('🟢', t('status.free'), st.free, { note: share(st.free) }),
-          kpiCard('🟡', t('status.booked'), st.booked, { note: share(st.booked) }),
-          kpiCard('🔑', t('status.sold'), st.sold, { gold: true, note: share(st.sold) })),
+          kpiCard('building', t('stats.total'), st.totalApartments, { note: t('wow.kpi.inBuildings') }),
+          kpiCard('home', t('status.free'), st.free, { note: share(st.free) }),
+          kpiCard('clock', t('status.booked'), st.booked, { note: share(st.booked) }),
+          kpiCard('handshake', t('status.sold'), st.sold, { gold: true, note: share(st.sold) })),
         rows.length ? h('div', { class: 'kpis' },
-          kpiCard('📋', t('wow.kpi.deals'), thisMonth ? thisMonth.deals : 0, { delta: kpiChange(dealsSeries), series: dealsSeries }),
-          kpiCard('💰', t('wow.kpi.money'), thisMonth ? rowTjs(thisMonth) : 0, { gold: true, fmt: (v) => S.fmt.money(v, 'TJS'), delta: kpiChange(moneySeries), series: moneySeries }),
-          kpiCard('📥', t('wow.kpi.leads'), st.newLeadsThisWeek || 0, { note: t('wow.kpi.week') }),
-          kpiCard('🎯', t('wow.kpi.conversion'), Math.round((+st.conversionRate || 0) * 100), { fmt: (v) => v + '%', note: t('wow.kpi.convNote') })) : null];
-    }
-
-    // The accountant's overview (audit 03.12, item 40): money only — receipts this month, collected, remaining, overdue;
-    // receipts by month (the one chart «by month»), upcoming payments for 14 days and this month's cash book of each building.
-    function financeOverview(st, rows) {
-      const months = t('stats.months').split(',');
-      const max = Math.max(...rows.map(rowTjs), 0);
-      const compact = new Intl.NumberFormat(S.lang === 'tg' ? 'ru' : S.lang || 'ru', { notation: 'compact', maximumFractionDigits: 1 });
-      const bars = h('div', { class: 'sales-bars', role: 'list' }, rows.map((row) => {
-        const [y, m] = row.month.split('-').map(Number);
-        const height = max ? Math.max(4, Math.round((rowTjs(row) * 100) / max)) : 4;
-        return h('div', { class: 'sales-bar', role: 'listitem', title: t('stats.barTitle', { m: months[m - 1] + ' ' + y, d: row.deals, s: statMoney(row.revenue) }) },
-          h('span', { class: 'sales-bar-n' }, compact.format(rowTjs(row))), h('i', { style: { height: height + '%' } }), h('small', null, months[m - 1]));
-      }));
-      const moneySeries = rows.slice(-7).map(rowTjs);
-      const thisMonth = rows.length ? rows[rows.length - 1] : null;
-      const go = (k) => () => S.crmGo(k);
-      const upcoming = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h3', null, t('fin.upcoming')), h('button', { class: 'btn ghost sm', type: 'button', onclick: go('payments') }, t('fin.toPayments'))), S.skeleton(3, 30));
-      S.api.reportUpcoming(14).then((list) => {
-        upcoming.replaceChildren(upcoming.firstChild, list.length ? S.tbl([
-          { label: t('fin.due'), render: (x) => S.fmt.date(x.dueDate) },
-          { label: t('deal.customer'), render: (x) => h('b', null, x.customerName) },
-          { label: t('deal.apt'), render: (x) => h('span', null, x.buildingName ? x.buildingName + ' · ' : '', S.aptShort(x)) },
-          { label: t('pay.amount'), render: (x) => h('span', { class: 'num' }, S.fmt.money(x.due, x.currency)) }], list.slice(0, 8), { empty: t('fin.noUpcoming') }) : S.empty(t('fin.noUpcoming'), 'calendar'));
-      }).catch((e) => upcoming.replaceChildren(upcoming.firstChild, h('div', { class: 'form-err' }, e.message)));
-      // Cash: income, expense and balance of the current month for each building the accountant sees (not more than 6).
-      const cash = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h3', null, t('fin.cash')), S.isDemo() ? null : h('button', { class: 'btn ghost sm', type: 'button', onclick: go('cash') }, t('fin.toCash'))), S.skeleton(2, 30));
-      (async () => {
-        const bs = orderBuildings(S.crmBuildings || (await S.api.buildings())).slice(0, 6);
-        const from = S.today().slice(0, 8) + '01', to = S.today();
-        const books = await Promise.all(bs.map((b) => S.api.cashBook(b.id, from, to).then((x) => ({ b, x })).catch(() => null)));
-        const ok = books.filter(Boolean);
-        cash.replaceChildren(cash.firstChild, ok.length ? S.tbl([
-          { label: t('cust.building'), render: (r) => h('b', null, r.b.name) },
-          { label: t('fin.in'), render: (r) => h('span', { class: 'num' }, S.fmt.money(r.x.totalIncomeTjs, 'TJS')) },
-          { label: t('fin.out'), render: (r) => h('span', { class: 'num' }, S.fmt.money(Math.abs(r.x.totalExpenseTjs), 'TJS')) },
-          { label: t('fin.balance'), render: (r) => h('b', { class: 'num' }, S.fmt.money(r.x.balanceTjs, 'TJS')) }], ok) : S.empty(t('cash.noBuildings'), 'wallet'),
-          h('p', { class: 'hint' }, t('fin.cashNote')));
-      })().catch((e) => cash.replaceChildren(cash.firstChild, h('div', { class: 'form-err' }, e.message)));
-      return [h('div', { class: 'toolbar' },
-          st.overduePayments > 0 ? S.chip('Overdue', t('stats.overdue', { n: st.overduePayments })) : S.chip('Active ok', t('stats.noOverdue')),
-          h('span', { class: 'spacer' }), canExport() ? exportRange() : null),
-        h('div', { class: 'kpis' },
-          kpiCard('💰', t('wow.kpi.money'), thisMonth ? rowTjs(thisMonth) : 0, { gold: true, fmt: (v) => S.fmt.money(v, 'TJS'), delta: kpiChange(moneySeries), series: moneySeries.length > 1 ? moneySeries : undefined }),
-          kpiCard('✅', t('stats.collected'), statTjs(st.collectedRevenue) || 0, { fmt: (v) => S.fmt.money(v, 'TJS'), note: t('fin.allTime') }),
-          kpiCard('📄', t('stats.remaining'), statTjs(st.remaining) || 0, { fmt: (v) => S.fmt.money(v, 'TJS'), note: t('fin.byContracts') }),
-          kpiCard('⏰', t('fin.overdue'), st.overduePayments || 0, { note: t('fin.overdueDeals', { n: st.overdueDeals || 0 }) })),
-        h('div', { class: 'grid g2' }, moneyCard(st),
-          h('div', { class: 'card' }, h('h3', null, t('fin.byMonth')), rows.length ? bars : S.empty(t('stats.noSales'), 'chart'), h('p', { class: 'hint' }, t('fin.byMonthHint')))),
-        h('div', { class: 'grid g2' }, upcoming, cash)];
+          kpiCard('file', t('wow.kpi.deals'), thisMonth ? thisMonth.deals : 0, { note: monthToDate(), series: dealsSeries }),
+          kpiCard('coins', t('wow.kpi.money'), thisMonth ? rowTjs(thisMonth) : 0, { gold: true, fmt: (v) => S.fmt.money(v, 'TJS'), note: monthToDate(), series: moneySeries }),
+          kpiCard('inbox', t('wow.kpi.leads'), st.leadsThisMonth || 0, { note: monthToDate() }),
+          kpiCard('trend', t('wow.kpi.conversion'), 0, { fmt: () => conv, note: t('pm.convShort', { d: st.newDealsThisMonth, l: st.leadsThisMonth }) })) : null];
     }
 
     // A building without floors (created before floors were made automatically): offer to create 1..N in one go.

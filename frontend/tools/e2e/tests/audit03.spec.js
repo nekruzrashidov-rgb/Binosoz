@@ -11,13 +11,13 @@ const BUILDINGS = [
   { id: 'b-rt', name: 'Rich Towers', nameRu: 'Rich Towers', floorsCount: 22, isPublished: true, sortOrder: 1 },
 ];
 
-async function crm(page) {
+async function crm(page, user = OWNER) {
   await page.route('**/health/live', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"Healthy"}' }));
   await page.route('**/api/v1/**', (route) => {
     const p = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '');
     const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-    if (p === '/auth/refresh') return json({ accessToken: jwt(Math.floor(Date.now() / 1000) + 900), refreshToken: 'r2', user: OWNER });
-    if (p === '/auth/me') return json(OWNER);
+    if (p === '/auth/refresh') return json({ accessToken: jwt(Math.floor(Date.now() / 1000) + 900), refreshToken: 'r2', user });
+    if (p === '/auth/me') return json(user);
     if (p === '/buildings') return json({ items: BUILDINGS, page: 1, pageSize: 100, totalCount: BUILDINGS.length });
     if (p === '/stats/dashboard') return json({ totalApartments: 160, free: 140, booked: 1, sold: 6, onRequest: 13, totalRevenue: { byCurrency: [], tjs: 9628000 }, collectedRevenue: { byCurrency: [], tjs: 2017738 }, remaining: { byCurrency: [], tjs: 7610262 }, overduePayments: 2, overdueDeals: 1, newLeadsThisWeek: 3, leadsThisMonth: 4, newDealsThisMonth: 1, conversionRate: 0.25 });
     if (p === '/stats/sales') return json([5, 4, 3, 2, 1, 0].map((k) => ({ month: ym(k), deals: k % 3, revenue: { byCurrency: [], tjs: 100000 * k } })));
@@ -55,7 +55,8 @@ async function covered(page) {
 test.describe('audit 03.12', () => {
   test('CRM overview: one «by month» chart — new deals and receipts', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'the chart layout is the same on a phone');
-    await crm(page);
+    // The sales overview is the managers' (stage 2 «Премиум»: the owner has his four pages, no second «Обзор»).
+    await crm(page, Object.assign({}, OWNER, { roles: ['Manager'], role: 'Manager' }));
     await page.goto('/crm#dashboard');
     await expect(page.locator('main h3', { hasText: 'по месяцам' })).toHaveCount(1);
     await expect(page.locator('main h3', { hasText: 'по месяцам' })).toHaveText('Новые сделки и поступления по месяцам');
@@ -75,22 +76,19 @@ test.describe('audit 03.12', () => {
       await page.mouse.wheel(0, -10);
       await page.waitForTimeout(400);
       const r = await covered(page);
+      // Stage 2 «Премиум»: no floating ✦ over the numbers in the CRM at all — the assistant is the row under the menu (on a
+      // phone — in the sections drawer) and opens the same panel.
+      expect(r.fab).toBe(false);
       if (info.project.name === 'mobile') {
-        // Owner's decision of 07.12: on a phone the CRM has no floating ✦ over the numbers — the assistant is an item of
-        // the sections drawer and opens the same panel.
-        expect(r.fab).toBe(false);
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.locator('.mob-sidebar-toggle').click();
         await expect(page.locator('.ws .side')).toHaveClass(/mob-open/);
         await page.waitForTimeout(400);
         // The drawer fills the screen top to bottom and scrolls inside: its last item is reachable.
         expect(await page.locator('.ws .side').evaluate((s) => Math.round(s.getBoundingClientRect().height))).toBeLessThanOrEqual(844);
-        await page.locator('.side .side-ai').click();
-        await expect(page.locator('.ai-panel')).toBeVisible();
-      } else {
-        expect(r.fab).toBe(true);
-        expect(r.hits).toEqual([]);
       }
+      await page.locator('.side .side-ai').click();
+      await expect(page.locator('.ai-panel')).toBeVisible();
     });
   }
 

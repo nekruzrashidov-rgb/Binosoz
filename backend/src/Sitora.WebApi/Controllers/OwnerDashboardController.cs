@@ -6,11 +6,11 @@ using Sitora.Infrastructure.Services;
 
 namespace Sitora.WebApi.Controllers;
 
-// Кабинет владельца (Обзор / Деньги / Продажи / Объекты): один запрос на экран. Владелец — вся организация, руководитель
-// дома — свои дома (фильтры AppDbContext); в ответе только опубликованные дома.
+// Кабинет владельца (Обзор / Деньги / Продажи / Объекты), «Обзор» руководителя дома и бухгалтера: один запрос на экран.
+// Владелец и бухгалтер — вся организация, руководитель дома — свои дома (фильтры AppDbContext); только опубликованные дома.
 [ApiController]
 [Route("api/v1/dashboard")]
-[Authorize(Roles = Roles.Workforce)]
+[Authorize(Roles = Roles.Workforce + "," + Sitora.Domain.Enums.RoleNames.Accountant)]
 [Produces("application/json")]
 public class OwnerDashboardController(OwnerDashboardService dashboard) : ControllerBase
 {

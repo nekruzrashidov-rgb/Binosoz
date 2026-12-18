@@ -70,6 +70,32 @@ public class OwnerDashboardTests(SitoraApiFactory factory) : IClassFixture<Sitor
     }
 
     [Fact]
+    public async Task Accountant_Sees_Debts_Cash_Previous_Conversion()
+    {
+        var deal = await TestScenarios.CreateDealAsync(factory);
+        // График со сроками в прошлом и без оплаты — просрочка.
+        await TestScenarios.CreatePlanAsync(factory, deal.DealId, start: DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(-3));
+        var accountant = await factory.CreateAccountantClientAsync();
+        var d = await GetAsync(accountant, "?from=2026-12-01&to=2026-12-08");
+
+        // Тот же период на месяц назад — с тем же числом дней.
+        Assert.Equal((new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 8)), (d.Previous!.From, d.Previous.To));
+        var q = await GetAsync(accountant, "?from=2026-10-01&to=2026-12-08");
+        Assert.Equal((new DateOnly(2026, 7, 1), new DateOnly(2026, 9, 8)), (q.Previous!.From, q.Previous.To));
+
+        // Просрочка: сумма в списке долгов равна общей сумме просрочки (одна база для всех ролей).
+        var all = await GetAsync(accountant);
+        Assert.Contains(all.Money.Debts!, x => x.DealId == deal.DealId && x.Amount > 0);
+        if (all.Money.Debts!.Count < 8)
+            Assert.InRange(all.Money.Overdue - all.Money.Debts.Sum(x => x.Amount), -0.05m, 0.05m);
+        Assert.True(all.Attention.OverdueDeals >= 1);
+
+        // Конверсия = сделки периода / заявки периода.
+        Assert.Equal(all.Sales.Leads == 0 ? null : Math.Round(all.Sales.DealsInPeriod * 100m / all.Sales.Leads, 1), all.Sales.ConversionPercent);
+        Assert.NotNull(all.Workforce);
+    }
+
+    [Fact]
     public async Task Usd_NeedsRate_Period_Validated_AccessForLeadersOnly()
     {
         var owner = await factory.CreateAdminClientAsync();
