@@ -54,7 +54,46 @@ public record BuildingResponse(
     // Дом на публичном сайте; false — скрыт (сотрудники видят его в CRM с пометкой).
     bool IsPublished = true,
     // Дата ввода в эксплуатацию; не задана — поля нет (акт приёма-передачи не формируется).
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateOnly? CommissionedOn = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateOnly? CommissionedOn = null,
+    // Ответы покупателю в 3D-туре: только заданные поля; ничего не задано и коридор не посчитан — поля нет.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BuildingTourResponse? Tour = null);
+
+// Параметры дома для 3D-тура (GET дома — поле tour). null в JSON не попадает. CorridorLengthM — считается из геометрии
+// этажа (оценка, сайт так и пишет); VerifiedAt — когда руководитель отметил «Проверено» (для CRM).
+public record BuildingTourResponse(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? FacadeAzimuthDeg,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? EntrancesCount,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? LiftsPerEntrance,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? FreightLiftsPerEntrance,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] StairType? StairType,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? CorridorHasWindow,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? CeilingHeightM,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ParkingUnderground,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ParkingSpaces,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CardinalSide? ParkingEntranceSide,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? GroundFloorCommercial,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? CorridorLengthM,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? VerifiedAt)
+{
+    [JsonIgnore]
+    public bool IsEmpty => FacadeAzimuthDeg is null && EntrancesCount is null && LiftsPerEntrance is null && FreightLiftsPerEntrance is null
+        && StairType is null && CorridorHasWindow is null && CeilingHeightM is null && ParkingUnderground is null && ParkingSpaces is null
+        && ParkingEntranceSide is null && GroundFloorCommercial is null && CorridorLengthM is null;
+}
+
+// PUT /buildings/{id}/tour: параметры целиком; пустое — «не задано». Сохранение снимает отметку «Проверено».
+public record SaveBuildingTourRequest(
+    int? FacadeAzimuthDeg = null,
+    int? EntrancesCount = null,
+    int? LiftsPerEntrance = null,
+    int? FreightLiftsPerEntrance = null,
+    StairType? StairType = null,
+    bool? CorridorHasWindow = null,
+    decimal? CeilingHeightM = null,
+    bool? ParkingUnderground = null,
+    int? ParkingSpaces = null,
+    CardinalSide? ParkingEntranceSide = null,
+    bool? GroundFloorCommercial = null);
 
 // PUT /buildings/{id}/commissioning: дата ввода дома в эксплуатацию (null — снять).
 public record CommissioningRequest(DateOnly? CommissionedOn);
@@ -162,7 +201,11 @@ public record ApartmentResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? TerraceArea = null,
     // Блок ЖК («A»): номер для людей — «Блок A, кв. 45», кратко «A-45» (UnitNames); у дома без блока — null.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BlockCode = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LayoutCode = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LayoutCode = null,
+    // Окна квартиры и их стороны света — считаются из геометрии планировки (BuildingTourMath), не хранятся. Нет контура
+    // блока — полей нет; нет азимута фасада у дома — нет сторон (число окон есть).
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Windows = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? WindowSides = null);
 
 // Планировка застройщика: код, название, JSON в формате сайта (frontend/js/planirovki-data.js), когда изменена.
 public record LayoutResponse(string Code, string Name, System.Text.Json.JsonElement Layout, DateTime UpdatedAt);

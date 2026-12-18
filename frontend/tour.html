@@ -53,6 +53,8 @@
 <div id="pad"><button data-key="KeyW" aria-label="↑">↑</button><button data-key="KeyA" aria-label="←">←</button><button data-key="KeyS" aria-label="↓">↓</button><button data-key="KeyD" aria-label="→">→</button></div>
 <div id="liftUI" hidden><div id="indicator"></div><div id="floorList"></div><small data-t="tour.liftLegend">PH · пентхаусы · 1–2 · помещения · 3+ · квартиры · −1 / −2 · паркинг</small></div></div>
 <div id="tip" hidden></div>
+<div id="compass" class="rt-compass" role="img" data-t-aria="tour.compass" aria-label="Компас: север вверху стрелки"><i aria-hidden="true"></i><b aria-hidden="true" data-t="tour.side.short.N">С</b></div>
+<div id="winNote" class="rt-winnote" role="status" hidden><span id="winNoteText"></span><button id="winBack" type="button" data-t="tour.winBack">← Назад к дому</button></div>
 <section id="info" hidden data-t-aria="tour.info" aria-label="Квартира">
 <div class="row"><div id="blocks"><button data-t="tour.blockA">Блок A</button><button data-t="tour.blockB">Блок B</button><button data-t="tour.blockC">Блок C</button></div><span id="block" hidden></span><button id="exit" data-icon="close" data-t-title="tour.close" title="Закрыть"></button></div>
 <div class="row level"><button id="minus" data-icon="minus" data-t-title="tour.floorDown" title="Этажом ниже"></button><b id="level"></b><button id="plus" data-icon="plus" data-t-title="tour.floorUp" title="Этажом выше"></button></div>
@@ -61,10 +63,13 @@
 <ul id="legend" class="rt-legend" data-t-aria="tour.legend" aria-label="Статусы квартир"><li class="s-free" data-t="tour.st.free">Свободна</li><li class="s-booked" data-t="tour.st.booked">Бронь</li><li class="s-sold" data-t="tour.st.sold">Продана</li><li class="s-onrequest" data-t="tour.st.onrequest">По запросу</li></ul>
 <div class="row"><div id="flat"></div><button id="heart" data-icon="heart" data-t-title="tour.save" title="В избранное"></button></div>
 <div class="row"><span id="size"></span><span id="rooms"></span></div>
+<p id="winfo" class="rt-winfo" hidden></p>
 <div class="row amount"><span id="total"></span><span id="rate"></span></div>
 <p id="eq" class="rt-eq" hidden></p>
 <p id="soon" class="rt-soon" hidden data-t="tour.soon">Продажи скоро откроются. Цены и статусы появятся здесь, когда квартиры будут в каталоге.</p>
 <div class="actions"><button id="goFlat" data-t="tour.goFlat">Войти в квартиру</button><button id="goPlan" data-t="tour.goPlan">3D-план</button></div>
+<div class="actions rt-winrow"><button id="winView" type="button" hidden data-t="tour.winView">Вид из окна</button></div>
+<ul id="bfacts" class="rt-facts" hidden data-t-aria="tour.factsTitle" aria-label="О доме"></ul>
 <div class="actions"><a id="inList" class="rt-act" href="/apartments" data-t="tour.openCatalog">Открыть в каталоге</a><a id="purchase" class="rt-act rt-act--main" href="/apartments" data-t="tour.book">Забронировать</a></div>
 <div class="actions"><button id="lobbyAlt" data-t="tour.lobby">Вход</button><button id="slice" data-t="tour.skeleton">Каркас</button></div>
 <p class="rt-note" data-t="tour.modelNote">Визуализация 3D-модели, концепт. Планировки — типовые, мебель — пример.</p></section>

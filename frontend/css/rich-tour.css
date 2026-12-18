@@ -168,3 +168,20 @@ footer{justify-content:center}#views{position:static;transform:none}#views butto
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* notches: the edge controls keep clear of the safe areas */
 @media (min-width:731px) and (pointer:fine){.rt-return{left:calc(10px + env(safe-area-inset-left));bottom:calc(9px + env(safe-area-inset-bottom))}.rt-help{right:auto;left:calc(10px + env(safe-area-inset-left));bottom:calc(64px + env(safe-area-inset-bottom))}}
+/* ---- Claude, 18.12: answers for buyers (PROMPT_3D_ZINDA, PR А) — compass, windows, building facts, «view from the window» ---- */
+.rt-compass{position:fixed;z-index:4;left:3%;top:calc(var(--head, 0px) + 72px);width:52px;height:52px;border-radius:50%;pointer-events:none;
+ background:color-mix(in srgb,var(--rt-deep) 78%,transparent);border:1px solid color-mix(in srgb,var(--rt-light) 45%,transparent);transition:transform .2s linear}
+.rt-compass i{position:absolute;left:50%;top:7px;width:0;height:0;margin-left:-6px;border:6px solid transparent;border-bottom:16px solid #e3685a;border-top:0}
+.rt-compass i:after{content:'';position:absolute;left:-6px;top:16px;border:6px solid transparent;border-top:16px solid var(--rt-light);border-bottom:0}
+.rt-compass b{position:absolute;left:0;right:0;top:-19px;text-align:center;font:700 12px Onest,sans-serif;color:var(--rt-light);text-shadow:0 1px 3px #0009}
+.film .rt-compass,.inside .rt-compass,.film .rt-winnote,.inside .rt-winnote{display:none}
+.rt-winfo{margin:6px 0 0!important;font-size:13px!important;color:inherit!important;font-weight:600}
+.rt-facts{list-style:none;margin:8px 0 0;padding:8px 0 0;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);font-size:12px;line-height:1.45;display:grid;gap:2px}
+.rt-facts li:before{content:'· ';opacity:.6}
+.rt-winnote{position:fixed;z-index:12;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;
+ max-width:min(92vw,680px);padding:8px 10px 8px 16px;border-radius:22px;background:color-mix(in srgb,var(--rt-deep) 88%,transparent);color:var(--rt-light);font:500 13px Onest,sans-serif;text-align:center}
+.rt-winnote button{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid #ac956d;background:#19332d;color:var(--rt-light);font:inherit;cursor:pointer;touch-action:manipulation}
+.rt-winnote button:focus-visible{outline:2px solid var(--rt-light);outline-offset:2px}
+@media(max-width:730px){.rt-facts{font-size:11px;grid-template-columns:1fr 1fr;gap:1px 10px;line-height:1.35}.rt-compass{top:126px;width:44px;height:44px}.rt-compass i{top:5px;border-bottom-width:13px}.rt-compass i:after{top:13px;border-top-width:13px}.rt-winnote{top:10px;bottom:auto;font-size:12px}}
+@media(prefers-reduced-motion:reduce){.rt-compass{transition:none}}
+.rt-winrow:has(#winView[hidden]){display:none}.rt-winrow #winView{flex:1}

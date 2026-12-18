@@ -152,6 +152,28 @@ public class SaveBuildingLocationRequestValidator : AbstractValidator<SaveBuildi
     }
 }
 
+// Параметры дома для 3D-тура: разумные границы; пустое — «не задано».
+public class SaveBuildingTourRequestValidator : AbstractValidator<SaveBuildingTourRequest>
+{
+    public SaveBuildingTourRequestValidator()
+    {
+        RuleFor(x => x.FacadeAzimuthDeg).InclusiveBetween(0, 359).When(x => x.FacadeAzimuthDeg is not null)
+            .WithMessage("Азимут фасада — от 0 до 359°");
+        RuleFor(x => x.EntrancesCount).InclusiveBetween(1, 20).When(x => x.EntrancesCount is not null)
+            .WithMessage("Подъездов — от 1 до 20");
+        RuleFor(x => x.LiftsPerEntrance).InclusiveBetween(0, 12).When(x => x.LiftsPerEntrance is not null)
+            .WithMessage("Пассажирских лифтов в подъезде — от 0 до 12");
+        RuleFor(x => x.FreightLiftsPerEntrance).InclusiveBetween(0, 6).When(x => x.FreightLiftsPerEntrance is not null)
+            .WithMessage("Грузовых лифтов в подъезде — от 0 до 6");
+        RuleFor(x => x.StairType).IsInEnum().When(x => x.StairType is not null).WithMessage("Неизвестный тип лестницы");
+        RuleFor(x => x.CeilingHeightM).InclusiveBetween(2.4m, 6m).When(x => x.CeilingHeightM is not null)
+            .WithMessage("Высота потолка — от 2,4 до 6 м");
+        RuleFor(x => x.ParkingSpaces).InclusiveBetween(0, 5000).When(x => x.ParkingSpaces is not null)
+            .WithMessage("Машино-мест — от 0 до 5000");
+        RuleFor(x => x.ParkingEntranceSide).IsInEnum().When(x => x.ParkingEntranceSide is not null).WithMessage("Сторона въезда — N, E, S или W");
+    }
+}
+
 // Точка ЖК: те же правила, что у дома.
 public class SaveOrganizationLocationRequestValidator : AbstractValidator<Sitora.Domain.DTOs.Brand.SaveOrganizationLocationRequest>
 {

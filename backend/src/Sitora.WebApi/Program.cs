@@ -190,7 +190,8 @@ var migrateOnly = args.Contains(DatabaseInitializer.MigrateCommand);
 // договоры для демо-сделок без документов (FixDemoContractsCommand). Настройки — как у --migrate.
 var fixDemoPayments = args.Contains(FixDemoPaymentsCommand.Name);
 var fixDemoContracts = args.Contains(FixDemoContractsCommand.Name);
-var missingSettings = RequiredSettings.Missing(app.Configuration, migrateOnly || fixDemoPayments || fixDemoContracts, app.Environment.IsDevelopment());
+var fillTourDefaults = args.Contains(FillTourDefaultsCommand.Name);
+var missingSettings = RequiredSettings.Missing(app.Configuration, migrateOnly || fixDemoPayments || fixDemoContracts || fillTourDefaults, app.Environment.IsDevelopment());
 if (missingSettings.Count > 0)
 {
     app.Logger.LogCritical("{Reason}", RequiredSettings.Message(missingSettings));
@@ -206,7 +207,7 @@ if (migrateOnly)
 }
 
 // Разовые команды на проде (не часть деплоя): docker compose -f docker-compose.prod.yml run --rm webapi --fix-demo-payments
-// или --fix-demo-contracts. Схема должна быть уже применена (--migrate); сервер не поднимается.
+// (а также --fix-demo-contracts, --fill-tour-defaults). Схема должна быть уже применена (--migrate); сервер не поднимается.
 if (fixDemoPayments)
 {
     await app.Services.EnsureDatabaseUpToDateAsync();
@@ -216,6 +217,11 @@ if (fixDemoContracts)
 {
     await app.Services.EnsureDatabaseUpToDateAsync();
     return await FixDemoContractsCommand.RunAsync(app.Services, Console.Out);
+}
+if (fillTourDefaults)
+{
+    await app.Services.EnsureDatabaseUpToDateAsync();
+    return await FillTourDefaultsCommand.RunAsync(app.Services, Console.Out);
 }
 
 // У каждого запроса — W3C Activity: её TraceId попадает в запись лога (Serilog) и в traceId ответа-ошибки.

@@ -102,6 +102,23 @@ public class BuildingsController(ICatalogService catalog) : ControllerBase
     public Task<BuildingResponse> UpdateLocation(Guid id, SaveBuildingLocationRequest request, CancellationToken ct) =>
         catalog.UpdateBuildingLocationAsync(id, request, ct);
 
+    /// <summary>Параметры дома для 3D-тура (руководители): азимут главного фасада, подъезды, лифты, лестница, окно в коридоре,
+    /// высота потолка, паркинг (подземный, мест, сторона въезда), магазины на 1-м этаже — целиком, пустое — «не задано».
+    /// Изменение пишется в журнал (TourDataUpdated) и снимает отметку «Проверено». В GET дома — поле tour.</summary>
+    [HttpPut("{id:guid}/tour")]
+    [Authorize(Roles = Roles.Leaders)]
+    [ProducesResponseType<BuildingResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public Task<BuildingResponse> UpdateTour(Guid id, SaveBuildingTourRequest request, CancellationToken ct) =>
+        catalog.UpdateBuildingTourAsync(id, request, ct);
+
+    /// <summary>«Проверено» (руководители): параметры тура посмотрены, плашка «заполнены автоматически» гаснет. Журнал TourDataVerified.</summary>
+    [HttpPost("{id:guid}/tour/verify")]
+    [Authorize(Roles = Roles.Leaders)]
+    [ProducesResponseType<BuildingResponse>(StatusCodes.Status200OK)]
+    public Task<BuildingResponse> VerifyTour(Guid id, CancellationToken ct) =>
+        catalog.VerifyBuildingTourAsync(id, ct);
+
     /// <summary>Блок ЖК (контент-менеджер и руководители): буква, порядок, контур в плане, место на участке, уступы —
     /// целиком. Неверный контур (меньше 3 или больше 64 вершин, самопересечение, нулевая площадь), уступ вне контура,
     /// пересечение с другим блоком или разрыв меньше Catalog:MinBlockGapMeters (20 м) — 400; буква занята — 409.
