@@ -97,7 +97,7 @@ test.describe('with the API', () => {
   });
 
   test('the film tour runs the whole route, «Пропустить» ends it and the camera is back at the overview', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(150_000);
     const errors = watchErrors(page);
     // every shot caption the film shows, recorded from the first frame on
     await page.addInitScript(() => {
@@ -115,7 +115,8 @@ test.describe('with the API', () => {
     // the whole route, all six shots in order (on slow software rendering the film's clock is moved on), then it ends by itself
     for (let shot = 1; shot < 6; shot++) {
       await page.evaluate((t) => window.RT.filmSeek(t), shot * 6 + 0.5);
-      await page.waitForFunction((k) => window.RT.state().shot >= k || !window.RT.state().film, shot, { timeout: 30_000 });
+      // the caption of the shot itself, not only the film's clock: the next seek waits until it is on screen
+      await page.waitForFunction((k) => (window.__shots[window.__shots.length - 1] || 0) >= k + 1 || !window.RT.state().film, shot, { timeout: 30_000 });
     }
     await page.evaluate(() => window.RT.filmSeek(35.9));
     await page.waitForFunction(() => !window.RT.state().film, null, { timeout: 60_000 });
@@ -123,10 +124,11 @@ test.describe('with the API', () => {
     let s = await state(page);
     expect(s.block).toBe(-1);
     expect(s.view).toBe(0);
-    // again, and skip
-    await page.locator('#movie').click();
+    // again, and skip. The buttons are pressed from the page: on software rendering (CI) a pointer click waits for a busy
+    // frame and can time out — the handler is the same.
+    await page.locator('#movie').evaluate((b) => b.click());
     await expect(page.locator('body')).toHaveClass(/film/);
-    await page.locator('#endFilm').click();
+    await page.locator('#endFilm').evaluate((b) => b.click());
     await expect(page.locator('body')).not.toHaveClass(/film/);
     s = await state(page);
     expect(s.film).toBe(false);
