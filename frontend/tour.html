@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rich Tower — 3D-тур · Душанбе</title>
+<meta name="description" content="3D-тур по модели жилого комплекса Rich Tower в Душанбе: блоки, этажи и квартиры со статусом и ценой из каталога.">
+<link rel="canonical" href="https://binosoz.vercel.app/tour.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<meta name="theme-color" content="#112331">
+<!-- Sky map derived from Evening Road 01 (Pure Sky) by Poly Haven, CC0: https://polyhaven.com/a/evening_road_01_puresky (img/rich/CREDITS.md). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap" media="print" data-fonts>
+<link rel="stylesheet" href="/css/rich-tour.css">
+</head>
+<body class="rt-tour">
+<canvas id="view" data-t-aria="tour.canvas" aria-label="3D-модель комплекса Rich Tower"></canvas>
+<div id="wait" role="status" aria-live="polite"><div><b>RICH TOWER</b><span id="waitText" data-t="tour.loading">Загружаем 3D-модель…</span>
+<div class="rt-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-t-aria="tour.loadingAria" aria-label="Загрузка 3D-модели"><i id="waitBar"></i></div><small id="waitPct">0 %</small></div></div>
+<div id="no3d" class="rt-no3d" role="alert" hidden><div><b>RICH TOWER</b><h1 data-t="tour.no3d.title">3D недоступно на этом устройстве</h1>
+<p data-t="tour.no3d.text">Браузер не смог запустить 3D (WebGL). Квартиры, цены и свободные варианты есть в каталоге.</p>
+<a class="rt-no3d-link" href="/apartments" data-t="tour.no3d.link">Открыть каталог квартир →</a></div></div>
+<div id="topbar">
+<button id="wordmark" aria-label="Rich Tower" translate="no"><span class="rt-wordmark-mark" aria-hidden="true"></span>RICH TOWER</button>
+<nav><button class="active" id="complex" data-t="tour.nav.complex">Комплекс</button><button id="homes" data-type="home" data-t="tour.nav.homes">Квартиры</button><button id="shops" data-type="shop" data-t="tour.nav.shops">Помещения</button></nav>
+<div id="selectBox"><button id="likes" data-t-title="tour.nav.saved" title="Избранное" data-icon="heart"><span id="loveCount"></span></button><button id="choice" data-t="tour.nav.choose">Выбрать</button></div></div>
+<div id="heroName" translate="no">Rich Tower<small data-icon="pin" data-t="tour.city">Душанбе</small></div>
+<section id="catalog" hidden><article>
+<div class="row"><h1 id="catalogTitle"></h1><button id="back3d" data-icon="close" data-t-title="tour.back3d" title="Назад к 3D"></button></div>
+<form id="filters">
+<select id="which" data-t-aria="tour.f.block" aria-label="Блок"><option value="" data-t="tour.f.allBlocks">Все блоки</option><option value="0" data-t="tour.blockA">Блок A</option><option value="1" data-t="tour.blockB">Блок B</option><option value="2" data-t="tour.blockC">Блок C</option></select>
+<select id="bedrooms" data-t-aria="tour.f.rooms" aria-label="Комнаты"><option value="" data-t="tour.f.rooms">Комнаты</option><option value="1" data-t="tour.f.r1">1 комната</option><option value="2" data-t="tour.f.r2">2 комнаты</option><option value="3" data-t="tour.f.r3">3 комнаты</option><option value="4" data-t="tour.f.r4">4 комнаты</option></select>
+<select id="levelFilter" data-t-aria="tour.f.floor" aria-label="Этаж"></select><input id="maxCost" name="maxPrice" type="number" inputmode="numeric" autocomplete="off" data-t-ph="tour.f.maxPrice" placeholder="Цена до" min="0" data-t-aria="tour.f.maxPrice" aria-label="Цена до">
+<select id="sort" data-t-aria="tour.f.sort" aria-label="Сортировка"><option value="default" data-t="tour.f.byNumber">По номеру</option><option value="cheap" data-t="tour.f.cheap">Сначала дешевле</option><option value="costly" data-t="tour.f.costly">Сначала дороже</option><option value="big" data-t="tour.f.big">Больше площадь</option></select>
+<label><input type="checkbox" id="onlyFree"> <span data-t="tour.f.onlyFree">Только свободные</span></label>
+</form>
+<div class="row results"><span id="found"></span><button id="reset" data-t="tour.f.reset">Сбросить фильтры</button></div>
+<div id="matches"></div><p data-t="tour.listNote">Цены и статусы — из каталога. Нажмите строку, чтобы показать квартиру на модели.</p>
+</article></section>
+<header><div class="brand"><svg viewBox="0 0 40 48" aria-hidden="true"><path d="M2 43V18L15 9V43M8 43V21L15 16M15 11L28 2V43M21 43V14L28 9M28 16L38 23V43M33 43V27L28 23M1 43H39"/></svg><div><b>RICH TOWER</b><small data-t="tour.brandSub">ДУШАНБЕ · 3D</small></div></div>
+<div class="group"><div class="bar" id="times" role="group" data-t-aria="tour.time.group" aria-label="Время суток">
+<button data-hour="morning" data-icon="sun" data-t-title="tour.time.morning" title="Утро"><span data-t="tour.time.morning">Утро</span></button><button data-hour="day" data-icon="sun" data-t-title="tour.time.day" title="День"><span data-t="tour.time.day">День</span></button><button data-hour="evening" class="on" data-icon="set" data-t-title="tour.time.evening" title="Вечер"><span data-t="tour.time.evening">Вечер</span></button><button data-hour="night" data-icon="moon" data-t-title="tour.time.night" title="Ночь"><span data-t="tour.time.night">Ночь</span></button><button id="cycle" data-icon="spin" aria-pressed="false" data-t-title="tour.time.cycle" title="Сутки по кругу"><span data-t="tour.time.cycleShort">Сутки</span></button>
+</div><output id="clock"></output><button class="round" id="full" data-t-title="tour.full" title="Во весь экран" data-icon="full"></button></div></header>
+<div class="bar" id="tool"><button id="zoomIn" data-t-title="tour.zoomIn" title="Приблизить" data-icon="plus"></button><button id="zoomOut" data-t-title="tour.zoomOut" title="Отдалить" data-icon="minus"></button><hr><button id="home" data-t-title="tour.home" title="Общий вид" data-icon="home"></button></div>
+<footer><div class="hint" data-icon="mouse"><span data-t="tour.hintDrag">Потяните, чтобы повернуть</span></div>
+<div class="bar" id="views"><button class="on" data-icon="cube"><span data-t="tour.view.all">Общий</span></button><button data-icon="tree"><span data-t="tour.view.yard">Двор</span></button><button data-icon="road"><span data-t="tour.view.street">Улица</span></button><button data-icon="top"><span data-t="tour.view.top">Сверху</span></button></div>
+<div class="group"><div class="bar"><button id="spin" data-t-title="tour.spin" title="Автоповорот" data-icon="spin" aria-pressed="false"></button><button id="freeze" data-t-title="tour.freeze" title="Остановить движение" data-icon="pause"></button></div></div></footer>
+<div class="bar" id="quick"><button id="movie" data-t="tour.film">▶ Кинотур · 36 с</button><button id="goLobby" data-t="tour.lobby">Вход</button><button id="pent" data-t="tour.penthouse">Пентхаус</button><button id="bones" data-t="tour.skeleton">Каркас</button><button id="goPark" data-t="tour.parking">Паркинг</button></div>
+<div id="movieUI" hidden><div id="shade"></div><div id="cinemaText"></div><button id="endFilm" data-t="tour.skip">Пропустить ✕</button><div id="cinemaBar"></div></div><div id="interior" hidden><button id="lamps" aria-pressed="true"></button><div id="roomName"></div><div id="moveHint"></div>
+<div class="bar" id="locations"></div><div class="bar" id="roomNav"></div>
+<div id="pad"><button data-key="KeyW" aria-label="↑">↑</button><button data-key="KeyA" aria-label="←">←</button><button data-key="KeyS" aria-label="↓">↓</button><button data-key="KeyD" aria-label="→">→</button></div>
+<div id="liftUI" hidden><div id="indicator"></div><div id="floorList"></div><small data-t="tour.liftLegend">PH · пентхаусы · 1–2 · помещения · 3+ · квартиры · −1 / −2 · паркинг</small></div></div>
+<div id="tip" hidden></div>
+<section id="info" hidden data-t-aria="tour.info" aria-label="Квартира">
+<div class="row"><div id="blocks"><button data-t="tour.blockA">Блок A</button><button data-t="tour.blockB">Блок B</button><button data-t="tour.blockC">Блок C</button></div><span id="block" hidden></span><button id="exit" data-icon="close" data-t-title="tour.close" title="Закрыть"></button></div>
+<div class="row level"><button id="minus" data-icon="minus" data-t-title="tour.floorDown" title="Этажом ниже"></button><b id="level"></b><button id="plus" data-icon="plus" data-t-title="tour.floorUp" title="Этажом выше"></button></div>
+<input type="range" min="1" id="levelInput" data-t-aria="tour.floorPick" aria-label="Выбор этажа">
+<div id="unit"></div>
+<ul id="legend" class="rt-legend" data-t-aria="tour.legend" aria-label="Статусы квартир"><li class="s-free" data-t="tour.st.free">Свободна</li><li class="s-booked" data-t="tour.st.booked">Бронь</li><li class="s-sold" data-t="tour.st.sold">Продана</li><li class="s-onrequest" data-t="tour.st.onrequest">По запросу</li></ul>
+<div class="row"><div id="flat"></div><button id="heart" data-icon="heart" data-t-title="tour.save" title="В избранное"></button></div>
+<div class="row"><span id="size"></span><span id="rooms"></span></div>
+<div class="row amount"><span id="total"></span><span id="rate"></span></div>
+<p id="eq" class="rt-eq" hidden></p>
+<p id="soon" class="rt-soon" hidden data-t="tour.soon">Продажи скоро откроются. Цены и статусы появятся здесь, когда квартиры будут в каталоге.</p>
+<div class="actions"><button id="goFlat" data-t="tour.goFlat">Войти в квартиру</button><button id="goPlan" data-t="tour.goPlan">3D-план</button></div>
+<div class="actions"><a id="inList" class="rt-act" href="/apartments" data-t="tour.openCatalog">Открыть в каталоге</a><a id="purchase" class="rt-act rt-act--main" href="/apartments" data-t="tour.book">Забронировать</a></div>
+<div class="actions"><button id="lobbyAlt" data-t="tour.lobby">Вход</button><button id="slice" data-t="tour.skeleton">Каркас</button></div>
+<p class="rt-note" data-t="tour.modelNote">Визуализация 3D-модели, концепт. Планировки — типовые, мебель — пример.</p></section>
+<a class="rt-return" id="tour-return" href="/" data-t="tour.return">← Rich Tower</a>
+<aside id="tour-help" class="rt-help"><details><summary data-t="tour.help.title">Как пользоваться</summary><p data-t="tour.help.text">Выберите блок, затем этаж и квартиру. Цвет квартиры — её статус в каталоге. «Каркас» показывает этажи изнутри.</p><a href="/apartments" data-t="tour.help.catalog">Каталог квартир →</a></details></aside>
+<script src="/js/tanzimot-api-url.js" defer></script>
+<script src="/js/i18n/ru.js" defer></script>
+<script src="/js/tarjumaho-ru-tg-en.js" defer></script>
+<script src="/js/komponentho-modal-toast-tabs.js" defer></script>
+<script src="/js/zaprosho-ba-backend.js" defer></script>
+<script src="/js/rich-tour-boot.js" defer></script>
+</body>
+</html>

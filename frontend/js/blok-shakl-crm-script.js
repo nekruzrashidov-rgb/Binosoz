@@ -28,7 +28,7 @@
     others.forEach((b) => { const r = placeOf(b); if (r) rings.push({ r, b, me: false }); });
     const mine = me.footprint ? S.geom.place(S.geom.expand(me.footprint), me.sitePosition) : null;
     if (mine) rings.push({ r: mine, b: me, me: true });
-    if (!rings.length) { g.fillStyle = muted; g.font = '13px Manrope, system-ui, sans-serif'; g.fillText(t('blk.noShape'), 16, 28); return null; }
+    if (!rings.length) { g.fillStyle = muted; g.font = '13px Onest, system-ui, sans-serif'; g.fillText(t('blk.noShape'), 16, 28); return null; }
     const all = rings.flatMap((x) => x.r), bb = S.geom.bounds(all), pad = 24;
     const k = Math.min((W - pad * 2) / Math.max(1, bb.x1 - bb.x0), (H - pad * 2) / Math.max(1, bb.y1 - bb.y0));
     const X = (x) => pad + (x - bb.x0) * k, Y = (y) => pad + (y - bb.y0) * k;
@@ -38,7 +38,7 @@
       g.globalAlpha = isMe ? 0.22 : 0.14; g.fillStyle = isMe ? accent : muted; g.fill(); g.globalAlpha = 1;
       g.lineWidth = isMe ? 2 : 1; g.strokeStyle = isMe ? accent : muted; g.stroke();
       const c = r.reduce((a, p) => ({ x: a.x + p.x / r.length, y: a.y + p.y / r.length }), { x: 0, y: 0 });
-      g.fillStyle = isMe ? accent : muted; g.font = '700 14px Manrope, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = isMe ? accent : muted; g.font = '700 14px Onest, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(b.blockCode || '·', X(c.x), Y(c.y));
     });
     (me.setbacks || []).forEach((s) => {
@@ -47,7 +47,7 @@
       g.setLineDash([5, 4]); g.strokeStyle = ink; g.lineWidth = 1; g.stroke(); g.setLineDash([]);
     });
     g.fillStyle = ink; g.fillRect(pad, H - 12, 10 * k, 2);
-    g.font = '11px Manrope, system-ui, sans-serif'; g.textAlign = 'left'; g.fillText('10 ' + t('u.m'), pad + 10 * k + 6, H - 11);
+    g.font = '11px Onest, system-ui, sans-serif'; g.textAlign = 'left'; g.fillText('10 ' + t('u.m'), pad + 10 * k + 6, H - 11);
     if (!mine) return null;
     const near = others.map((b) => placeOf(b)).filter(Boolean).map((r) => S.geom.gap(mine, r));
     return { area: S.geom.area(mine), gap: near.length ? Math.min(...near) : null };
@@ -124,7 +124,7 @@
     g.fillStyle = tok('--surface', '#fbf8f2'); g.fillRect(0, 0, W, H);
     const vals = Array.from({ length: floors }, (_, i) => ppmOf(steps, i + 1, floors, penthouse));
     const max = Math.max(1, ...vals.filter(Boolean)), bw = (W - 40) / floors;
-    g.font = '10px Manrope, system-ui, sans-serif'; g.textAlign = 'center';
+    g.font = '10px Onest, system-ui, sans-serif'; g.textAlign = 'center';
     vals.forEach((v, i) => {
       if (!v) return;
       const hh = (H - 40) * v / max, x = 30 + i * bw;

@@ -11,9 +11,10 @@ test('tokens and the main button: corners, gradient, height, hover lift, focus r
   expect(root).toEqual(['8px', '12px', '18px', '999px']);
   const btn = page.locator('form .btn:not(.ghost)').first();
   await expect(btn).toBeVisible();
-  const s = await style(btn, ['border-top-left-radius', 'background-image', 'box-shadow']);
-  expect(s['border-top-left-radius']).toBe('12px');
-  expect(s['background-image']).toMatch(/linear-gradient/);
+  const s = await style(btn, ['border-top-left-radius', 'background-color', 'box-shadow']);
+  // Rich Tower (rich.css, the owner's decision 17.12): pill buttons in the solid accent colour instead of the gradient.
+  expect(s['border-top-left-radius']).toBe('32px');
+  expect(s['background-color']).toBe('rgb(7, 92, 100)');
   expect(s['box-shadow']).toMatch(/inset/);
   expect((await btn.boundingBox()).height).toBeGreaterThanOrEqual(44);
   const wrap = page.locator('.ct-form-wrap').first();
