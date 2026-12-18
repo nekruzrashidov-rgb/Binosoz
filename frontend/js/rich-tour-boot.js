@@ -92,12 +92,13 @@
       // tour: the building's answers for buyers (lifts, stairs, corridor, parking, shops, facade azimuth) — only what the API has.
       // floorHeight: metres from floor to floor; null — the tour uses 3.0 m marked «оценка».
       out.blocks[b.blockCode] = { id: b.id, name: b.name, currency: (b.priceRule && b.priceRule.currency) || null, tour: b.tour || null,
-        floorHeight: b.floorHeight == null ? null : b.floorHeight, amenities: b.amenities || [] };
+        floorHeight: b.floorHeight == null ? null : b.floorHeight, amenities: b.amenities || [],
+        shape: b.footprint ? { footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount || b.floors } : null };
       units.forEach((a) => {
         if (a.kind === 'parking' || a.floor < 1) return;
         out.units[b.blockCode + '|' + a.floor + '|' + String(a.number)] = { id: a.id, number: a.number, status: a.status, price: a.price > 0 ? a.price : null,
           currency: a.currency, area: a.area > 0 ? a.area : null, rooms: a.rooms, pricePerSqm: a.pricePerSqm > 0 ? a.pricePerSqm : null, kind: a.kind, buildingId: b.id,
-          windows: a.windows, windowSides: a.windowSides };
+          windows: a.windows, windowSides: a.windowSides, slot: a.planSlot };
       });
       progress('data', ++step, blocks.length + 1);
     }));
@@ -143,6 +144,14 @@
     document.body.classList.add('rt-ready');
     city();
   };
+  // The unit of the tour's model → the apartment of the generator (null: no outline or no data — the tour's typical one stays).
+  function flat(letter, floor, unit, model) {
+    const b = RT.data && RT.data.blocks[letter], a = unit && unit.api;
+    if (!b || !b.shape || !a || a.slot == null || !a.area || !/^(residential|penthouse)$/i.test(a.kind || '')) return null;
+    const all = Object.keys(RT.data.units).filter((k) => k.startsWith(letter + '|' + floor + '|')).map((k) => RT.data.units[k]).sort((x, y) => x.slot - y.slot);
+    const slot = all.indexOf(a), areas = all.map((x) => x.area);
+    try { return window.RichCity.makeFlat(S, { block: b.shape, floor, areas, slot, rooms: a.rooms, area: a.area, kind: String(a.kind).toLowerCase(), sides: a.windowSides, model }, t); } catch (e) { return null; }
+  }
   // ---------- the living city ----------
   // People, cars, the street, the yard and the walk (js/rich-city.js, source in tools/tour-city) come after the first picture:
   // the tour is usable at once, the models are added when they are here. Without them the tour stays as it was.
@@ -152,9 +161,13 @@
     cityOn = true;
     for (let i = 0; i < 100 && (!RT.env || (RT.data && RT.data.pending)); i++) await new Promise((r) => setTimeout(r, 100));
     if (failed || RT.disposed || !RT.env) return;
+    // The apartment inside comes from the plan generator of the catalog: the same files, loaded here only.
+    const add = (src) => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.body.append(e); });
+    const plans = add('/js/geometriya-blok-script.js').then(() => add('/js/planirovki-data.js')).then(() => add('/js/modeli-3d-kvartira-script.js')).then(() => true, () => false);
     const s = document.createElement('script');
     s.src = '/js/rich-city.js';
     s.onload = async () => {
+      if (await plans) RT.flat = flat;
       const ui = {
         pad: $('walkPad'),
         change(on) {

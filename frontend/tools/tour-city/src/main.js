@@ -1,6 +1,6 @@
 // window.RichCity.start(env) — called by rich-tour-boot.js when the tour's scene is ready (RT.env). Loads the models, builds the
 // street, the yard and the shops from the API's answers and gives back { frame(dt), walk, state(), dispose() }.
-import { AdditiveBlending, Box3, Color, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, SphereGeometry, Vector3 } from 'three';
+import { AdditiveBlending, Box3, Color, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, SphereGeometry, TextureLoader, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './meshopt-decoder.js';
 import { BLOCKS, FIELD, PLAY, PLAZA, RAMP_W, STOP, rampSpot } from './layout.js';
@@ -10,11 +10,14 @@ import { football, playground, street, shops, glowTexture, bench } from './yard.
 import { Nav } from './nav.js';
 import { Person, Walkers, Football, Play } from './people.js';
 import { Walk } from './walk.js';
+import { makeFlat } from './flat.js';
 
 const DIR = '/img/rich/models/';
 async function start(env) {
   const { scene, camera, mobile, reduced, t } = env, root = new Group(); root.name = 'city'; scene.add(root);
-  const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); let dead = false; const bytes = { n: 0 };
+  const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+  // textures through <img> (CSP img-src blob:), not fetch(blob:) — connect-src does not allow it and stays as it is
+  loader.register((p) => { p.textureLoader = new TextureLoader(p.options.manager); return { name: 'img-textures' }; }); let dead = false; const bytes = { n: 0 };
   const load = async (f) => { const r = await fetch(DIR + f); if (!r.ok) throw new Error(f + ' ' + r.status); const b = await r.arrayBuffer(); bytes.n += b.byteLength; return loader.parseAsync(b, DIR); };
   const tours = BLOCKS.map((b, i) => env.tour(i)), am = env.amenities(), has = { field: am.includes('football_field'), play: am.includes('playground') };
   const ramps = tours.map((r, i) => (r && r.parkingUnderground === true && r.parkingEntranceSide ? Object.assign({ i, side: r.parkingEntranceSide }, rampSpot(i, r.parkingEntranceSide)) : null)).filter(Boolean);
@@ -74,7 +77,7 @@ async function start(env) {
     const tint = (c) => (m) => { const n = m.clone(); n.onBeforeCompile = (s) => { s.uniforms.cloth = { value: new Color().setRGB(...c) }; s.fragmentShader = 'uniform vec3 cloth;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if(vMapUv.x<.5&&vMapUv.y>.5)diffuseColor.rgb*=cloth;'); }; n.customProgramCacheKey = () => 'cloth'; return n; };
     const make = (p) => { const k = (seen[p.id] = (seen[p.id] ?? -1) + 1), q = new Person(M[p.id], Object.assign({}, p, { tint: tint(TINT[k % TINT.length]) })); root.add(q.obj); persons.push(q); const s = new Mesh(flat, shadeMat); s.scale.set(0.62 * p.height / 1.7, 1, 0.62 * p.height / 1.7); s.position.y = 0.03; s.renderOrder = 1; q.obj.add(s); q.still = reduced; return q; };
     const adult = () => make(adults[ia++ % adults.length]), kid = () => make(kids[ik++ % kids.length]);
-    walkers = new Walkers({ nav, lights, shops: shopBlocks.length > 0, visitor: () => (walk.on ? walk : null) });
+    walkers = new Walkers({ nav, lights, shops: shopBlocks.length > 0, visitor: () => (walk.on ? walk : null), busy: (s) => traffic.onZebra(s) });
     const N = mobile ? { walk: 6, ball: 4, play: 2, sit: 1, pram: 1 } : { walk: 17, ball: 8, play: 5, sit: 4, pram: 2 };
     for (let i = 0; i < N.walk; i++) walkers.add(adult()); for (let i = 0; i < N.pram; i++) { const p = walkers.add(adult(), { push: true }); p.obj.add(stroller()); }
     const seats = has.play ? [[PLAY.x - 8.5, PLAY.z + 7.1, Math.PI], [PLAY.x + 1.5, PLAY.z + 7.1, Math.PI], [-18, 42.9, Math.PI], [STOP.x, STOP.z, 0]] : [[-18, 42.9, Math.PI], [STOP.x, STOP.z, 0], [18, 42.9, Math.PI], [-52, 42.9, Math.PI]];
@@ -95,12 +98,23 @@ async function start(env) {
     if (reduced && !force) return; time += dt; lights.update(dt); if (!reduced) traffic.update(dt, zebra);
     if (walkers) walkers.update(dt); if (game) game.update(dt); if (play) play.update(dt, time); for (const p of persons) if (p.obj.visible) p.draw(dt, camera.position);
   }
+  // A slow machine (software rendering, an old phone): frames longer than 60 ms for a while — part of the walkers and cars leave.
+  let last = 0, slow = 0, seen = 0, level = 0; const full = { cars: 0, people: 0 };
+  function lighten() {
+    level++; const keep = level === 1 ? 0.55 : 0.25, drop = (o) => { root.remove(o); carRoot.remove(o); };
+    if (walkers) for (const p of walkers.list.splice(Math.max(4, Math.round(walkers.list.length * keep)))) { drop(p.obj); persons.splice(persons.indexOf(p), 1); p.mixer.stopAllAction(); }
+    const c = traffic.cars; for (let i = c.length - 1; i >= 0 && c.length > Math.max(4, Math.round(full.cars * keep)); i--) if (!c[i].plan && c[i].wish == null) { drop(c[i].obj); c.splice(i, 1); }
+  }
+  function pace() {
+    const n = performance.now(), d = n - last; last = n; if (reduced || level > 1 || !persons.length || d > 2000 || document.hidden) return; full.cars = Math.max(full.cars, traffic.cars.length); full.people = Math.max(full.people, persons.length);
+    seen++; if (d > 60) slow++; if (seen >= 40) { if (slow > 28) lighten(); seen = slow = 0; }
+  }
   return {
     root, walk, traffic, people: () => walkers, ready: Promise.all([carsReady, peopleReady]),
-    frame(dt) { if (dead) return; dt = Math.min(dt, 0.1); tick(dt); if (walk.on) walk.update(dt); },
+    frame(dt, real) { if (dead) return; if (real) pace(); dt = Math.min(dt, 0.1); tick(dt); if (walk.on) walk.update(dt); },
     startWalk(i) { const b = BLOCKS[i] || BLOCKS[1]; walk.start(b.x, b.z + 18.6, 0); },
-    state: () => ({ cars: traffic.cars.length, people: persons.length, shown: persons.filter((p) => p.obj.visible).length, football: !!root.getObjectByName('football'), playground: !!root.getObjectByName('playground'), shops: shopBlocks.map((b) => b.code), ramps: ramps.map((r) => ({ block: BLOCKS[r.i].code, side: r.side, x: r.x, z: r.z })), goals: game ? game.goals || 0 : 0, visits: traffic.cars.reduce((a, c) => a + c.visits, 0), modelBytes: bytes.n, walking: walk.on, at: walk.on ? { x: walk.x, z: walk.z, y: camera.position.y, yaw: walk.yaw } : null, lights: lights.cars, error: groups.error || null }),
+    state: () => ({ cars: traffic.cars.length, people: persons.length, placed: { cars: Math.max(full.cars, traffic.cars.length), people: Math.max(full.people, persons.length) }, level, shown: persons.filter((p) => p.obj.visible).length, football: !!root.getObjectByName('football'), playground: !!root.getObjectByName('playground'), shops: shopBlocks.map((b) => b.code), ramps: ramps.map((r) => ({ block: BLOCKS[r.i].code, side: r.side, x: r.x, z: r.z })), goals: game ? game.goals || 0 : 0, visits: traffic.cars.reduce((a, c) => a + c.visits, 0), modelBytes: bytes.n, walking: walk.on, at: walk.on ? { x: walk.x, z: walk.z, y: camera.position.y, yaw: walk.yaw } : null, lights: lights.cars, error: groups.error || null }),
     dispose() { dead = true; walk.dispose(); scene.remove(root); root.traverse((o) => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach((x) => { if (x.map) x.map.dispose(); x.dispose(); }); if (o.skeleton) o.skeleton.dispose(); }); },
   };
 }
-window.RichCity = { start };
+window.RichCity = { start, makeFlat };

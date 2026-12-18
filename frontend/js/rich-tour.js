@@ -23270,8 +23270,23 @@ void main() {
     }
     let fe = [],
       se = [];
+    // rtFlat — the apartment from the plan generator (RT.flat, rich-city.js); null — the tour's typical one below.
+    let rtFlat = null,
+      rtC = null;
     function He() {
       N && l.remove(N), (N = new Gt()), l.add(N);
+      {
+        let i3 = B.charCodeAt(0) - 65,
+          q = an(i3, Ee, Ge),
+          K3 = Ft[i3];
+        rtFlat = window.RT && RT.flat ? RT.flat(B, Ee, Et(), { x: K3.x + q.x, z: K3.z + (q.front ? 5.45 : -5.45), bx: K3.x, bz: K3.z, front: q.front }) : null;
+        if (rtFlat) {
+          N.add(rtFlat.group), (I = rtFlat.ceiling), (E = rtFlat.turn), (rtC = C.clone()), (C = Th(rtFlat.at.x, rtC.y, rtFlat.at.z));
+          fe = [[rtT("room.plan")], ...rtFlat.rooms.map((r) => [r.name, r.x, r.z, r.yaw])];
+          window.RT && (RT.interior = { place: "flat", generated: !0, side: rtFlat.side, sides: rtFlat.sides, rooms: rtFlat.rooms.map((r) => ({ key: r.key, area: r.area })), sun: null });
+          return;
+        }
+      }
       let { w, d: F, L: R, H: U, split: W, bal: Z, bath: te, beds: ye, bay: be, variant: Ae, style: Ye, ph: qe, rooms: K } = Et(),
         pe = w / 2,
         me = F / 2,
@@ -23743,7 +23758,7 @@ void main() {
     }
     function ki() {
       if (((u.aspect = innerWidth / innerHeight), (u.fov = g === 0 ? 46 : innerWidth < 670 ? 87 : 76), u.updateProjectionMatrix(), !g)) {
-        let w = Math.max(1.16, 1.22 / u.aspect) * (Se === "flat" ? Math.max(0.86, Et().w / 9.8) : 1);
+        let w = Math.max(1.16, 1.22 / u.aspect) * (rtFlat ? Math.max(0.7, rtFlat.size / 10.5) : Se === "flat" ? Math.max(0.86, Et().w / 9.8) : 1);
         u.position.set(5.4 * w, 13.8 * w, 8.5 * w), (f.maxDistance = 37 * w), f.target.set(0, 0.85, 0), f.update();
       }
     }
@@ -23773,7 +23788,7 @@ void main() {
                     : [0, 0.95, 0];
         u.position.set(F * N.scale.x, 1.58, R * N.scale.z),
           (m = U),
-          (h = Se === "flat" ? (w === 3 ? -0.41 : w === 4 ? -0.13 : -0.22) : -0.14);
+          (h = rtFlat ? -0.08 : Se === "flat" ? (w === 3 ? -0.41 : w === 4 ? -0.13 : -0.22) : -0.14);
       }
       xi.replaceChildren(),
         Se === "flat" &&
@@ -23806,6 +23821,7 @@ void main() {
     }
     function yn(w, F = 1) {
       if (!We) {
+        rtC && ((C = rtC), (rtC = null)), rtFlat && (rtFlat.dispose(), (rtFlat = null));
         if (
           ((Se = w),
           (E = (an(B.charCodeAt(0) - 65, Ee, Ge).front ? Ut : 0) + (w === "shop" ? Ut : 0)),
@@ -23836,11 +23852,12 @@ void main() {
         }
         z.position.set(w === "flat" ? (Et().L + Et().H) / 2 : 0, 2.45, -1.55),
           D.position.set(w === "flat" ? 2 - Et().w / 2 : 2, 2.35, 2.1),
+          rtFlat && rtLamps(),
           Sa(),
           N.updateMatrixWorld(!0),
           (ke = []);
         for (let R of N.children) {
-          if (R === I || R.geometry === Le || R.geometry === xe) continue;
+          if (rtFlat || R === I || R.geometry === Le || R.geometry === xe) continue;
           let U = new Sn().setFromObject(R);
           U.max.y > 0.27 && U.min.y < 1.69 && ke.push(U.expandByScalar(0.14));
         }
@@ -23883,7 +23900,36 @@ void main() {
         (C = Th(F.x + an(B.charCodeAt(0) - 65, Ee, U).x, 0.36 + (R - 1) * 3.24, F.z + (an(B.charCodeAt(0) - 65, Ee, U).front ? 5 : -5))),
         yn(w, Z);
     }
+    // Daylight of the generated apartment: the real sun in its axes; the room is bright when the sun meets the windows.
+    let rtSunWas = null,
+      rtSunAng = null;
+    function rtShade(r, far) {
+      Object.assign(O.shadow.camera, { left: -r, right: r, bottom: -r, top: r, far }), O.shadow.camera.updateProjectionMatrix();
+    }
+    function rtSunIn(F) {
+      rtSunWas || ((rtSunWas = O.position.clone()), rtShade(rtFlat.size * 0.75 + 1.5, 60));
+      let s = rtFlat.sun(rtSunV),
+        day = 1 - F,
+        k = Math.min(1, s.meets * 1.6);
+      O.position.set(s.x * 22, Math.max(0.05, s.y) * 22, s.z * 22);
+      (O.intensity = (g ? 3.1 : 2.4) * day * Math.min(1, s.y * 6)), (S.intensity = g ? 0.42 + day * (0.75 + 0.85 * k) : 1.35);
+      let lamp = $ && g ? (0.25 + 0.75 * F) : 0;
+      (z.intensity = 11 * lamp), (D.intensity = 8 * lamp);
+      (!rtSunAng || rtSunAng.distanceTo(O.position) > 0.4) && ((rtSunAng = O.position.clone()), (i.shadowMap.needsUpdate = !0));
+      window.RT && RT.interior && (RT.interior.sun = { meets: +s.meets.toFixed(3), light: +S.intensity.toFixed(3) });
+    }
+    // The lamps of the generated apartment: one in the room where the visitor is, one in the middle of the living room.
+    function rtLamps() {
+      let a = rtFlat.rooms[0],
+        b = rtFlat.near(u.position.x, u.position.z);
+      z.position.set(b.x, 2.35, b.z), D.position.set(a.x, 2.35, a.z);
+    }
     function Ql(w, F) {
+      if (rtFlat && Se === "flat") {
+        let [X3, Z3] = rtFlat.move(u.position.x + w, u.position.z + F);
+        (u.position.x = X3), (u.position.z = Z3), rtLamps();
+        return;
+      }
       let R =
           Se === "flat"
             ? se
@@ -23985,6 +24031,7 @@ void main() {
         (S.intensity = Se === "garage" ? 1.79 : Se === "flat" ? 1.93 - 0.44 * F : 2.45),
         g && !$ && (S.intensity *= 0.58),
         (O.intensity = g ? (Se === "flat" ? 1.43 - F : 1.04) : 2.22),
+        rtFlat && Se === "flat" ? rtSunIn(F) : rtSunWas && (O.position.copy(rtSunWas), rtShade(8, 33), (rtSunWas = null), (rtSunAng = null), (i.shadowMap.needsUpdate = !0)),
         (Se === "flat" || Se === "shop") &&
           g &&
           (d.position
@@ -25200,7 +25247,7 @@ varying vec3 wp;varying vec2 tex;
       gi.tick(Math.min(e, 0.12), _n), (rtRaf = requestAnimationFrame(Wl));
       return;
     }
-    window.RT && RT.city && RT.city.frame(Ni ? 0 : e);
+    window.RT && RT.city && RT.city.frame(Ni ? 0 : e, !0);
     if (rtWalk) {
     } else if (!zn && kn) {
       let t = kn,

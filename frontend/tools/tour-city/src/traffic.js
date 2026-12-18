@@ -18,6 +18,7 @@ export class Traffic {
     this.tmp = {}; this.tmp2 = {};
   }
   add(obj, wheels, length, loop, s, glow) { this.cars.push({ obj, wheels, length, loop, s, v: SPEED * 0.6, vmax: SPEED * (0.85 + Math.random() * 0.25), roll: 0, glow, brake: 0, yaw: null, visits: 0, plan: null, off: 0 }); }
+  onZebra(sign) { return this.cars.some((c) => c.obj.visible && Math.abs(c.obj.position.z * sign - ROAD.z) < 6 && Math.abs(c.obj.position.x) < 2.6 + c.length / 2 + (c.v > 0.4 ? 1.2 : 0) && (c.v > 0.4 || Math.abs(c.obj.position.x) < 2.4 + c.length / 2)); }
   gap(c, at) { const L = this.loops[c.loop].length; return (((at - c.s) % L) + L) % L; }
   update(dt, people) {
     for (const c of this.cars) {
@@ -27,6 +28,7 @@ export class Traffic {
       this.zebras[c.loop].forEach((z, k) => {
         const d = this.gap(c, z) - c.length / 2 - 4.2, stop = this.lights.cars !== 'green' || people(k ? -1 : 1);
         if (stop && d > -0.6 && d < 45 && (d > (c.v * c.v) / (2 * BRAKE) - 1 || people(k ? -1 : 1))) free = Math.min(free, d);
+        else if (d <= -0.6 && d > -3.4 && people(k ? -1 : 1)) free = 0; // over the line, but somebody is already crossing
       });
       if (c.loop === -1 && c.wish != null) { // slow down for the turn into the parking
         const q = this.spots[c.wish], d = this.gap(c, q.s) - 5.5;
@@ -50,11 +52,15 @@ export class Traffic {
     const p = c.plan, q = p.q, L = this.loops[-1], total = 7.5 + q.len + 7;
     if (p.dir === 0) { // parked below; leaves when its lane is free
       p.wait -= dt; p.deep = true;
-      if (p.wait < 0 && !this.cars.some((o) => o !== c && o.loop === -1 && !o.plan && (this.gap(o, q.s + 5) < 22 || this.gap(c, o.s) < 4))) { p.dir = -1; p.t = total; c.obj.visible = true; }
+      if (p.wait < 0 && true) { p.dir = -1; p.t = total; p.go = false; c.obj.visible = true; }
       return;
     }
     const v = p.t < 8 ? 3.4 : 3.9; c.v += (v - c.v) * Math.min(1, dt * 3); p.t += p.dir * c.v * dt; c.brake = p.dir > 0 ? 1 : 0;
-    p.deep = p.t > 12;
+    // coming out: give way at the top of the ramp; once on the lane the car counts as a car there (its s moves with it)
+    if (p.dir < 0 && !p.go && p.t < 10.5) {
+      const at = q.s + 5.5; if (this.cars.some((o) => o !== c && o.loop === -1 && (!o.plan || !o.plan.deep) && (this.gap(o, at) < 30 || this.gap({ loop: -1, s: at }, o.s) < 9 + o.length))) { p.t -= p.dir * c.v * dt; c.v = 0; c.brake = 1; p.deep = true; this.look(c); return; } p.go = true;
+    }
+    p.deep = p.dir > 0 ? p.t > 12 : !p.go; if (p.go && p.dir < 0) c.s = q.s + 5.5 - Math.min(8, p.t);
     if (p.dir > 0 && p.t >= total) { p.dir = 0; p.wait = 7 + Math.random() * 10; c.obj.visible = false; c.visits++; return; }
     if (p.dir < 0 && p.t <= 0) { q.busy = null; c.plan = null; c.loop = -1; c.s = L.near(this.tmp.x ?? q.x, this.tmp.z ?? q.z); c.s = q.s + 5.5; return; }
     const pos = (t) => this.rampPos(q, t, p.dir);
@@ -81,7 +87,7 @@ export class Traffic {
   }
   aim(c, dx, dy, dz, dt) {
     const yaw = Math.atan2(dx, dz); let steer = 0;
-    if (c.yaw != null) { let d = yaw - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); steer = c.v > 0.3 ? Math.max(-0.5, Math.min(0.5, (d / Math.max(dt, 1e-3) / c.v) * 2.7)) : c.steer || 0; }
+    if (c.yaw != null) { let d = yaw - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); steer = c.v > 1 ? Math.max(-0.5, Math.min(0.5, (d / Math.max(dt, 1e-3) / c.v) * 2.7)) : 0; }
     c.steer = (c.steer || 0) + (steer - (c.steer || 0)) * 0.2; c.yaw = yaw;
     c.obj.rotation.set(-Math.atan2(dy, Math.hypot(dx, dz)), yaw, 0, 'YXZ');
   }

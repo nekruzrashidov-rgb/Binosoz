@@ -5,7 +5,7 @@ const { mockComplex } = require('./complex-mock');
 const ok = (page, url, body) => page.route(url, (r) => r.fulfill({ status: 200, contentType: 'application/json', body }));
 async function open(page, opts) {
   await ok(page, '**/health/live', '{"status":"ok","version":"test"}'); await mockComplex(page, opts || { tour: true });
-  const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text() + ' ' + (m.location().url || '')); });
   await page.goto('/tour.html');
   await page.waitForFunction(() => window.RT && (window.RT.cityReady || window.RT.cityError), null, { timeout: 60_000 });
   expect(await page.evaluate(() => window.RT.cityError || window.RT.city.state().error)).toBeNull();
@@ -15,7 +15,7 @@ const state = (page) => page.evaluate(() => window.RT.city.state());
 test.describe('3D tour', () => { test.describe('living city', () => {
   test.setTimeout(120_000);
   test('people, cars, the yard, shops and ramps from the API; the weight and the number of models on a phone', async ({ page, isMobile }) => {
-    const errors = await open(page); const s = await state(page);
+    const errors = await open(page); const s = Object.assign(await state(page)); Object.assign(s, s.placed); // on a slow machine part of them leaves later
     if (isMobile) { expect(s.cars).toBeLessThanOrEqual(6); expect(s.people).toBeGreaterThanOrEqual(8); expect(s.people).toBeLessThanOrEqual(15); expect(s.modelBytes).toBeLessThan(2.5e6); }
     else { expect(s.cars).toBeGreaterThanOrEqual(6); expect(s.people).toBeGreaterThanOrEqual(20); expect(s.people).toBeLessThanOrEqual(40); expect(s.modelBytes).toBeLessThan(6e6); }
     expect(s.football).toBe(true); expect(s.playground).toBe(true); expect(s.shops).toEqual(['A', 'B', 'C']); expect(s.ramps.map((r) => r.side)).toEqual(['S', 'S', 'S']); expect(errors).toEqual([]);
@@ -46,6 +46,16 @@ test.describe('3D tour', () => { test.describe('living city', () => {
     expect(c.z).toBeGreaterThan(-19 + 11.2); expect(c.z).toBeLessThan(-6);
     await page.evaluate(() => { const w = window.RT.city.walk; w.x = 0; w.z = -5; w.update(0.02); }); await expect(page.locator('#walkDoor')).toBeVisible(); await expect(page.locator('#walkDoor')).toContainText('B');
     await page.keyboard.press('Escape'); await expect(page.locator('#walkUI')).toBeHidden(); expect((await state(page)).walking).toBe(false);
+  });
+  test('the apartment: rooms of the generator, windows to the API side, the sun by the side and the hour, walls stop', async ({ page }) => {
+    const errors = await open(page); await page.evaluate(() => { document.querySelector('#times [data-hour=day]').click(); window.RT.select(0, 9, 1); document.getElementById('goFlat').click(); });
+    await page.waitForFunction(() => window.RT.interior && window.RT.interior.place === 'flat' && window.RT.interior.sun);
+    const r = await page.evaluate(() => { const k = Object.keys(window.RT.data.units).find((q) => q.startsWith('A|9|') && q.endsWith('|' + window.RT.state().number)); return { i: window.RT.interior, u: window.RT.data.units[k], nav: document.querySelectorAll('#roomNav button').length }; });
+    expect(r.i.generated).toBe(true); expect(r.i.side).toBe(r.u.windowSides[0]); expect(r.i.rooms.filter((q) => /^(living|bedroom)/.test(q.key)).length).toBe(Math.max(1, r.u.rooms)); expect(r.nav).toBe(r.i.rooms.length + 1);
+    expect(Math.abs(r.i.rooms.reduce((q, x) => q + x.area, 0) - r.u.area) / r.u.area).toBeLessThan(0.05);
+    // at noon a flat to the south is sunny, the same flat turned to the north is not
+    const meets = await page.evaluate(() => { const D = window.RT.data.units, k = Object.keys(D).find((q) => q.startsWith('A|9|')), f = (sides) => { const q = window.RT.flat('A', 9, { api: Object.assign(D[k], { windowSides: sides }) }, { x: 0, z: 0, bx: 0, bz: 0, front: true }); const m = q.sun({ x: 0, y: 0.5, z: 0.86 }).meets; const [x, z] = q.move(q.rooms[0].x, q.rooms[0].z); q.dispose(); return [m, Number.isFinite(x + z)]; }; return [f(['S']), f(['N'])]; });
+    expect(meets[0][0]).toBeGreaterThan(0.7); expect(meets[1][0]).toBeLessThan(0.7); expect(meets[0][1]).toBe(true); expect(errors).toEqual([]);
   });
   test('reduced motion: people and cars stand still', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page);

@@ -43,7 +43,7 @@ export class Walkers {
   }
   next(from) { const l = this.places.filter((q) => q !== from && (!from || Math.hypot(q.x - from.x, q.z - from.z) > 12)); let s = l.reduce((a, q) => a + q.w, 0) * R(); for (const q of l) if ((s -= q.w) <= 0) return q; return l[0]; }
   route(p, to) { const j = to.kind === 'door' || to.kind === 'shop' ? 0 : 1.6; p.to = to; p.path = this.nav.path(p.x, p.z, to.x + (R() - 0.5) * j, to.z + (R() - 0.5) * j); p.k = 1; p.wait = 0; p.stuck = 0; }
-  onZebra(sign) { return this.list.some((p) => Math.abs(p.x) < 2.7 && Math.abs(p.z * sign - ROAD.z) < 5.7 && !p.hidden); }
+  onZebra(sign) { return this.list.some((p) => Math.abs(p.x) < 3.6 && Math.abs(p.z * sign - ROAD.z) < 5.9 && !p.hidden); }
   update(dt) {
     const L = this.list, me = this.visitor();
     for (const p of L) {
@@ -58,7 +58,7 @@ export class Walkers {
       let dx = q[0] - p.x, dz = q[1] - p.z; const d = Math.hypot(dx, dz); if (d < 0.45) { p.k++; continue; } dx /= d; dz /= d;
       let want = p.vmax;
       if (Math.abs(p.x) < 4) for (const s of [1, -1]) { // at the kerb of a zebra: only with the green signal
-        const z = p.z * s - ROAD.z, dir = dz * s, go = this.lights.walk; if (Math.abs(dz) > 0.4 && ((dir > 0 && z > -7.6 && z < -6.1) || (dir < 0 && z < 7.6 && z > 6.1)) && !(go && this.lights.t < 22)) want = 0; if (Math.abs(z) < 6.1) want = p.vmax * 1.15;
+        const z = p.z * s - ROAD.z, dir = dz * s, go = this.lights.walk && !this.busy(s); if (Math.abs(dz) > 0.4 && ((dir > 0 && z > -7.6 && z < -6.1) || (dir < 0 && z < 7.6 && z > 6.1)) && !(go && this.lights.t < 22)) want = 0; if (Math.abs(z) < 6.1) want = p.vmax * 1.15;
       }
       let ax = dx, az = dz; const near = (o, r) => { const ex = p.x - o.x, ez = p.z - o.z, e = Math.hypot(ex, ez); if (e > r || e < 1e-3) return; const ahead = -(ex * dx + ez * dz) / e, f = ((r - e) / r) ** 1.5; if (ahead > 0.2) { const s = ex * dz - ez * dx >= 0 ? 1 : -1; ax += dz * s * f * 1.5; az -= dx * s * f * 1.5; if (e < 0.75) want = Math.min(want, p.vmax * 0.35); } ax += (ex / e) * f * 0.5; az += (ez / e) * f * 0.5; };
       for (const o of L) if (o !== p && !o.hidden) near(o, p.o.push || o.o.push ? 2.1 : 1.5); if (me) near(me, 1.7);
