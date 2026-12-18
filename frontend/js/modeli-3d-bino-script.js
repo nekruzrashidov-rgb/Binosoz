@@ -791,7 +791,11 @@
         c = new T.Color();
         if (a.rand < 0.42) c.setHex(0x1a2030);
         else c.setHSL(0.09 + a.rand * 0.04, 0.8, 0.55 + (a.rand - 0.42) * 0.3);
-      } else c = new T.Color(STATUS_COLOR[a.status] || STATUS_COLOR.free);
+      } else {
+        // CRM (шахматка владельца): своя окраска — по оплате или просрочке; null — цвет статуса.
+        const own = paletteFn && a.data ? paletteFn(a.data) : null;
+        c = new T.Color(own != null ? own : STATUS_COLOR[a.status] || STATUS_COLOR.free);
+      }
       if (a.dim) c.multiplyScalar(0.12);
       return c;
     }
@@ -799,7 +803,7 @@
     function paintApt(i, col) {
       const a = apartmentInst[i];
       const c = new T.Color();
-      c.copy(overlay && a.status !== 'sold' && !a.dim ? col : tmpW).lerp(tmpW, a.dim ? 0.3 : 0.78);
+      c.copy(overlay && (a.status !== 'sold' || paletteFn) && !a.dim ? col : tmpW).lerp(tmpW, a.dim ? 0.3 : 0.78);
       if (a.dim) c.multiplyScalar(0.45);
       a.windows.forEach((w) => { glow.setColorAt(w, col); glass.setColorAt(w, c); });
     }
@@ -810,7 +814,7 @@
       glow.instanceColor.needsUpdate = true; glass.instanceColor.needsUpdate = true;
       if (spots) {
         const sc = new T.Color();
-        spotApt.forEach((ai, k) => { const a = apartmentInst[ai]; sc.set(STATUS_COLOR[a && a.status] || STATUS_COLOR.free); if (a && a.dim) sc.multiplyScalar(0.2); sc.convertSRGBToLinear(); spots.setColorAt(k, sc); });
+        spotApt.forEach((ai, k) => { const a = apartmentInst[ai]; { const own = paletteFn && a && a.data ? paletteFn(a.data) : null; sc.set(own != null ? own : STATUS_COLOR[a && a.status] || STATUS_COLOR.free); } if (a && a.dim) sc.multiplyScalar(0.2); sc.convertSRGBToLinear(); spots.setColorAt(k, sc); });
         spots.instanceColor.needsUpdate = true;
       }
     }
@@ -884,7 +888,7 @@
       resume();
     }
     // Catalog filters in the model: fn(apartment) === false — its windows are dimmed. null — every window as usual.
-    let filterFn = null;
+    let filterFn = null, paletteFn = null;
     function applyFilter() {
       apartmentInst.forEach((a) => { a.dim = !!(filterFn && (a.id == null || !filterFn(a.data))); });
       applyApartments();
@@ -1715,6 +1719,8 @@
       get overlay() { return overlay; },
       setAutoRotate(v) { autoRotate = !!v; },
       setFilter(fn) { filterFn = fn || null; applyFilter(); },
+      // fn(apartment data) → 0xRRGGBB or null (status colour); null — the status colours again.
+      setPalette(fn) { paletteFn = fn || null; applyApartments(); },
       setFocusMode(v) { focusApt = !!v; centered = !!v; resize(); },
       zoom(f) { stopFly(); goal.dist = clamp(goal.dist * f, LIM.distMin, LIM.distMax); },
       rotate(a) { stopFly(); goal.az += a; lastInput = performance.now(); },

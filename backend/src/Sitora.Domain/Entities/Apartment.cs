@@ -30,6 +30,10 @@ public class Apartment : BaseEntity
 
     // Своя терраса пентхауса на крыше уступа, м² — отдельно от площади, в цену м² не входит.
     public decimal? TerraceArea { get; set; }
+
+    // Сторона и вид из окон — вводятся массово по позиции на этаже (PUT /buildings/{id}/sides); null — не задано.
+    public ApartmentSide? Side { get; set; }
+    public ApartmentOutlook? Outlook { get; set; }
     public decimal Area { get; private set; }
     public decimal PricePerM2 { get; private set; }
     public decimal Price { get; private set; }
