@@ -67,6 +67,7 @@ public class DocumentConfiguration : IEntityTypeConfiguration<Document>
         builder.Property(d => d.VerifyCode).HasMaxLength(24);
         builder.Property(d => d.SeriesKey).HasMaxLength(80);
         builder.Property(d => d.TriggerKey).HasMaxLength(80);
+        builder.Property(d => d.Snapshot).HasMaxLength(20000);
         builder.Property(d => d.Status).HasConversion<string>().HasMaxLength(16).HasDefaultValue(Sitora.Domain.Enums.DocumentStatus.Valid);
         builder.HasIndex(d => d.DealId);
         builder.HasIndex(d => d.BookingId).HasFilter("\"BookingId\" IS NOT NULL");

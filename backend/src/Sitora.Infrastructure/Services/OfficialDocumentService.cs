@@ -51,7 +51,7 @@ public partial class OfficialDocumentService(
         var isCustomer = !currentUser.IsDealStaff;
 
         // Покупатель сам берёт только справку о полной оплате и подтверждение брони — готовую, если она уже есть.
-        if (isCustomer && request.Type is not (DocumentType.PaymentCertificate or DocumentType.BookingConfirmation))
+        if (isCustomer && request.Type is not (DocumentType.PaymentCertificate or DocumentType.BookingConfirmation or DocumentType.Invoice))
             throw new ForbiddenException("Недостаточно прав");
 
         if (request.Type == DocumentType.BookingConfirmation)
@@ -60,6 +60,9 @@ public partial class OfficialDocumentService(
                 throw new BusinessRuleException("У сделки нет брони");
             return new(await BookingConfirmationAsync(bookingId, request.Lang, isCustomer, ct), null);
         }
+
+        if (request.Type == DocumentType.Invoice)
+            return new(await InvoiceAsync(deal, request.ScheduleItemId, request.Lang, null, isCustomer, ct), null);
 
         if (isCustomer)
         {
@@ -75,6 +78,8 @@ public partial class OfficialDocumentService(
             DocumentType.PaymentCertificate => new(await PaymentCertificateAsync(deal, request.Lang, null, ct), null),
             DocumentType.AcceptanceAct => await AcceptanceActAsync(deal, request.Lang, request.Acceptance, ct),
             DocumentType.Termination => new(await TerminationAsync(deal, request.Lang, null, ct), null),
+            DocumentType.Annex => new(await AnnexAsync(deal, request.Lang, request.Reason, null, ct)
+                                      ?? throw new BusinessRuleException("Условия сделки не менялись — доп. соглашение не нужно"), null),
             _ => throw new BusinessRuleException("Этот документ так не создаётся")
         };
     }
@@ -232,7 +237,8 @@ public partial class OfficialDocumentService(
 
     // ---------- ядро ----------
 
-    private record Built(string Title, IReadOnlyList<OfficialBlock> Blocks, IReadOnlyList<DocSignature> Signatures, string? Hint = null);
+    private record Built(string Title, IReadOnlyList<OfficialBlock> Blocks, IReadOnlyList<DocSignature> Signatures, string? Hint = null,
+        string? Snapshot = null);
 
     private record Ctx(Organization Org, string Lang, DateOnly Date, string Number, int Version)
     {
@@ -336,7 +342,8 @@ public partial class OfficialDocumentService(
                 DocumentDate = today,
                 VerifyCode = code,
                 SeriesKey = spec.SeriesKey,
-                TriggerKey = spec.TriggerKey
+                TriggerKey = spec.TriggerKey,
+                Snapshot = built.Snapshot
             };
             document.FileKey = $"documents/{(spec.DealId ?? spec.BookingId ?? spec.OrganizationId):N}/{document.Id:N}.pdf";
             fileKey = document.FileKey;
@@ -434,6 +441,20 @@ public partial class OfficialDocumentService(
         (DocumentType.AcceptanceAct, true) => "Санади қабул-супурдан",
         (DocumentType.Termination, false) => "Соглашение о расторжении",
         (DocumentType.Termination, true) => "Созишномаи бекоркунӣ",
+        (DocumentType.Invoice, false) => "Счёт на оплату",
+        (DocumentType.Invoice, true) => "Ҳисоб-фактура",
+        (DocumentType.Annex, false) => "Дополнительное соглашение",
+        (DocumentType.Annex, true) => "Созишномаи иловагӣ",
+        (DocumentType.Assignment, false) => "Договор уступки",
+        (DocumentType.Assignment, true) => "Шартномаи гузариши ҳуқуқ",
+        (DocumentType.ReadinessNotice, false) => "Уведомление о готовности",
+        (DocumentType.ReadinessNotice, true) => "Огоҳинома дар бораи тайёрӣ",
+        (DocumentType.Timesheet, false) => "Табель учёта рабочих",
+        (DocumentType.Timesheet, true) => "Табели ҳозирӣ",
+        (DocumentType.MaterialsAct, false) => "Акт приёма материалов",
+        (DocumentType.MaterialsAct, true) => "Санади қабули масолеҳ",
+        (DocumentType.ConstructionReport, false) => "Отчёт о ходе строительства",
+        (DocumentType.ConstructionReport, true) => "Ҳисоботи рафти сохтмон",
         (DocumentType.Contract, false) => "Договор",
         (DocumentType.Contract, true) => "Шартнома",
         _ => lang == "tg" ? "Ҳуҷҷат" : "Документ"

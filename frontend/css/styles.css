@@ -3763,3 +3763,5 @@ tr.wk-inactive > * { color: var(--muted); }
 .pm-btn.link:hover { background: none; text-decoration: underline; }
 .pm-seg button { transition: background-color 0.15s, color 0.15s; touch-action: manipulation; }
 .pm-seg button:hover:not(.on) { background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--ink); }
+.cab-accept { border-left: 3px solid var(--info); }
+.odoc-building h3 { margin: 0; }
