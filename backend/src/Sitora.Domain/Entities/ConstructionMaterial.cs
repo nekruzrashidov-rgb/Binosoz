@@ -13,6 +13,8 @@ public class ConstructionMaterial : BaseEntity
     public decimal Quantity { get; set; }
     public decimal PricePerUnit { get; set; }
     public Currency Currency { get; set; } = Currency.TJS;
+    // Поставщик (для акта приёма материалов); не указан — в акте «не указан».
+    public string? Supplier { get; set; }
 
     // Фото в IFileStorage; null — ещё не загружено.
     public string? PhotoPath { get; set; }

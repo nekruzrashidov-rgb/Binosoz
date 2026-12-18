@@ -184,13 +184,21 @@ public class OfficialDocumentTests(SitoraApiFactory factory) : IClassFixture<Sit
         // График начался 3 месяца назад, ничего не оплачено: взнос и платежи просрочены больше 7 дней.
         await TestScenarios.CreatePlanAsync(factory, deal.DealId, downPct: 20, months: 10, start: TestScenarios.Today.AddMonths(-3));
 
+        // Считаем уведомления только по сделке этого теста: задача обходит все сделки общей тестовой базы, и с течением дат
+        // просроченными становятся сделки других тестов — общий результат RunDebtNoticesAsync от них зависит.
+        Task<int> Notices() => CountAsync(deal.DealId, DocumentType.DebtNotice);
+
         // Без условий неустойки уведомление не создаётся.
         (await owner.PutAsJsonAsync("/api/v1/owner/document-settings", new DocumentSettingsDto(null, null, null, null, null, null, null))).EnsureSuccessStatusCode();
-        Assert.Equal(0, await RunDebtAsync());
+        await RunDebtAsync();
+        Assert.Equal(0, await Notices());
         await TestScenarios.SetDocumentSettingsAsync(owner);
 
-        Assert.Equal(1, await RunDebtAsync());
-        Assert.Equal(0, await RunDebtAsync());
+        // Просрочка больше 7 дней — одно уведомление; повторный запуск в тот же день второго не создаёт.
+        await RunDebtAsync();
+        Assert.Equal(1, await Notices());
+        await RunDebtAsync();
+        Assert.Equal(1, await Notices());
         var notice = await factory.WithDbAsync(db => db.Documents.IgnoreQueryFilters().SingleAsync(d => d.DealId == deal.DealId && d.Type == DocumentType.DebtNotice));
         Assert.StartsWith("debt:", notice.TriggerKey);
         var text = SchedulePdfTests.ExtractText(await DownloadAsync(await factory.CreateManagerClientAsync(), notice.Id));

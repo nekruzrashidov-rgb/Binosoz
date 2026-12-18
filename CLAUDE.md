@@ -79,7 +79,7 @@ Binosoz/
 │   │   │   │   ...
 │   │   │   ├── Integrations/       ← Telegram (TelegramNotifier, Bot API; TelegramGatewayClient — коды входа), SMS (заглушка),
 │   │   │   │                          курс НБТ (NbtRateProvider, XML nbt.tj), QuestPDF, файлы (диск/S3)
-│   │   │   ├── Jobs/               ← ExpireBookingsJob, UpdateRatesJob, PaymentReminderJob, OverduePaymentJob, BookingExpiryNoticeJob, DebtNoticeJob (Hangfire)
+│   │   │   ├── Jobs/               ← ExpireBookingsJob, UpdateRatesJob, PaymentReminderJob, OverduePaymentJob, BookingExpiryNoticeJob, DebtNoticeJob, ConstructionReportJob (Hangfire)
 │   │   │   └── Security/           ← JwtTokenService, EncryptionService (AES-256-GCM)
 │   │   └── Sitora.WebApi/          ← HTTP-слой
 │   │       ├── Controllers/        ← 43 файла тонких контроллеров (принял DTO → сервис → ответ)
@@ -283,6 +283,10 @@ ForwardedHeaders__ClientIpHeader=  # заголовок с IP клиента о�
   через 7 дней просрочки, потом раз в 30), справка о полной оплате (СП-, после последнего платежа), акт приёма-передачи
   (СҚ-, когда у дома `CommissionedOn`), соглашение о расторжении (БК-, при отмене сделки с договором). Кнопки — CRM
   «Документы → Создать документ», бронь, кабинет.
+- PR 2: счёт на оплату (ҲФ-, первый — сам после графика), доп. соглашение (ДС-, «было / стало» против `Document.Snapshot`),
+  переуступка (ГҲ-, только Owner, без просрочки), уведомление о готовности (ТЙ-, при дате ввода дома; покупатель выбирает
+  время приёмки — `Deal.AcceptanceAt`), табель (Т-, PDF и Excel, `Worker.DailyRate`), акт приёма материалов (М-,
+  `ConstructionMaterial.Supplier`), отчёт о ходе стройки (ҲС-, кнопка и Hangfire `construction-reports` раз в квартал).
 - Реквизиты — только из настроек (`OrganizationRequisites`, нужны все, кроме БИК): нет — 422 `requisites_missing`.
   Покупатель — сторона (договор, справка, акт, расторжение): окно «Данные покупателя» (`/deals/{id}/buyer-identity`,
   `Customer.IdentityEncrypted`), нет данных — 422 `buyer_data_missing`. Условия (удержание, неустойка, сроки, язык) —
