@@ -141,7 +141,44 @@
     progress('bundle', 1, 1); progress('sky', 1, 1);
     $('wait').hidden = true;
     document.body.classList.add('rt-ready');
+    city();
   };
+  // ---------- the living city ----------
+  // People, cars, the street, the yard and the walk (js/rich-city.js, source in tools/tour-city) come after the first picture:
+  // the tour is usable at once, the models are added when they are here. Without them the tour stays as it was.
+  let cityOn = false;
+  async function city() {
+    if (cityOn) return;
+    cityOn = true;
+    for (let i = 0; i < 100 && (!RT.env || (RT.data && RT.data.pending)); i++) await new Promise((r) => setTimeout(r, 100));
+    if (failed || RT.disposed || !RT.env) return;
+    const s = document.createElement('script');
+    s.src = '/js/rich-city.js';
+    s.onload = async () => {
+      const ui = {
+        pad: $('walkPad'),
+        change(on) {
+          document.body.classList.toggle('rt-walking', on);
+          $('walkUI').hidden = !on;
+          if (!on) { $('walkDoor').hidden = true; $('goWalk').focus({ preventScroll: true }); }
+        },
+        door(b) { $('walkDoor').hidden = !b; if (b) $('walkDoor').textContent = t('walk.door', { b: 'ABC'[b - 1] }); },
+      };
+      try {
+        const c = await window.RichCity.start(Object.assign({ mobile: RT.mobile, reduced: RT.reduced, t, ui }, RT.env));
+        if (failed || RT.disposed) { c.dispose(); return; }
+        RT.city = c;
+        if (RT.mobile) $('walkHint').textContent = t('walk.hintTouch');
+        $('goWalk').hidden = false;
+        $('goWalk').onclick = () => c.startWalk(1);
+        $('walkExit').onclick = () => c.walk.stop();
+        $('walkDoor').onclick = () => { if (c.walk.door) c.walk.enter(c.walk.door); };
+        await c.ready.catch(() => { /* a model did not come: the rest of the city is there */ });
+        RT.cityReady = true;
+      } catch (e) { RT.cityError = String(e); }
+    };
+    document.body.append(s);
+  }
   // Leaving the page: free the GPU memory (geometries, textures, the renderer). Back from the bfcache — build again.
   window.addEventListener('pagehide', () => { try { if (RT.dispose) RT.dispose(); } catch (e) { /* ignore */ } });
   window.addEventListener('pageshow', (e) => { if (e.persisted && RT.disposed) location.reload(); });
