@@ -27,6 +27,7 @@ public class CashController(ICashService cash) : ControllerBase
         File(await cash.GetBookExcelAsync(buildingId, from, to, ct), ExcelType, "kassovaya-kniga.xlsx");
 
     /// <summary>Приход или расход. Сумма положительная, знак ставит направление.</summary>
+    [Sitora.WebApi.Control.Critical(Sitora.Domain.Enums.ControlKind.CashOperation)]
     [HttpPost]
     [ProducesResponseType<CashTransactionResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
@@ -34,6 +35,7 @@ public class CashController(ICashService cash) : ControllerBase
         StatusCode(StatusCodes.Status201Created, await cash.AddAsync(buildingId, request, ct));
 
     /// <summary>Сторно: обратная запись со ссылкой на исходную операцию. Операции не удаляются.</summary>
+    [Sitora.WebApi.Control.Critical(Sitora.Domain.Enums.ControlKind.CashOperation)]
     [HttpPost("{txId:guid}/reverse")]
     [ProducesResponseType<CashTransactionResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]

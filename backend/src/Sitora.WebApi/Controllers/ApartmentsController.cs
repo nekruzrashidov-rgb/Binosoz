@@ -32,6 +32,7 @@ public class ApartmentsController(ICatalogService catalog) : ControllerBase
         return CreatedAtAction(nameof(Get), new { id = apartment.Id }, apartment);
     }
 
+    [Sitora.WebApi.Control.Critical(Sitora.Domain.Enums.ControlKind.PriceChange)]
     [HttpPut("{id:guid}")]
     [Authorize(Roles = Roles.CatalogEditors)]
     [ProducesResponseType<ApartmentResponse>(StatusCodes.Status200OK)]
@@ -54,6 +55,7 @@ public class ApartmentsController(ICatalogService catalog) : ControllerBase
         File(catalog.BuildImportTemplate(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "shablon-kvartiry.xlsx");
 
     /// <summary>Импорт квартир из .xlsx: столбцы этаж, номер, комнат, площадь, цена за м².</summary>
+    [Sitora.WebApi.Control.Critical(Sitora.Domain.Enums.ControlKind.PriceChange)]
     [HttpPost("import")]
     [Authorize(Roles = Roles.CatalogEditors)]
     [RequestSizeLimit(MaxImportFileSize)]

@@ -26,6 +26,7 @@ public class DealsController(IDealService deals) : ControllerBase
     public Task<DealResponse> Get(Guid id, CancellationToken ct) =>
         deals.GetByIdAsync(id, ct);
 
+    [Sitora.WebApi.Control.Critical(Sitora.Domain.Enums.ControlKind.Discount)]
     [HttpPost]
     [Authorize(Roles = Roles.Sales)]
     [ProducesResponseType<DealResponse>(StatusCodes.Status201Created)]
@@ -37,6 +38,7 @@ public class DealsController(IDealService deals) : ControllerBase
     }
 
     /// <summary>Вперёд — свободно; назад и отмена — только с причиной.</summary>
+    [Sitora.WebApi.Control.Critical(Sitora.Domain.Enums.ControlKind.DealCancel)]
     [HttpPatch("{id:guid}/stage")]
     [Authorize(Roles = Roles.Sales)]
     [ProducesResponseType<DealResponse>(StatusCodes.Status200OK)]

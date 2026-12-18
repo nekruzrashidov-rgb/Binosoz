@@ -30,7 +30,8 @@ public class AuditService(AppDbContext db, ICurrentUser currentUser, TimeProvide
             Before = Serialize(before),
             After = Serialize(after),
             At = timeProvider.GetUtcNow().UtcDateTime,
-            Ip = currentUser.IpAddress
+            Ip = currentUser.IpAddress,
+            UserAgent = currentUser.UserAgent is { } ua ? (ua.Length > AuditLog.UserAgentMaxLength ? ua[..AuditLog.UserAgentMaxLength] : ua) : null
         });
     }
 
@@ -46,6 +47,18 @@ public class AuditService(AppDbContext db, ICurrentUser currentUser, TimeProvide
             logs = logs.Where(a => a.At >= query.From);
         if (query.To is not null)
             logs = logs.Where(a => a.At < query.To);
+        if (query.UserId is { } author)
+            logs = logs.Where(a => a.UserId == author);
+        if (!string.IsNullOrWhiteSpace(query.Kind) && KindEntities.TryGetValue(query.Kind, out var entities))
+            logs = logs.Where(a => entities.Contains(a.Entity));
+        if (query.BuildingId is { } b)
+            logs = logs.Where(a => a.EntityId == b
+                || db.Apartments.Any(x => x.Id == a.EntityId && x.Floor.BuildingId == b)
+                || db.Deals.Any(x => x.Id == a.EntityId && x.Apartment.Floor.BuildingId == b)
+                || db.Bookings.Any(x => x.Id == a.EntityId && x.Apartment.Floor.BuildingId == b)
+                || db.Payments.Any(x => x.Id == a.EntityId && x.Deal.Apartment.Floor.BuildingId == b)
+                || db.CashTransactions.Any(x => x.Id == a.EntityId && x.BuildingId == b)
+                || db.ApprovalRequests.Any(x => x.Id == a.EntityId && x.BuildingId == b));
 
         var total = await logs.CountAsync(ct);
         var page = await logs.OrderByDescending(a => a.At).ThenByDescending(a => a.Id)
@@ -57,10 +70,22 @@ public class AuditService(AppDbContext db, ICurrentUser currentUser, TimeProvide
         {
             var s = subjects[a.Id];
             return new AuditLogResponse(a.Id, s.ActorId, s.ActorEmail, a.Entity, a.EntityId, a.Action, a.Before, a.After, a.At,
-                a.OrganizationId, a.ImpersonatedById, s.ActorName, s.BySystem, s.EntityName, s.ApartmentNumber, s.ApartmentCode);
+                a.OrganizationId, a.ImpersonatedById, s.ActorName, s.BySystem, s.EntityName, s.ApartmentNumber, s.ApartmentCode, a.Ip, a.UserAgent);
         }).ToList();
         return new PagedResult<AuditLogResponse>(items, p.Page, p.PageSize, total);
     }
+
+    // Группы «Журнала действий»: какие объекты аудита к ним относятся.
+    public static readonly IReadOnlyDictionary<string, string[]> KindEntities = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["sales"] = ["Deal", "Booking", "Lead", "Customer", "Review"],
+        ["money"] = ["Payment", "PaymentPlan", "CashTransaction", "OnlinePayment", "Wallet", "ExchangeRate"],
+        ["catalog"] = ["Apartment", "Building", "Floor", "FloorPlan", "Layout", "ConstructionStage", "ConstructionPhoto", "ConstructionMaterial"],
+        ["staff"] = ["AppUser", "User", "Invitation", "Worker", "WorkerAttendance"],
+        ["control"] = ["ApprovalRequest", "ControlSettings"],
+        ["docs"] = ["Document", "ContractTemplate", "OrganizationRequisites"],
+        ["settings"] = ["Organization", "MessageTemplate", "WeeklyReport"],
+    };
 
     private static string? Serialize(object? value) =>
         value is null ? null : JsonSerializer.Serialize(value, JsonOptions);

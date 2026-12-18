@@ -2,6 +2,8 @@ namespace Sitora.Domain.Entities;
 
 public class AuditLog : BaseEntity
 {
+    public const int UserAgentMaxLength = 256;
+
     public Guid? UserId { get; set; }
     public Guid? OrganizationId { get; set; }
 
@@ -15,4 +17,7 @@ public class AuditLog : BaseEntity
 
     // Адрес, с которого пришёл запрос (за Caddy — из X-Forwarded-For); null — фоновая задача или сидер.
     public string? Ip { get; set; }
+
+    // Браузер или устройство запроса (User-Agent, до 256 знаков) — для «Журнала действий» владельца.
+    public string? UserAgent { get; set; }
 }

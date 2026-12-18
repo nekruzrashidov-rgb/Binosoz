@@ -7,9 +7,13 @@ namespace Sitora.WebApi.Extensions;
 
 // Пользователь вызова хаба SignalR. Хаб кладёт сюда Context.User,
 // потому что HttpContext соединения в вызовах хаба надёжно не доступен.
-public class HubCaller
+// Он же — «от чьего имени» для одобренного владельцем действия сотрудника и для фоновой сводки владельцу (IPrincipalOverride).
+public class HubCaller : IPrincipalOverride
 {
     public ClaimsPrincipal? Principal { get; set; }
+
+    // Адрес, с которого сотрудник отправил действие на одобрение (для журнала); null — без адреса.
+    public string? IpAddress { get; set; }
 }
 
 public class HttpCurrentUser(IHttpContextAccessor accessor, HubCaller hubCaller) : ICurrentUser
@@ -37,7 +41,7 @@ public class HttpCurrentUser(IHttpContextAccessor accessor, HubCaller hubCaller)
     public Guid? ImpersonatorId => ReadGuid(AccessClaims.ImpersonatedBy);
 
     // После UseForwardedHeaders здесь адрес клиента, а не прокси Caddy. Вызовы хаба SignalR — без адреса.
-    public string? IpAddress => hubCaller.Principal is null ? accessor.HttpContext?.Connection.RemoteIpAddress?.ToString() : null;
+    public string? IpAddress => hubCaller.Principal is null ? accessor.HttpContext?.Connection.RemoteIpAddress?.ToString() : hubCaller.IpAddress;
 
     public string? UserAgent => hubCaller.Principal is null && accessor.HttpContext?.Request.Headers.UserAgent.ToString() is { Length: > 0 } ua ? ua : null;
 

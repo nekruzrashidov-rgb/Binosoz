@@ -10,6 +10,10 @@ public interface ITelegramNotifier
 {
     Task SendAsync(long chatId, string message, CancellationToken ct = default);
 
+    // Сообщение с кнопками под ним (callback_data приходит в webhook). Без поддержки кнопок — просто текст.
+    Task SendWithButtonsAsync(long chatId, string message, IReadOnlyList<(string Text, string Data)> buttons, CancellationToken ct = default) =>
+        SendAsync(chatId, message, ct);
+
     // Одна попытка с ответом, чем кончилось: для очереди сообщений покупателю (повторы — задача Hangfire,
     // Blocked — бот заблокирован или чат удалён: чат отвязывается и больше туда не шлём).
     async Task<TelegramSendResult> TrySendAsync(long chatId, string message, CancellationToken ct = default)

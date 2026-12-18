@@ -30,6 +30,7 @@ public class BookingsController(IBookingService bookings) : ControllerBase
     public Task<BookingResponse> Extend(Guid id, CancellationToken ct) =>
         bookings.ExtendAsync(id, ct);
 
+    [Sitora.WebApi.Control.Critical(Sitora.Domain.Enums.ControlKind.BookingCancel)]
     [HttpPost("bookings/{id:guid}/cancel")]
     [Authorize(Roles = Roles.Sales)]
     [ProducesResponseType<BookingResponse>(StatusCodes.Status200OK)]

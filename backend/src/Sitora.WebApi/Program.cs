@@ -69,11 +69,14 @@ builder.Services.AddResponseCompression(options =>
 builder.Services.Configure<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProviderOptions>(o => o.Level = System.IO.Compression.CompressionLevel.Fastest);
 builder.Services.Configure<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProviderOptions>(o => o.Level = System.IO.Compression.CompressionLevel.Fastest);
 builder.Services.AddScoped<HubCaller>();
+builder.Services.AddScoped<IPrincipalOverride>(sp => sp.GetRequiredService<HubCaller>());
+builder.Services.AddScoped<Sitora.WebApi.Control.ApprovalExecutor>();
+builder.Services.AddScoped<Sitora.WebApi.Control.TelegramApprovals>();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddSignalR();
 builder.Services.AddScoped<IChatNotifier, SignalRChatNotifier>();
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(o => o.Filters.Add<Sitora.WebApi.Control.ControlFilter>())
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
     // Ошибки модели (обязательные поля, битый JSON) — русский ответ с code, без текстов парсера: ApiErrors.ValidationResult.
     .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = ApiErrors.ValidationResult);

@@ -67,7 +67,8 @@ test('the name in the top bar opens a menu: profile and settings, devices, sign 
   await chip.click();
   await expect(chip).toHaveAttribute('aria-expanded', 'true');
   const menu = page.locator('.user-menu');
-  await expect(menu.getByRole('menuitem')).toHaveText(['Профиль и настройки', 'Устройства', 'Выйти']);
+  // «Открыть сайт» — в меню профиля: в шапке приложения ссылок публичного сайта нет (PROMPT_NAZORATI_OWNER, п. 6).
+  await expect(menu.getByRole('menuitem')).toHaveText(['Профиль и настройки', 'Открыть сайт', 'Устройства', 'Выйти']);
   await menu.getByRole('menuitem', { name: 'Устройства' }).click();
   await expect(page.locator('.dev-row.current')).toBeVisible();
   await page.keyboard.press('Escape');

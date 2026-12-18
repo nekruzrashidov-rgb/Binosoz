@@ -76,7 +76,7 @@
   function view(opts) {
     const o = opts || {};
     const el = h('div', { class: 'ch stack pm' });
-    let data = null, block = o.buildingId || '', mode = 'grid', paint = 'status', house = null, alive = true;
+    let data = null, block = o.buildingId || new URLSearchParams(location.search).get('building') || '', mode = 'grid', paint = 'status', house = null, alive = true;
     const fl = { rooms: '', status: '', side: '', price: '', debt: false };
     const watch = setInterval(() => { if (!el.isConnected && alive && data) destroy(); }, 2000);
 

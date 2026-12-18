@@ -16,7 +16,7 @@ namespace Sitora.WebApi.Controllers;
 [Route("api/v1/telegram/webhook")]
 [AllowAnonymous]
 [ApiExplorerSettings(IgnoreApi = true)]
-public class TelegramWebhookController(TelegramLinkService links, IOptions<TelegramOptions> options, ILogger<TelegramWebhookController> logger) : ControllerBase
+public class TelegramWebhookController(TelegramLinkService links, Sitora.WebApi.Control.TelegramApprovals approvals, IOptions<TelegramOptions> options, ILogger<TelegramWebhookController> logger) : ControllerBase
 {
     public const string SecretHeader = "X-Telegram-Bot-Api-Secret-Token";
 
@@ -28,7 +28,9 @@ public class TelegramWebhookController(TelegramLinkService links, IOptions<Teleg
             return NotFound();
         try
         {
-            await links.HandleUpdateAsync(update, ct);
+            // Кнопки «Одобрить / Отклонить» владельца (контроль действий); остальное — привязка и /stop.
+            if (!await approvals.TryHandleAsync(update, ct))
+                await links.HandleUpdateAsync(update, ct);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

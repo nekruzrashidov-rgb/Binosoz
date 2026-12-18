@@ -29,6 +29,7 @@ public class UsersController(IUserService users) : ControllerBase
         users.SetStatusAsync(id, request, ct);
 
     /// <summary>Назначить роль сотруднику (например, без роли). Правила — как у приглашения; его сессии отзываются.</summary>
+    [Sitora.WebApi.Control.Critical(Sitora.Domain.Enums.ControlKind.RoleChange)]
     [HttpPut("{id:guid}/role")]
     [ProducesResponseType<UserResponse>(StatusCodes.Status200OK)]
     public Task<UserResponse> SetRole(Guid id, SetUserRoleRequest request, CancellationToken ct) =>

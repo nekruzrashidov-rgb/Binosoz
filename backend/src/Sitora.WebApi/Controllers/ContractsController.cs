@@ -42,6 +42,7 @@ public class ContractsController(IContractService contracts) : ControllerBase
     [Authorize(Roles = Roles.OrganizationLeaders)]
     public Task<RequisitesDto> Requisites(CancellationToken ct) => contracts.GetRequisitesAsync(ct);
 
+    [Sitora.WebApi.Control.Critical(Sitora.Domain.Enums.ControlKind.Requisites)]
     [HttpPut("owner/requisites")]
     [Authorize(Roles = Roles.OrganizationLeaders)]
     public Task<RequisitesDto> UpdateRequisites(RequisitesDto request, CancellationToken ct) => contracts.UpdateRequisitesAsync(request, ct);

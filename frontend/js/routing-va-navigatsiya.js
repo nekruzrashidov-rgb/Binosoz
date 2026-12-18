@@ -128,17 +128,10 @@
     if (page === 'login' || page === 'accept-invite') return;
     if (isPublic) { drawPublicHeader(); return; }
     const u = S.api.user;
-    const link = (href, label, on) => h('a', { class: on ? 'on' : '', href }, label);
-    const menu = h('nav', { class: 'nav', 'aria-label': t('nav.main') }, link('/', t('nav.home')),
-        S.api.isCustomer() ? link('/cabinet', t('nav.cabinet'), page === 'cabinet') : null,
-        S.api.isStaff() ? link('/crm', t('nav.crm'), page === 'crm') : null,
-        S.api.isPlatform() ? link('/platform', t('nav.platform'), page === 'platform') : null);
-    const staffNavItems = [
-      ['/', t('nav.home'), false],
-      S.api.isCustomer() ? ['/cabinet', t('nav.cabinet'), page === 'cabinet'] : null,
-      S.api.isStaff() ? ['/crm', t('nav.crm'), page === 'crm'] : null,
-      S.api.isPlatform() ? ['/platform', t('nav.platform'), page === 'platform'] : null,
-    ].filter(Boolean);
+    // PROMPT_NAZORATI_OWNER, п. 6: the CRM, the cabinet and the platform are apps, not the site — no «Главная» / «Управление»
+    // in their top bar. Another app of the same person (CRM ↔ платформа) and «Открыть сайт» live in the profile menu.
+    const apps = appLinks();
+    const staffNavItems = apps.map((a) => [a.href, a.label, false]).concat([['/', t('nav.openSite'), false]]);
     const { btn: menuBtn } = buildMobileOverlay(staffNavItems);
     const lang = langSwitch();
     const theme = h('button', { class: 'icon-btn', title: t('nav.theme'), 'aria-label': t('nav.theme'), onclick: () => { S.store.set('sitora.theme', isDark() ? 'light' : 'dark'); applyTheme(); drawHeader(); S.bus.emit('theme'); } }, S.icon(isDark() ? 'sun' : 'moon'));
@@ -150,12 +143,15 @@
     // Audit 03.12, item 29: the buyer's cabinet and the developer's CRM carry the developer's brand (the cabinet — the site's
     // name from /public/brand, the CRM — the organization's name); «Binosoz» stays for the platform and small in the footer.
     const orgName = !u || S.api.isPlatform() ? '' : String((S.api.isCustomer() ? S.brandName() : u.organizationName || S.brandName()) || '').trim();
+    const home = page === 'crm' ? '/crm' : page === 'cabinet' ? '/cabinet' : page === 'platform' ? '/platform' : '/';
     const brand = orgName
-      ? h('a', { class: 'brand brand-org', href: '/', 'aria-label': orgName }, S.towerLogo(), h('span', { class: 'brand-org-name' }, orgName))
-      : h('a', { class: 'brand', href: '/', 'aria-label': 'Binosoz' }, S.logo(), h('span', null, 'BINOSOZ'));
+      ? h('a', { class: 'brand brand-org', href: home, 'aria-label': orgName }, S.towerLogo(), h('span', { class: 'brand-org-name' }, orgName))
+      : h('a', { class: 'brand', href: home, 'aria-label': 'Binosoz' }, S.logo(), h('span', null, 'BINOSOZ'));
+    const crmStaff = page === 'crm' && u && S.api.isStaff() && !S.isDemo();
     // Audit 03.12, item 13: on a phone the CRM sections open from the top bar (S.wsToggle of the workspace), not from a
     // second round button floating over the cards.
-    header.replaceChildren(impBanner(), h('div', { class: 'wrap top-in' }, brand, menu, h('span', { class: 'spacer' }),
+    header.replaceChildren(impBanner(), h('div', { class: 'wrap top-in app-top' }, brand, crmStaff ? buildingSwitch() : null,
+      crmStaff && S.search ? S.search.button() : null, h('span', { class: 'spacer' }),
       S.api.isCustomer() ? null : liveClock(), lang, theme, u && !S.isDemo() ? S.notifBell() : null, who, S.wsToggle || null, menuBtn));
   }
 
@@ -169,8 +165,11 @@
       if (target.pathname === location.pathname) { location.hash = target.hash; location.reload(); } else location.href = settingsHref;
     };
     const item = (label, onclick) => h('button', { class: 'user-menu-item', type: 'button', role: 'menuitem', onclick: () => { close(); onclick(); } }, label);
+    const go = (href) => () => { location.href = href; };
     const list = h('div', { class: 'user-menu', role: 'menu', hidden: true },
       settingsHref ? item(t('nav.profile'), openSettings) : null,
+      ...appLinks().map((a) => item(a.label, go(a.href))),
+      item(t('nav.openSite'), go('/')),
       S.isDemo() ? null : item(t('dev.title'), devicesDialog),
       item(t('nav.logout'), async () => { S.leaving = true; await S.api.logout(); location.href = '/'; }));
     const chip = h('button', { class: 'userchip', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
@@ -182,6 +181,36 @@
     const esc = (e) => { if (e.key === 'Escape') { close(); chip.focus(); } };
     function open() { list.hidden = false; chip.setAttribute('aria-expanded', 'true'); document.addEventListener('click', outside, true); document.addEventListener('keydown', esc); const first = list.querySelector('button'); if (first) first.focus(); }
     function close() { list.hidden = true; chip.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', outside, true); document.removeEventListener('keydown', esc); }
+    return box;
+  }
+
+  // The other apps of this person (not the page that is open): the CRM, the platform, the buyer's cabinet.
+  function appLinks() {
+    const l = [];
+    if (S.api.isStaff() && page !== 'crm') l.push({ href: '/crm', label: t('nav.crm') });
+    if (S.api.isPlatform() && page !== 'platform') l.push({ href: '/platform', label: t('nav.platform') });
+    if (S.api.isCustomer() && page !== 'cabinet') l.push({ href: '/cabinet', label: t('nav.cabinet') });
+    return l;
+  }
+
+  // The CRM's house switch: «Все дома» or one house — kept in the address (?building=…), so the owner's pages, the chessboard
+  // and the filters open on it. Shown when more than one house is visible to this person.
+  function buildingSwitch() {
+    const cur = new URLSearchParams(location.search).get('building') || '';
+    const sel = h('select', { class: 'inp top-house', 'aria-label': t('hdr.house'), name: 'house' }, h('option', { value: '' }, t('pm.f.allBuildings')));
+    const box = h('label', { class: 'top-house-box desk-only', hidden: true }, S.icon('home'), sel);
+    S.api.buildings().then((bs) => {
+      if (bs.length < 2) return;
+      bs.forEach((b) => sel.appendChild(h('option', { value: b.id }, b.name)));
+      sel.value = bs.some((b) => b.id === cur) ? cur : '';
+      box.hidden = false;
+    }).catch(() => {});
+    sel.addEventListener('change', () => {
+      const q = new URLSearchParams(location.search);
+      if (sel.value) q.set('building', sel.value); else q.delete('building');
+      try { const k = 'sitora.filters.owner'; const f = JSON.parse(S.store.get(k) || '{}'); f.building = sel.value; S.store.set(k, JSON.stringify(f)); } catch (e) { /* filters are rebuilt */ }
+      location.href = location.pathname + (q.toString() ? '?' + q : '') + location.hash;
+    });
     return box;
   }
 
