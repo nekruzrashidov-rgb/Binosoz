@@ -38,7 +38,7 @@ test('pictures: only frames of the 3D tour and signed photos of Dushanbe', async
     await page.waitForLoadState('networkidle');
     const pics = await page.evaluate(() => [...document.querySelectorAll('main img, #app img, #view img')].map((i) => ({ src: new URL(i.currentSrc || i.src, location.href).pathname, credit: !!(i.closest('figure') && i.closest('figure').querySelector('.photo-credit')) })));
     for (const p of pics) {
-      expect(p.src, path).toMatch(/^\/img\/(renders\/tour-|gallery\/)/);
+      expect(p.src, path).toMatch(/^\/img\/(renders\/tour-|gallery\/|qr-binosoz\.svg)/);
       if (p.src.startsWith('/img/gallery/')) expect(p.credit, path + ' ' + p.src).toBe(true);
     }
   }

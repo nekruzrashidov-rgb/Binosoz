@@ -1,4 +1,4 @@
-/* Russian interface texts (3051 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Russian interface texts (3052 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -3067,5 +3067,6 @@
     "tour.walk.stairs": "Подняться по лестнице",
     "nr.cat.full": "На весь экран",
     "tour.collapse": "← Свернуть тур",
+    "tour.pad": "Ходить",
 };
 })();

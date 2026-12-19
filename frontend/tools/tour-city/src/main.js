@@ -106,8 +106,9 @@ async function start(env) {
     const n = env.night(); for (const m of lamps) { const u = m.userData, on = u.car ? u.car === lights.cars : u.walk === lights.walk; m.material.color.copy(u.c).multiplyScalar(on ? 1 : 0.13); }
     beamMat.opacity = 0.75 * n; for (const c of traffic.cars) { c.head.forEach((m) => { m.material.opacity = Math.max(0, n * 1.2 - 0.1); }); c.tail.forEach((m) => { m.material.opacity = Math.max(n * 0.5, c.brake ? 0.95 : 0); }); if (c.mats.rear) c.mats.rear.emissive.setRGB(n * 0.35 + c.brake * 0.9, 0.01, 0.01); if (c.mats.front) c.mats.front.emissive.setScalar(0.1 + n * 1.4); }
     for (const m of winMats) m.color.setScalar(0.92 - 0.12 * n);
+    bodies.length = 0; if (walk.on) bodies.push({ x: walk.x, z: walk.z, near: 1.6 }); if (walkers) for (const p of walkers.list) if (!p.hidden && p.phase) bodies.push({ x: p.x, z: p.z, near: 2.1 }); rooms.update(dt, bodies, walk.on ? walk : null); // the doors work with reduced motion too
     if (reduced && !force) return; time += dt; lights.update(dt); if (!reduced) traffic.update(dt, zebra);
-    if (walkers) walkers.update(dt); bodies.length = 0; if (walk.on) bodies.push({ x: walk.x, z: walk.z, near: 1.6 }); if (walkers) for (const p of walkers.list) if (!p.hidden && p.phase) bodies.push({ x: p.x, z: p.z, near: 2.1 }); rooms.update(dt, bodies, walk.on ? walk : null); if (game) game.update(dt); if (play) play.update(dt, time); for (const p of persons) if (p.obj.visible) p.draw(dt, camera.position);
+    if (walkers) walkers.update(dt); if (game) game.update(dt); if (play) play.update(dt, time); for (const p of persons) if (p.obj.visible) p.draw(dt, camera.position);
   }
   // A slow machine (software rendering, an old phone): frames longer than 60 ms for a while — part of the walkers and cars leave.
   let last = 0, slow = 0, seen = 0, level = 0; const full = { cars: 0, people: 0 };

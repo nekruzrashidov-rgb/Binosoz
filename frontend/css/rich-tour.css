@@ -217,3 +217,24 @@ footer{justify-content:center}#views{position:static;transform:none}#views butto
 .rt-quality button[aria-pressed=true]{background:var(--rt-cream);border-color:var(--rt-cream);color:var(--rt-deep)}
 /* on the whole screen of a page: the help folds over «Свернуть тур», the rest is the tour as it is */
 .rt-hosted .rt-return{display:inline-flex}
+/* ---- inside the building (PROMPT_3D_MINUSHO): every label whole, at 375 and at 1440 ---- */
+.inside .rt-compass{display:none}
+.inside #locations{display:flex;justify-content:flex-start;width:max-content;max-width:calc(100vw - 24px);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-padding:0 24px}
+.inside #locations::-webkit-scrollbar{display:none}
+.inside #locations button{flex:none;min-height:40px;padding:0 13px;font-size:13px;white-space:nowrap}
+.inside #roomName{box-sizing:border-box;width:max-content;max-width:calc(100vw - 490px);white-space:normal;overflow:visible;line-height:1.25;padding:8px 16px}
+#pad small{position:absolute;left:0;right:0;top:100%;margin-top:6px;text-align:center;font:600 12px Onest,sans-serif;color:var(--rt-light);text-shadow:0 1px 4px #000a}
+@media(max-width:820px){.inside #roomName{left:50%;right:auto;top:78px;transform:translateX(-50%);max-width:calc(100vw - 24px);text-align:center}
+.inside #locations button{min-height:44px;padding:0 12px}.inside #locations{left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom))}
+.inside #pad{bottom:calc(150px + env(safe-area-inset-bottom))}.inside #moveHint{bottom:calc(290px + env(safe-area-inset-bottom))}}
+/* the rooms and the places: one line each, scrolled sideways when the window is narrow, at any height of the window */
+.inside #interior #roomNav,.inside #interior #locations{position:absolute;top:auto;left:50%;right:auto;transform:translateX(-50%);display:flex;flex-wrap:nowrap;justify-content:flex-start;align-items:center;width:max-content;height:auto;max-width:calc(100vw - 24px);max-height:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.inside #interior #roomNav::-webkit-scrollbar{display:none}
+.inside #interior #roomNav button{flex:none;min-height:36px;padding:0 12px;font-size:13px;white-space:nowrap}
+.inside #interior #locations{bottom:calc(18px + env(safe-area-inset-bottom))}.inside #interior #roomNav{bottom:calc(78px + env(safe-area-inset-bottom))}
+.inside #interior:has(#roomNav:not([hidden])) #moveHint{bottom:calc(138px + env(safe-area-inset-bottom))}
+@media(max-width:820px){.inside #interior #locations{bottom:calc(64px + env(safe-area-inset-bottom))}.inside #interior #roomNav{bottom:calc(126px + env(safe-area-inset-bottom))}.inside #interior #roomNav button{min-height:44px}
+.inside #interior:has(#roomNav:not([hidden])) #pad{bottom:calc(212px + env(safe-area-inset-bottom))}.inside #interior:has(#roomNav:not([hidden])) #moveHint{bottom:calc(346px + env(safe-area-inset-bottom))}}
+@media(max-height:580px){.inside #interior #locations{bottom:10px}.inside #interior #roomNav{bottom:74px}.inside #interior #pad{bottom:150px;left:14px;transform:scale(.82);transform-origin:left bottom}.inside #moveHint{display:none}
+.inside #roomName{font-size:14px;top:70px;left:12px;transform:none;max-width:calc(100vw - 24px);padding:6px 12px}.inside .rt-return{bottom:auto;top:14px}.inside #lamps{top:74px;bottom:auto;left:auto;right:12px}.inside header{top:8px}}
+@media(max-width:820px) and (min-height:581px){.inside #lamps{top:126px;left:auto;right:12px;min-height:44px;padding:0 14px;font-size:12px}}

@@ -84,7 +84,7 @@ export class Rooms {
     this.areas.push({ x0: b.x - 4.35, x1: b.x + 4.35, z0: z1, z1: z0 }, { x0: b.x - 5.85, x1: b.x + 5.85, z0: cz - 5.35, z1: z1 });
     this.add(g, { x: b.x, z: z0, w: 2.2, block: i, kind: 'entrance' }); this.add(g, { x: b.x, z: z1, w: 2.2, block: i, kind: 'lobby' });
     // what stands in the lobby (the tour's own plan of it) and in the vestibule
-    const box = (x, z, hx, hz) => this.boxes.push({ x: b.x + x, z: cz + z, hx, hz }); box(-5, 0.3, 0.85, 2.5); box(-3.39, 0, 0.6, 0.6); box(4.32, 0, 1.05, 2.15); for (const s of [-1, 1]) { box(s * 4.29, -4.9, 0.4, 0.4); box(s * 5.2, 4.9, 0.4, 0.4); box(s * 3.5, (z0 + z1) / 2 - cz, 0.3, 0.3); } box(4.4, -4.75, 1.8, 0.75);
+    const box = (x, z, hx, hz) => this.boxes.push({ x: b.x + x, z: cz + z, hx, hz }); box(-5, 0.3, 0.85, 2.5); box(-3.39, 0, 0.6, 0.6); box(4.32, 0, 1.05, 2.15); box(-4.29, -4.9, 0.4, 0.4); box(5.3, -3.45, 0.32, 0.32); for (const s of [-1, 1]) { box(s * 5.2, 4.9, 0.35, 0.35); box(s * 3.5, (z0 + z1) / 2 - cz, 0.3, 0.3); }
     for (const s of [-1, 1]) this.boxes.push({ x: b.x + s * 3.57, z: b.z + 13.37, hx: 0.12, hz: 0.12 });
   }
   shop(g, b, s, kind, t) {
@@ -138,7 +138,7 @@ export class Rooms {
   }
   roomAt(x, z) { const d = this.areas.findIndex((a) => x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1); return d < 0 ? null : d; }
   // Where the visitor can take the lift or the stairs: { block, kind }.
-  exitAt(x, z) { for (let i = 0; i < BLOCKS.length; i++) { const dx = x - BLOCKS[i].x, dz = z - BLOCKS[i].z - LOBBY.z; if (dz < -3.7 && dz > -6 && Math.abs(dx) < 2.5) return { block: i, kind: 'lift' }; if (dz < -3 && dz > -6 && dx >= 2.5 && dx < 5.9) return { block: i, kind: 'stairs' }; } return null; }
+  exitAt(x, z) { for (let i = 0; i < BLOCKS.length; i++) { const dx = x - BLOCKS[i].x, dz = z - BLOCKS[i].z - LOBBY.z; if (dz < -3.7 && dz > -6 && Math.abs(dx) < 2.7) return { block: i, kind: 'lift' }; if (dz < -4 && dz > -6 && dx >= 2.7 && dx < 5.9) return { block: i, kind: 'stairs' }; } return null; }
   update(dt, bodies, me, cam) {
     this.parts.forEach((g, i) => { g.visible = !this.towers[i] || this.towers[i].visible; }); for (const d of this.doors) d.update(dt, bodies);
     let hint = null; if (me) for (const d of this.doors) { const e = Math.hypot(me.x - d.x, me.z - d.z); if (d.kind !== 'lobby' && e < 5 && (!hint || e < hint.e)) hint = { d, e, out: me.z < d.z }; }

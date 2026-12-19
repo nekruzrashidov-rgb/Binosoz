@@ -34,9 +34,25 @@ export function makeFlat(S, u, t) { // u: { block: {footprint, setbacks, floors}
   const front = win.filter((w) => w.nx * mx + w.nz * mz > 0.9), fx = front.reduce((a, w) => a + w.x, 0) / front.length, fz = front.reduce((a, w) => a + w.z, 0) / front.length, [ox, oz] = out(fx, fz);
   const at = { x: (dx ? u.model.bx + dx * 13.6 : u.model.x) - ox, z: (dz ? u.model.bz + dz * 10.7 : u.model.z) - oz };
   const NAME = { living: 'living', kitchen: 'kitchen', bath: 'bath', wc: 'bath', hall: 'hall', dressing: 'dressing', balcony: 'balcony', loggia: 'balcony', terrace: 'terrace' }, beds = built.rooms.filter((r) => /^bedroom/.test(r.key)).length; let bed = 0;
+  // The first look at a room: from a free place (0.45 m from the walls and the furniture) to where the view is the longest, best of
+  // all towards the window — not into a wall or a wardrobe.
+  const ray = new T.Raycaster(), eye = new T.Vector3(), dir = new T.Vector3(), solid = []; g.traverse((m) => { if (m.isMesh && m !== roof && m !== ceiling) solid.push(m); }); ray.far = 9;
+  let open = false; // a terrace has no wall on every side; a ray that meets nothing in a room started inside a wall
+  const hit = (x, y, z) => { eye.set(x, y, z); ray.set(eye, dir); const h = ray.intersectObjects(solid, false)[0]; return h ? h.distance : open ? 9 : 0; }, far = (x, z, yaw) => { dir.set(-Math.sin(yaw), 0, -Math.cos(yaw)); return Math.min(hit(x, 1.62, z), hit(x, 0.95, z) * 1.3); };
+  const within = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if (poly[i].y > y !== poly[j].y > y && x < ((poly[j].x - poly[i].x) * (y - poly[i].y)) / (poly[j].y - poly[i].y) + poly[i].x) c = !c; return c; };
+  function stand(r, x0, z0, yaw0) {
+    open = /balcony|terrace|loggia/.test(r.key); const room = lay.rooms.find((q) => q.i === r.i), poly = room && room.poly, pts = [[x0, z0]]; let best = { x: x0, z: z0, yaw: yaw0, clear: 0, score: -1 };
+    if (poly) { const xs = poly.map((p) => p.x), ys = poly.map((p) => p.y), ax = Math.min(...xs), bx = Math.max(...xs), ay = Math.min(...ys), by = Math.max(...ys); const n = Math.min(7, Math.max(4, Math.round(Math.max(bx - ax, by - ay) / 0.5))); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const px = ax + ((bx - ax) * (i + 0.5)) / n, py = ay + ((by - ay) * (j + 0.5)) / n; if (within(poly, px, py)) pts.push([px - cx, py - cz]); } }
+    for (const least of [0.3, 0.14]) { if (best.score > 0) break; for (const [x, z] of pts) { // a narrow room: closer to its walls
+      const d = []; for (let k = 0; k < 16; k++) d.push(far(x, z, (k * Math.PI) / 8)); const tight = Math.min(...d); if (tight < least) continue;
+      for (let k = 0; k < 16; k++) { const a = (k * Math.PI) / 8, c = Math.min(d[k], d[(k + 1) % 16] * 1.15, d[(k + 15) % 16] * 1.15), w = Math.cos(a - yaw0); const score = Math.min(c, 5) + Math.min(tight, 0.5) + (w > 0.8 ? 1.2 : w > 0.3 ? 0.4 : 0); if (score > best.score) best = { x, z, yaw: a, clear: c, score }; }
+    } }
+    return best;
+  }
   const rooms = built.rooms.map((r) => {
     const x = r.cx - cx, z = r.cy - cz, own = win.filter((w) => w.room === r.i).sort((a, b) => b.L - a.L)[0]; const to = own ? [own.x - x, own.z - z] : /balcony|terrace|loggia/.test(r.key) ? [mx, mz] : [-x || 0.01, -z];
-    const n = /^bedroom/.test(r.key) ? (beds > 1 ? t('room.bedroom', { n: ++bed }) : t('room.bedroomOne')) : t('room.' + (NAME[r.key] || 'second')); return { key: r.key, name: n, area: r.area, x, z, yaw: Math.atan2(-to[0], -to[1]) };
+    const v = stand(r, x, z, Math.atan2(-to[0], -to[1])); // where one enters the room and what one sees first
+    const n = /^bedroom/.test(r.key) ? (beds > 1 ? t('room.bedroom', { n: ++bed }) : t('room.bedroomOne')) : t('room.' + (NAME[r.key] || 'second')); return { key: r.key, name: n, area: r.area, x: v.x, z: v.z, yaw: v.yaw, clear: v.clear };
   }).sort((a, b) => (a.key === 'living' ? -1 : b.key === 'living' ? 1 : 0));
   const r0 = 0.28;
   return {

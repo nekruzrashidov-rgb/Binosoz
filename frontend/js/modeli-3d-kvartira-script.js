@@ -130,12 +130,13 @@
       const m = new T.Mesh(new T.BoxGeometry(L, WALL_H - 2.1, TH(d.entrance ? 'party' : 'inner')), d.entrance ? M.outer : M.wall);
       m.position.set((d.a.x + d.b.x) / 2, (2.1 + WALL_H) / 2, (d.a.y + d.b.y) / 2); m.rotation.y = -Math.atan2(d.b.y - d.a.y, d.b.x - d.a.x); inner.add(m);
     });
-    // The entrance door leaf, open into the hall.
+    // The entrance door, shut: behind it is the corridor, not the street (a step of the tour — «Этаж»).
     const ent = lay.doors.find((d) => d.entrance);
     if (ent) {
-      const leaf = box(0.9, 2.05, 0.05, M.wood, 0, 1.03, 0);
-      leaf.geometry.translate(0.45, 0, 0);
-      leaf.position.set(ent.a.x, 1.03, ent.a.y); leaf.rotation.y = -Math.atan2(ent.b.y - ent.a.y, ent.b.x - ent.a.x) - Math.PI * 0.42;
+      const L = Math.hypot(ent.b.x - ent.a.x, ent.b.y - ent.a.y), ry = -Math.atan2(ent.b.y - ent.a.y, ent.b.x - ent.a.x), mx = (ent.a.x + ent.b.x) / 2, mz = (ent.a.y + ent.b.y) / 2, ux = Math.cos(ry), uz = -Math.sin(ry);
+      const leaf = box(L, 2.1, 0.07, M.wood, 0, 1.05, 0); leaf.position.set(mx, 1.05, mz); leaf.rotation.y = ry;
+      const knob = box(0.12, 0.025, 0.2, M.metal || M.rail, 0, 1.02, 0); knob.position.set(mx + ux * (L / 2 - 0.14), 1.02, mz + uz * (L / 2 - 0.14)); knob.rotation.y = ry;
+      collision.push([ent.a.x, ent.a.y, ent.b.x, ent.b.y]);
     }
     // Balcony, loggia or terrace railing: glass on its free edges (not on the facade) with a handrail; a wall for the walk.
     if (b) {

@@ -1,4 +1,4 @@
-/* Tajik interface texts (3051 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Tajik interface texts (3052 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. Tajik strings should be proof-read by a native speaker before launch. */
 (function () {
   const S = (window.S = window.S || {});
@@ -3067,5 +3067,6 @@
     "tour.walk.stairs": "Бо зина баромадан",
     "nr.cat.full": "Тамоми экран",
     "tour.collapse": "← Печондани сайр",
+    "tour.pad": "Роҳ рафтан",
 };
 })();
