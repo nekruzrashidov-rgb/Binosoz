@@ -43,10 +43,32 @@ public class LayoutService(AppDbContext db, ICurrentUser currentUser, IAuditServ
         }
         layout.Name = string.IsNullOrWhiteSpace(request.Name) ? key : request.Name.Trim();
         layout.Json = json;
-        audit.Record(nameof(Layout), layout.Id, before is null ? "Created" : "Updated", before, new { layout.Code, layout.Name, Json = json }, org);
+        // Экспликация: null — не менять (редактор плана её не шлёт), пустой список — убрать.
+        if (request.Explication is { } rooms)
+            layout.Explication = rooms.Count == 0 ? null : JsonSerializer.Serialize(ValidateExplication(rooms), Web);
+        audit.Record(nameof(Layout), layout.Id, before is null ? "Created" : "Updated", before, new { layout.Code, layout.Name, Json = json, layout.Explication }, org);
         await db.SaveChangesAsync(ct);
         await cache.InvalidateAsync(ct);
         return ToResponse(layout);
+    }
+
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
+    private static List<ExplicationRoom> ValidateExplication(IReadOnlyList<ExplicationRoom> rooms)
+    {
+        if (rooms.Count > 30)
+            throw new BusinessRuleException("Экспликация — не больше 30 помещений");
+        var clean = new List<ExplicationRoom>();
+        foreach (var r in rooms)
+        {
+            var name = r.Name?.Trim() ?? "";
+            if (name.Length is 0 or > 60)
+                throw new BusinessRuleException("Название помещения — от 1 до 60 символов");
+            if (r.Area is <= 0 or > 500)
+                throw new BusinessRuleException("Площадь помещения — больше 0 и не больше 500 м²");
+            clean.Add(new ExplicationRoom(name, Math.Round(r.Area, 2, MidpointRounding.AwayFromZero)));
+        }
+        return clean;
     }
 
     public async Task DeleteAsync(string code, CancellationToken ct = default)
@@ -113,5 +135,6 @@ public class LayoutService(AppDbContext db, ICurrentUser currentUser, IAuditServ
             throw new BadRequestException("Балкон планировки — многоугольник без самопересечений");
     }
 
-    private static LayoutResponse ToResponse(Layout l) => new(l.Code, l.Name, JsonDocument.Parse(l.Json).RootElement.Clone(), l.UpdatedAt);
+    private static LayoutResponse ToResponse(Layout l) => new(l.Code, l.Name, JsonDocument.Parse(l.Json).RootElement.Clone(), l.UpdatedAt,
+        string.IsNullOrEmpty(l.Explication) ? null : JsonSerializer.Deserialize<List<ExplicationRoom>>(l.Explication, Web));
 }

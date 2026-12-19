@@ -313,6 +313,9 @@ public partial class OfficialDocumentService
                     OfficialBlock.Note(ctx.T(
                         $"Неустойка — {org.Documents.PenaltyDailyPct!.Value.ToString("0.##", Num)}% от просроченной суммы за каждый день, не более {org.Documents.PenaltyCapPct!.Value.ToString("0.##", Num)}% от неё; начисляется до дня оплаты.",
                         $"Ҷарима — {org.Documents.PenaltyDailyPct!.Value.ToString("0.##", Num)}% аз маблағи мӯҳлаташ гузашта барои ҳар рӯз, на зиёда аз {org.Documents.PenaltyCapPct!.Value.ToString("0.##", Num)}%; то рӯзи пардохт ҳисоб карда мешавад.")),
+                    OfficialBlock.Note(ctx.T(
+                        $"При просрочке больше {org.Documents.OverdueMonths} мес. Застройщик вправе расторгнуть договор в одностороннем порядке (п. 9.2 договора долевого участия).",
+                        $"Ҳангоми қарзи мӯҳлатгузашта зиёда аз {org.Documents.OverdueMonths} моҳ Иҷрокунанда ҳақ дорад шартномаро яктарафа бекор кунад (б. 9.2 шартномаи ҳиссагузорӣ).")),
                     OfficialBlock.Paragraph(ctx.T(
                         "Просим погасить задолженность. Оплатить можно в личном кабинете или в отделе продаж. Если оплата уже произведена, сообщите об этом менеджеру — уведомление будет отозвано.",
                         "Хоҳиш менамоем, ки қарзро пардохт намоед. Пардохтро дар кабинети шахсӣ ё дар шӯъбаи фурӯш анҷом додан мумкин аст. Агар пардохт аллакай анҷом ёфта бошад, ба менеҷер хабар диҳед — огоҳинома бозхонда мешавад."))
@@ -395,10 +398,10 @@ public partial class OfficialDocumentService
                 var blocks = new List<OfficialBlock>
                 {
                     OfficialBlock.Paragraph(ctx.T(
-                        $"{DeveloperLine(ctx)}, именуемое «Застройщик», с одной стороны, и {BuyerLine(buyer!, ctx)}, именуемый(ая) «Покупатель», с другой стороны, " +
-                        $"составили настоящий акт о том, что {(contract is null ? "по сделке" : "во исполнение договора " + ContractLine(contract, ctx))} Застройщик передал, а Покупатель принял помещение:",
-                        $"{DeveloperLine(ctx)}, ки минбаъд «Сохтмончӣ» номида мешавад, аз як тараф, ва {BuyerLine(buyer!, ctx)}, ки минбаъд «Саҳмгузор» номида мешавад, аз тарафи дигар, " +
-                        $"ин санадро тартиб доданд, ки {(contract is null ? "аз рӯи аҳд" : "дар иҷрои шартномаи " + ContractLine(contract, ctx))} Сохтмончӣ супурд ва Саҳмгузор бинои зеринро қабул кард:")),
+                        $"{DeveloperLine(ctx)}, именуемое «Застройщик», с одной стороны, и {BuyerLine(buyer!, ctx)}, именуемый(ая) «Дольщик», с другой стороны, " +
+                        $"составили настоящий акт о том, что {(contract is null ? "по сделке" : "во исполнение договора " + ContractLine(contract, ctx))} Застройщик передал, а Дольщик принял помещение:",
+                        $"{DeveloperLine(ctx)}, ки минбаъд «Иҷрокунанда» номида мешавад, аз як тараф, ва {BuyerLine(buyer!, ctx)}, ки минбаъд «Ҳиссагузор» номида мешавад, аз тарафи дигар, " +
+                        $"ин санадро тартиб доданд, ки {(contract is null ? "аз рӯи аҳд" : "дар иҷрои шартномаи " + ContractLine(contract, ctx))} Иҷрокунанда супурд ва Ҳиссагузор бинои зеринро қабул кард:")),
                     OfficialBlock.List(
                         F(ctx.T("Дом", "Бино"), $"{BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}"),
                         F(ctx.T("Помещение", "Бино (хона)"), Unit(deal.Block, deal.Kind, deal.Number, ctx.Lang)),
@@ -414,27 +417,32 @@ public partial class OfficialDocumentService
                         $"Масоҳати воқеӣ аз масоҳати шартномавӣ {(diff > 0 ? "+" : "−")}{Math.Abs(diff).ToString("0.##", Num)} м² фарқ дорад; ҳисоб аз рӯи фарқият бо созишномаи иловагӣ ба расмият дароварда мешавад.")));
                 blocks.Add(OfficialBlock.Heading(ctx.T("Показания счётчиков", "Нишондоди ҳисобкунакҳо")));
                 blocks.Add(meters.Count > 0 ? OfficialBlock.List(meters) : OfficialBlock.Paragraph(ctx.T("Не указаны.", "Нишон дода нашудаанд.")));
-                blocks.Add(OfficialBlock.Heading(ctx.T("Замечания Покупателя", "Эродҳои Саҳмгузор")));
+                blocks.Add(OfficialBlock.Heading(ctx.T("Замечания Дольщика", "Эродҳои Ҳиссагузор")));
                 blocks.Add(OfficialBlock.Paragraph(remarks ?? ctx.T("Замечаний к состоянию помещения нет.", "Ба ҳолати бино эрод нест.")));
                 blocks.Add(OfficialBlock.Paragraph(ctx.T(
-                    "С момента подписания акта риск случайной гибели помещения и бремя его содержания (коммунальные платежи по показаниям счётчиков выше) переходят к Покупателю." +
+                    "С момента подписания акта риск случайной гибели помещения и бремя его содержания (коммунальные платежи по показаниям счётчиков выше) переходят к Дольщику." +
                     (remarks is not null ? " Указанные замечания Застройщик устраняет за свой счёт." : ""),
-                    "Аз лаҳзаи имзои санад хатари нобудшавии тасодуфии бино ва бори нигоҳдории он (пардохтҳои коммуналӣ аз рӯи нишондоди болоии ҳисобкунакҳо) ба Саҳмгузор мегузарад." +
-                    (remarks is not null ? " Эродҳои зикршударо Сохтмончӣ аз ҳисоби худ бартараф мекунад." : ""))));
-                blocks.Add(OfficialBlock.Paragraph(ctx.T("Акт составлен в двух экземплярах, по одному для каждой стороны.", "Санад дар ду нусха, барои ҳар як тараф як нусхагӣ, тартиб дода шуд.")));
+                    "Аз лаҳзаи имзои санад хатари нобудшавии тасодуфии бино ва бори нигоҳдории он (пардохтҳои коммуналӣ аз рӯи нишондоди болоии ҳисобкунакҳо) ба Ҳиссагузор мегузарад." +
+                    (remarks is not null ? " Эродҳои зикршударо Иҷрокунанда аз ҳисоби худ бартараф мекунад." : ""))));
+                blocks.Add(OfficialBlock.Paragraph(ctx.T(
+                    "Акт — основание для оформления права собственности Дольщика: Застройщик готовит документы для государственных органов. Акт составлен в двух экземплярах, по одному для каждой стороны.",
+                    "Санад асос барои ба расмият даровардани ҳуқуқи моликияти Ҳиссагузор мебошад: Иҷрокунанда ҳуҷҷатҳоро барои мақомоти давлатӣ омода мекунад. Санад дар ду нусха, барои ҳар як тараф як нусхагӣ, тартиб дода шуд.")));
                 var hint = diff != 0
                     ? ctx.T($"Площадь по обмеру отличается от договора на {diff.ToString("+0.##;−0.##", Num)} м² — оформите дополнительное соглашение.",
                             $"Масоҳат аз шартнома {diff.ToString("+0.##;−0.##", Num)} м² фарқ дорад — созишномаи иловагӣ тартиб диҳед.")
                     : null;
                 return Task.FromResult(new Built(ctx.T("АКТ ПРИЁМА-ПЕРЕДАЧИ ПОМЕЩЕНИЯ", "САНАДИ ҚАБУЛ-СУПУРДАНИ БИНО"), blocks,
-                    [Developer(ctx), new DocSignature(ctx.T("Покупатель", "Саҳмгузор"), null, buyer!.FullName!, Stamp: false)], hint, Serialize(actTerms)));
+                    [Developer(ctx) with { Party = ctx.T("Застройщик", "Иҷрокунанда") }, new DocSignature(ctx.T("Дольщик", "Ҳиссагузор"), null, buyer!.FullName!, Stamp: false)], hint, Serialize(actTerms)));
             }), ct);
         return new GeneratedDocumentResponse(created.Document, created.Hint);
     }
 
     // ---------- соглашение о расторжении (БК-) ----------
 
-    private async Task<DocumentResponse> TerminationAsync(DealInfo deal, string? lang, string? trigger, CancellationToken ct)
+    // Два основания (договор долевого участия, раздел 9): отказ дольщика — удержание % от внесённого (по умолчанию 14%),
+    // остаток — через N месяцев после продажи помещения новому покупателю (по умолчанию 2); неоплата — застройщик
+    // расторгает в одностороннем порядке, когда просрочка больше N месяцев (по умолчанию 4). Неустойка — если задана.
+    private async Task<DocumentResponse> TerminationAsync(DealInfo deal, string? lang, string? trigger, CancellationToken ct, bool? nonPayment = null)
     {
         if (deal.Stage != DealStage.Cancelled)
             throw new BusinessRuleException("Соглашение о расторжении — только по отменённой сделке");
@@ -442,54 +450,63 @@ public partial class OfficialDocumentService
                        ?? throw new BusinessRuleException("По сделке не было договора — расторгать нечего");
         var org = await db.Organizations.IgnoreQueryFilters().AsNoTracking().SingleAsync(o => o.Id == deal.OrganizationId, ct);
         var s = org.Documents;
-        RequireSettings(s, (s.TerminationRetentionPct is null, "удержание при расторжении, %"), (s.RefundDays is null, "срок возврата, дней"));
         var money = await MoneyStateAsync(deal, ct);
         var today = Today;
-        var penalty = money.Items.Where(i => i.DueDate < today && i.Due > i.Paid)
-            .Sum(i => Penalty(i.Due - i.Paid, today.DayNumber - i.DueDate.DayNumber, s));
-        if (penalty > 0 && s.PenaltyDailyPct is null)
-            RequireSettings(s, (true, "неустойка в день, %"));
+        var overdueItems = money.Items.Where(i => i.DueDate < today && i.Due > i.Paid).ToList();
+        var overdueSince = overdueItems.Count > 0 ? overdueItems.Min(i => i.DueDate) : (DateOnly?)null;
+        var overLimit = overdueSince is { } since && since.AddMonths(s.OverdueMonths) < today;
+        // Автоматически (отмена сделки): основание — неоплата, если просрочка больше N месяцев, иначе отказ дольщика.
+        var byNonPayment = nonPayment ?? overLimit;
+        if (byNonPayment && !overLimit)
+            throw new BusinessRuleException($"Односторонний отказ — только при просрочке больше {s.OverdueMonths} мес.");
+        var penalty = overdueItems.Sum(i => Penalty(i.Due - i.Paid, today.DayNumber - i.DueDate.DayNumber, s));
         var paid = Math.Max(0, money.Paid);
-        var retention = Math.Round(paid * s.TerminationRetentionPct!.Value / 100m, 2, MidpointRounding.AwayFromZero);
+        var retention = Math.Round(paid * s.RetentionPct / 100m, 2, MidpointRounding.AwayFromZero);
         var refund = Math.Max(0, paid - retention - penalty);
-        var deadline = today.AddDays(s.RefundDays!.Value);
+        var months = s.RefundMonths;
 
         return (await CreateAsync(new Spec(DocumentType.Termination, deal.OrganizationId, deal.BuildingId, deal.DealId, null, lang,
             $"cancel:{deal.DealId:N}", trigger, deal.CustomerId, deal.CustomerUserId, async (ctx, buyer, c) =>
             {
                 var cur = deal.Currency.ToString();
+                var pct = s.RetentionPct.ToString("0.##", Num);
                 var blocks = new List<OfficialBlock>
                 {
+                    OfficialBlock.Paragraph(byNonPayment
+                        ? ctx.T($"{DeveloperLine(ctx)}, именуемое «Застройщик», уведомляет {BuyerLine(buyer!, ctx)}, именуемого(ую) «Дольщик», об одностороннем расторжении договора {ContractLine(contract, ctx)}.",
+                                $"{DeveloperLine(ctx)}, ки «Иҷрокунанда» номида мешавад, {BuyerLine(buyer!, ctx)}-ро, ки «Ҳиссагузор» номида мешавад, дар бораи бекор кардани яктарафаи шартномаи {ContractLine(contract, ctx)} огоҳ менамояд.")
+                        : ctx.T($"{DeveloperLine(ctx)}, именуемое «Застройщик», и {BuyerLine(buyer!, ctx)}, именуемый(ая) «Дольщик», заключили настоящее соглашение о нижеследующем.",
+                                $"{DeveloperLine(ctx)}, ки «Иҷрокунанда» номида мешавад, ва {BuyerLine(buyer!, ctx)}, ки «Ҳиссагузор» номида мешавад, ин созишномаро дар бораи зайл бастанд.")),
+                    OfficialBlock.Heading(ctx.T("1. Основание", "1. Асос")),
+                    OfficialBlock.Paragraph(byNonPayment
+                        ? ctx.T($"Дольщик не вносит платежи по графику с {overdueSince:dd.MM.yyyy} — больше {s.OverdueMonths} мес. По договору (раздел «Расторжение», неоплата) Застройщик вправе расторгнуть его в одностороннем порядке.",
+                                $"Ҳиссагузор аз {overdueSince:dd.MM.yyyy} пардохтҳоро аз рӯи ҷадвал пардохт намекунад — зиёда аз {s.OverdueMonths} моҳ. Тибқи шартнома (бахши «Бекоркунӣ», пардохт накардан) Иҷрокунанда ҳақ дорад онро яктарафа бекор кунад.")
+                        : ctx.T("Дольщик отказался от исполнения договора по собственной инициативе.", "Ҳиссагузор бо ташаббуси худ аз иҷрои шартнома даст кашид.")),
                     OfficialBlock.Paragraph(ctx.T(
-                        $"{DeveloperLine(ctx)}, именуемое «Застройщик», и {BuyerLine(buyer!, ctx)}, именуемый(ая) «Покупатель», заключили настоящее соглашение о нижеследующем.",
-                        $"{DeveloperLine(ctx)}, ки «Сохтмончӣ» номида мешавад, ва {BuyerLine(buyer!, ctx)}, ки «Саҳмгузор» номида мешавад, ин созишномаро дар бораи зайл бастанд.")),
-                    OfficialBlock.Heading(ctx.T("1. Предмет", "1. Мавзӯъ")),
-                    OfficialBlock.Paragraph(ctx.T(
-                        $"Стороны расторгают договор {ContractLine(contract, ctx)} в отношении помещения {Unit(deal.Block, deal.Kind, deal.Number, "ru")}, " +
-                        $"{BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, площадь {Area(deal.Area)}. " +
-                        "Помещение остаётся у Застройщика и возвращается в продажу; права Покупателя на него прекращаются.",
-                        $"Тарафҳо шартномаи {ContractLine(contract, ctx)}-ро нисбат ба бинои {Unit(deal.Block, deal.Kind, deal.Number, "tg")}, " +
-                        $"{BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, масоҳати {Area(deal.Area)} бекор мекунанд. " +
-                        "Бино дар ихтиёри Сохтмончӣ мемонад ва ба фурӯш бармегардад; ҳуқуқҳои Саҳмгузор ба он қатъ мегарданд.")),
+                        $"Договор {ContractLine(contract, ctx)} в отношении помещения {Unit(deal.Block, deal.Kind, deal.Number, "ru")}, {BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, площадь {Area(deal.Area)} прекращается. Помещение остаётся у Застройщика и возвращается в продажу.",
+                        $"Шартномаи {ContractLine(contract, ctx)} нисбат ба бинои {Unit(deal.Block, deal.Kind, deal.Number, "tg")}, {BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, масоҳати {Area(deal.Area)} қатъ мегардад. Бино дар ихтиёри Иҷрокунанда мемонад ва ба фурӯш бармегардад.")),
                     OfficialBlock.Heading(ctx.T("2. Расчёт возврата", "2. Ҳисоби баргардонидан")),
                     OfficialBlock.Table(ctx.Tg ? ["Модда", $"Маблағ, {cur}"] : ["Статья", $"Сумма, {cur}"],
                     [
-                        [ctx.T("Оплачено Покупателем", "Аз ҷониби Саҳмгузор пардохт шуд"), QuestPdfGenerator.Money(paid)],
-                        [ctx.T($"Удержание {s.TerminationRetentionPct!.Value.ToString("0.##", Num)}% от оплаченного", $"Нигоҳдорӣ {s.TerminationRetentionPct!.Value.ToString("0.##", Num)}% аз маблағи пардохтшуда"), "− " + QuestPdfGenerator.Money(retention)],
+                        [ctx.T("Внесено Дольщиком", "Ҳиссагузор пардохт кардааст"), QuestPdfGenerator.Money(paid)],
+                        [ctx.T($"Удержание {pct}% от внесённой суммы", $"Нигоҳдорӣ {pct}% аз маблағи пардохтшуда"), "− " + QuestPdfGenerator.Money(retention)],
                         [ctx.T("Неустойка за просрочку платежей", "Ҷарима барои дер пардохт"), "− " + QuestPdfGenerator.Money(penalty)],
                         [ctx.T("К возврату", "Бояд баргардонида шавад"), QuestPdfGenerator.Money(refund)]
                     ], 1),
-                    OfficialBlock.Total(ctx.T("К возврату Покупателю: ", "Ба Саҳмгузор баргардонида мешавад: ") + await AmountAsync(refund, deal.Currency, ctx, true, c)),
+                    OfficialBlock.Total(ctx.T("К возврату Дольщику: ", "Ба Ҳиссагузор баргардонида мешавад: ") + await AmountAsync(refund, deal.Currency, ctx, true, c)),
                     OfficialBlock.Paragraph(ctx.T(
-                        $"Застройщик возвращает сумму не позднее {deadline:dd.MM.yyyy} ({s.RefundDays} дней со дня подписания) на счёт или наличными по заявлению Покупателя.",
-                        $"Сохтмончӣ маблағро на дертар аз {deadline:dd.MM.yyyy} ({s.RefundDays} рӯз аз рӯзи имзо) ба суратҳисоб ё бо пули нақд тибқи аризаи Саҳмгузор бармегардонад.")),
+                        $"Застройщик возвращает эту сумму в течение {months} мес. после продажи помещения новому покупателю — на счёт или наличными по заявлению Дольщика. О продаже Дольщик узнаёт в личном кабинете.",
+                        $"Иҷрокунанда ин маблағро дар давоми {months} моҳ пас аз фурӯши бино ба харидори нав — ба суратҳисоб ё бо пули нақд тибқи аризаи Ҳиссагузор бармегардонад. Дар бораи фурӯш Ҳиссагузор дар кабинети шахсӣ хабар меёбад.")),
                     OfficialBlock.Heading(ctx.T("3. Прочие условия", "3. Шартҳои дигар")),
                     OfficialBlock.Paragraph(ctx.T(
-                        "После возврата суммы стороны не имеют друг к другу претензий по расторгнутому договору. Соглашение вступает в силу с момента подписания и составлено в двух экземплярах.",
-                        "Пас аз баргардонидани маблағ тарафҳо аз рӯи шартномаи бекоршуда ба ҳамдигар даъво надоранд. Созишнома аз лаҳзаи имзо эътибор пайдо мекунад ва дар ду нусха тартиб дода шудааст."))
+                        "После возврата суммы стороны не имеют друг к другу претензий по расторгнутому договору. Документ составлен в двух экземплярах.",
+                        "Пас аз баргардонидани маблағ тарафҳо аз рӯи шартномаи бекоршуда ба ҳамдигар даъво надоранд. Ҳуҷҷат дар ду нусха тартиб дода шудааст."))
                 };
-                return new Built(ctx.T("СОГЛАШЕНИЕ О РАСТОРЖЕНИИ ДОГОВОРА", "СОЗИШНОМАИ БЕКОРКУНИИ ШАРТНОМА"), blocks,
-                    [Developer(ctx), new DocSignature(ctx.T("Покупатель", "Саҳмгузор"), null, buyer!.FullName!, Stamp: false)]);
+                var developer = Developer(ctx) with { Party = ctx.T("Застройщик", "Иҷрокунанда") };
+                return new Built(byNonPayment
+                        ? ctx.T("УВЕДОМЛЕНИЕ ОБ ОДНОСТОРОННЕМ РАСТОРЖЕНИИ ДОГОВОРА", "ОГОҲИНОМА ДАР БОРАИ БЕКОРКУНИИ ЯКТАРАФАИ ШАРТНОМА")
+                        : ctx.T("СОГЛАШЕНИЕ О РАСТОРЖЕНИИ ДОГОВОРА", "СОЗИШНОМАИ БЕКОРКУНИИ ШАРТНОМА"), blocks,
+                    byNonPayment ? [developer] : [developer, new DocSignature(ctx.T("Дольщик", "Ҳиссагузор"), null, buyer!.FullName!, Stamp: false)]);
             }), ct)).Document;
     }
 }

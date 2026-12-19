@@ -712,6 +712,17 @@
           await S.api.openSigned(c.id, c.name);
         } catch (er) { S.err(er); }
       }) }, '📋 ' + t('cab.contractPdf'));
+      // Экспликация помещений — по планировке квартиры (если застройщик её задал).
+      const expl = h('div', { class: 'cab-expl' });
+      if (d.apartmentId) (async () => {
+        try {
+          const a = await S.api.apartment(d.apartmentId);
+          if (!a || !a.layoutCode) return;
+          if (!S.explications[a.layoutCode]) S.setExplications(await S.api.publicLayouts().catch(() => []));
+          const view = S.explicationView(S.explications[a.layoutCode], d.area);
+          if (view) expl.replaceChildren(view);
+        } catch (e) { /* no layout — nothing to show */ }
+      })();
       return h('div', { class: 'card cab-apt' },
         h('div', { class: 'row between' }, h('h2', null, '🏠 ' + (d.blockCode ? S.unitName(d) : d.buildingName + ', ' + t('cab.aptNo', { n: d.apartmentNumber }))), S.stageChip(d.stage)),
         h('div', { class: 'cab-meta' }, h('span', null, t('cab.area') + ': ' + S.fmt.area(d.area)), h('span', null, S.fmt.rooms(d.rooms)), h('span', null, t('cab.floor') + ': ' + d.floor)),
@@ -722,6 +733,7 @@
         progress(d.paidPercent),
         h('div', { class: 'cab-status' }, h('span', { class: 'muted' }, t('cab.status') + ':'), steps),
         d.managerName ? h('p', { class: 'muted' }, t('deal.manager') + ': ' + d.managerName) : null,
+        expl,
         h('div', { class: 'row' }, contract, h('a', { class: 'btn ghost', href: '/apartments' }, '🗺️ ' + t('cab.plan'))));
     }
 

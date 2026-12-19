@@ -182,14 +182,23 @@ public class QuestPdfGenerator : IPdfGenerator
         })).GeneratePdf();
     }
 
-    // Кассовая квитанция (A4, как все документы): приходный или расходный ордер; у сторно — красная полоса «СТОРНО» поверх.
-    public byte[] RenderCashReceipt(CashReceiptData data)
+    // Квитанция к кассовому ордеру — как на практике в Душанбе: «Квитансия бо ордери воридотӣ», «Хазина №», «Қабул шуд аз»,
+    // «Асос», сумма цифрами и прописью (сомони, дирам), дата; «Сармуҳосиб» и «Хазинадор» — пустые линии, место печати.
+    // Язык — языка документов организации (рамка); у сторно — красная полоса «СТОРНО».
+    public byte[] RenderCashReceipt(CashReceiptData data) => CashReceipt(data).GeneratePdf();
+
+    public static byte[] CashReceiptFirstPagePng(CashReceiptData data) => FirstPage(CashReceipt(data));
+
+    private static QuestDocument CashReceipt(CashReceiptData data)
     {
         var tx = data.Transaction;
         var income = tx.Direction == CashDirection.Income;
+        var tg = data.Frame?.Lang == "tg";
+        string T(string ru, string t) => tg ? t : ru;
+        var amount = Math.Abs(tx.Amount);
         return QuestDocument.Create(container => container.Page(page =>
         {
-            Setup(page, 10);
+            Setup(page, 10.5f);
 
             page.Header().Column(column =>
             {
@@ -197,34 +206,51 @@ public class QuestPdfGenerator : IPdfGenerator
                     column.Item().Text(data.OrganizationName).SemiBold();
                 else
                     OrgHeader(column, data.Frame);
-                column.Item().Text(data.BuildingName).FontSize(9);
-                column.Item().PaddingTop(8).Text(income ? "Приходный кассовый ордер" : "Расходный кассовый ордер").FontSize(14).Bold();
-                column.Item().Text($"№ {data.Number} от {tx.OperationDate:dd.MM.yyyy}");
             });
 
-            page.Content().PaddingVertical(12).Column(column =>
+            page.Content().PaddingVertical(8).Column(column =>
             {
-                column.Spacing(5);
-                Line(column, "Статья", data.CategoryText);
-                Line(column, "Основание", tx.Description);
-                if (data.DealText is not null)
-                    Line(column, "Сделка", data.DealText);
-                if (data.ReversalOfNumber is not null)
-                    Line(column, "Сторно операции", $"№ {data.ReversalOfNumber}");
-                column.Item().PaddingTop(6).Text(t =>
+                column.Spacing(7);
+                column.Item().AlignCenter().Text(income
+                    ? T("КВИТАНЦИЯ К ПРИХОДНОМУ КАССОВОМУ ОРДЕРУ", "КВИТАНСИЯ БО ОРДЕРИ ВОРИДОТӢ")
+                    : T("РАСХОДНЫЙ КАССОВЫЙ ОРДЕР", "ОРДЕРИ ХАРОҶОТӢ")).FontSize(14).Bold();
+                column.Item().AlignCenter().Text(T("Касса № ", "Хазина № ") + data.Number).FontSize(11.5f).SemiBold();
+                column.Item().AlignRight().Text(T("Дата: ", "Сана: ") + tx.OperationDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture));
+                column.Item().Table(table =>
                 {
-                    t.Span("Сумма: ").SemiBold();
-                    t.Span($"{Money(Math.Abs(tx.Amount))} {tx.Currency}").FontSize(14).Bold();
+                    table.ColumnsDefinition(c => { c.RelativeColumn(2); c.RelativeColumn(5); });
+                    void Row(string label, string value)
+                    {
+                        table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten1).PaddingVertical(5).Text(label).FontColor(Colors.Grey.Darken2);
+                        table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten1).PaddingVertical(5).Text(value);
+                    }
+                    Row(income ? T("Принято от", "Қабул шуд аз") : T("Выдано", "Дода шуд ба"), data.Counterparty ?? "______________________________");
+                    Row(T("Основание", "Асос"), data.CategoryText + (string.IsNullOrWhiteSpace(tx.Description) ? "" : ": " + tx.Description));
+                    Row(T("Объект", "Объект"), data.BuildingName + (data.DealText is null ? "" : " · " + data.DealText));
+                    if (data.ReversalOfNumber is not null)
+                        Row(T("Сторно операции", "Сторнои амалиёт"), "№ " + data.ReversalOfNumber);
+                    Row(T("Сумма", "Маблағ"), $"{Money(amount)} {tx.Currency}");
+                    Row(T("Прописью", "Бо ҳарф"), MoneyInWords.Format(amount, tx.Currency, tg ? "tg" : "ru"));
+                    if (tx.Currency != Currency.TJS)
+                        Row(T("В сомони по курсу на дату", "Бо сомонӣ аз рӯи қурб ба сана"), $"{Money(Math.Abs(tx.AmountTjs))} TJS");
+                    Row(T("Внёс в кассовую книгу", "Ба дафтари хазина ворид кард"), tx.CreatedByName);
                 });
-                if (tx.Currency != Currency.TJS)
-                    Line(column, "В сомони по курсу на дату операции", $"{Money(Math.Abs(tx.AmountTjs))} TJS");
-                Line(column, "Внёс в кассовую книгу", tx.CreatedByName);
 
-                column.Item().PaddingTop(28).Row(row =>
+                column.Item().PaddingTop(30).Row(row =>
                 {
-                    row.RelativeItem().Text("Кассир ____________________");
-                    row.RelativeItem().AlignRight().Text(income ? "Принято от ____________________" : "Получил ____________________");
+                    row.Spacing(24);
+                    row.RelativeItem().Column(c =>
+                    {
+                        c.Item().Text(T("Главный бухгалтер", "Сармуҳосиб")).SemiBold();
+                        c.Item().PaddingTop(18).Text("__________________ /                    /");
+                    });
+                    row.RelativeItem().Column(c =>
+                    {
+                        c.Item().Text(T("Кассир", "Хазинадор")).SemiBold();
+                        c.Item().PaddingTop(18).Text("__________________ /                    /");
+                    });
                 });
+                column.Item().PaddingTop(10).Text(T("М.П.", "Ҷ.М.")).FontSize(9);
             });
 
             if (tx.IsReversal)
@@ -233,7 +259,7 @@ public class QuestPdfGenerator : IPdfGenerator
                     .Text("СТОРНО").FontSize(32).Bold().FontColor(Colors.White);
 
             Footer(page, data.Frame, data.GeneratedAtUtc);
-        })).GeneratePdf();
+        }));
     }
 
     // Договор из шаблона: блоки текста (ContractMarkup) по порядку, {{schedule.table}} — таблица графика; внизу — номер

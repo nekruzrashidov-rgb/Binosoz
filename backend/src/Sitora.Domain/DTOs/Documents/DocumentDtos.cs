@@ -28,7 +28,9 @@ public record GenerateDocumentRequest(DocumentType Type, string? Lang = null, Ac
     // Счёт на оплату: платёж графика (null — ближайший неоплаченный).
     Guid? ScheduleItemId = null,
     // Доп. соглашение: причина изменения (необязательно).
-    string? Reason = null);
+    string? Reason = null,
+    // Расторжение: true — застройщик в одностороннем порядке из-за неоплаты (просрочка больше N месяцев), иначе — отказ дольщика.
+    bool NonPayment = false);
 
 // Переуступка: новый покупатель (карточка с заполненными данными), язык. Только руководитель (согласие Owner).
 public record AssignmentRequest(Guid NewCustomerId, string? Lang = null);
@@ -74,9 +76,19 @@ public record DocumentSettingsDto(
     decimal? PenaltyDailyPct,
     decimal? PenaltyCapPct,
     int? BookingHours,
-    int? RefundDays,
+    int? RefundMonthsAfterResale,
     int? AcceptanceDays,
-    string? DefaultLang);
+    string? DefaultLang,
+    int? UnilateralOverdueMonths = null);
+
+// Данные дома для договора долевого участия: разрешение на строительство, описание объекта, состояние при передаче.
+public record BuildingContractInfoDto(
+    string? PermitNumber,
+    DateOnly? PermitDate,
+    string? PermitIssuer,
+    string? ObjectDescriptionRu,
+    string? ObjectDescriptionTg,
+    IReadOnlyList<string>? Handover);
 
 // Публичная страница проверки: без персональных данных и без сумм.
 public record DocumentVerifyResponse(
