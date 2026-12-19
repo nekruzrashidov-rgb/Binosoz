@@ -44,7 +44,7 @@ test('home without data: no invented numbers, an honest "sales open soon" block'
   await expect(page.locator('#layouts')).toBeHidden();
   await expect(page.locator('#installment')).toBeHidden();
   await expect(page.locator('#about')).toBeHidden();
-  await expect(page.locator('.nr-hero .nr-render-note')).toHaveText('Концепт · Иллюстрация');
+  await expect(page.locator('.nr-hero .nr-render-note')).toHaveText('Визуализация 3D-модели, концепт');
   await expect(page.locator('h1')).toHaveText('Rich Tower');
 });
 
@@ -77,6 +77,8 @@ test('the complex name comes from the API', async ({ page }) => {
 // Claims that are not in the data must not come back on any public page (the redesign removed them).
 const INVENTED = ['бизнес-класса', 'Элитный', '10 лет на рынке', '5 минут от', 'Ключи в срок', 'Штрафные санкции', 'Охрана 24/7',
   'Бассейн на крыше', 'Otis', 'в течение 15 минут', 'за 15 минут', 'Варзоб', 'Руководитель проекта', '[Имя',
+  // the illustrations are gone from the site (the owner's decision 19.12)
+  'Концепт · Иллюстрация', 'Иллюстрация комплекса',
   // the 3D tour (tour.html): the old brand of the bundle, invented tenants and «sample prices»
   'Somon', 'SOMON', 'Сомон', 'намунавӣ', 'CAFÉ', 'Қаҳвахона', 'Китобфурӯшӣ', 'Гулфурӯшӣ'];
 test('no invented claims on the public pages (without data)', async ({ page }) => {

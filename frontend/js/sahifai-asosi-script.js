@@ -59,6 +59,10 @@
     { id: 'center', file: 'dushanbe-center', author: SAADIEV, license: 'CC BY-SA 4.0', page: 'Buildings_in_Dushanbe_22.jpg' },
     { id: 'newbuilds', file: 'dushanbe-newbuilds', author: SAADIEV, license: 'CC BY 4.0', page: 'Buildings_in_Dushanbe_06.jpg' },
     { id: 'street', file: 'dushanbe-street', author: SAADIEV, license: 'CC BY-SA 4.0', page: 'Buildings_in_Dushanbe_23.jpg' },
+    { id: 'rudaki', file: 'dushanbe-rudaki', author: SAADIEV, license: 'CC BY 4.0', page: 'Проспект_Рудаки_в_г._Душанбе_06.jpg' },
+    { id: 'embankment', file: 'dushanbe-embankment', author: SAADIEV, license: 'CC BY-SA 4.0', page: 'Набережная_реки_в_Душанбе.jpg' },
+    { id: 'square', file: 'dushanbe-square', author: SAADIEV, license: 'CC BY 4.0', page: 'Park_in_Dushanbe_city_(20).jpg' },
+    { id: 'park', file: 'dushanbe-park', author: 'Harry Breault', license: 'CC0', page: 'Park_in_Dushanbe,_Tajikistan.jpg' },
   ];
   function galleryImg(p, sizes, cls) {
     const src = (w) => '/img/gallery/' + p.file + '-' + w + '.webp';
@@ -66,7 +70,7 @@
       sizes, width: 1200, height: 800, alt: t('galpg.p.' + p.id), loading: 'lazy', decoding: 'async' });
   }
   // «Фото: автор, лицензия» — a link to the file page on Commons (attribution required by CC BY / CC BY-SA).
-  const galleryCredit = (p) => h('a', { class: 'photo-credit', href: COMMONS + p.page, target: '_blank', rel: 'noopener' },
+  const galleryCredit = (p) => h('a', { class: 'photo-credit', href: COMMONS + encodeURIComponent(p.page), target: '_blank', rel: 'noopener' },
     t('galpg.photo') + ': ' + p.author + ', ' + (p.license || t('galpg.pd')));
   const FAQ = ['visit', 'down', 'delivery', 'booking', 'fees'];
   // Amenity key (BuildingAmenities on the server) → icon.
@@ -92,24 +96,113 @@
         state === 'error' && retry ? h('button', { class: 'btn ghost', type: 'button', onclick: retry }, t('common.retry')) : null));
   }
 
-  // Three.js and the house model are loaded only when the catalog has a building and its 3D stage is near the screen.
-  let threeLoading = null;
-  function loadHouse3D() {
-    if (window.S && S.House3D) return Promise.resolve();
-    if (threeLoading) return threeLoading;
-    const add = (src) => new Promise((ok, fail) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = fail; document.head.appendChild(el); });
-    threeLoading = (window.THREE ? Promise.resolve() : add('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'))
-      .then(() => add('/js/modeli-3d-bino-script.js'))
-      .then(() => add('/js/modeli-3d-rejim-script.js'))
-      .catch((e) => { threeLoading = null; throw e; });
-    return threeLoading;
+  // The 3D of the site is one: the tour (/tour.html). Its loader is a few KB; the tour itself (≈ 1 MB) comes with the frame.
+  let tourLoading = null;
+  function loadTour() {
+    if (window.RT && RT.mount) return Promise.resolve();
+    if (!tourLoading) tourLoading = new Promise((ok, fail) => { const el = document.createElement('script'); el.src = '/js/rich-tour-embed.js'; el.onload = ok; el.onerror = () => { tourLoading = null; fail(new Error('rich-tour-embed.js')); }; document.head.appendChild(el); });
+    return tourLoading;
   }
-  // The apartment inside (walls, furniture) — only when someone opens «Посмотреть внутри».
-  let interiorLoading = null;
-  function loadInterior() {
-    if (S.House3D && S.House3D.interior) return Promise.resolve();
-    if (!interiorLoading) interiorLoading = new Promise((ok, fail) => { const el = document.createElement('script'); el.src = '/js/modeli-3d-kvartira-script.js'; el.onload = ok; el.onerror = () => { interiorLoading = null; fail(); }; document.head.appendChild(el); });
-    return interiorLoading;
+
+  // No video card (or no driver): the processor draws every pixel, the scene would take the whole page with it. Asked once, only
+  // when the stage is near the screen.
+  let noGpu = null;
+  function softwareGL() {
+    if (noGpu != null) return noGpu;
+    noGpu = false;
+    try {
+      const gl = document.createElement('canvas').getContext('webgl'), ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+      if (gl) noGpu = /swiftshader|llvmpipe|softpipe|basic render/i.test(String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+      const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+    } catch (e) { /* no WebGL: the tour shows its own card */ }
+    return noGpu;
+  }
+
+  // The tour inside a page: a picture → the live scene (near the screen on a computer, on a tap on a phone) → the whole screen of
+  // the same page. o: { poster, data, onSelect, onFail, onReady, onLink }. /tour.html stays only as a spare address.
+  function tourStage(o) {
+    const src = (w) => '/img/renders/' + o.poster + '-' + w + '.webp';
+    const poster = h('img', { class: 'nr-3d-poster', src: src(800), srcset: src(800) + ' 800w, ' + src(1600) + ' 1600w', sizes: o.sizes || '100vw', alt: '', 'aria-hidden': 'true', decoding: 'async', loading: 'lazy' });
+    const wait = h('div', { class: 'nr-3d-wait', role: 'status', hidden: true }, t('hero.loading3d'));
+    const box = h('div', { class: 'nr-house', id: o.id }, poster, wait);
+    const touch = !!(window.matchMedia && window.matchMedia('(max-width: 900px), (pointer: coarse)').matches);
+    let house = null, started = null, alive = true, full = false, dead = false, hold = null, tap = null;
+    const fail = (key) => { house = null; dead = true; if (full) leave(); box.replaceChildren(h('div', { class: 'empty nr-no3d' }, t(key))); if (o.onFail) o.onFail(); };
+    function start() {
+      if (started || dead) return started || Promise.resolve();
+      if (tap) { tap.remove(); tap = null; }
+      wait.hidden = false;
+      return (started = loadTour().then(() => {
+        if (!alive) return;
+        house = RT.mount(box, {
+          mode: 'embed', title: t('nr.cat.model'), data: o.data, onSelect: o.onSelect, onFail: () => fail('house.no3d'),
+          onReady: () => { box.classList.add('is-ready'); setTimeout(() => { poster.remove(); wait.remove(); }, 500); },
+          onClose: () => leave(),
+          onLink: (href) => { leave(); if (o.onLink) o.onLink(href); else location.href = href; },
+        });
+        if (touch) holdTouch();
+        if (full) { house.full(true); if (hold) hold(false); house.frame.focus(); }
+        if (o.onReady) o.onReady(house);
+      }).catch(() => { if (alive) fail('house.no3d'); }));
+    }
+    // On a touch screen the page scrolls over the model until «Взаимодействовать»; «Готово» gives the gestures back.
+    function holdTouch() {
+      const cover = h('button', { class: 'nr-3d-touch', type: 'button', onclick: () => hold(false, true) }, h('span', null, t('nr.cat.touch')));
+      const done = h('button', { class: 'nr-3d-done', type: 'button', onclick: () => hold(true, true) }, t('nr.cat.touchDone'));
+      hold = (on, focus) => { cover.hidden = !on; done.hidden = on; house.frame.tabIndex = on ? -1 : 0; if (focus) (on ? cover : done).focus({ preventScroll: true }); };
+      cover.hidden = false; done.hidden = true; house.frame.tabIndex = -1;
+      box.append(cover, done);
+    }
+    // Near the screen and when the browser is idle — on a computer; a button over the picture — on a phone (A-06) and on a computer
+    // without a video card.
+    function arm() {
+      const byTap = () => { if (tap || started || dead) return; tap = h('button', { class: 'btn nr-btn nr-btn--primary nr-3d-load', type: 'button', onclick: start }, landIcon('cube'), t('nr.cat.load3d')); box.append(tap); };
+      if (touch) { byTap(); return; }
+      const go = () => { if (alive) { if (softwareGL()) byTap(); else start(); } };
+      const idle = (fn) => ('requestIdleCallback' in window ? window.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 1200));
+      if (!('IntersectionObserver' in window)) { idle(go); return; }
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); idle(go); } }, { rootMargin: '200px' });
+      io.observe(box);
+    }
+    // The whole screen: the browser's own (Fullscreen API); where it is not given (iPhone, no click) — the box over the page.
+    let left = null, out = null; // the browser is still leaving its full screen: the next one is asked after it, its event is not ours
+    const pinned = (on) => { box.classList.toggle('is-pinned', on); document.documentElement.classList.toggle('rt-lock', on); };
+    function expand(film) {
+      if (dead) return;
+      full = true; box.classList.add('is-full');
+      const ask = () => (!full ? null : box.requestFullscreen ? box.requestFullscreen() : Promise.reject(new Error('no fullscreen')));
+      Promise.resolve(out ? out.then(ask) : ask()).then(() => { if (!full) quit(); }, () => { if (full) pinned(true); });
+      const ready = start();
+      if (house) { house.full(true); if (hold) hold(false); }
+      if (film) Promise.resolve(ready).then(() => { if (house && full) house.film(); });
+    }
+    function quit() {
+      if (document.fullscreenElement !== box || out) return;
+      // Chrome settles the promise before its «fullscreenchange», on a busy page by a second: the end is the event.
+      out = new Promise((ok) => { left = () => { left = null; out = null; ok(); }; setTimeout(() => { if (left) left(); }, 3000); });
+      document.exitFullscreen().catch(() => { if (left) left(); });
+    }
+    function leave() {
+      if (!full) return;
+      full = false; pinned(false); box.classList.remove('is-full');
+      quit();
+      if (house) house.full(false);
+      if (hold) hold(true);
+    }
+    const onChange = () => { if (left) { if (!document.fullscreenElement) left(); return; } if (full && !document.fullscreenElement && !box.classList.contains('is-pinned')) leave(); };
+    const onKey = (e) => { if (e.key === 'Escape' && full) leave(); };
+    document.addEventListener('fullscreenchange', onChange); document.addEventListener('keydown', onKey);
+    return {
+      box, start, arm, expand, leave, none: (key) => fail(key),
+      get house() { return house; },
+      destroy() { alive = false; leave(); document.removeEventListener('fullscreenchange', onChange); document.removeEventListener('keydown', onKey); if (house) house.destroy(); },
+    };
+  }
+  // День / Вечер / Ночь over a stage.
+  function timeSwitch(now, set) {
+    const seg = h('div', { class: 'nr-seg', role: 'group', 'aria-label': t('hero.time') }, ['day', 'dusk', 'night'].map((k) => h('button', { type: 'button', 'aria-pressed': String(now === k), 'data-k': k,
+      onclick: () => { set(k); S.$$('button', seg).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k))); } }, t('time.' + k))));
+    return seg;
   }
 
   // Section headings are plain text: the old "first word in copper" on every title carried no meaning.
@@ -200,7 +293,7 @@
     const st = { building: null, blocks: null, floorsAll: [], blockSel: null, blockFilter: '', site: null, floors: [], apts: [], units: [], kind: '', rate: null, sel: null, floor: null, floorRooms: 'all', rooms: 'all', maxPrice: 0, priceCap: 0, sort: 'price', onlyFree: true, shown: 12, time: 'dusk', calcApt: null };
     // The catalogue's currency: the apartments' own (the blocks of Rich Tower — USD), TJS without data.
     const cur = () => (st.apts[0] && st.apts[0].currency) || 'TJS';
-    let house = null, alive = true, full = null, wantFull = location.hash === '#3d', pushedFull = false;
+    let alive = true;
     const page = h('div', { class: 'page-in nr nr-cat' });
     root.appendChild(page);
 
@@ -216,29 +309,31 @@
         cc.telegram ? h('a', { class: 'btn nr-btn nr-btn--primary', href: telegramUrl(cc.telegram), target: '_blank', rel: 'noopener' }, landIcon('send'), 'Telegram') : null) : null)));
 
     // 2. The model and the floor panel.
-    // Until the scene draws its first frame (3–5 s on a phone), a render of the same model instead of a black box.
-    const housePoster = h('img', { class: 'nr-3d-poster', src: '/img/renders/tower-dusk-tall-800.webp', srcset: '/img/renders/tower-dusk-tall-800.webp 800w, /img/renders/tower-dusk-tall-1600.webp 1600w', sizes: '(max-width: 900px) 100vw, 60vw', alt: '', 'aria-hidden': 'true', decoding: 'async' });
-    const houseWait = h('div', { class: 'nr-3d-wait', role: 'status' }, t('hero.loading3d'));
-    const houseBox = h('div', { class: 'house3d nr-house', id: 'house3d' }, housePoster, houseWait);
-    const tip = h('div', { class: 'tip', hidden: true });
+    const tour = tourStage({
+      id: 'house3d', poster: 'tour-evening-tall', sizes: '(max-width: 900px) 100vw, 60vw',
+      data: () => ({ blocks: st.blocks, units: st.units, rate: st.rate }),
+      onSelect: modelSelect, onFail: () => { open3d.hidden = timeSeg.hidden = tools.hidden = true; },
+      onReady: (x) => { x.setTime(st.time); showInTour(); },
+      onLink: () => scrollTo('home'), // the apartment of the card is already chosen in the catalog
+    });
+    const houseBox = tour.box, house = () => tour.house;
     const loading = h('div', { class: 'nr-stage-loading' }, t('hero.loading'));
     const rail = h('div', { class: 'nr-rail', role: 'group', 'aria-label': t('hero.floors') });
     // «Весь ЖК / Блок A / B / C» — only for a complex of several blocks.
     const blockSeg = h('div', { class: 'nr-seg nr-blocks', role: 'group', 'aria-label': t('blk.switch'), hidden: true });
-    const timeSeg = h('div', { class: 'nr-seg', role: 'group', 'aria-label': t('hero.time') }, ['day', 'dusk', 'night'].map((k) => h('button', { type: 'button', 'aria-pressed': String(st.time === k), 'data-k': k,
-      onclick: () => { st.time = k; house && house.setTime(k); S.$$('button', timeSeg).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k))); } }, t('time.' + k))));
+    const timeSeg = timeSwitch(st.time, (k) => { st.time = k; if (house()) house().setTime(k); });
     const tools = h('div', { class: 'nr-model-tools' },
-      h('button', { class: 'nr-icon-btn', type: 'button', title: t('hero.zoomIn'), 'aria-label': t('hero.zoomIn'), onclick: () => house && house.zoom(0.8) }, S.icon('zin')),
-      h('button', { class: 'nr-icon-btn', type: 'button', title: t('hero.zoomOut'), 'aria-label': t('hero.zoomOut'), onclick: () => house && house.zoom(1.25) }, S.icon('zout')),
-      h('button', { class: 'nr-icon-btn', type: 'button', title: t('hero.reset'), 'aria-label': t('hero.reset'), onclick: () => { house && (house.clearSelection(), house.resetView()); } }, S.icon('rotate')));
-    // «Открыть 3D»: the same model on the whole screen (/apartments#3d) with the views, the time of day and the apartments.
-    const open3d = h('button', { class: 'btn nr-btn nr-btn--dark nr-open3d', type: 'button', onclick: () => openFull(true) }, landIcon('cube'), t('h3d.open'));
+      h('button', { class: 'nr-icon-btn', type: 'button', title: t('hero.zoomIn'), 'aria-label': t('hero.zoomIn'), onclick: () => house() && house().zoom(0.8) }, S.icon('zin')),
+      h('button', { class: 'nr-icon-btn', type: 'button', title: t('hero.zoomOut'), 'aria-label': t('hero.zoomOut'), onclick: () => house() && house().zoom(1.25) }, S.icon('zout')),
+      h('button', { class: 'nr-icon-btn', type: 'button', title: t('hero.reset'), 'aria-label': t('hero.reset'), onclick: () => house() && house().home() }, S.icon('rotate')));
+    // «На весь экран»: the whole tour (the yard, the entrance, the lifts, the parking…) on the same page.
+    const open3d = h('button', { class: 'btn nr-btn nr-btn--dark nr-open3d', type: 'button', onclick: () => tour.expand() }, landIcon('cube'), t('nr.cat.full'));
     const legend = h('div', { class: 'nr-legend' }, ['free', 'booked', 'sold', 'onrequest'].map((k) => h('span', null, h('i', { class: 'nr-dot ' + k }), t('status.' + k))));
     const panel = h('div', { class: 'nr-floorpanel', 'aria-live': 'polite' });
     const stage = h('section', { class: 'nr-sec nr-stage-sec', id: 'hero-top' }, h('div', { class: 'nr-wrap nr-stage-grid' },
       h('div', { class: 'nr-model' },
         h('div', { class: 'nr-model-head' }, h('span', { class: 'nr-model-title' }, t('nr.cat.model')), h('div', { class: 'nr-model-acts' }, blockSeg, timeSeg, open3d)),
-        h('div', { class: 'nr-stage' }, houseBox, tip, loading, rail, tools),
+        h('div', { class: 'nr-stage' }, houseBox, loading, rail, tools),
         legend, h('p', { class: 'nr-concept-note' }, t('viz.concept'))),
       panel));
     page.appendChild(stage);
@@ -327,100 +422,26 @@
     }
     const firstFree = (n) => (st.units || st.apts).filter((a) => a.floor === n && (!st.blockSel || a.block === st.blockSel)).sort((a, b) => a.number - b.number).find((a) => a.status === 'free') || null;
 
+    // The tour is the model of Rich Tower (blocks A, B, C with their outlines): another house must not be shown as it.
+    const hasTour = () => !!st.blocks && st.blocks.some((b) => /^[ABC]$/.test(b.blockCode || '') && b.footprint);
     function initHouse() {
-      // The 3D engine is loaded now (once): when the stage comes near the screen.
-      if (!S.House3D || !S.House3DMode) {
-        const go = () => loadHouse3D().then(() => { if (alive && S.House3D) initHouse(); }).catch(() => { houseWait.remove(); open3d.hidden = true; /* no 3D: the render stays, the floor list and the apartments still work */ });
-        // A-06: Three.js and the model are the heaviest part of the page. On a phone the render stays with a button —
-        // the 3D loads only on a tap (or with «Открыть 3D» / #3d); on a desktop — when the stage is near the screen and
-        // the browser is idle, so the first screen and the catalog are ready first.
-        const phone = !!(window.matchMedia && window.matchMedia('(max-width: 900px), (pointer: coarse)').matches);
-        const idle = (fn) => ('requestIdleCallback' in window ? window.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 1200));
-        if (wantFull) go();
-        else if (phone) {
-          const tap = h('button', { class: 'btn nr-btn nr-btn--primary nr-3d-load', type: 'button', onclick: () => { tap.remove(); houseWait.hidden = false; go(); } }, landIcon('cube'), t('nr.cat.load3d'));
-          houseWait.hidden = true;
-          houseBox.append(tap);
-        } else if ('IntersectionObserver' in window) {
-          const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); idle(go); } }, { rootMargin: '200px' });
-          io.observe(stage);
-        } else idle(go);
-        return;
-      }
-      try {
-        house = S.House3D.create(houseBox, {
-          floors: Math.max(...st.floors.map((f) => f.number), 1), time: st.time,
-          onReady: () => setTimeout(() => { housePoster.remove(); houseWait.remove(); }, 400),
-          onSelectApartment: modelSelect,
-          onSelectFloor: (n, block) => { if (n === null) return; selectFloor(n, true, block); },
-          onHover: (a, x, y) => {
-            if (!a) { tip.hidden = true; return; }
-            const apt = st.apts.find((z) => z.id === a.id) || a;
-            tip.replaceChildren(h('b', null, S.aptShort(apt)), ' · ' + S.fmt.rooms(apt.rooms) + ' · ' + S.fmt.area(apt.area) + ' · ' + t('status.' + apt.status));
-            tip.style.left = Math.min(x, houseBox.clientWidth - 260) + 'px'; tip.style.top = y + 'px'; tip.hidden = false;
-          },
-        });
-      } catch (e) {
-        S.logError(e); house = null;
-        houseBox.replaceChildren(h('div', { class: 'empty', style: { padding: '60px 16px', textAlign: 'center' } }, t('house.no3d')));
-        return;
-      }
-      window.__house3d = house;
-      const tapLoad = houseBox.querySelector('.nr-3d-load'); if (tapLoad) tapLoad.remove();
-      pushToHouse();
-      if (wantFull) openFull(false);
+      if (!hasTour()) { tour.none('house.noModel'); return; }
+      // /apartments#3d: the tour at once on the whole window (the browser gives its own full screen only on a click).
+      if (location.hash === '#3d') { stage.scrollIntoView(); tour.expand(); return; }
+      tour.arm();
     }
-    // ---------- 3D on the whole screen ----------
-    // A filter of the catalog (rooms, price, only free) — the same in the list below and in the 3D mode.
-    function passes(a) {
-      if (st.onlyFree && a.status !== 'free') return false;
-      if (!S.roomsKind.match(a, st.rooms)) return false;
-      return !st.priceCap || a.price <= st.priceCap;
+    // What is chosen in the catalog → the tour: an apartment, a floor (parking levels are under the ground: the block), a block.
+    function showInTour() {
+      const x = house();
+      if (!x) return;
+      if (st.wholeComplex) { x.home(); return; }
+      if (!st.blockSel) return;
+      x.select({ block: st.blockSel, floor: st.floor > 0 ? st.floor : null, unit: st.sel && st.sel.floor > 0 ? st.sel.number : null });
     }
-    function openFull(push) {
-      if (full) return;
-      if (!house) {
-        wantFull = true;
-        if (!S.House3D) initHouse();
-        // No WebGL: the catalog says so and stays as it is.
-        else if (houseBox.querySelector('.empty')) S.toast(t('house.no3d'), 'err');
-        return;
-      }
-      wantFull = false;
-      if (push && location.hash !== '#3d') { history.pushState({ h3d: 1 }, '', location.pathname + location.search + '#3d'); pushedFull = true; }
-      full = S.House3DMode.open({
-        house, box: houseBox, st, building: st.building, rate: st.rate, phone: cc.phone, selected: st.sel,
-        apts: () => st.apts, units: () => st.units, matches: passes, roomOptions,
-        onFilter: () => { st.shown = 12; renderApartments(); },
-        onPick: (a) => pickApt(a, true),
-        onModelSelect: modelSelect,
-        book: (a) => bookModal(a),
-        loadInterior,
-        requestClose: () => { if (pushedFull) history.back(); else { closeFull(); history.replaceState(null, '', location.pathname + location.search); } },
-      });
-    }
-    function closeFull() {
-      if (!full) return;
-      full.close(); full = null; pushedFull = false;
-      house.setTime(st.time, true);
-      if (st.sel) house.selectApartment(st.sel.id); else house.resetView();
-    }
-    const onPop = () => { if (location.hash === '#3d') openFull(false); else closeFull(); };
-    window.addEventListener('popstate', onPop);
-    function modelSelect(a) { const apt = st.apts.find((x) => x.id === a.id); if (apt) pickApt(apt, true); }
-    // The complex for the 3D model: the blocks with their outlines, places and setbacks, the site plan; null — one building.
-    function complexModel() {
-      if (!st.blocks || !st.blocks.some((b) => b.blockCode && b.footprint)) return null;
-      return { site: st.site, blocks: st.blocks.map((b) => ({ id: b.id, code: b.blockCode, name: b.name, footprint: b.footprint, position: b.sitePosition || { x: 0, y: 0, rotationDeg: 0 },
-        setbacks: b.setbacks || [], floors: b.floorsCount, elevators: b.elevators, amenities: b.amenities || [] })) };
-    }
-    function pushToHouse() {
-      if (!house) return;
-      house.setData(st.units.map((a) => ({ id: a.id, block: a.block, floor: a.floor, planSlot: a.planSlot, number: a.number, status: a.status, rooms: a.rooms, area: a.area, price: a.price, kind: a.kind })), complexModel());
-      // In the full-screen 3D fresh data (late floors, a booking) only repaints: the camera stays on the block or the view the
-      // person chose (on a slow phone the apartments arrive seconds after the scene).
-      if (full) { if (st.sel) house.selectApartment(st.sel.id, false); return; }
-      if (st.sel) house.selectApartment(st.sel.id); else if (st.floor !== null) house.selectFloor(st.floor, st.blockSel);
+    // A click in the tour → the catalog: the apartment by its id; without one — the floor.
+    function modelSelect(p) {
+      const apt = p.id && st.units.find((x) => x.id === p.id);
+      if (apt) pickApt(apt, true); else selectFloor(p.floor, true, p.block);
     }
 
     // ---------- render ----------
@@ -465,26 +486,28 @@
       st.floors = st.floorsAll.filter((f) => f.block === st.blockSel);
       if (!st.floors.some((f) => f.number === st.floor)) st.floor = (st.floors.filter((f) => !f.commercial && !f.parking).map((f) => f.number).sort((a, b) => b - a)[0]) || null;
       st.sel = st.floor != null ? firstFree(st.floor) : null;
-      if (house && fly !== false) { house.focusBlock(code); if (st.floor != null) house.selectFloor(st.floor, st.blockSel); }
+      if (fly !== false) showInTour();
       renderBlocks(); renderRail(); renderPanel(); syncCalc();
     }
     function renderBlocks() {
       if (!st.blocks || st.blocks.length < 2) { blockSeg.hidden = true; return; }
       blockSeg.hidden = false;
       blockSeg.replaceChildren(...[[null, t('blk.all')]].concat(st.blocks.map((b) => [b.blockCode, b.name])).map(([c, l]) =>
-        h('button', { type: 'button', 'data-block': c || 'all', 'aria-pressed': String(c ? st.blockSel === c && !st.wholeComplex : !!st.wholeComplex), onclick: () => { st.wholeComplex = !c; if (c) selectBlock(c); else { renderBlocks(); if (house) house.focusBlock(null); } } }, l)));
+        h('button', { type: 'button', 'data-block': c || 'all', 'aria-pressed': String(c ? st.blockSel === c && !st.wholeComplex : !!st.wholeComplex), onclick: () => { st.wholeComplex = !c; if (c) selectBlock(c); else { renderBlocks(); showInTour(); } } }, l)));
     }
     function selectFloor(n, fromModel, block) {
       if (block && block !== st.blockSel) { st.blockSel = block; st.floors = st.floorsAll.filter((f) => f.block === block); st.wholeComplex = false; renderBlocks(); }
       st.floor = n; st.floorRooms = 'all';
       st.sel = firstFree(n);
-      if (house && !fromModel) { if (st.sel) house.selectApartment(st.sel.id); else house.selectFloor(n, st.blockSel); }
+      st.wholeComplex = false;
+      if (!fromModel) showInTour();
       renderRail(); renderPanel(); syncCalc();
     }
     function pickApt(a, fromModel) {
       if (a.block && a.block !== st.blockSel) { st.blockSel = a.block; st.floors = st.floorsAll.filter((f) => f.block === a.block); st.wholeComplex = false; renderBlocks(); }
       st.sel = a; st.floor = a.floor;
-      if (house && !fromModel) house.selectApartment(a.id);
+      st.wholeComplex = false; renderBlocks();
+      if (!fromModel) showInTour();
       renderRail(); renderPanel(); syncCalc();
     }
 
@@ -581,13 +604,13 @@
         await S.busy(btn, async () => {
           try {
             const r = await S.api.book(a.id, { name: name.value.trim(), phone: phone.value.replace(/[\s()-]/g, '') });
-            md.close(); a.status = 'booked'; pushToHouse(); renderPanel(); renderRail(); renderApartments(); renderTopStats(); if (full) full.refresh();
+            md.close(); a.status = 'booked'; if (house()) house().refresh(); renderPanel(); renderRail(); renderApartments(); renderTopStats();
             S.modal({ title: t('book.doneTitle'), body: h('div', { class: 'stack' }, h('p', null, t('book.doneText', { n: a.number })), r && r.expiresAt ? h('div', { class: 'next' }, h('span', null, t('book.until')), h('b', null, S.fmt.dt(r.expiresAt))) : null, h('p', { class: 'muted' }, t('book.doneNote'))), actions: [h('button', { class: 'btn', onclick: (ev) => ev.target.closest('.overlay').querySelector('.x').click() }, t('common.ok'))] });
           } catch (er) { S.showErrors(form, er); if (er.status === 409) { refreshApts(); } }
         });
       });
     }
-    async function refreshApts() { try { const byB = {}; (st.blocks || []).forEach((b) => { byB[b.blockCode] = b.name; }); st.units = (await S.api.allApartments(st.floorsAll.length ? st.floorsAll : st.floors)).map((a) => { const f = (st.floorsAll || []).find((x) => x.id === a.floorId); return Object.assign(a, { block: f ? f.block : null, blockName: f && f.block ? byB[f.block] : null }); }); st.apts = st.units.filter(S.isHome); pushToHouse(); renderPanel(); renderRail(); renderApartments(); renderTopStats(); if (full) full.refresh(); } catch (e) { /* ignore */ } }
+    async function refreshApts() { try { const byB = {}; (st.blocks || []).forEach((b) => { byB[b.blockCode] = b.name; }); st.units = (await S.api.allApartments(st.floorsAll.length ? st.floorsAll : st.floors)).map((a) => { const f = (st.floorsAll || []).find((x) => x.id === a.floorId); return Object.assign(a, { block: f ? f.block : null, blockName: f && f.block ? byB[f.block] : null }); }); st.apts = st.units.filter(S.isHome); if (house()) house().refresh(); renderPanel(); renderRail(); renderApartments(); renderTopStats(); } catch (e) { /* ignore */ } }
 
     function leadModal(preset, aptId) {
       const name = S.input('name', { placeholder: t('f.namePh'), autocomplete: 'name' });
@@ -760,7 +783,7 @@
     S.scrollTo = scrollTo;
 
     load();
-    return () => { alive = false; window.removeEventListener('popstate', onPop); if (full) { full.close(); full = null; } if (house) { house.destroy(); if (window.__house3d === house) delete window.__house3d; } };
+    return () => { alive = false; tour.destroy(); };
   };
 
   /* ---------- landing (design docs/design/Main.dc.html) ----------
@@ -774,20 +797,8 @@
     return h('img', { src: src(1600), srcset: [800, 1600, 2400].map((w) => src(w) + ' ' + w + 'w').join(', '), sizes,
       width: 2400, height: tall ? 3000 : 1350, alt, loading: eager ? 'eager' : 'lazy', decoding: 'async', fetchpriority: eager ? 'high' : null });
   }
-  // The complex's illustrations (the owner's decision 17.12, docs/DECISIONS.md «Rich Tower: иллюстрации на главной»): only on
-  // the home page and always signed «Концепт · Иллюстрация». WebP 800/1600/full width and a JPEG fallback; the real
-  // width and height of each picture keep the layout from shifting (CLS), object-fit: cover keeps it undistorted.
-  const RICH_IMG = { concept: [1860, 846], day: [1859, 423], night: [1859, 423] };
-  function richPicture(kind, sizes, alt, eager) {
-    const k = RICH_IMG[kind] ? kind : 'concept', [W, H] = RICH_IMG[k];
-    return h('picture', { class: 'rt-pic' },
-      h('source', { type: 'image/webp', srcset: [800, 1600, W].map((w) => '/img/rich/' + k + '-' + w + '.webp ' + w + 'w').join(', '), sizes }),
-      h('img', { src: '/img/rich/' + k + '-1600.jpg', width: W, height: H, alt, loading: eager ? 'eager' : 'lazy', decoding: 'async', fetchpriority: eager ? 'high' : null }));
-  }
-  // The hero: the concept illustration (the scene switcher of rich.js shows the morning and the night ones).
-  function heroPicture() {
-    return richPicture('concept', '100vw', t('rich.scene.alt'), true);
-  }
+  // The hero: a frame of the 3D tour by day (the scene switcher of rich.js shows the same view in the evening and at night).
+  function heroPicture() { return renderImg('tour-hero-day', '100vw', t('nr.render.alt'), true); }
   // Installment terms of the developer (GET /buildings → installment); null when the developer has set none.
   function siteTerms(b) {
     const x = b && b.installment;
@@ -832,16 +843,24 @@
     const heroStats = h('dl', { class: 'nr-hero-stats', hidden: true });
     const hero = h('section', { class: 'nr-hero nr-dark', id: 'top' },
       h('figure', { class: 'nr-hero-media' }, fromShell('heroImg') || heroPicture(),
-        h('figcaption', { class: 'nr-render-note' }, t('rich.scene.caption'))),
+        h('figcaption', { class: 'nr-render-note' }, t('nr.render'))),
       h('div', { class: 'nr-hero-shade', 'aria-hidden': 'true' }),
       h('div', { class: 'nr-wrap nr-hero-in' },
         h('div', { class: 'nr-hero-text' }, heroKicker, heroTitle, heroSub, heroBlocks,
           h('div', { class: 'nr-actions' },
             h('a', { class: 'btn nr-btn nr-btn--primary', href: '/apartments' }, t('wow.hero.pick'), arrow()),
-            h('a', { class: 'btn nr-btn nr-btn--light', href: '/tour.html' }, t('wow.hero.3d'))),
+            h('a', { class: 'btn nr-btn nr-btn--light', href: '#tour3d', onclick: (e) => { e.preventDefault(); tourSec.scrollIntoView({ behavior: S.motionOk === false ? 'auto' : 'smooth', block: 'start' }); tour.start(); } }, t('wow.hero.3d'))),
           // the links into the 3D tour are part of the hero (not added later by rich.js): nothing shifts after the first paint
-          h('div', { class: 'rich-tour-links' }, h('a', { href: '/tour.html' }, t('rich.scene.enter3d')), h('a', { href: '/tour.html?film=1' }, t('rich.scene.film')))),
+          h('div', { class: 'rich-tour-links' }, h('a', { href: '#tour3d', onclick: (e) => { e.preventDefault(); tour.expand(); } }, t('rich.scene.enter3d')), h('a', { href: '#tour3d', onclick: (e) => { e.preventDefault(); tour.expand(true); } }, t('rich.scene.film')))),
         heroStats));
+
+    // 1a. The live 3D tour on the whole width of the page, «На весь экран» — on the same page.
+    const tour = tourStage({ id: 'tour3d-box', poster: 'tour-hero-evening', onFail: () => { tourBar.hidden = true; }, onLink: (href) => { location.href = href; } });
+    const tourBar = h('div', { class: 'nr-tour-bar' }, timeSwitch('dusk', (k) => { Promise.resolve(tour.start()).then(() => tour.house && tour.house.setTime(k)); }),
+      h('div', { class: 'nr-tour-acts' }, h('a', { class: 'btn nr-btn nr-btn--primary', href: '/apartments' }, t('wow.hero.pick'), arrow()),
+        h('button', { class: 'btn nr-btn nr-btn--dark', type: 'button', onclick: () => tour.expand() }, landIcon('cube'), t('nr.cat.full'))));
+    const tourSec = h('section', { class: 'nr-sec nr-sec--tight nr-tour-sec', id: 'tour3d', 'aria-label': t('nr.cat.model') },
+      h('div', { class: 'nr-tour-stage' }, tour.box), tourBar, h('p', { class: 'nr-concept-note' }, t('viz.concept')));
 
     // 2. About the house: the description, amenities and the eco passport from the API; the render on the right.
     const aboutText = h('p', { class: 'nr-lead' });
@@ -849,8 +868,8 @@
     const ecoHost = h('div', { class: 'nr-eco' });
     const about = h('section', { class: 'nr-sec', id: 'about' }, h('div', { class: 'nr-wrap nr-split' },
       h('div', { class: 'reveal' }, kicker(t('about.kicker')), h('h2', { class: 'nr-h2' }, t('nr.about.title')), aboutText, amenList, ecoHost),
-      h('figure', { class: 'nr-figure reveal' }, richPicture('concept', '(max-width: 900px) 100vw, 600px', t('rich.scene.alt')),
-        h('figcaption', { class: 'nr-figure-cap' }, t('rich.scene.caption')))));
+      h('figure', { class: 'nr-figure reveal' }, renderImg('tour-yard-wide', '(max-width: 900px) 100vw, 600px', t('nr.render.alt') + ' — ' + t('nr.render.yard')),
+        h('figcaption', { class: 'nr-figure-cap' }, t('nr.render') + ' · ' + t('nr.render.yard')))));
 
     // 3. Dark band: what the platform really gives the buyer (no claims about the developer that the data does not hold).
     const whyGrid = h('div', { class: 'nr-why-grid' });
@@ -864,14 +883,14 @@
         h('p', { class: 'nr-head-note' }, t('layouts.sub'))),
       layoutGrid));
 
-    // 5. What the complex looks like: the three illustrations (not photos, not renders), each signed «Концепт · Иллюстрация».
+    // 5. What the complex looks like: frames of the 3D tour (tools/renders), each signed «Визуализация 3D-модели, концепт».
     const shot = (name, key, cls) => h('figure', { class: 'nr-shot ' + (cls || '') },
-      richPicture(/night/.test(name) ? 'night' : /day/.test(name) ? 'day' : 'concept', cls ? '(max-width: 900px) 100vw, 760px' : '(max-width: 900px) 100vw, 520px', t('rich.scene.alt') + ' — ' + t(key)),
-      h('figcaption', null, t('rich.scene.caption') + ' · ' + t(key)));
+      renderImg('tour-' + name, cls ? '(max-width: 900px) 100vw, 760px' : '(max-width: 900px) 100vw, 520px', t('nr.render.alt') + ' — ' + t(key)),
+      h('figcaption', null, t('nr.render') + ' · ' + t(key)));
     const visuals = h('section', { class: 'nr-sec nr-sec--tight', id: 'visuals' }, h('div', { class: 'nr-wrap' },
       h('div', { class: 'nr-head-row' }, h('div', null, kicker(t('nr.vis.kicker')), h('h2', { class: 'nr-h2' }, t('nr.vis.title'))),
         h('a', { class: 'nr-link', href: '/gallery' }, t('nr.vis.all'), arrow())),
-      h('div', { class: 'nr-shots' }, shot('tower-day-tall', 'nr.render.day', 'nr-shot--big'), shot('tower-night-tall', 'nr.render.night'), shot('tower-dusk-tall', 'nr.render.dusk')),
+      h('div', { class: 'nr-shots' }, shot('evening-wide', 'nr.render.dusk', 'nr-shot--big'), shot('street-wide', 'nr.render.street'), shot('window-wide', 'nr.render.window')),
       h('p', { class: 'nr-note' }, t('nr.vis.note'))));
 
     // 6. Installment: the developer's terms and the calculator over the real prices; hidden without terms or apartments.
@@ -899,8 +918,8 @@
     const green = S.eco ? S.eco.impactSection() : null;
     // «Как добраться» — before «Остались вопросы?»; hidden without an address and a point.
     const mapSec = S.map ? h('section', { class: 'nr-sec nr-map-sec', id: 'map' }, h('div', { class: 'nr-wrap' }, kicker(t('map.kicker')), h('h2', { class: 'nr-h2' }, t('map.title')), S.map.block({ size: 'band' }))) : null;
-    page.append(hero, soonHost, about, why, layouts, visuals, green, plan, steps, mapSec, contactBand, siteFooter());
-    renderData(); renderCall();
+    page.append(hero, tourSec, soonHost, about, why, layouts, visuals, green, plan, steps, mapSec, contactBand, siteFooter());
+    renderData(); renderCall(); tour.arm();
     const stopReveal = revealIn(page);
 
     function renderData() {
@@ -1058,7 +1077,7 @@
       } catch (e) { if (alive) { d.state = 'error'; renderData(); } }
     }
     load();
-    return () => { alive = false; stopReveal(); };
+    return () => { alive = false; tour.destroy(); stopReveal(); };
   };
   S.siteTerms = siteTerms;
 

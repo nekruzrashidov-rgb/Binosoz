@@ -56,6 +56,7 @@ const TOUR = { facadeAzimuthDeg: 180, entrancesCount: 1, liftsPerEntrance: 2, fr
   ceilingHeightM: 3.0, parkingUnderground: true, parkingSpaces: 56, parkingEntranceSide: 'S', groundFloorCommercial: true, corridorLengthM: 96 };
 const windowsOf = (u) => (u.kind === 'Residential' || u.kind === 'Penthouse' ? { windows: u.rooms + 1, windowSides: u.planSlot < 4 ? ['S', 'E'] : ['N', 'W'] } : {});
 
+// opts.free — every unit is free (tools/renders: a picture shows the concept, not sales).
 // opts.oldHouse — the old house is published too (first in the list); opts.legacy — an older API without
 // GET /buildings/{id}/apartments (404: the site falls back to one request per floor).
 async function mockComplex(page, opts) {
@@ -65,7 +66,7 @@ async function mockComplex(page, opts) {
     const p = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '');
     const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     const bld = (b) => (o.tour ? Object.assign(building(b), { tour: Object.assign({}, TOUR, o.tour === true ? {} : o.tour) }) : building(b));
-    const win = (u) => (o.tour ? Object.assign(u, windowsOf(u)) : u);
+    const win = (u) => { if (o.free) u.status = 'Free'; return o.tour ? Object.assign(u, windowsOf(u)) : u; };
     const list = (o.oldHouse ? [oldHouse] : []).concat(BLOCKS.map(bld));
     if (p === '/buildings') return json({ items: list, totalCount: list.length, page: 1, pageSize: 100 });
     if (o.oldHouse && p === '/buildings/' + OLD_ID) return json(oldHouse);

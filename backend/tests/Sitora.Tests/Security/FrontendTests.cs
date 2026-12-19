@@ -32,7 +32,8 @@ public class FrontendTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFa
         Assert.Contains("script-src 'self' https://cdnjs.cloudflare.com;", policy);
         Assert.Contains("connect-src 'self' https://fonts.googleapis.com;", policy);
         // Карта Google: открыт только iframe www.google.com (тот же список в frontend/vercel.json).
-        Assert.Contains("frame-src https://www.google.com;", policy);
+        // 'self' — 3D-тур в каталоге (/tour.html?embed=1).
+        Assert.Contains("frame-src 'self' https://www.google.com;", policy);
     }
 
     // Модели 3D-тура: у ASP.NET Core нет типа для .glb, без него файл — 404 (люди и машины пропали бы только на проде).
@@ -113,6 +114,31 @@ public class FrontendTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFa
         Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
         Assert.Contains("data-page=\"notfound\"", await response.Content.ReadAsStringAsync());
         Assert.Contains("script-src 'self' https://cdnjs.cloudflare.com;", response.Headers.GetValues("Content-Security-Policy").Single());
+    }
+
+    // 3D-тур — единственная страница, которую можно вставить во фрейм, и только своему сайту; на Vercel — то же самое.
+    [Theory]
+    [InlineData("/tour.html")]
+    [InlineData("/tour.html?embed=1")]
+    public async Task Tour_CanBeFramed_OnlyByTheSiteItself(string path)
+    {
+        var tour = await factory.CreateClient().GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, tour.StatusCode);
+        Assert.Equal("SAMEORIGIN", tour.Headers.GetValues("X-Frame-Options").Single());
+        var policy = tour.Headers.GetValues("Content-Security-Policy").Single();
+        Assert.Contains("frame-ancestors 'self'", policy);
+        Assert.Contains("script-src 'self' https://cdnjs.cloudflare.com;", policy);
+    }
+
+    [Theory]
+    [InlineData("/tour")]
+    [InlineData("/tour.htm")]
+    public async Task ShortTourAddresses_LeadToTheTour_WithTheApartment(string path)
+    {
+        var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+        var response = await client.GetAsync(path + "?building=b1&floor=9");
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/tour.html?building=b1&floor=9", response.Headers.Location?.OriginalString);
     }
 
     // Страницы сайта нельзя встроить никуда; отдельной 3D-модели в песочнице (nekruz3d.html, Babylon.js) больше нет.

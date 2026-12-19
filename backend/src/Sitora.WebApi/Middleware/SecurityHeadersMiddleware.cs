@@ -13,7 +13,14 @@ public class SecurityHeadersMiddleware(RequestDelegate next)
         "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; " +
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; " +
         "img-src 'self' data: blob: https:; connect-src 'self' https://fonts.googleapis.com; object-src 'none'; base-uri 'none'; " +
-        "form-action 'self'; frame-src https://www.google.com; frame-ancestors 'none'";
+        "form-action 'self'; frame-src 'self' https://www.google.com; frame-ancestors 'none'";
+
+    // 3D-тур (/tour.html) — единственная страница, которую можно вставить во фрейм, и только своему сайту: каталог показывает
+    // его в блоке «3D-модель дома» (docs/DECISIONS.md, «Один 3D на сайте»). Действий с данными на этой странице нет.
+    private static readonly string TourPolicy = SitePolicy.Replace("frame-ancestors 'none'", "frame-ancestors 'self'");
+
+    private static bool IsTour(PathString path) =>
+        path.Equals("/tour.html", StringComparison.OrdinalIgnoreCase) || path.Equals("/tour", StringComparison.OrdinalIgnoreCase);
 
     public Task InvokeAsync(HttpContext context)
     {
@@ -24,12 +31,12 @@ public class SecurityHeadersMiddleware(RequestDelegate next)
         headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()";
 
         var path = context.Request.Path;
-        headers.XFrameOptions = "DENY";
+        headers.XFrameOptions = IsTour(path) ? "SAMEORIGIN" : "DENY";
         // Swagger UI — HTML-страница со скриптами, строгая политика её сломает.
         if (FrontendSetup.IsApiPath(path))
             headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
         else if (!path.StartsWithSegments("/swagger"))
-            headers.ContentSecurityPolicy = SitePolicy;
+            headers.ContentSecurityPolicy = IsTour(path) ? TourPolicy : SitePolicy;
 
         return next(context);
     }

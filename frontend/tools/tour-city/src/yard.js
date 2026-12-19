@@ -94,26 +94,3 @@ export function street(ramps, t) {
 }
 // Warm pools of light under the lamps at night (additive rings, no real lights: they are dear on a phone).
 export function glowTexture() { return canvasTexture(128, 128, (c) => { const r = c.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,214,150,.9)'); r.addColorStop(0.4, 'rgba(255,196,120,.35)'); r.addColorStop(1, 'rgba(255,180,90,0)'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); }); }
-// Examples of shops in the podium (GroundFloorCommercial): a lit window with goods and a sign that says «пример».
-export function shops(blocks, t) {
-  const g = new Group(); g.name = 'shops';
-  const KIND = { food: ['#1f5a3c', ['#d9482f', '#e9a13a', '#7fae3d', '#f1e4c8', '#b23a48']], pharmacy: ['#15706b', ['#e8f3f1', '#7cc3b8', '#ffffff', '#b8d9e8', '#3f9f8f']], cafe: ['#6a3f24', ['#f0ddbf', '#c98a4b', '#8d5a34', '#e8c48f', '#5c8a5a']] };
-  const sign = {}, win = {};
-  for (const [k, [bg, pal]] of Object.entries(KIND)) {
-    sign[k] = canvasTexture(1024, 128, (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = '#fff8ea'; c.font = '700 74px Onest, Arial, sans-serif'; c.textBaseline = 'middle'; const n = t('shop.' + k); c.fillText(n, 34, h / 2 + 4, 640); c.font = '500 40px Onest, Arial, sans-serif'; c.globalAlpha = 0.85; c.textAlign = 'right'; c.fillText(t('shop.example'), w - 30, h / 2 + 4, 290); });
-    win[k] = canvasTexture(768, 384, (c, w, h) => {
-      const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#fff0cf'); gr.addColorStop(1, '#d9b98a'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-      for (let i = 0; i < 5; i++) { c.fillStyle = 'rgba(255,255,240,.9)'; c.beginPath(); c.arc(80 + i * 152, 26, 13, 0, 7); c.fill(); }
-      if (k === 'cafe') { c.fillStyle = '#7b4a2b'; c.fillRect(0, 240, w, 24); for (let i = 0; i < 4; i++) { const x = 100 + i * 190; c.fillStyle = '#4a2f20'; c.fillRect(x - 5, 262, 10, 110); c.fillStyle = '#e8d3b0'; c.beginPath(); c.ellipse(x, 262, 62, 12, 0, 0, 7); c.fill(); c.fillStyle = '#fff'; c.fillRect(x - 12, 238, 24, 18); } c.fillStyle = '#39523f'; c.fillRect(470, 80, 220, 120); c.fillStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < 5; i++) c.fillRect(490, 98 + i * 20, 80 + ((i * 47) % 90), 5); }
-      else for (let r = 0; r < 4; r++) { const y = 70 + r * 80; c.fillStyle = '#8d7350'; c.fillRect(0, y + 52, w, 8); for (let x = 8; x < w - 20; ) { const bw = 12 + Math.random() * 22, bh = 22 + Math.random() * 28; c.fillStyle = pal[Math.floor(Math.random() * pal.length)]; c.fillRect(x, y + 52 - bh, bw, bh); c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(x + bw - 3, y + 52 - bh, 3, bh); x += bw + 4; } }
-      c.strokeStyle = 'rgba(30,38,36,.92)'; c.lineWidth = 12; c.strokeRect(4, 4, w - 8, h - 8); c.lineWidth = 7; for (const x of [w / 3, (2 * w) / 3]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
-      const gl = c.createLinearGradient(0, 0, w, h); gl.addColorStop(0.2, 'rgba(255,255,255,0)'); gl.addColorStop(0.32, 'rgba(255,255,255,.28)'); gl.addColorStop(0.4, 'rgba(255,255,255,0)'); c.fillStyle = gl; c.fillRect(0, 0, w, h);
-    });
-  }
-  const k = Object.keys(KIND);
-  blocks.forEach((b, i) => [-1, 1].forEach((s, j) => {
-    const name = k[(i * 2 + j) % 3], x = b.x + s * 9, z = b.z + 10.72; const w = plane(5.6, 2.45, win[name], { basic: true }); w.position.set(x, 1.55, z); w.userData.window = 1; g.add(w);
-    const p = plane(5, 0.6, sign[name], { basic: true }); p.position.set(x, 3.07, b.z + 11.06); p.userData.window = 1; g.add(p);
-  }));
-  return g;
-}

@@ -94,9 +94,12 @@
     const b = bbox(poly);
     if (Math.abs(area(poly) - b.w * b.h) < 0.05) return b;
     let best = { x: b.x, y: b.y, w: 0.5, h: 0.5 };
-    const N = 10;
-    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (let k = i + 1; k <= N; k++) for (let l = j + 1; l <= N; l++) {
-      const x0 = b.x + b.w * i / N, y0 = b.y + b.h * j / N, x1 = b.x + b.w * k / N, y1 = b.y + b.h * l / N;
+    // The lines to try: the corners of the room (an L-shaped room has its exact rectangle there) and, for slanted and rounded ones, a grid.
+    const N = 10, lines = (from, size, own) => [...new Set(Array.from({ length: N + 1 }, (_, i) => from + size * i / N).concat(own).map((v) => +v.toFixed(3)))].sort((p, q) => p - q);
+    const right = poly.every((p, i) => { const q = poly[(i + 1) % poly.length]; return Math.abs(p.x - q.x) < 1e-3 || Math.abs(p.y - q.y) < 1e-3; });
+    const X = lines(b.x, b.w, right ? poly.map((p) => p.x) : []), Y = lines(b.y, b.h, right ? poly.map((p) => p.y) : []);
+    for (let i = 0; i < X.length; i++) for (let j = 0; j < Y.length; j++) for (let k = i + 1; k < X.length; k++) for (let l = j + 1; l < Y.length; l++) {
+      const x0 = X[i], y0 = Y[j], x1 = X[k], y1 = Y[l];
       if ((x1 - x0) * (y1 - y0) <= best.w * best.h) continue;
       const pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [(x0 + x1) / 2, (y0 + y1) / 2]].map(([x, y]) => ({ x: x + (x < (x0 + x1) / 2 ? 0.02 : -0.02), y: y + (y < (y0 + y1) / 2 ? 0.02 : -0.02) }));
       if (pts.every((p) => contains(poly, p))) best = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };

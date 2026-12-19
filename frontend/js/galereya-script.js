@@ -9,9 +9,10 @@
   S.views = S.views || {};
 
   const FILTERS = [['all', 'galpg.f.all'], ['renders', 'galpg.f.renders'], ['city', 'galpg.f.city'], ['plans', 'galpg.f.plans']];
-  // Renders of the 3D model (frontend/tools/renders): name and the caption key of the time of day.
-  const RENDERS = [['tower-dusk-tall', 'nr.render.dusk'], ['tower-day-tall', 'nr.render.day'], ['tower-night-tall', 'nr.render.night']]
-    .map(([render, time]) => ({ render, time, cat: 'renders', cap: 'nr.render' }));
+  // Frames of the 3D tour (frontend/tools/renders): name and the caption key — what is on it.
+  const RENDERS = [['evening-wide', 'dusk'], ['yard-wide', 'yard'], ['street-wide', 'street'], ['parking-wide', 'parking'], ['lobby-wide', 'lobby'],
+    ['window-wide', 'window'], ['penthouse-wide', 'penthouse'], ['night-wide', 'night']]
+    .map(([render, key]) => ({ render: 'tour-' + render, time: 'nr.render.' + key, cat: 'renders', cap: 'nr.render' }));
   const plansOf = (types) => types.map((n) => ({ plan: n, cat: 'plans', cap: 'layouts.type' + n }));
 
   // A floor plan on a canvas of W×H CSS pixels.

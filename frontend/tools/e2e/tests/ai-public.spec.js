@@ -92,17 +92,6 @@ test('Esc closes the panel and gives the focus back to the bubble', async ({ pag
   await expect(fab(page)).toBeFocused();
 });
 
-test('the full-screen 3D hides the bubble', async ({ page }) => {
-  await mockApi(page, { enabled: true });
-  await page.goto('/apartments');
-  await expect(fab(page)).toBeVisible();
-  // The same element the 3D view puts on the page (.h3d-full); its own scene is checked in house3d.spec.js.
-  await page.evaluate(() => { const d = document.createElement('div'); d.className = 'h3d-full'; document.body.appendChild(d); });
-  await expect(fab(page)).toBeHidden();
-  await page.evaluate(() => document.querySelector('.h3d-full').remove());
-  await expect(fab(page)).toBeVisible();
-});
-
 for (const theme of ['light', 'dark']) {
   test(`the open chat: contrast AA and no horizontal scroll (${theme} theme)`, async ({ page }) => {
     await mockApi(page, { enabled: true, busy: true });

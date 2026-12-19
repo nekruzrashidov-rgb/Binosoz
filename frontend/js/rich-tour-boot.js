@@ -5,6 +5,8 @@
       No API, an error or no apartments — the tour is a model without prices (RT.data.ok = false), with «Продажи скоро откроются».
    4. Loading: the bundle (js/rich-tour.js, Three.js r180 + the scene; only this page loads it) and the sky texture are fetched
       with a real progress bar; then the bundle is added as a normal <script src> (CSP script-src 'self': no blob scripts).
+   5. Two modes of one page: /tour.html?building=&floor=&unit= (the whole tour, opened at that apartment) and ?embed=1 — inside
+      the catalog's «3D-модель дома» (js/rich-tour-embed.js): only the scene, the page around it has the buttons and the card.
    The bundle reads window.RT (t, data, reduced, mobile, ready, fail) and gives back RT.dispose for leaving the page. */
 (function () {
   'use strict';
@@ -14,6 +16,12 @@
   const t = (key, params) => (S.t ? S.t('tour.' + key, params) : key);
   RT.t = t;
   RT.reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const query = new URLSearchParams(location.search);
+  // The catalog around this frame (same origin only): its data, the choice in both directions.
+  RT.embedded = query.get('embed') === '1';
+  let host = null;
+  try { host = RT.embedded && window.frameElement ? window.frameElement.rtHost || null : null; } catch (e) { host = null; }
+  document.body.classList.toggle('rt-embed', RT.embedded);
   RT.mobile = !!(window.matchMedia && (matchMedia('(pointer: coarse)').matches || matchMedia('(max-width: 820px)').matches));
 
   function applyTexts(root) {
@@ -24,6 +32,27 @@
     document.title = t('title');
   }
 
+  // ---------- the picture quality ----------
+  // auto — the scene gives up detail itself when the frames are slow; high — it never does; light — fewer people and cars, the
+  // phone's models, no shadows. The choice is kept on this device; the scene is built again at the same apartment.
+  RT.quality = 'auto';
+  try { const q = localStorage.getItem('richTourQuality'); if (q === 'high' || q === 'eco') RT.quality = q; } catch (e) { /* storage may be blocked */ }
+  // Without a video card every pixel is drawn by the processor: the scene is drawn at half the sharpness (except «Высокое»).
+  try {
+    const gl = document.createElement('canvas').getContext('webgl'), ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    RT.soft = !!gl && /swiftshader|llvmpipe|softpipe|basic render/i.test(String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+    const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+  } catch (e) { RT.soft = false; }
+  document.querySelectorAll('#quality button').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.q === RT.quality));
+    b.addEventListener('click', () => {
+      if (b.dataset.q === RT.quality) return;
+      try { localStorage.setItem('richTourQuality', b.dataset.q); } catch (e) { return; }
+      const s = RT.state ? RT.state() : null, d = s && s.block >= 0 && RT.data ? RT.data.blocks['ABC'[s.block]] : null;
+      location.href = location.pathname + (d ? '?' + new URLSearchParams({ building: d.id, floor: s.floor, unit: s.number }) : '');
+    });
+  });
+
   // ---------- no 3D ----------
   let failed = false;
   RT.fail = function () {
@@ -32,6 +61,7 @@
     document.body.classList.add('rt-failed');
     $('wait').hidden = true;
     $('no3d').hidden = false;
+    if (host) host.fail();
     try { if (RT.dispose) RT.dispose(); } catch (e) { /* already gone */ }
   };
   function webglOk() {
@@ -82,17 +112,21 @@
   async function loadData() {
     const empty = { ok: false, blocks: {}, units: {}, rate: null };
     if (!S.api || !S.api.buildings) return empty;
-    const blocks = (await S.api.buildings()).filter((b) => /^[ABC]$/.test(String(b.blockCode || '')));
+    // Inside the catalog: its own loaded buildings and apartments, not a second round of the same requests.
+    const given = host && host.data ? host.data() : null;
+    const blocks = (given ? given.blocks : await S.api.buildings()).filter((b) => /^[ABC]$/.test(String(b.blockCode || '')));
     if (!blocks.length) return empty;
     const out = { ok: false, blocks: {}, units: {}, rate: null };
     let step = 0;
     await Promise.all(blocks.map(async (b) => {
-      const floors = await S.api.floors(b.id);
-      const units = await S.api.allApartments(floors);
+      const units = given ? given.units.filter((a) => a.block === b.blockCode) : await S.api.allApartments(await S.api.floors(b.id));
+      const parking = units.filter((a) => a.kind === 'parking');
       // tour: the building's answers for buyers (lifts, stairs, corridor, parking, shops, facade azimuth) — only what the API has.
       // floorHeight: metres from floor to floor; null — the tour uses 3.0 m marked «оценка».
       out.blocks[b.blockCode] = { id: b.id, name: b.name, currency: (b.priceRule && b.priceRule.currency) || null, tour: b.tour || null,
         floorHeight: b.floorHeight == null ? null : b.floorHeight, amenities: b.amenities || [],
+        // parking spaces on sale: how many of them are free (the board over the ramp); none in the API — null
+        parkingFree: parking.length ? parking.filter((a) => a.status === 'free').length : null,
         shape: b.footprint ? { footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount || b.floors } : null };
       units.forEach((a) => {
         if (a.kind === 'parking' || a.floor < 1) return;
@@ -103,7 +137,8 @@
       progress('data', ++step, blocks.length + 1);
     }));
     out.ok = Object.keys(out.units).length > 0;
-    try { out.rate = await S.api.rate(); } catch (e) { out.rate = null; }
+    if (given) out.rate = given.rate || null;
+    else try { out.rate = await S.api.rate(); } catch (e) { out.rate = null; }
     return out;
   }
 
@@ -118,6 +153,7 @@
       RT.data = d; progress('data', 1, 1);
       document.body.classList.toggle('rt-nodata', !d.ok);
       if (RT.onData) RT.onData(d);
+      goQuery();
       return d;
     });
     const skyUrl = '/img/rich/sky-' + (RT.mobile ? 2048 : 4096) + '.webp';
@@ -142,8 +178,48 @@
     progress('bundle', 1, 1); progress('sky', 1, 1);
     $('wait').hidden = true;
     document.body.classList.add('rt-ready');
-    city();
+    goQuery();
+    if (RT.embedded) {
+      const quiet = (fn) => { const was = RT.onPick; RT.onPick = null; try { return fn(); } finally { RT.onPick = was; } };
+      RT.onPick = (p) => { if (host) host.select(p); };
+      RT.embed = {
+        time: (k) => RT.time(k),
+        zoom: (k) => RT.zoom(k),
+        view: (v) => quiet(() => (v === 'home' ? RT.view(0) : RT.pick(v.block, v.floor, v.unit))),
+        pause: (on) => { RT.paused = on; },
+        film: () => RT.film(),
+        // the whole screen of the same page: every control of the tour; back — only the scene again
+        full: (on) => {
+          if (!on) { if (RT.city && RT.city.walk.on) RT.city.walk.stop(); RT.leave(); }
+          RT.embedded = !on;
+          document.body.classList.toggle('rt-embed', !on);
+          document.body.classList.toggle('rt-hosted', on);
+          RT.resized();
+          if (on) city();
+        },
+        refresh: () => loadData().then((d) => { RT.data = d; quiet(() => RT.onData(d)); }).catch(() => { /* the old data stays */ }),
+      };
+      if (host) {
+        RT.toggleFull = () => host.close();
+        const back = $('tour-return');
+        back.textContent = t('collapse');
+        back.addEventListener('click', (e) => { e.preventDefault(); host.close(); });
+        // links of the card («Открыть в каталоге», «Забронировать») belong to the page around, not to the frame
+        document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (!a || a === back || a.getAttribute('aria-disabled') === 'true') return; e.preventDefault(); host.link(a.getAttribute('href')); });
+        host.ready(RT.embed);
+      }
+    }
+    // In the catalog on a phone the scene stays light: the living city is in the whole tour.
+    if (!(RT.embedded && RT.mobile)) city();
   };
+  // ?building=&floor=&unit= — the apartment of the link; needs both the scene and the data. A block that is not here: the overview.
+  let asked = query.get('building');
+  function goQuery() {
+    if (!asked || !RT.pick || !document.body.classList.contains('rt-ready') || RT.data.pending) return;
+    const code = Object.keys(RT.data.blocks).find((k) => String(RT.data.blocks[k].id) === asked);
+    asked = null;
+    if (code) RT.pick(code, query.get('floor'), query.get('unit'));
+  }
   // The unit of the tour's model → the apartment of the generator (null: no outline or no data — the tour's typical one stays).
   function flat(letter, floor, unit, model) {
     const b = RT.data && RT.data.blocks[letter], a = unit && unit.api;
@@ -167,7 +243,7 @@
     const s = document.createElement('script');
     s.src = '/js/rich-city.js';
     s.onload = async () => {
-      if (await plans) RT.flat = flat;
+      if (await plans) { RT.flat = flat; if (RT.plansReady) RT.plansReady(); }
       const ui = {
         pad: $('walkPad'),
         change(on) {
@@ -175,10 +251,11 @@
           $('walkUI').hidden = !on;
           if (!on) { $('walkDoor').hidden = true; $('goWalk').focus({ preventScroll: true }); }
         },
-        door(b) { $('walkDoor').hidden = !b; if (b) $('walkDoor').textContent = t('walk.door', { b: 'ABC'[b - 1] }); },
+        // in the lobby: the lift's cabin or the stairs; the doors themselves open on foot
+        door(e) { $('walkDoor').hidden = !e; if (e) $('walkDoor').textContent = t('walk.' + e.kind); },
       };
       try {
-        const c = await window.RichCity.start(Object.assign({ mobile: RT.mobile, reduced: RT.reduced, t, ui }, RT.env));
+        const c = await window.RichCity.start(Object.assign({ quality: RT.quality, mobile: RT.mobile || RT.quality === 'eco', reduced: RT.reduced, t, ui }, RT.env));
         if (failed || RT.disposed) { c.dispose(); return; }
         RT.city = c;
         if (RT.mobile) $('walkHint').textContent = t('walk.hintTouch');

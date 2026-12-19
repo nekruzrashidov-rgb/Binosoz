@@ -28,6 +28,8 @@ createServer(async (req, res) => {
     let path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
     // Проверка документа по QR: /verify/{код} — одна страница verify.html (как rewrite на Vercel и маршрут в API).
     if (/^\/verify\/[^/]+$/.test(path)) path = '/verify.html';
+    // Запасные адреса тура — как в API (FrontendSetup).
+    if (path === '/tour' || path === '/tour.htm') { res.writeHead(302, { Location: '/tour.html' + new URL(req.url, 'http://x').search }).end(); return; }
     let file = normalize(join(root, path));
     // Не выпускаем запрос за пределы frontend/.
     if (file !== root && !file.startsWith(root + sep)) {
