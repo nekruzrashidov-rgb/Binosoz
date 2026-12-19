@@ -24001,7 +24001,7 @@ void main() {
         Se === "shop" &&
           (jn(xi, rtT("room.plan"), () => Vi(0), !w), jn(xi, rtT("room.shopIn"), () => Vi(1), !!w)),
         (xi.hidden = Se !== "flat" && Se !== "shop"),
-        (c("moveHint").textContent = rtT(w === 0 ? "hint.look" : Se === "lift" ? "hint.lift" : "hint.walk")),
+        (c("moveHint").textContent = rtT(w === 0 || (Se !== "lift" && matchMedia("(pointer:coarse)").matches) ? "hint.look" : Se === "lift" ? "hint.lift" : "hint.walk")),
         Se === "hall" &&
           (c("moveHint").textContent = rtT(Ee < 3 ? "hint.shopDoor" : "hint.flatDoor")),
         // the hint: in the lower half, gone after 5 s
