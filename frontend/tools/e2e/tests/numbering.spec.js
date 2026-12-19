@@ -49,13 +49,14 @@ test.describe('numbering of the blocks', () => {
 
   test('the list of the whole complex: numbers are unique (A-45 ≠ B-45), apartment 1 of A is on the 3rd floor', async ({ page }) => {
     await mockComplex(page);
-    await page.goto('/apartments#3d');
-    await page.waitForFunction(() => document.querySelector('.h3d-full .h3d-item'), null, { timeout: 90000 });
-    const labels = await page.locator('.h3d-full .h3d-item .h3d-item-top b').allTextContents();
-    expect(labels.length).toBeGreaterThan(20);
-    expect(new Set(labels).size).toBe(labels.length);
-    expect(labels.every((l) => /^[ABC]-\d+$/.test(l))).toBe(true);
-    const first = page.locator('.h3d-full .h3d-item', { has: page.locator('.h3d-item-top b', { hasText: /^A-1$/ }) });
-    if (await first.count()) await expect(first.first().locator('.h3d-item-meta')).toContainText('3 этаж');
+    await page.goto('/apartments');
+    await page.waitForFunction(() => document.querySelector('#apt-grid .nr-unit-card'));
+    await page.evaluate(() => { for (let b; (b = document.querySelector('.nr-more button')); ) b.click(); });
+    const cards = await page.locator('#apt-grid .nr-unit-card').evaluateAll((l) => l.map((c) => [c.querySelector('.nr-unit-top b').textContent, c.querySelector('.nr-unit-meta').textContent]));
+    expect(cards.length).toBeGreaterThan(200);
+    expect(new Set(cards.map((c) => c[0])).size).toBe(cards.length);
+    expect(cards.every(([n]) => /^Блок [ABC], /.test(n))).toBe(true);
+    const first = cards.find(([n]) => n === 'Блок A, кв. 1');
+    if (first) expect(first[1]).toContain('3 этаж');
   });
 });

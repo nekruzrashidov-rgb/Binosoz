@@ -100,6 +100,5 @@ body .lg-frame{border-radius:26px}
 
 
 .rich-mark{display:inline-block;flex:none;width:38px;height:38px;border-radius:8px;background:#19332d url(/img/rich-mark.webp) -17px -18px/65px 60px no-repeat}.rich-tour-links{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:12px}.rich-tour-links a{background:#173b33;color:white;border:1px solid #d9ba8d;border-radius:32px;padding:9px 18px;text-decoration:none}/* Claude 17.12: the illustrations are <picture> (WebP + JPEG): the wrapper does not take part in the layout. */
-.rt-pic{display:contents}
 .nr .nr-figure img,.nr .nr-shot img{object-fit:cover}
 @media (prefers-reduced-motion:reduce){.nr .nr-hero-media img{animation:none}.rt-scenes button{transition:none}}

@@ -11,8 +11,10 @@ import { Nav } from './nav.js';
 import { Person, Walkers, Football, Play } from './people.js';
 import { Walk } from './walk.js';
 import { makeFlat } from './flat.js';
+import { garage } from './garage.js';
 
 const DIR = '/img/rich/models/';
+const PHONE_CARS = ['sonata', 'hiace', 'bus', 'tucson', 'octavia', 'vestasw'];
 async function start(env) {
   const { scene, camera, mobile, reduced, t } = env, root = new Group(); root.name = 'city'; scene.add(root);
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
@@ -33,14 +35,16 @@ async function start(env) {
     const X = l.x + (l.car > 0 ? 0.13 : -0.13); ['#ff2a1c', '#ffb21a', '#27e06a'].forEach((c, i) => (mk(X, 3.38 - i * 0.28, l.z, c).userData.car = ['red', 'yellow', 'green'][i])); mk(l.x, 2.36, l.z + l.walk * 0.1, '#ff2a1c').userData.walk = false; mk(l.x, 2.13, l.z + l.walk * 0.1, '#27e06a').userData.walk = true;
   }
   // ---------- cars ----------
-  const paints = { sonata: ['#e9eaec', '#17191c', '#8c9298', '#233a5e', '#7c1f22', '#b9b4a6'], hiace: ['#f1f1ee', '#e9edf0', '#dfe3e0'], bus: ['#2f7d5b', '#2b6aa3'] }, cars = [], glow = glowTexture(), carRoot = new Group(); root.add(carRoot);
+  const paints = { sonata: ['#e9eaec', '#17191c', '#8c9298', '#233a5e', '#7c1f22', '#b9b4a6'], hiace: ['#f1f1ee', '#e9edf0', '#dfe3e0'], bus: ['#2f7d5b', '#2b6aa3'],
+    elantra: ['#e9eaec', '#8c9298', '#233a5e', '#17191c'], tucson: ['#f1f1ee', '#5a6066', '#1f3d63', '#7c1f22'], octavia: ['#e9eaec', '#2c3a33', '#8c9298', '#17191c'],
+    vesta: ['#f1f1ee', '#8c9298', '#7c1f22'], vestasw: ['#b9b4a6', '#e9eaec', '#4d5b50', '#233a5e'], volvo: ['#dfe3e0', '#6d7f8c', '#c9b98e'] }, cars = [], glow = glowTexture(), carRoot = new Group(); root.add(carRoot);
   const traffic = new Traffic({ ramps, lights });
   const low = mobile ? '-low' : ''; const models = {};
   const blob = canvasTexture(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 4, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(0.6, 'rgba(0,0,0,.42)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
   const flat = new PlaneGeometry(1, 1); flat.rotateX(-Math.PI / 2); const shadeMat = new MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false }), beamMat = new MeshBasicMaterial({ map: glow, transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0 });
   const taxiSign = canvasTexture(128, 48, (c, w, h) => { c.fillStyle = '#ffd23c'; c.fillRect(0, 0, w, h); c.fillStyle = '#141414'; c.font = '800 34px Onest, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t('city.taxi'), w / 2, h / 2 + 2); });
   const bodyMat = {}, transitSign = canvasTexture(512, 80, (c, w, h) => { c.fillStyle = '#16211f'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffd98a'; c.font = '800 52px Onest, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t('city.minibus'), w / 2, h / 2 + 3, w - 30); });
-  function makeCar(name, color, taxi) {
+  function makeCar(name, color, taxi, parent) {
     const o = models[name].scene.clone(true), wheels = [], box = new Box3().setFromObject(o), size = box.getSize(new Vector3()), outer = new Group(); let rear = null, front = null;
     o.traverse((m) => {
       if (/^wheel_/.test(m.name)) { m.rotation.order = 'YXZ'; wheels.push({ node: m, front: m.name[6] === 'f' }); } if (!m.isMesh) return; m.castShadow = false;
@@ -53,12 +57,14 @@ async function start(env) {
     const head = spot(size.z / 2 + 0.03, '#fff3d8'), tail = spot(-size.z / 2 - 0.03, '#ff2a1a');
     if (taxi) { const k = new Kit(), s = new Group(); k.box(0x1a1a1a, 0, 0, 0, 0.62, 0.05, 0.24); s.add(k.build(false)); for (const d of [0, Math.PI]) { const p = plane(0.56, 0.2, taxiSign, { basic: true }); p.rotation.y = d; p.position.set(0, 0.13, d ? -0.08 : 0.08); s.add(p); } s.position.set(0, size.y + 0.02, -0.15); outer.add(s); }
     if (name === 'hiace') { const p = plane(0.95, 0.15, transitSign, { basic: true }); p.position.set(0, size.y * 0.885, size.z * 0.318); p.rotation.x = -0.55; outer.add(p); }
-    carRoot.add(outer); return { outer, wheels, length: size.z, mats: { rear, front }, head, tail };
+    (parent || carRoot).add(outer); return { outer, wheels, length: size.z, half: size.x / 2, mats: { rear, front }, head, tail };
   }
-  const carsReady = Promise.all(['sonata', 'hiace', 'bus'].map(async (n) => { models[n] = await load('car-' + n + low + '.glb'); })).then(() => {
+  const carsReady = Promise.all((mobile ? PHONE_CARS : Object.keys(paints)).map(async (n) => { models[n] = await load('car-' + n + low + '.glb'); })).then(() => {
     if (dead) return; // buses and minibuses keep to the plaza's side, where the stop is; the order is inner lane, outer lane, inner…
-    const plan = mobile ? ['b0', 's0', 'h0', 't', 's1', 's3'] : ['b0', 's0', 's1', 't', 'h0', 's3', 't', 's2', 'h1', 's4', 's0', 's5']; // a phone never shows more than 6
-    plan.forEach((c, i) => { const taxi = c === 't', n = { h: 'hiace', b: 'bus' }[c[0]] || 'sonata', m = makeCar(n, taxi ? '#f4b81c' : paints[n][+c[1]], taxi), loop = i % 2 ? 1 : -1, transit = n !== 'sonata'; traffic.add(m.outer, m.wheels, m.length, loop, (traffic.loops[loop].length / Math.ceil(plan.length / 2)) * (i >> 1) + Math.random() * 12 + 30, null); Object.assign(traffic.cars[traffic.cars.length - 1], m, { transit, half: n === 'bus' ? 1.3 : 1 }); });
+    // a letter — the model, a digit — its colour; t — the taxi. A phone never shows more than 6 cars, each of its own model.
+    const KIND = { s: 'sonata', t: 'sonata', h: 'hiace', b: 'bus', e: 'elantra', u: 'tucson', o: 'octavia', v: 'vesta', w: 'vestasw', x: 'volvo' };
+    const plan = mobile ? ['b0', 'u0', 'h0', 't0', 'w0', 'o0'] : ['b0', 'u0', 'v0', 't0', 'h0', 'e0', 'o0', 's0', 'x0', 'w1', 'u2', 'v1'];
+    plan.forEach((c, i) => { const taxi = c[0] === 't', n = KIND[c[0]], m = makeCar(n, taxi ? '#f4b81c' : paints[n][+c[1]], taxi), loop = i % 2 ? 1 : -1, transit = n === 'hiace' || n === 'bus'; traffic.add(m.outer, m.wheels, m.length, loop, (traffic.loops[loop].length / Math.ceil(plan.length / 2)) * (i >> 1) + Math.random() * 12 + 30, null); Object.assign(traffic.cars[traffic.cars.length - 1], m, { transit, half: n === 'bus' ? 1.3 : 1 }); });
     if (reduced) traffic.cars.forEach((c) => { c.v = 0; traffic.place(c, 0.016); }); env.hideCars();
   });
   // ---------- people ----------
@@ -108,12 +114,14 @@ async function start(env) {
     const c = traffic.cars; for (let i = c.length - 1; i >= 0 && c.length > Math.max(4, Math.round(full.cars * keep)); i--) if (!c[i].plan && c[i].wish == null && !c[i].stand) { drop(c[i].obj); c.splice(i, 1); }
   }
   function pace() {
-    const n = performance.now(), d = n - last; last = n; if (reduced || level > 1 || !persons.length || d > 2000 || document.hidden) return; full.cars = Math.max(full.cars, traffic.cars.length); full.people = Math.max(full.people, persons.length);
+    const n = performance.now(), d = n - last; last = n; if (reduced || env.quality === 'high' || level > 1 || !persons.length || d > 2000 || document.hidden) return; full.cars = Math.max(full.cars, traffic.cars.length); full.people = Math.max(full.people, persons.length);
     seen++; if (d > 60) slow++; if (seen >= 40) { if (slow > 28) lighten(); seen = slow = 0; }
   }
   return {
     root, walk, traffic, people: () => walkers, ready: Promise.all([carsReady, peopleReady]),
     frame(dt, real) { if (dead) return; if (real) pace(); dt = Math.min(dt, 0.1); tick(dt); if (walk.on) walk.update(dt); },
+    // the parking inside (null — the models are not here: the tour keeps its own simple cars)
+    garage: (o) => (models.sonata && models.hiace && !dead ? garage({ makeCar, paints, t, kinds: Object.keys(models).filter((n) => n !== 'bus' && n !== 'hiace') }, Object.assign({ phone: mobile, still: reduced }, o)) : null),
     startWalk(i) { const b = BLOCKS[i] || BLOCKS[1]; walk.start(b.x, b.z + 18.6, 0); },
     state: () => ({ cars: traffic.cars.length, people: persons.length, placed: { cars: Math.max(full.cars, traffic.cars.length), people: Math.max(full.people, persons.length) }, level, shown: persons.filter((p) => p.obj.visible).length, football: !!root.getObjectByName('football'), playground: !!root.getObjectByName('playground'), shops: shopBlocks.map((b) => b.code), ramps: ramps.map((r) => ({ block: BLOCKS[r.i].code, side: r.side, x: r.x, z: r.z })), goals: game ? game.goals || 0 : 0, visits: traffic.cars.reduce((a, c) => a + c.visits, 0), transit: traffic.cars.filter((c) => c.transit).length, riding: walkers ? walkers.list.filter((p) => p.riding).length : 0, modelBytes: bytes.n, walking: walk.on, at: walk.on ? { x: walk.x, z: walk.z, y: camera.position.y, yaw: walk.yaw } : null, lights: lights.cars, error: groups.error || null }),
     dispose() { dead = true; walk.dispose(); scene.remove(root); root.traverse((o) => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach((x) => { if (x.map) x.map.dispose(); x.dispose(); }); if (o.skeleton) o.skeleton.dispose(); }); },

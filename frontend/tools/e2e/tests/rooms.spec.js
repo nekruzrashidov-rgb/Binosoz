@@ -1,4 +1,4 @@
-// A-01: the apartment type is named by its real number of rooms — the same in the catalog, the layouts and the 3D card
+// A-01: the apartment type is named by its real number of rooms — the same in the catalog, the layouts
 // (one rule, S.roomsKind). A small catalog from a mocked API with 1-, 2-, 3- and 4-room apartments.
 const { test, expect } = require('@playwright/test');
 const { mockCatalog } = require('./catalog-mock');
@@ -18,14 +18,4 @@ test('a 4-room apartment is «4-комнатная» in the catalog and the layo
   // «4+» in the room filters (of the chosen floor and of the whole list), no «3+».
   await expect(page.locator('.nr-pill', { hasText: '4+' }).first()).toBeVisible();
   await expect(page.locator('.nr-pill', { hasText: '3+' })).toHaveCount(0);
-});
-
-test('the 3D card names the same type', async ({ page, isMobile }) => {
-  test.setTimeout(120000);
-  await mockCatalog(page);
-  await page.goto('/apartments#3d');
-  await page.waitForFunction(() => window.__house3d && document.querySelector('.h3d-full'), null, { timeout: 90000 });
-  if (isMobile) await page.locator('.h3d-list-tab').click();
-  await page.locator('.h3d-item', { hasText: '204' }).first().click();
-  await expect(page.locator('.h3d-card-type')).toContainText('4-комнатная');
 });

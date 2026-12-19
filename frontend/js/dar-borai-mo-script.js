@@ -22,7 +22,7 @@
     const drawBlocksLine = () => { const l = S.blocksLine(); aboutBlocks.hidden = !l; aboutBlocks.textContent = l || ''; };
     drawBlocksLine(); if (S.bus) S.bus.on('brand', drawBlocksLine);
     const hero = h('section', { class: 'nr-about-hero nr-dark' },
-      h('figure', { class: 'nr-hero-media' }, site.renderImg('tower-dusk-wide', '100vw', t('nr.render.alt'), true),
+      h('figure', { class: 'nr-hero-media' }, site.renderImg('tour-evening-wide', '100vw', t('nr.render.alt'), true),
         h('figcaption', { class: 'nr-render-note' }, t('nr.render'))),
       h('div', { class: 'nr-hero-shade', 'aria-hidden': 'true' }),
       h('div', { class: 'nr-wrap nr-about-hero-in' },

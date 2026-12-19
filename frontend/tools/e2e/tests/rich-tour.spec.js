@@ -5,24 +5,7 @@
 const { test, expect } = require('@playwright/test');
 const { mockComplex, BLOCKS, units, building, TOUR } = require('./complex-mock');
 
-// The rest of the public API the pages ask for, answered as a real API with nothing to show would answer (no 404 noise).
-async function mockRest(page) {
-  await page.route('**/health/live', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"ok","version":"test"}' }));
-  await page.route('**/api/v1/public/*/ai/status', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"enabled":false}' }));
-  await page.route('**/api/v1/public/green-impact**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
-  await page.route('**/api/v1/public/*/layouts', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
-  // a building without an energy estimate: the real API answers 204 (GreenController.Utility)
-  await page.route('**/api/v1/apartments/*/utility', (r) => r.fulfill({ status: 204, body: '' }));
-  await page.route('**/api/v1/public/buildings/*/progress', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"stages":[],"percent":0}' }));
-}
-function watchErrors(page) {
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
-  return errors;
-}
-const ready = (page) => page.waitForFunction(() => window.RT && window.RT.started && window.RT.state && !window.RT.data.pending, null, { timeout: 45_000 });
+const { mockRest, watchErrors, ready } = require('./tour-helpers');
 const state = (page) => page.evaluate(() => window.RT.state());
 
 // The whole file is one group «3D tour»: CI runs it in the 3D jobs (one worker), not with the site's tests.

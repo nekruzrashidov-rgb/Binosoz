@@ -388,7 +388,7 @@
     function loginShell(c) {
       const cc = (window.SITORA_CONFIG || {}).CONTACT || {};
       // The picture is a render of the site's 3D model (frontend/tools/renders), signed as such.
-      const src = (w) => '/img/renders/tower-night-tall-' + w + '.webp';
+      const src = (w) => '/img/renders/tour-night-tall-' + w + '.webp';
       const pic = h('figure', { class: 'lg-pic', 'aria-hidden': 'true' },
         h('img', { src: src(1600), srcset: [800, 1600, 2400].map((w) => src(w) + ' ' + w + 'w').join(', '), sizes: '(max-width: 768px) 100vw, 55vw', width: 2400, height: 3000, alt: '', decoding: 'async' }));
       const words = S.brandName().split(/\s+/);
@@ -641,7 +641,7 @@
             h('div', { class: 'row' }, h('button', { class: 'btn gold', type: 'button', onclick: () => go('chat') }, '💬 ' + t('cab.nb.write')), h('a', { class: 'btn ghost', href: '/apartments' }, '🗺️ ' + t('cab.plan'))));
         }
         return card(t('cab.nb.aptTitle'), 'home', h('p', { class: 'muted' }, t('cab.nb.aptText')),
-          links(h('a', { class: 'btn gold', href: '/apartments#3d' }, t('cab.nb.on3d')), h('a', { class: 'btn ghost', href: '/apartments' }, t('cab.nb.catalog'))));
+          links(h('a', { class: 'btn gold', href: '/tour.html' }, t('cab.nb.on3d')), h('a', { class: 'btn ghost', href: '/apartments' }, t('cab.nb.catalog'))));
       }
       if (k === 'pay') return card(t('cab.nb.payTitle'), 'wallet', h('p', { class: 'muted' }, t('cab.nb.payText')), links(h('a', { class: 'btn ghost', href: '/apartments#calc' }, t('cab.nb.calc'))));
       if (k === 'wallet') return S.wallet.tab();

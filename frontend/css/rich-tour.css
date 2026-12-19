@@ -202,3 +202,16 @@ footer{justify-content:center}#views{position:static;transform:none}#views butto
 @media(prefers-reduced-motion:reduce){#walkHint{animation:none}}
 /* «Выйти во двор» made the bar longer: between the compass and the times of day it keeps clear of both */
 @media(min-width:1101px) and (max-width:1500px){#quick{left:calc(50% - 115px)}}
+/* ---- inside the catalog (/tour.html?embed=1, js/rich-tour-embed.js): only the scene; the page around has the buttons, the card and the legend ---- */
+.rt-embed :is(header,footer,#topbar,#quick,#tool,#info,#heroName,#catalog,.rt-return,.rt-help,#winNote,#walkUI){display:none!important}
+.rt-embed:before,.rt-embed:after{display:none}
+.rt-embed .rt-compass{top:12px;left:12px}
+.rt-embed #no3d,.rt-embed #wait{display:none!important}
+/* inside the building: the hint stands low (over the places), never on the signs of the lifts; it goes away after 5 s (rich-tour.js) */
+.inside #moveHint{top:auto;bottom:calc(84px + env(safe-area-inset-bottom));left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:92vw}
+@media(max-width:820px){.inside #moveHint{bottom:calc(222px + env(safe-area-inset-bottom))}}
+/* the picture quality in «Как пользоваться» */
+.rt-quality{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.rt-quality span{flex:1 0 100%;font-size:13px;color:color-mix(in srgb,var(--rt-light) 82%,transparent)}
+.rt-quality button{min-height:44px;padding:0 13px;border:1px solid color-mix(in srgb,var(--rt-light) 40%,transparent);border-radius:22px;background:transparent;color:var(--rt-light);font:600 13px Onest,sans-serif}
+.rt-quality button[aria-pressed=true]{background:var(--rt-cream);border-color:var(--rt-cream);color:var(--rt-deep)}
