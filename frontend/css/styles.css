@@ -2912,6 +2912,20 @@ body { font-variant-numeric: lining-nums; font-feature-settings: 'lnum' 1; } /* 
 .nr-house { position: absolute; inset: 0; }
 .rt-embed-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; opacity: 0; transition: opacity 0.4s; }
 .nr-house.is-ready .rt-embed-frame { opacity: 1; }
+/* The whole screen of the same page: the browser's own, or (iPhone, no click) the box over the page. */
+.nr-house:fullscreen { background: #112331; }
+.nr-house.is-pinned { position: fixed; inset: 0; z-index: calc(var(--z-panel) + 1); background: #112331; }
+.nr-house.is-full :is(.nr-3d-touch, .nr-3d-done) { display: none; }
+.rt-lock, .rt-lock body { overflow: hidden; }
+.rt-lock :is(.ai-fab, .ai-panel) { display: none; }
+/* The tour on the home page: the whole width under the hero. */
+.nr-tour-sec { padding-top: clamp(16px, 2vw, 28px); }
+.nr-tour-stage { position: relative; height: clamp(420px, 74vh, 780px); margin: 0 clamp(8px, 1.38vw, 28px); border-radius: 30px; overflow: hidden; background: #112331; }
+.nr-tour-stage:has(.is-pinned) { overflow: visible; }
+.nr-tour-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 20px; margin: 18px clamp(16px, 4vw, 76px) 0; }
+.nr-tour-acts { display: flex; flex-wrap: wrap; gap: 12px; }
+.nr-tour-sec .nr-concept-note { margin: 12px clamp(16px, 4vw, 76px) 0; }
+@media (max-width: 700px) { .nr-tour-stage { height: min(68vh, 520px); border-radius: 22px; margin: 0 7px; } .nr-tour-acts, .nr-tour-acts .btn { width: 100%; } }
 .nr-no3d { display: grid; place-items: center; height: 100%; padding: 24px 72px 24px 24px; text-align: center; color: var(--cream-3); }
 /* On a touch screen the page scrolls over the model until it is tapped (pan-y: the browser keeps the vertical gesture). */
 .nr-3d-touch { position: absolute; inset: 0; z-index: 2; display: grid; align-items: end; justify-items: center; padding: 0 64px 76px 16px; border: 0; background: transparent; cursor: pointer; touch-action: pan-y; }

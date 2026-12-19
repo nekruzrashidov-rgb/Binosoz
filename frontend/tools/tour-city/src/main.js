@@ -6,12 +6,13 @@ import { MeshoptDecoder } from './meshopt-decoder.js';
 import { BLOCKS, FIELD, PLAY, PLAZA, RAMP_W, STOP, rampSpot } from './layout.js';
 import { Kit, canvasTexture, plane } from './kit.js';
 import { Lights, Traffic } from './traffic.js';
-import { football, playground, street, shops, glowTexture, bench } from './yard.js';
+import { football, playground, street, glowTexture, bench } from './yard.js';
 import { Nav } from './nav.js';
 import { Person, Walkers, Football, Play } from './people.js';
 import { Walk } from './walk.js';
 import { makeFlat } from './flat.js';
 import { garage } from './garage.js';
+import { Rooms } from './rooms.js';
 
 const DIR = '/img/rich/models/';
 const PHONE_CARS = ['sonata', 'hiace', 'bus', 'tucson', 'octavia', 'vestasw'];
@@ -28,7 +29,8 @@ async function start(env) {
   const free = ramps.map((r) => { const l = r.len + 3; return { x: r.x + (r.dx * l) / 2 - r.dx, z: r.z + (r.dz * l) / 2 - r.dz, hx: r.dx ? l / 2 : RAMP_W / 2 + 1, hz: r.dz ? l / 2 : RAMP_W / 2 + 1 }; });
   if (has.field) free.push({ ...FIELD, hx: FIELD.hx + 1.4, hz: FIELD.hz + 1.2 }); if (has.play) free.push({ ...PLAY, hx: PLAY.hx + 1, hz: PLAY.hz + 1 }); free.push({ x: STOP.x, z: STOP.z, hx: 4, hz: 2.2 });
   env.clear(free);
-  const st = street(ramps, t); root.add(st.group); if (has.field) root.add(football()); if (has.play) root.add(playground()); if (shopBlocks.length) root.add(shops(shopBlocks, t));
+  const st = street(ramps, t); root.add(st.group); if (has.field) root.add(football()); if (has.play) root.add(playground());
+  const rooms = new Rooms({ scene, t, lobby: env.lobby || (() => null), shops: BLOCKS.map((b, i) => i).filter((i) => shopBlocks.includes(BLOCKS[i])) }); root.add(rooms.group);
   const lights = new Lights(), lamps = [];
   const bulb = new SphereGeometry(0.1, 10, 8); for (const l of st.lamps) { // car heads: red, yellow, green; pedestrian: red, green
     const mk = (x, y, z, c) => { const m = new Mesh(bulb, new MeshBasicMaterial()); m.position.set(x, y, z); m.userData.c = new Color(c); root.add(m); lamps.push(m); return m; };
@@ -85,7 +87,7 @@ async function start(env) {
     const tint = (c) => (m) => { const n = m.clone(); n.onBeforeCompile = (s) => { s.uniforms.cloth = { value: new Color().setRGB(...c) }; s.fragmentShader = 'uniform vec3 cloth;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if(vMapUv.x<.5&&vMapUv.y>.5)diffuseColor.rgb*=cloth;'); }; n.customProgramCacheKey = () => 'cloth'; return n; };
     const make = (p) => { const k = (seen[p.id] = (seen[p.id] ?? -1) + 1), q = new Person(M[p.id], Object.assign({}, p, { tint: tint(TINT[k % TINT.length]) })); root.add(q.obj); persons.push(q); const s = new Mesh(flat, shadeMat); s.scale.set(0.62 * p.height / 1.7, 1, 0.62 * p.height / 1.7); s.position.y = 0.03; s.renderOrder = 1; q.obj.add(s); q.still = reduced; return q; };
     const adult = () => make(adults[ia++ % adults.length]), kid = () => make(kids[ik++ % kids.length]);
-    walkers = new Walkers({ nav, lights, shops: shopBlocks.length > 0, visitor: () => (walk.on ? walk : null), busy: (s) => traffic.onZebra(s), bus: () => { const c = traffic.atStop(); if (!c) return null; const p = c.obj.position; return { x: p.x - (c.length > 8 ? 0.35 : 0.4), z: p.z - c.half - 0.15, left: c.stand }; } });
+    walkers = new Walkers({ rooms, nav, lights, shops: shopBlocks.length > 0, visitor: () => (walk.on ? walk : null), busy: (s) => traffic.onZebra(s), bus: () => { const c = traffic.atStop(); if (!c) return null; const p = c.obj.position; return { x: p.x - (c.length > 8 ? 0.35 : 0.4), z: p.z - c.half - 0.15, left: c.stand }; } });
     const N = mobile ? { walk: 6, ball: 4, play: 2, sit: 1, pram: 1 } : { walk: 17, ball: 8, play: 5, sit: 4, pram: 2 };
     for (let i = 0; i < N.walk; i++) { const p = walkers.add(adult()); if (i < (mobile ? 1 : 3)) { p.at = p.to = walkers.places.find((q) => q.kind === 'stop'); p.x = p.at.x - 1.1 + i * 0.9; p.z = p.at.z + (i % 2) * 0.5; p.yaw = 0; p.waits = 60 + i * 20; } } for (let i = 0; i < N.pram; i++) { const p = walkers.add(adult(), { push: true }); p.obj.add(stroller()); }
     const seats = has.play ? [[PLAY.x - 8.5, PLAY.z + 7.1, Math.PI], [PLAY.x + 1.5, PLAY.z + 7.1, Math.PI], [-18, 42.9, Math.PI], [STOP.x, STOP.z, 0]] : [[-18, 42.9, Math.PI], [STOP.x, STOP.z, 0], [18, 42.9, Math.PI], [-52, 42.9, Math.PI]];
@@ -96,15 +98,16 @@ async function start(env) {
   })().catch((e) => { groups.error = String(e); });
   function stroller() { const k = new Kit(), g = new Group(); k.box(0x2b4c5a, 0, 0.66, 0.72, 0.42, 0.26, 0.72).box(0x24404c, 0, 0.93, 0.98, 0.42, 0.36, 0.26, 0, 0.5).cyl(0x9aa5a5, 0, 0.98, 0.28, 0.03, 0.5, 0.03, 0, 0, Math.PI / 2); for (const s of [-0.2, 0.2]) { k.box(0x9aa5a5, s, 0.66, 0.5, 0.03, 0.03, 0.8, 0, 0.7).box(0x9aa5a5, s, 0.36, 0.72, 0.03, 0.03, 0.75, 0, -0.5); for (const z of [0.42, 1.02]) k.cyl(0x1c1f20, s * 1.1, 0.12, z, 0.24, 0.05, 0.24, 0, 0, Math.PI / 2); } g.add(k.build(false)); return g; }
   // ---------- the walk ----------
-  const ui = env.ui; const walk = new Walk({ camera, canvas: env.canvas, circles: solid, boxes, cars: () => traffic.cars, pad: ui.pad, still: reduced, onchange: (on) => { env.walking(on); ui.change(on); }, ondoor: (b) => ui.door(b), enter: (b) => { walk.stop(); env.enterLobby(b - 1); } });
+  const ui = env.ui; const walk = new Walk({ rooms, camera, canvas: env.canvas, circles: solid, boxes, cars: () => traffic.cars, pad: ui.pad, still: reduced, onchange: (on) => { env.walking(on); ui.change(on); }, ondoor: (b) => ui.door(b), enter: (b) => { const e = walk.exit; walk.stop(); if (e) env.enterFrom(e.block, e.kind); } });
+  boxes.push(...rooms.boxes);
   // ---------- every frame ----------
-  let time = 0; const zebra = (s) => (walkers ? walkers.onZebra(s) : false) || (walk.on && Math.abs(walk.x) < 3 && Math.abs(walk.z * s - 51) < 7), winMats = []; root.traverse((o) => { if (o.userData.window) winMats.push(o.material); });
+  let time = 0; const bodies = []; const zebra = (s) => (walkers ? walkers.onZebra(s) : false) || (walk.on && Math.abs(walk.x) < 3 && Math.abs(walk.z * s - 51) < 7), winMats = []; root.traverse((o) => { if (o.userData.window) winMats.push(o.material); });
   function tick(dt, force) {
     const n = env.night(); for (const m of lamps) { const u = m.userData, on = u.car ? u.car === lights.cars : u.walk === lights.walk; m.material.color.copy(u.c).multiplyScalar(on ? 1 : 0.13); }
     beamMat.opacity = 0.75 * n; for (const c of traffic.cars) { c.head.forEach((m) => { m.material.opacity = Math.max(0, n * 1.2 - 0.1); }); c.tail.forEach((m) => { m.material.opacity = Math.max(n * 0.5, c.brake ? 0.95 : 0); }); if (c.mats.rear) c.mats.rear.emissive.setRGB(n * 0.35 + c.brake * 0.9, 0.01, 0.01); if (c.mats.front) c.mats.front.emissive.setScalar(0.1 + n * 1.4); }
     for (const m of winMats) m.color.setScalar(0.92 - 0.12 * n);
     if (reduced && !force) return; time += dt; lights.update(dt); if (!reduced) traffic.update(dt, zebra);
-    if (walkers) walkers.update(dt); if (game) game.update(dt); if (play) play.update(dt, time); for (const p of persons) if (p.obj.visible) p.draw(dt, camera.position);
+    if (walkers) walkers.update(dt); bodies.length = 0; if (walk.on) bodies.push({ x: walk.x, z: walk.z, near: 1.6 }); if (walkers) for (const p of walkers.list) if (!p.hidden && p.phase) bodies.push({ x: p.x, z: p.z, near: 2.1 }); rooms.update(dt, bodies, walk.on ? walk : null); if (game) game.update(dt); if (play) play.update(dt, time); for (const p of persons) if (p.obj.visible) p.draw(dt, camera.position);
   }
   // A slow machine (software rendering, an old phone): frames longer than 60 ms for a while — part of the walkers and cars leave.
   let last = 0, slow = 0, seen = 0, level = 0; const full = { cars: 0, people: 0 };
@@ -122,6 +125,7 @@ async function start(env) {
     frame(dt, real) { if (dead) return; if (real) pace(); dt = Math.min(dt, 0.1); tick(dt); if (walk.on) walk.update(dt); },
     // the parking inside (null — the models are not here: the tour keeps its own simple cars)
     garage: (o) => (models.sonata && models.hiace && !dead ? garage({ makeCar, paints, t, kinds: Object.keys(models).filter((n) => n !== 'bus' && n !== 'hiace') }, Object.assign({ phone: mobile, still: reduced }, o)) : null),
+    rooms,
     startWalk(i) { const b = BLOCKS[i] || BLOCKS[1]; walk.start(b.x, b.z + 18.6, 0); },
     state: () => ({ cars: traffic.cars.length, people: persons.length, placed: { cars: Math.max(full.cars, traffic.cars.length), people: Math.max(full.people, persons.length) }, level, shown: persons.filter((p) => p.obj.visible).length, football: !!root.getObjectByName('football'), playground: !!root.getObjectByName('playground'), shops: shopBlocks.map((b) => b.code), ramps: ramps.map((r) => ({ block: BLOCKS[r.i].code, side: r.side, x: r.x, z: r.z })), goals: game ? game.goals || 0 : 0, visits: traffic.cars.reduce((a, c) => a + c.visits, 0), transit: traffic.cars.filter((c) => c.transit).length, riding: walkers ? walkers.list.filter((p) => p.riding).length : 0, modelBytes: bytes.n, walking: walk.on, at: walk.on ? { x: walk.x, z: walk.z, y: camera.position.y, yaw: walk.yaw } : null, lights: lights.cars, error: groups.error || null }),
     dispose() { dead = true; walk.dispose(); scene.remove(root); root.traverse((o) => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach((x) => { if (x.map) x.map.dispose(); x.dispose(); }); if (o.skeleton) o.skeleton.dispose(); }); },

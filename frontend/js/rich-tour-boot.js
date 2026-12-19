@@ -181,9 +181,27 @@
         zoom: (k) => RT.zoom(k),
         view: (v) => quiet(() => (v === 'home' ? RT.view(0) : RT.pick(v.block, v.floor, v.unit))),
         pause: (on) => { RT.paused = on; },
+        film: () => RT.film(),
+        // the whole screen of the same page: every control of the tour; back — only the scene again
+        full: (on) => {
+          if (!on) { if (RT.city && RT.city.walk.on) RT.city.walk.stop(); RT.leave(); }
+          RT.embedded = !on;
+          document.body.classList.toggle('rt-embed', !on);
+          document.body.classList.toggle('rt-hosted', on);
+          RT.resized();
+          if (on) city();
+        },
         refresh: () => loadData().then((d) => { RT.data = d; quiet(() => RT.onData(d)); }).catch(() => { /* the old data stays */ }),
       };
-      if (host) host.ready(RT.embed);
+      if (host) {
+        RT.toggleFull = () => host.close();
+        const back = $('tour-return');
+        back.textContent = t('collapse');
+        back.addEventListener('click', (e) => { e.preventDefault(); host.close(); });
+        // links of the card («Открыть в каталоге», «Забронировать») belong to the page around, not to the frame
+        document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (!a || a === back || a.getAttribute('aria-disabled') === 'true') return; e.preventDefault(); host.link(a.getAttribute('href')); });
+        host.ready(RT.embed);
+      }
     }
     // In the catalog on a phone the scene stays light: the living city is in the whole tour.
     if (!(RT.embedded && RT.mobile)) city();
@@ -227,7 +245,8 @@
           $('walkUI').hidden = !on;
           if (!on) { $('walkDoor').hidden = true; $('goWalk').focus({ preventScroll: true }); }
         },
-        door(b) { $('walkDoor').hidden = !b; if (b) $('walkDoor').textContent = t('walk.door', { b: 'ABC'[b - 1] }); },
+        // in the lobby: the lift's cabin or the stairs; the doors themselves open on foot
+        door(e) { $('walkDoor').hidden = !e; if (e) $('walkDoor').textContent = t('walk.' + e.kind); },
       };
       try {
         const c = await window.RichCity.start(Object.assign({ quality: RT.quality, mobile: RT.mobile || RT.quality === 'eco', reduced: RT.reduced, t, ui }, RT.env));

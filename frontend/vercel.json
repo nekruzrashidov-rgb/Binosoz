@@ -4,6 +4,13 @@
   "installCommand": null,
   "framework": null,
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/tour.htm",
+      "destination": "/tour",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/apartments",

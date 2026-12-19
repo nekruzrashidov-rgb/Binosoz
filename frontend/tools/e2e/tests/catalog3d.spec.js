@@ -1,6 +1,6 @@
 // The one 3D of the site in the catalog (/apartments): the tour in a frame (rich-tour-embed.js, /tour.html?embed=1). The choice
 // goes both ways — the catalog's blocks, floors, apartments and time of day drive the tour, a click in the tour picks the
-// apartment in the catalog; «Открыть 3D» leads to the whole tour at the same apartment; phones load it on a tap; without WebGL
+// apartment in the catalog; «На весь экран» shows the whole tour on the same page; the home page has it under the hero; phones load it on a tap; without WebGL
 // or for a house that is not Rich Tower the catalog sells as before. SwiftShader is slow: the tests wait for states, not time.
 const { test, expect } = require('@playwright/test');
 const { mockComplex, BLOCKS, units, building } = require('./complex-mock');
@@ -18,6 +18,13 @@ async function load(page, isMobile) {
 }
 // On software rendering a pointer click waits for a busy frame: the buttons are pressed from the page, the handler is the same.
 const press = (page, sel) => page.locator(sel).first().evaluate((b) => b.click());
+
+// The button → the whole screen of the same page: the frame has every control of the tour.
+async function fullScreen(page, sel) {
+  await press(page, sel);
+  await expect(page.locator('.nr-house')).toHaveClass(/is-full/);
+  await expect.poll(async () => (await tour(page)).embed, { timeout: 20_000 }).toBe(false);
+}
 
 test.describe('3D in the catalog', () => {
   test.setTimeout(120_000);
@@ -70,8 +77,9 @@ test.describe('3D in the catalog', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a choice in the tour opens the apartment in the catalog; «Открыть 3D» leads to the tour at it', async ({ page, isMobile }) => {
+  test('a choice in the tour opens the apartment in the catalog; «На весь экран» — the same page, all the controls, and back', async ({ page, isMobile }) => {
     await mockComplex(page, { tour: true }); await mockRest(page);
+    const errors = watchErrors(page);
     await page.goto('/apartments');
     await load(page, isMobile);
     await page.evaluate(() => document.querySelector('.rt-embed-frame').contentWindow.RT.select(1, 9, 3));
@@ -80,14 +88,63 @@ test.describe('3D in the catalog', () => {
     await expect(page.locator('.nr-panel-floor')).toContainText('9');
     await expect(page.locator('.nr-detail-kicker')).toContainText('кв. ' + s.number);
     await expect(page.locator('.nr-blocks [data-block="B"]')).toHaveAttribute('aria-pressed', 'true');
-    const href = await page.locator('.nr-open3d').getAttribute('href'), q = new URL(href, 'http://x');
-    expect([q.pathname, q.searchParams.get('building'), q.searchParams.get('floor'), q.searchParams.get('unit')])
-      .toEqual(['/tour.html', building(BLOCKS.find((b) => b.code === 'B')).id, '9', s.number]);
-    await page.goto(href);
-    await page.waitForFunction(() => window.RT && window.RT.started && window.RT.state && window.RT.state().block >= 0, null, { timeout: 60_000 });
-    const w = await page.evaluate(() => window.RT.state());
-    expect([w.block, w.floor, w.number]).toEqual([1, 9, s.number]);
-    await expect(page.locator('#info')).toBeVisible();
+    await fullScreen(page, '.nr-open3d');
+    const frame = page.frameLocator('.rt-embed-frame');
+    await expect(frame.locator('#info')).toBeVisible();
+    await expect(frame.locator('#views')).toBeAttached();
+    expect((await tour(page)).number).toBe(s.number);
+    // another apartment chosen on the whole screen is chosen in the catalog too; the link of the card returns to it
+    await page.evaluate(() => document.querySelector('.rt-embed-frame').contentWindow.RT.select(0, 12, 2));
+    const n = (await tour(page)).number;
+    await frame.locator('#inList').evaluate((a) => a.click());
+    await expect(page.locator('.nr-house')).not.toHaveClass(/is-full/);
+    await expect(page.locator('.nr-detail-kicker')).toContainText('кв. ' + n);
+    expect(new URL(page.url()).pathname).toBe('/apartments');
+    // and the tour's own buttons leave the whole screen
+    await fullScreen(page, '.nr-open3d');
+    await frame.locator('#tour-return').evaluate((a) => a.click());
+    await expect(page.locator('.nr-house')).not.toHaveClass(/is-full/);
+    expect((await tour(page)).embed).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test('the home page: the live tour under the hero, День / Закат / Ночь, the whole screen, the film — without leaving the page', async ({ page, isMobile }) => {
+    await mockComplex(page, { tour: true }); await mockRest(page);
+    const errors = watchErrors(page);
+    await page.goto('/');
+    await page.locator('#tour3d').scrollIntoViewIfNeeded();
+    if (isMobile) await page.locator('.nr-3d-load').click();
+    await page.waitForFunction(() => document.querySelector('#tour3d .nr-house.is-ready .rt-embed-frame'), null, { timeout: 60_000 });
+    expect((await tour(page)).units).toBeGreaterThan(400);
+    const box = await page.locator('.nr-tour-stage').boundingBox();
+    expect(box.width).toBeGreaterThan(page.viewportSize().width * 0.9);
+    await press(page, '#tour3d [data-k="night"]');
+    await expect.poll(async () => Math.abs((await tour(page)).hour - 23), { timeout: 30_000 }).toBeLessThan(0.2);
+    await expect(page.locator('#tour3d a[href="/apartments"]')).toBeVisible();
+    await fullScreen(page, '#tour3d button.nr-btn--dark');
+    await page.frameLocator('.rt-embed-frame').locator('#full').evaluate((b) => b.click());
+    await expect(page.locator('.nr-house')).not.toHaveClass(/is-full/);
+    await page.locator('.rich-tour-links a').nth(1).evaluate((a) => a.click()); // «Кинотур»
+    await expect.poll(async () => (await tour(page)).film, { timeout: 30_000 }).toBe(true);
+    await page.frameLocator('.rt-embed-frame').locator('#endFilm').evaluate((b) => b.click());
+    expect(new URL(page.url()).pathname).toBe('/');
+    expect(await page.evaluate(() => [...document.querySelectorAll('a[href*="tour.htm"]')].length)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('where the browser gives no full screen (iPhone), the tour takes the whole window', async ({ page, isMobile }) => {
+    await page.addInitScript(() => { delete Element.prototype.requestFullscreen; });
+    await mockComplex(page, { tour: true }); await mockRest(page);
+    await page.goto('/apartments');
+    await load(page, isMobile);
+    await press(page, '.nr-open3d');
+    await expect(page.locator('.nr-house')).toHaveClass(/is-pinned/);
+    const b = await page.locator('.nr-house').boundingBox(), v = page.viewportSize();
+    expect([Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]).toEqual([0, 0, v.width, v.height]);
+    expect(await page.evaluate(() => document.elementFromPoint(innerWidth / 2, 30).className)).toContain('rt-embed-frame');
+    await page.frameLocator('.rt-embed-frame').locator('#tour-return').evaluate((a) => a.click());
+    await expect(page.locator('.nr-house')).not.toHaveClass(/is-pinned/);
   });
 
   test('a phone: the page scrolls over the model until «Взаимодействовать», nothing is wider than the screen', async ({ page, isMobile }) => {
@@ -107,13 +164,15 @@ test.describe('3D in the catalog', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 
-  test('/apartments#3d, the old address, opens the tour', async ({ page }) => {
+  test('/apartments#3d, the old address: the tour on the whole window of the catalog; /tour and /tour.htm — the spare address', async ({ page }) => {
     await mockComplex(page, { tour: true }); await mockRest(page);
     const errors = watchErrors(page);
     await page.goto('/apartments#3d');
-    await page.waitForURL(/\/tour\.html\?building=/, { timeout: 30_000 });
-    await page.waitForFunction(() => window.RT && window.RT.started, null, { timeout: 60_000 });
+    await page.waitForFunction(() => document.querySelector('.nr-house.is-ready.is-full'), null, { timeout: 60_000 });
+    expect(new URL(page.url()).pathname).toBe('/apartments');
+    expect((await tour(page)).embed).toBe(false);
     expect(errors).toEqual([]);
+    for (const a of ['/tour', '/tour.htm']) { const r = await page.request.get(a + '?floor=9', { maxRedirects: 0 }); expect(r.status()).toBe(302); expect(r.headers().location).toBe('/tour.html?floor=9'); }
   });
 
   test('no WebGL: the card says so, the list and the panel work', async ({ page, isMobile }) => {

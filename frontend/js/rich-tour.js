@@ -23867,7 +23867,7 @@ void main() {
             : Se === "shop"
               ? [0, 3.86, 0]
               : Se === "garage"
-                ? [0.65, 6.3, 0]
+                ? [0, 6.3, 0]
                 : Se === "lobby"
                   ? [0, 4.55, 0]
                   : Se === "hall"
@@ -23986,6 +23986,7 @@ void main() {
         (Ge = U),
         (x = Et().modelRooms),
         w === "garage" && (tt = -1),
+        w === "lift" && (ge = 1),
         (y = W),
         (E = (an(B.charCodeAt(0) - 65, Ee, U).front ? Ut : 0) + (w === "shop" ? Ut : 0)),
         (C = Th(F.x + an(B.charCodeAt(0) - 65, Ee, U).x, 0.36 + (R - 1) * 3.24, F.z + (an(B.charCodeAt(0) - 65, Ee, U).front ? 5 : -5))),
@@ -24152,6 +24153,15 @@ void main() {
       call: rtCall,
       park: () => rtPark,
       at: () => ({ x: u.position.x, z: u.position.z }),
+      // the lobby of a block as a group, without going there: the living city puts it behind the real doors
+      lobby: (i) => {
+        if (p) return null;
+        let keep = [B, N, I, Se, ge, ve, rtLifts, window.RT && RT.interior];
+        (B = Ft[i].letter), (N = null), (ge = 1), (ve = []), (Se = "lobby"), xn("lobby");
+        let q = N;
+        l.remove(q), ([B, N, I, Se, ge, ve, rtLifts] = keep), window.RT && (RT.interior = keep[7]);
+        return q;
+      },
       resize: ki,
       tick: G,
       get open() {
@@ -24172,10 +24182,11 @@ void main() {
                   ? "RICH TOWER   \xB7   " + g.letter
                   : "",
               T = r(512, 64, (P, C, I) => {
-                (P.textAlign = "center"), (P.fillStyle = "#ffdfa9"), (P.font = "bold 54px Georgia"), P.fillText(v, C / 2, 53);
+                (P.textAlign = "center"), (P.fillStyle = "#ffdfa9"), (P.font = "bold 54px Georgia"), P.fillText(v, C / 2, 53, C - 24);
               }),
               y = new _t(new nn(4.37, 0.55), new Pt({ map: T, transparent: !0, depthWrite: !1 }));
-            y.position.set(g.x + 9 * h, It + 2.77 + ot * m, g.z + x * 11.014), (y.rotation.y = x === 1 ? 0 : a), o.add(y);
+            // over the entrance the name stands on the edge of the canopy (under it the canopy cut it off)
+            m === 0 && h === 0 && x === 1 ? y.position.set(g.x, 3.74, g.z + 13.6) : y.position.set(g.x + 9 * h, It + 2.77 + ot * m, g.z + x * 11.014), (y.rotation.y = x === 1 ? 0 : a), o.add(y);
           }
     let c = new at(),
       l = new L(),
@@ -24248,7 +24259,7 @@ void main() {
   ht.maxPolarAngle = Math.PI * 0.498;
   ht.enablePan = !1;
   // In the catalog the wheel scrolls the page; the scene has its own + and − there.
-  RT_E && (ht.enableZoom = !1);
+  ht.enableZoom = !RT_E;
   var { scene: Qd, mats: Ah, cars: ef, people: i_, trees: s_, fountains: r_, signs: a_, lamps: tf, categories: Rh } = Nd();
   Ct.add(Qd);
   var Nt = (...i) => new L(...i),
@@ -24969,7 +24980,7 @@ varying vec3 wp;varying vec2 tex;
     rtWinSide && rtWinEnd();
     let e = St.aspect,
       t = Math.max(1, 1.31 / Math.max(e, 0.91)),
-      n = innerWidth > 730 && !RT_E ? 1 : 0;
+      n = innerWidth > 730 && !(window.RT && RT.embedded) ? 1 : 0;
     if (((ht.maxDistance = Math.max(325, 210 * t)), (ht.minDistance = st >= 0 ? 26 : [1, 2].includes(Oi) ? 10 : 63), st >= 0)) {
       let { x: s, z: r, n: a } = Ft[st],
         o = s - (n ? 14 : 0),
@@ -25063,6 +25074,8 @@ varying vec3 wp;varying vec2 tex;
       Ni && zi(!1);
   };
   Ke("full").onclick = async () => {
+    // inside a page of the site: the page itself gives the whole screen and takes it back
+    if (window.RT && RT.toggleFull) return RT.toggleFull();
     try {
       document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen();
     } catch {
@@ -25411,7 +25424,9 @@ varying vec3 wp;varying vec2 tex;
       hidePeople: () => i_.forEach((c) => (c.obj.visible = !1)),
       clear: rtClear,
       walking: (on) => { (ht.enabled = !on), on ? (zi(!1), (kn = null)) : hf(); },
-      enterLobby: (i) => { (st = i), (ct = 3), (Xt = 1), ms("lobby"); },
+      lobby: (i) => gi.lobby(i),
+      // from the lobby on foot: the lift's cabin, or up the stairs to the 3rd floor
+      enterFrom: (i, how) => { (st = i), (ct = 3), (Xt = 1), ms(how === "stairs" ? "hall" : "lift"); },
     }),
     RT.data && !RT.data.pending && RT.onData(RT.data),
     // For the e2e tests and debugging (like window.__house3d of the catalog): the tour's state, a selection, the windows.
@@ -25444,6 +25459,10 @@ varying vec3 wp;varying vec2 tex;
       return An(i, f, T ? T.u : Jn(i, f)[0].u), !!T || number == null || number === "";
     }),
     (RT.view = (k) => Bi(k)),
+    // the frame in a page ↔ the whole screen: the wheel and the place for the card
+    (RT.resized = () => { (ht.enableZoom = !RT.embedded), hf(); }),
+    (RT.film = () => Ma(!0)),
+    (RT.leave = () => { gi.open && window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" })), zn && Ma(!1); }),
     (RT.callLift = (k) => gi.call(k)),
     (RT.park = () => gi.park()),
     (RT.visitor = () => gi.at()),

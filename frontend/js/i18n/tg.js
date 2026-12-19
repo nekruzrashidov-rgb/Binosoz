@@ -1,4 +1,4 @@
-/* Tajik interface texts (3047 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Tajik interface texts (3051 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. Tajik strings should be proof-read by a native speaker before launch. */
 (function () {
   const S = (window.S = window.S || {});
@@ -2156,7 +2156,6 @@
     "errp.k.network": "Пайвастшавӣ нест",
     "errp.k.server": "Хатои сервер",
     "errp.catalog": "Феҳристи манзилҳо",
-    "h3d.open": "Кушодани 3D",
     "h3d.m": "м",
     "locf.title": "Бино дар харита ва баландии ошёна",
     "locf.hint": "Барои модели 3D-и сайт: бе координатаҳо атроф ва масофа то ҷойҳои наздик нишон дода намешаванд. Координатаҳо — нуқтаи бино дар харита (масалан, аз OpenStreetMap).",
@@ -3034,7 +3033,6 @@
     "tour.walk.hintTouch": "Доираи чап — рафтан, ангушт дар экран — нигоҳ кардан",
     "tour.walk.exit": "Анҷоми сайр ✕",
     "tour.walk.pad": "Ҷойстик: рафтан",
-    "tour.walk.door": "Даромадан ба даромадгоҳ, блоки {b}",
     "tour.shop.food": "Маҳсулот",
     "tour.shop.pharmacy": "Дорухона",
     "tour.shop.cafe": "Қаҳвахона",
@@ -3063,5 +3061,11 @@
     "tour.q.auto": "Худкор",
     "tour.q.high": "Баланд",
     "tour.q.eco": "Сарфакор",
+    "tour.city.enter": "Даромадан",
+    "tour.city.leave": "Баромадан",
+    "tour.walk.lift": "Ба лифт савор шудан",
+    "tour.walk.stairs": "Бо зина баромадан",
+    "nr.cat.full": "Тамоми экран",
+    "tour.collapse": "← Печондани сайр",
 };
 })();

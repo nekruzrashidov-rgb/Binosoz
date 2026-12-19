@@ -70,8 +70,8 @@ export function garage(api, o) { // api: makeCar(name, color, taxi, parent), pai
     // the barrier: opens for this car, the car waits in front of it
     const toGate = (GATE - 0.1 - p.z) * Math.sign(dz || 1) - c.length / 2; const near = Math.abs(p.z - GATE) < 7.5 && Math.abs(dz) > 0.9;
     job.gate.want = near && toGate > -c.length - 0.8 ? 1 : 0; if (job.gate.open < 0.92 && toGate > 0.1 && toGate < 7) free = Math.min(free, toGate - 0.7);
-    // the visitor on the way: wait
-    const me = o.visitor(); if (me) { const mx = me.x - p.x, mz = me.z - p.z, ahead = mx * dx + mz * dz, side = Math.abs(mx * dz - mz * dx); if (side < c.half + 0.6 && ahead > 0) free = Math.min(free, ahead - c.length / 2 - 1.1); }
+    // the visitor on the way: wait (on the line between the lanes, where the visit begins, nobody is in the way)
+    const me = o.visitor(); if (me) { const mx = me.x - p.x, mz = me.z - p.z, ahead = mx * dx + mz * dz, side = Math.abs(mx * dz - mz * dx); if (side < c.half + 0.3 && ahead > 0) free = Math.min(free, ahead - c.length / 2 - 1.1); }
     const want = Math.min(leg.back ? BACK : SPEED, Math.sqrt(Math.max(0, 1.6 * free))); job.v += Math.max(-4 * dt, Math.min(1.4 * dt, want - job.v)); if (free < 0.02) job.v = 0;
     job.s = Math.min(leg.way.length, job.s + Math.max(0, job.v) * dt); place(c, leg, job.s); c.roll += job.v * dt * 3 * q;
     for (const w of c.wheels) { w.node.rotation.x = c.roll; }

@@ -1,6 +1,6 @@
 // The walk: eyes at 1.65 m, W A S D or the arrows, on a phone a joystick on the left and looking by dragging. Walls, trees,
 // fences and cars cannot be passed. Everything runs in the tour's own render loop.
-import { BLOCKS, HALF, FOUNTAIN } from './layout.js';
+import { FOUNTAIN } from './layout.js';
 export class Walk {
   constructor(o) { Object.assign(this, o); this.on = false; this.keys = new Set(); this.joy = [0, 0]; this.yaw = 0; this.pitch = 0; this.x = 0; this.z = 0; this.bob = 0; this.v = 0; this.bind(); } // camera, canvas, circles, boxes, cars(), limits
   bind() {
@@ -16,10 +16,10 @@ export class Walk {
     const pad = this.pad; if (pad) { const knob = pad.firstElementChild, R = 44; let id = null; const set = (e) => { const r = pad.getBoundingClientRect(); let x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2; const d = Math.hypot(x, y), k = d > R ? R / d : 1; x *= k; y *= k; knob.style.transform = `translate(${x}px,${y}px)`; this.joy = [x / R, -y / R]; }; const end = () => { id = null; this.joy = [0, 0]; knob.style.transform = ''; };
       on(pad, 'pointerdown', (e) => { id = e.pointerId; pad.setPointerCapture(id); set(e); e.preventDefault(); }); on(pad, 'pointermove', (e) => { if (e.pointerId === id) set(e); }); on(pad, 'pointerup', end); on(pad, 'pointercancel', end); }
   }
-  start(x, z, yaw) { this.on = true; this.x = x; this.z = z; this.yaw = yaw; this.pitch = 0; this.v = 0; this.keys.clear(); this.saved = { p: this.camera.position.clone(), near: this.camera.near, fov: this.camera.fov }; this.camera.near = 0.12; this.camera.fov = innerWidth < innerHeight ? 72 : 60; this.camera.updateProjectionMatrix(); this.onchange(true); }
+  start(x, z, yaw) { this.on = true; this.x = x; this.z = z; this.yaw = yaw; this.pitch = 0; this.v = 0; this.floor = 0; this.keys.clear(); this.saved = { p: this.camera.position.clone(), near: this.camera.near, fov: this.camera.fov }; this.camera.near = 0.12; this.camera.fov = innerWidth < innerHeight ? 72 : 60; this.camera.updateProjectionMatrix(); this.onchange(true); }
   stop() { if (!this.on) return; this.on = false; this.keys.clear(); this.camera.near = this.saved.near; this.camera.fov = this.saved.fov; this.camera.updateProjectionMatrix(); this.onchange(false); }
   hit(x, z, r = 0.34) {
-    if (Math.abs(x) > 92 || Math.abs(z) > 66) return true; for (const b of BLOCKS) if (Math.abs(x - b.x) < HALF.x + r && Math.abs(z - b.z) < HALF.z - 0.3 + r) return true;
+    if (Math.abs(x) > 92 || Math.abs(z) > 66) return true; const f = this.rooms.free(x, z, r); if (f === false) return true; // a wall, a pane or a closed door of a block
     if (Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r + r) return true; for (const c of this.circles) if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true;
     for (const b of this.boxes) if (Math.abs(x - b.x) < b.hx + r && Math.abs(z - b.z) < b.hz + r) return true;
     for (const c of this.cars()) { const dx = x - c.obj.position.x, dz = z - c.obj.position.z, s = Math.sin(c.yaw || 0), k = Math.cos(c.yaw || 0); if (c.obj.visible && Math.abs(dx * s + dz * k) < c.length / 2 + r && Math.abs(dx * k - dz * s) < (c.half || 1) + r) return true; } return false;
@@ -30,8 +30,8 @@ export class Walk {
     // yaw 0 looks along +z, as a figure does
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), dx = ((this.f || 0) * s - (this.r || 0) * c) * this.v * dt, dz = ((this.f || 0) * c + (this.r || 0) * s) * this.v * dt;
     const was = this.hit(this.x, this.z); if (was || !this.hit(this.x + dx, this.z)) this.x += dx; if (was || !this.hit(this.x, this.z + dz)) this.z += dz;
-    this.bob += this.v * dt * 4.3; const y = 1.65 + (this.still ? 0 : Math.sin(this.bob) * 0.018 * Math.min(1, this.v)), cp = Math.cos(this.pitch); this.camera.position.set(this.x, y, this.z); this.camera.lookAt(this.x + s * cp, y - Math.sin(this.pitch), this.z + c * cp);
-    const b = BLOCKS.findIndex((q) => Math.abs(this.x - q.x) < 2.6 && this.z > q.z + 10 && this.z < q.z + 17.5), d = b < 0 ? null : b + 1; if (d !== this.door) { this.door = d; this.ondoor(d); }
+    this.bob += this.v * dt * 4.3; this.floor = (this.floor || 0) + (this.rooms.y(this.x, this.z) - (this.floor || 0)) * Math.min(1, dt * 10); const y = this.floor + 1.65 + (this.still ? 0 : Math.sin(this.bob) * 0.018 * Math.min(1, this.v)), cp = Math.cos(this.pitch); this.camera.position.set(this.x, y, this.z); this.camera.lookAt(this.x + s * cp, y - Math.sin(this.pitch), this.z + c * cp);
+    const e = this.rooms.exitAt(this.x, this.z), d = e ? e.block + 1 + e.kind : null; this.exit = e; if (d !== this.door) { this.door = d; this.ondoor(e); }
   }
   dispose() { this.off.forEach((f) => f()); }
 }

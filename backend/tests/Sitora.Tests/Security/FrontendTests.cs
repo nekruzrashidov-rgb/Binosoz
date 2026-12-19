@@ -130,6 +130,17 @@ public class FrontendTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFa
         Assert.Contains("script-src 'self' https://cdnjs.cloudflare.com;", policy);
     }
 
+    [Theory]
+    [InlineData("/tour")]
+    [InlineData("/tour.htm")]
+    public async Task ShortTourAddresses_LeadToTheTour_WithTheApartment(string path)
+    {
+        var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+        var response = await client.GetAsync(path + "?building=b1&floor=9");
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/tour.html?building=b1&floor=9", response.Headers.Location?.OriginalString);
+    }
+
     // Страницы сайта нельзя встроить никуда; отдельной 3D-модели в песочнице (nekruz3d.html, Babylon.js) больше нет.
     [Fact]
     public async Task SitePages_CannotBeFramed_AndOld3dModelIsGone()

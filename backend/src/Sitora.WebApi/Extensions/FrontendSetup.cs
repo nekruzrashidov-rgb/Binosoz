@@ -33,6 +33,9 @@ public static class FrontendSetup
         foreach (var page in Pages)
             app.MapGet("/" + page, () => Results.File(page + ".html", Html)).ExcludeFromDescription();
         // Страница тестового банка (MockPaymentGateway): /payment/mock-card?id=…&amount=…&currency=…&returnUrl=…
+        // 3D-тур живёт внутри страниц сайта; /tour.html — запасной адрес, короткие и старые ссылки ведут на него.
+        foreach (var tour in new[] { "/tour", "/tour.htm" })
+            app.MapGet(tour, (HttpRequest request) => Results.Redirect("/tour.html" + request.QueryString)).ExcludeFromDescription();
         app.MapGet("/payment/mock-card", () => Results.File("payment.html", Html)).ExcludeFromDescription();
         // Проверка документа по QR: /verify/{код} — страница сама спрашивает API (/api/v1/public/documents/verify/{код}).
         app.MapGet("/verify/{code}", (string code) => Results.File("verify.html", Html)).ExcludeFromDescription();

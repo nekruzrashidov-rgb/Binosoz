@@ -2,7 +2,9 @@
    The tour is the same page, /tour.html, in a frame of the same origin with ?embed=1 (docs/DECISIONS.md, «Один 3D на сайте»):
    its bundle, styles and element ids stay its own, the GPU memory goes with the frame. The two pages talk directly, without
    messages: the frame reads its host from the element (frameElement.rtHost), the host calls the tour's RT.embed.
-   options: { building, floor, unit, time, mode: 'embed', data: () => ({ blocks, units, rate }), onSelect(pick), onReady(), onFail() } */
+   options: { building, floor, unit, time, mode: 'embed', data: () => ({ blocks, units, rate }), onSelect(pick), onReady(), onFail(),
+   onClose() — the tour asks to leave the whole screen, onLink(href) — a link of its card }. The whole screen itself is the page's
+   (tourStage in sahifai-asosi-script.js): handle.full(true) only shows all the controls of the tour. */
 (function () {
   'use strict';
   const RT = (window.RT = window.RT || {});
@@ -43,6 +45,8 @@
       ready(embed) { api = embed; wait.splice(0).forEach(([n, ...a]) => api[n](...a)); if (o.onReady) o.onReady(); },
       fail() { if (o.onFail) o.onFail(); },
       select(pick) { if (o.onSelect) o.onSelect(pick); },
+      close() { if (o.onClose) o.onClose(); },
+      link(href) { if (o.onLink) o.onLink(href); else location.href = href; },
     };
     frame.src = RT.url(o).replace(/\?|$/, (m) => '?embed=1' + (m ? '&' : ''));
     el.append(frame);
@@ -60,6 +64,8 @@
       home: () => call('view', 'home'),
       block: (code) => call('view', code ? { block: code } : 'home'),
       select: (pick) => call('view', pick), // { block, floor, unit }
+      full: (on) => call('full', on),
+      film: () => call('film'),
       refresh: () => call('refresh'), // the host's data changed (a booking)
       state: () => (api ? win().RT.state() : null),
       destroy: () => { if (current === c) RT.unmount(); },

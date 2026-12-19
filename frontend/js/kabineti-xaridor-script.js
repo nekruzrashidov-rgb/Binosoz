@@ -641,7 +641,7 @@
             h('div', { class: 'row' }, h('button', { class: 'btn gold', type: 'button', onclick: () => go('chat') }, '💬 ' + t('cab.nb.write')), h('a', { class: 'btn ghost', href: '/apartments' }, '🗺️ ' + t('cab.plan'))));
         }
         return card(t('cab.nb.aptTitle'), 'home', h('p', { class: 'muted' }, t('cab.nb.aptText')),
-          links(h('a', { class: 'btn gold', href: '/tour.html' }, t('cab.nb.on3d')), h('a', { class: 'btn ghost', href: '/apartments' }, t('cab.nb.catalog'))));
+          links(h('a', { class: 'btn gold', href: '/apartments#3d' }, t('cab.nb.on3d')), h('a', { class: 'btn ghost', href: '/apartments' }, t('cab.nb.catalog'))));
       }
       if (k === 'pay') return card(t('cab.nb.payTitle'), 'wallet', h('p', { class: 'muted' }, t('cab.nb.payText')), links(h('a', { class: 'btn ghost', href: '/apartments#calc' }, t('cab.nb.calc'))));
       if (k === 'wallet') return S.wallet.tab();

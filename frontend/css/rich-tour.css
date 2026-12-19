@@ -215,3 +215,5 @@ footer{justify-content:center}#views{position:static;transform:none}#views butto
 .rt-quality span{flex:1 0 100%;font-size:13px;color:color-mix(in srgb,var(--rt-light) 82%,transparent)}
 .rt-quality button{min-height:44px;padding:0 13px;border:1px solid color-mix(in srgb,var(--rt-light) 40%,transparent);border-radius:22px;background:transparent;color:var(--rt-light);font:600 13px Onest,sans-serif}
 .rt-quality button[aria-pressed=true]{background:var(--rt-cream);border-color:var(--rt-cream);color:var(--rt-deep)}
+/* on the whole screen of a page: the help folds over «Свернуть тур», the rest is the tour as it is */
+.rt-hosted .rt-return{display:inline-flex}

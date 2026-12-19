@@ -1,5 +1,5 @@
 /* Rich Tower design (ChatGPT, taken by the owner 17.12): the complex's mark instead of the old logo, and on the home page
-   the hero's scene switcher «День / Вечер / Ночь» with the links into the 3D tour (tour.html).
+   the hero's scene switcher «День / Вечер / Ночь» with the links into the 3D tour below it (#tour3d).
    The pictures are frames of that tour (img/renders/tour-hero-*, tools/renders), one view at three times of day, signed
    «Визуализация 3D-модели, концепт» (docs/DECISIONS.md, the owner's decision 19.12). Texts — rich.scene.* in js/i18n/*.js. No inline handlers (CSP): addEventListener only. */
 (function () {
@@ -48,7 +48,7 @@
     if (q('.rich-tour-links', box)) { box.append(bar); return; }
     const tour = document.createElement('div');
     tour.className = 'rich-tour-links';
-    [[t('enter3d'), '/tour.html'], [t('film'), '/tour.html?film=1']].forEach(([label, url]) => {
+    [[t('enter3d'), '#tour3d'], [t('film'), '#tour3d']].forEach(([label, url]) => {
       const a = document.createElement('a');
       a.href = url; a.textContent = label;
       tour.append(a);

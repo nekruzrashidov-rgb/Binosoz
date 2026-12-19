@@ -1,4 +1,4 @@
-/* Russian interface texts (3047 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* Russian interface texts (3051 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -2156,7 +2156,6 @@
     "errp.k.network": "Нет подключения",
     "errp.k.server": "Ошибка сервера",
     "errp.catalog": "Каталог квартир",
-    "h3d.open": "Открыть 3D",
     "h3d.m": "м",
     "locf.title": "Дом на карте и высота этажа",
     "locf.hint": "Для 3D-модели сайта: без координат окружение и расстояния до мест рядом не показываются. Координаты — точка дома на карте (например, из OpenStreetMap).",
@@ -3034,7 +3033,6 @@
     "tour.walk.hintTouch": "Круг слева — идти, палец по экрану — смотреть",
     "tour.walk.exit": "Закончить прогулку ✕",
     "tour.walk.pad": "Джойстик: идти",
-    "tour.walk.door": "Войти в подъезд, блок {b}",
     "tour.shop.food": "Продукты",
     "tour.shop.pharmacy": "Аптека",
     "tour.shop.cafe": "Кафе",
@@ -3063,5 +3061,11 @@
     "tour.q.auto": "Авто",
     "tour.q.high": "Высокое",
     "tour.q.eco": "Экономное",
+    "tour.city.enter": "Войти",
+    "tour.city.leave": "Выйти",
+    "tour.walk.lift": "Сесть в лифт",
+    "tour.walk.stairs": "Подняться по лестнице",
+    "nr.cat.full": "На весь экран",
+    "tour.collapse": "← Свернуть тур",
 };
 })();

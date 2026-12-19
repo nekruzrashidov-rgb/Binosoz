@@ -43,15 +43,97 @@ test.describe('3D tour', () => { test.describe('living city', () => {
       for (let i = 0; i < 9000; i++) { c.frame(0.05); const v = t.atStop(); if (v) { if (v !== last) o[v.length > 8 ? 'bus' : 'mini']++; o.kerb = Math.min(o.kerb, v.obj.position.z - v.half - 45); } last = v; for (const p of w.list) { if (p.phase !== was.get(p) && (p.phase === 'on' || p.phase === 'off')) o[p.phase]++; was.set(p, p.phase); } } return o; });
     expect(r.bus).toBeGreaterThan(0); expect(r.mini).toBeGreaterThan(0); expect(r.on).toBeGreaterThan(0); expect(r.off).toBeGreaterThan(0); expect(r.kerb).toBeGreaterThan(0.1); expect(r.kerb).toBeLessThan(1.6);
   });
-  test('the walk: eyes at 1.65 m, five metres forward, a wall stops, the door leads to the lobby, Esc ends it', async ({ page }) => {
+  // Real doors (the owner's wish 19.12): the visitor walks, nothing is teleported. b — the block's number, (x, z) — from its middle.
+  const stroll = (page, b, x, z, until) => page.evaluate(([n, dx, dz, u]) => {
+    const c = window.RT.city, w = c.walk, B = [[-42, -2], [0, -19], [42, -1]][n]; if (!w.on) c.startWalk(n);
+    if (dx != null) { w.x = B[0] + dx; w.z = B[1] + dz; } w.yaw = u > w.z - B[1] ? 0 : Math.PI; w.v = 0;
+    const out = { max: {}, jump: 0 }; let px = w.x, pz = w.z; w.keys.add('f');
+    for (let i = 0; i < 900 && (u > w.z - B[1] ? w.yaw === 0 : w.z - B[1] > u); i++) {
+      c.frame(0.05); out.jump = Math.max(out.jump, Math.hypot(w.x - px, w.z - pz)); px = w.x; pz = w.z;
+      for (const d of c.rooms.state()) if (Math.abs(d.x - w.x) < 1.2 && 'ABC'[n] === d.block) out.max[d.kind] = Math.max(out.max[d.kind] || 0, d.open);
+      if (w.yaw === 0 && w.z - B[1] >= u) break;
+    }
+    w.keys.clear(); for (let i = 0; i < 6; i++) c.frame(0.05);
+    return Object.assign(out, { x: +(w.x - B[0]).toFixed(2), z: +(w.z - B[1]).toFixed(2), floor: +w.floor.toFixed(2), room: c.rooms.roomAt(w.x, w.z), near: w.exit });
+  }, [b, x, z, until]);
+  const wait = (page, sec) => page.evaluate((n) => { for (let i = 0; i < n * 20; i++) window.RT.city.frame(0.05); return window.RT.city.rooms.state(); }, sec);
+
+  test('the entrance: the door opens by itself, the vestibule, the lobby with the lifts — on foot; it closes behind; and back to the street', async ({ page }) => {
+    const errors = await open(page);
+    await page.evaluate(() => { window.RT.city.people().list.length = 0; }); // only the visitor opens the doors here
+    expect((await wait(page, 1)).every((d) => d.open === 0)).toBe(true);
+    const far = await stroll(page, 0, 0, 17, 12.8);
+    expect(far.max.entrance || 0).toBe(0); // 2.2 m away — still closed
+    const vest = await stroll(page, 0, null, null, 9.4);
+    expect(vest.max.entrance).toBe(1);
+    expect(vest.floor).toBeCloseTo(0.36, 1);
+    const lobby = await stroll(page, 0, null, null, -2);
+    expect(lobby.max.lobby).toBe(1);
+    expect(lobby.jump).toBeLessThan(0.25); // no teleport: steps only
+    expect(lobby.near).toEqual({ block: 0, kind: 'lift' });
+    await expect(page.locator('#walkDoor')).toHaveText('Сесть в лифт');
+    expect((await wait(page, 2)).filter((d) => d.open > 0)).toEqual([]);
+    const street = await stroll(page, 0, null, null, 15);
+    expect(street.z).toBeGreaterThan(14.5);
+    await stroll(page, 0, 0, 2, -2);
+    await page.locator('#walkDoor').evaluate((b) => b.click());
+    await page.waitForFunction(() => window.RT.interior && window.RT.interior.place === 'lift', null, { timeout: 30_000 });
+    expect(errors).toEqual([]);
+  });
+
+  test('every shop: in through its door, to the counter, and out again; the kinds are signed «пример»', async ({ page }) => {
+    const errors = await open(page);
+    const doors = (await wait(page, 0.1)).filter((d) => d.kind === 'shop');
+    expect(doors.length).toBe(6);
+    expect([...new Set(doors.map((d) => d.shop))].sort()).toEqual(['cafe', 'food', 'pharmacy']);
+    for (const [b, x] of [[0, -9], [0, 9], [1, -9], [1, 9], [2, -9], [2, 9]]) {
+      const i = await stroll(page, b, x, 14, 8.2);
+      expect(i.max.shop, 'ABC'[b] + x).toBe(1);
+      expect(i.room, 'ABC'[b] + x).not.toBeNull();
+      const o = await stroll(page, b, null, null, 13);
+      expect(o.room).toBeNull();
+      expect(o.z).toBeGreaterThan(12.5);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test('not through the glass, the walls or the furniture; a closed door does not let in', async ({ page }) => {
+    const errors = await open(page);
+    for (const [b, x] of [[0, 3], [0, -3], [0, 5.3], [0, 7], [0, 11], [1, 13], [2, -7]]) { const r = await stroll(page, b, x, 14, 6); expect(r.z, 'ABC'[b] + ' x=' + x).toBeGreaterThan(10.8); expect(r.room).toBeNull(); }
+    // the same door with its leaves held shut
+    const z = await page.evaluate(() => { const c = window.RT.city, w = c.walk, d = c.rooms.doors.find((q) => q.kind === 'entrance' && q.block === 1); d.update = () => {}; d.open = 0; w.x = 0; w.z = -5; w.yaw = Math.PI; w.keys.add('f'); for (let i = 0; i < 200; i++) c.frame(0.05); w.keys.clear(); return w.z + 19; });
+    expect(z).toBeGreaterThan(10.8);
+    // the reception desk of the lobby
+    const desk = await page.evaluate(() => { const c = window.RT.city, w = c.walk; w.x = -42; w.z = 0.2; w.yaw = Math.PI / 2; w.keys.add('f'); for (let i = 0; i < 200; i++) c.frame(0.05); w.keys.clear(); return w.x + 42; });
+    expect(desk).toBeLessThan(3.3);
+    expect(errors).toEqual([]);
+  });
+
+  test('the passers-by use the same doors: they open for them, nobody goes through a closed leaf', async ({ page }) => {
+    await open(page);
+    const r = await page.evaluate(() => {
+      const c = window.RT.city, W = c.people(), D = c.rooms.doors, o = { in: 0, out: 0, through: 0 }, was = new Map();
+      // send the first ones to the doors: the town is slow, the test is not
+      W.list.filter((p) => !p.o.push).slice(0, 6).forEach((p, i) => { const q = W.places.filter((x) => x.kind === 'door' || x.kind === 'shop')[i]; Object.assign(p, { hidden: false, riding: false, waits: 0, wait: 0, x: q.x, z: q.z, to: q, phase: 'in' }); p.obj.visible = true; });
+      for (let i = 0; i < 4000; i++) {
+        c.frame(0.05);
+        for (const p of W.list) {
+          if (p.phase !== was.get(p)) { if (o[p.phase] != null) o[p.phase]++; was.set(p, p.phase); }
+          if (!p.hidden && (p.phase === 'in' || p.phase === 'out')) for (const d of D) if (Math.abs(p.x - d.x) < 1.1 && Math.abs(p.z - d.z) < 0.12 && !d.pass) o.through++;
+        }
+      }
+      return o;
+    });
+    expect(r.in).toBeGreaterThan(3); expect(r.out).toBeGreaterThan(3); expect(r.through).toBe(0);
+  });
+  test('the walk: eyes at 1.65 m, five metres forward, a wall stops, Esc ends it', async ({ page }) => {
     await open(page);
     await page.locator('#goWalk').evaluate((b) => b.click()); await expect(page.locator('#walkUI')).toBeVisible(); await expect(page.locator('#walkExit')).toBeVisible();
     const go = (code, sec) => page.evaluate(([c, n]) => { const w = window.RT.city.walk; w.keys.add(c); for (let i = 0; i < n * 20; i++) w.update(0.05); w.keys.clear(); for (let i = 0; i < 10; i++) w.update(0.05); return window.RT.city.state().at; }, [code, sec]);
     const a = (await state(page)).at; const b = await page.evaluate(() => { const w = window.RT.city.walk; w.x = 20; w.z = 38; w.yaw = Math.PI / 2; return 0; }).then(() => go('f', 3.2));
     expect(Math.abs(a.y - 1.65)).toBeLessThan(0.05); expect(b.x - 20).toBeGreaterThan(5);
-    await page.evaluate(() => { const w = window.RT.city.walk; w.x = 8; w.z = -4; w.yaw = Math.PI; }); const c = await go('f', 6); // straight at block B
-    expect(c.z).toBeGreaterThan(-19 + 11.2); expect(c.z).toBeLessThan(-6);
-    await page.evaluate(() => { const w = window.RT.city.walk; w.x = 0; w.z = -5; w.update(0.02); }); await expect(page.locator('#walkDoor')).toBeVisible(); await expect(page.locator('#walkDoor')).toContainText('B');
+    await page.evaluate(() => { const w = window.RT.city.walk; w.x = 13; w.z = -4; w.yaw = Math.PI; }); const c = await go('f', 6); // straight at the wall of block B
+    expect(c.z).toBeGreaterThan(-19 + 10.8); expect(c.z).toBeLessThan(-6);
     await page.keyboard.press('Escape'); await expect(page.locator('#walkUI')).toBeHidden(); expect((await state(page)).walking).toBe(false);
   });
   test('the apartment: rooms of the generator, windows to the API side, the sun by the side and the hour, walls stop', async ({ page }) => {

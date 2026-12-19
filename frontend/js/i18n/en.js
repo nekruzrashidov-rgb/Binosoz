@@ -1,4 +1,4 @@
-/* English interface texts (3047 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* English interface texts (3051 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -2156,7 +2156,6 @@
     "errp.k.network": "No connection",
     "errp.k.server": "Server error",
     "errp.catalog": "Apartment catalog",
-    "h3d.open": "Open 3D",
     "h3d.m": "m",
     "locf.title": "The building on the map and floor height",
     "locf.hint": "For the 3D model of the site: without coordinates the surroundings and the distances to places nearby are not shown. Coordinates are the point of the building on the map (for example, from OpenStreetMap).",
@@ -3034,7 +3033,6 @@
     "tour.walk.hintTouch": "Circle on the left to walk, drag to look around",
     "tour.walk.exit": "End the walk ✕",
     "tour.walk.pad": "Joystick: walk",
-    "tour.walk.door": "Enter block {b}",
     "tour.shop.food": "Groceries",
     "tour.shop.pharmacy": "Pharmacy",
     "tour.shop.cafe": "Cafe",
@@ -3063,5 +3061,11 @@
     "tour.q.auto": "Auto",
     "tour.q.high": "High",
     "tour.q.eco": "Light",
+    "tour.city.enter": "Enter",
+    "tour.city.leave": "Leave",
+    "tour.walk.lift": "Take the lift",
+    "tour.walk.stairs": "Go up the stairs",
+    "nr.cat.full": "Full screen",
+    "tour.collapse": "← Close the tour",
 };
 })();
