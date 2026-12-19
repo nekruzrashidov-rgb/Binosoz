@@ -23989,7 +23989,7 @@ void main() {
                   : Se === "hall"
                     ? [-1, 1.24, -0.38]
                     : [0, 0.95, 0];
-        u.position.set(F * N.scale.x, 1.58, R * N.scale.z),
+        u.position.set(F * N.scale.x, 1.65, R * N.scale.z),
           (m = U),
           (h = rtFlat ? -0.08 : Se === "flat" ? (w === 3 ? -0.41 : w === 4 ? -0.13 : -0.22) : -0.14);
       }
@@ -24062,6 +24062,7 @@ void main() {
           rtFlat && rtLamps(),
           Sa(),
           N.updateMatrixWorld(!0),
+          rtCut(),
           (ke = []);
         for (let R of N.children) {
           if (rtFlat || R === I || R.userData.rtSkip || R.geometry === Le || R.geometry === xe) continue;
@@ -24083,6 +24084,7 @@ void main() {
       }
     }
     function xr() {
+      rtUncut();
       (We = null),
         (p = !1),
         (f.enabled = !1),
@@ -24107,6 +24109,36 @@ void main() {
         (E = (an(B.charCodeAt(0) - 65, Ee, U).front ? Ut : 0) + (w === "shop" ? Ut : 0)),
         (C = Th(F.x + an(B.charCodeAt(0) - 65, Ee, U).x, 0.36 + (R - 1) * 3.24, F.z + (an(B.charCodeAt(0) - 65, Ee, U).front ? 5 : -5))),
         yn(w, Z);
+    }
+    // The own tower stays in the view from the windows: only what stands in the place of the apartment is taken out of it (its part
+    // of the façade, the columns and the walls that go through) and comes back when the visitor leaves.
+    let rtCutL = [];
+    function rtUncut() {
+      for (let [m1, k, a] of rtCutL) m1.instanceMatrix.array.set(a, k * 16), (m1.instanceMatrix.needsUpdate = !0);
+      rtCutL = [];
+    }
+    function rtCut() {
+      rtUncut();
+      if (!y || (Se !== "flat" && Se !== "shop")) return;
+      let x0, x1, z0, z1, e1 = 0.45, y0 = C.y + 0.3, y1 = C.y + 2.6;
+      if (rtFlat && Se === "flat") { let X = rtFlat.plan.map((q) => q[0]), Z = rtFlat.plan.map((q) => q[1]); (x0 = Math.min(...X)), (x1 = Math.max(...X)), (z0 = Math.min(...Z)), (z1 = Math.max(...Z)); }
+      else { let T = Et(), hw = (Se === "shop" ? 4.75 * N.scale.x : T.w / 2), hd = Se === "shop" ? 4.7 : T.d / 2; (x0 = C.x - hw), (x1 = C.x + hw), (z0 = C.z - hd), (z1 = C.z + hd); }
+      for (let m1 of y.children) {
+        if (!m1.isInstancedMesh) continue;
+        let a = m1.instanceMatrix.array;
+        for (let k = 0; k < m1.count; k++) {
+          let o1 = k * 16, hx = (Math.abs(a[o1]) + Math.abs(a[o1 + 4]) + Math.abs(a[o1 + 8])) / 2, hy = (Math.abs(a[o1 + 1]) + Math.abs(a[o1 + 5]) + Math.abs(a[o1 + 9])) / 2, hz = (Math.abs(a[o1 + 2]) + Math.abs(a[o1 + 6]) + Math.abs(a[o1 + 10])) / 2;
+          if (hx + hy + hz < 1e-4 || a[o1 + 12] - hx > x1 + e1 || a[o1 + 12] + hx < x0 - e1 || a[o1 + 14] - hz > z1 + e1 || a[o1 + 14] + hz < z0 - e1 || a[o1 + 13] - hy > y1 || a[o1 + 13] + hy < y0) continue;
+          rtCutL.push([m1, k, a.slice(o1, o1 + 16)]), a.fill(0, o1, o1 + 16), (m1.instanceMatrix.needsUpdate = !0);
+        }
+      }
+    }
+    // For the tests: where the visitor of an apartment really is.
+    function rtPlace() {
+      if (Se !== "flat" || !p) return null;
+      let q = u.position.clone().applyAxisAngle(Th(0, 1, 0), E).add(C);
+      return { generated: !!rtFlat, plan3d: !g, inside: rtFlat ? rtFlat.inside(u.position.x, u.position.z) : null, eye: +u.position.y.toFixed(2), camera: [q.x, q.y, q.z].map((v) => +v.toFixed(2)), outer: [d.position.x, d.position.y, d.position.z].map((v) => +v.toFixed(2)),
+        floorY: +C.y.toFixed(2), tower: !!(y && y.visible), cut: rtCutL.length, kept: y ? y.children.reduce((a, m1) => a + (m1.count || 0), 0) - rtCutL.length : 0, over: rtFlat ? +rtFlat.over.toFixed(2) : null, plan: rtFlat ? rtFlat.plan : null };
     }
     // Daylight of the generated apartment: the real sun in its axes; the room is bright when the sun meets the windows.
     let rtSunWas = null,
@@ -24135,6 +24167,7 @@ void main() {
     function Ql(w, F) {
       if (rtFlat && Se === "flat") {
         let [X3, Z3] = rtFlat.move(u.position.x + w, u.position.z + F);
+        if (!rtFlat.inside(X3, Z3)) return; // never out of the apartment, whatever the frame's length
         (u.position.x = X3), (u.position.z = Z3), rtLamps();
         return;
       }
@@ -24255,9 +24288,7 @@ void main() {
           (d.aspect = u.aspect),
           d.updateProjectionMatrix(),
           e.children.find((R) => R.geometry?.type === "SphereGeometry" && R.geometry.parameters.radius === 1120)?.position.copy(d.position),
-          (y.visible = !1),
           i.render(e, d),
-          (y.visible = !0),
           (i.autoClear = !1),
           i.clearDepth(),
           O.shadow.map || (i.shadowMap.needsUpdate = !0)),
@@ -24268,8 +24299,11 @@ void main() {
       enter: jl,
       call: rtCall,
       park: () => rtPark,
-      clashes: rtClashes,
+      clashes: () => (rtFlat && Se === "flat" ? rtFlat.clashes() : rtClashes()),
       things: rtThings,
+      place: rtPlace,
+      // the plans have come while the visitor is in the typical apartment: the same room of the real one
+      plans: () => { p && Se === "flat" && !rtFlat && yn("flat", Math.min(g, 1)); },
       rooms: () => (rtFlat ? rtFlat.rooms.map((q) => ({ name: q.name, x: +q.x.toFixed(2), z: +q.z.toFixed(2), yaw: +q.yaw.toFixed(2), clear: +(q.clear || 0).toFixed(2), area: q.area })) : null),
       onScreen: rtOnScreen,
       // the visitor of a test: stand there and look that way
@@ -25297,7 +25331,7 @@ varying vec3 wp;varying vec2 tex;
     rtWinSide && rtWinEnd();
     st < 0 && ((st = 1), (ct = 10), (Xt = 1));
     let t = Ft[st];
-    va(!1), zi(!1), ps(), df(null), (kn = null), (Vn.visible = mi.visible = !1), gi.enter(i, t, ct, Xt, Rh["Tower " + t.letter], e);
+    va(!1), zi(!1), ps(), df(null), (kn = null), (Vn.visible = mi.visible = !1), rtBoxes.forEach((b) => (b.visible = !1)), gi.enter(i, t, ct, Xt, Rh["Tower " + t.letter], e);
   }
   var g_ = Od(
     An,
@@ -25589,6 +25623,8 @@ varying vec3 wp;varying vec2 tex;
     (RT.park = () => gi.park()),
     (RT.clashes = () => gi.clashes()),
     (RT.things = () => gi.things()),
+    (RT.place = () => gi.place()),
+    (RT.plansReady = () => gi.plans()),
     (RT.rooms = () => gi.rooms()),
     (RT.onScreen = () => gi.onScreen()),
     (RT.stand = (x, z, yaw, pitch) => gi.stand(x, z, yaw, pitch)),

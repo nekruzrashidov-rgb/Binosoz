@@ -200,16 +200,24 @@
       void rIndex;
       return W;
     }
+    // What already stands in the room (its own coordinates, metres): an item takes a free place or is left out — never through another.
+    const taken = (r) => r.taken || (r.taken = []);
+    const free = (r, q) => taken(r).every((t) => Math.min(q[2], t[2]) - Math.max(q[0], t[0]) < 0.01 || Math.min(q[3], t[3]) - Math.max(q[1], t[1]) < 0.01);
+    const stripOf = (r, side, c, len, depth) => (side === 'back' ? [c - len / 2, r.h - 0.07 - depth, c + len / 2, r.h] : side === 'front' ? [c - len / 2, 0, c + len / 2, 0.14 + depth] : side === 'left' ? [0, c - len / 2, 0.07 + depth, c + len / 2] : [r.w - 0.07 - depth, c - len / 2, r.w, c + len / 2]);
     // Put an item along the first wall with room for it.
     function place(r, W, item, len, depth, prefer) {
       for (const side of prefer) {
         const w = W[side];
-        const c = spotOnWall(len, w.len, w.blocked);
+        // the places of the items that reach into this wall's strip are taken too (the corners)
+        const strip = stripOf(r, side, w.len / 2, w.len, depth), along = side === 'front' || side === 'back' ? 0 : 1;
+        const near = taken(r).filter((t) => Math.min(strip[2], t[2]) - Math.max(strip[0], t[0]) > 0.01 && Math.min(strip[3], t[3]) - Math.max(strip[1], t[1]) > 0.01).map((t) => [t[along] - 0.02, t[along + 2] + 0.02]);
+        const c = spotOnWall(len, w.len, w.blocked.concat(near));
         if (c == null) continue;
         const sideDepth = side === 'front' || side === 'back' ? r.h : r.w;
         if (depth > sideDepth - 0.6) continue;
-        w.blocked.push([c - len / 2, c + len / 2]);
-        const g = ITEMS[item](len);
+        if (!free(r, stripOf(r, side, c, len, depth))) continue;
+        w.blocked.push([c - len / 2, c + len / 2]); taken(r).push(stripOf(r, side, c, len, depth));
+        const g = ITEMS[item](len); g.userData.o = item;
         if (side === 'back') { g.position.set(r.x + c, 0, r.y + r.h - 0.07); g.rotation.y = Math.PI; }
         else if (side === 'front') { g.position.set(r.x + c, 0, r.y + 0.14); }
         else if (side === 'left') { g.position.set(r.x + 0.07, 0, r.y + c); g.rotation.y = Math.PI / 2; }
@@ -219,7 +227,15 @@
       }
       return null;
     }
-    const centre = (r, item, arg, dx, dz) => { const g = ITEMS[item](arg); g.position.set(r.x + r.w / 2 + (dx || 0), 0, r.y + r.h / 2 + (dz || 0)); furn.add(g); return g; };
+    // In the middle of the room, or a little aside, where it touches nothing; half — its half sizes.
+    const centre = (r, item, arg, half, dz) => {
+      for (const [ox, oz] of [[0, dz || 0], [0, 0], [0, -0.4], [0, 0.4], [-0.4, 0], [0.4, 0], [-0.7, -0.5], [0.7, -0.5], [-0.7, 0.5], [0.7, 0.5]]) {
+        const x = r.w / 2 + ox, z = r.h / 2 + oz, q = [x - half[0], z - half[1], x + half[0], z + half[1]];
+        if (q[0] < 0.05 || q[1] < 0.05 || q[2] > r.w - 0.05 || q[3] > r.h - 0.05 || !free(r, q)) continue;
+        const g = ITEMS[item](arg); g.userData.o = item; g.position.set(r.x + x, 0, r.y + z); furn.add(g); taken(r).push(q); return g;
+      }
+      return null;
+    };
     lay.rooms.forEach((room) => {
       // The furniture stands in the largest rectangle inside the room (a polygon room keeps its corners free).
       const r = Object.assign({ key: room.key, i: room.i }, S.plans.innerRect ? S.plans.innerRect(room.poly) : room);
@@ -228,14 +244,14 @@
       if (r.key === 'living') {
         const s = place(r, W, 'sofa', fitLen(2.2), 0.95, ['back', 'left', 'right']);
         place(r, W, 'tv', Math.min(1.6, fitLen(1.6)), 0.45, s && s.side === 'back' ? ['left', 'right', 'front'] : ['right', 'left', 'back']);
-        if (r.w > 2.8 && r.h > 2.8) centre(r, 'coffee', 0, 0, s && s.side === 'back' ? 0.25 : 0);
+        if (r.w > 2.8 && r.h > 2.8) centre(r, 'coffee', 0, [0.8, 0.55], s && s.side === 'back' ? 0.25 : 0);
         // A studio: the kitchen corner is a room of its own in the layout.
       } else if (r.key === 'bedroom' || r.key === 'bedroom2' || r.key === 'bedroom3') {
         place(r, W, 'bed', Math.min(2.6, fitLen(2.6)), 2.1, ['back', 'left', 'right']);
         place(r, W, 'wardrobe', Math.min(1.6, fitLen(1.6)), 0.6, ['left', 'right', 'back', 'front']);
       } else if (r.key === 'kitchen') {
         place(r, W, 'kitchen', Math.min(3.0, fitLen(3.0)), 0.65, ['back', 'right', 'left']);
-        if (r.w > 2.4 && r.h > 2.4) centre(r, 'table', r.w > 3 && r.h > 3 ? 4 : 2, 0, -0.2);
+        if (r.w > 2.4 && r.h > 2.4) { const four = r.w > 3 && r.h > 3; if (!centre(r, 'table', four ? 4 : 2, [four ? 0.9 : 0.46, 0.9], -0.2) && four) centre(r, 'table', 2, [0.46, 0.9], 0); }
       } else if (r.key === 'bath') {
         place(r, W, 'tub', Math.min(1.7, Math.max(r.w, r.h) - 0.3), 0.72, ['back', 'left', 'right', 'front']);
         place(r, W, 'sink', 0.6, 0.45, ['left', 'right', 'back', 'front']);
@@ -254,7 +270,7 @@
     // A floor tells which label (index in «rooms») it belongs to.
     floors.forEach((f) => { f.userData.room = rooms.findIndex((r) => r.i === f.userData.room); });
     return {
-      group, inner, floors, rooms,
+      group, inner, floors, rooms, furniture: furn,
       walls: collision.filter(Boolean),
       setCeiling(v) { ceiling.visible = !!v; },
       setFurniture(v) { furn.visible = !!v; },

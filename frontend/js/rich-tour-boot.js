@@ -237,7 +237,7 @@
     const s = document.createElement('script');
     s.src = '/js/rich-city.js';
     s.onload = async () => {
-      if (await plans) RT.flat = flat;
+      if (await plans) { RT.flat = flat; if (RT.plansReady) RT.plansReady(); }
       const ui = {
         pad: $('walkPad'),
         change(on) {
