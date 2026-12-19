@@ -165,24 +165,31 @@
       io.observe(box);
     }
     // The whole screen: the browser's own (Fullscreen API); where it is not given (iPhone, no click) — the box over the page.
+    let left = null, out = null; // the browser is still leaving its full screen: the next one is asked after it, its event is not ours
     const pinned = (on) => { box.classList.toggle('is-pinned', on); document.documentElement.classList.toggle('rt-lock', on); };
     function expand(film) {
       if (dead) return;
       full = true; box.classList.add('is-full');
-      const asked = box.requestFullscreen ? box.requestFullscreen() : Promise.reject(new Error('no fullscreen'));
-      Promise.resolve(asked).catch(() => { if (full) pinned(true); });
+      const ask = () => (!full ? null : box.requestFullscreen ? box.requestFullscreen() : Promise.reject(new Error('no fullscreen')));
+      Promise.resolve(out ? out.then(ask) : ask()).then(() => { if (!full) quit(); }, () => { if (full) pinned(true); });
       const ready = start();
       if (house) { house.full(true); if (hold) hold(false); }
       if (film) Promise.resolve(ready).then(() => { if (house && full) house.film(); });
     }
+    function quit() {
+      if (document.fullscreenElement !== box || out) return;
+      // Chrome settles the promise before its «fullscreenchange», on a busy page by a second: the end is the event.
+      out = new Promise((ok) => { left = () => { left = null; out = null; ok(); }; setTimeout(() => { if (left) left(); }, 3000); });
+      document.exitFullscreen().catch(() => { if (left) left(); });
+    }
     function leave() {
       if (!full) return;
       full = false; pinned(false); box.classList.remove('is-full');
-      if (document.fullscreenElement === box) document.exitFullscreen().catch(() => { /* already out */ });
+      quit();
       if (house) house.full(false);
       if (hold) hold(true);
     }
-    const onChange = () => { if (full && !document.fullscreenElement && !box.classList.contains('is-pinned')) leave(); };
+    const onChange = () => { if (left) { if (!document.fullscreenElement) left(); return; } if (full && !document.fullscreenElement && !box.classList.contains('is-pinned')) leave(); };
     const onKey = (e) => { if (e.key === 'Escape' && full) leave(); };
     document.addEventListener('fullscreenchange', onChange); document.addEventListener('keydown', onKey);
     return {
