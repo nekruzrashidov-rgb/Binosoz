@@ -82,14 +82,16 @@
         priceCurrency: String(b.priceCurrency || 'TJS').toUpperCase(),
         // false — the building is hidden from the public site (the CRM still shows it, marked).
         isPublished: b.isPublished !== false,
-        elevators: b.elevatorsCount == null ? null : num(b.elevatorsCount), commercialUnits: num(b.commercialUnits || 0), parkingSpots: num(b.parkingSpots || 0) };
+        elevators: b.elevatorsCount == null ? null : num(b.elevatorsCount), commercialUnits: num(b.commercialUnits || 0), parkingSpots: num(b.parkingSpots || 0),
+        // The answers of the 3D tour (lifts, stairs, parking…): only the fields the API has; null — nothing is shown.
+        tour: b.tour && typeof b.tour === 'object' ? b.tour : null };
     },
     floor(f) { return { id: f.id, buildingId: pick(f, ['buildingId'], null), number: num(pick(f, ['number', 'floorNumber', 'level'], 0)), commercial: !!pick(f, ['isCommercial', 'commercial'], false), parking: !!pick(f, ['isParking', 'parking'], false) || num(pick(f, ['number'], 0)) < 0, total: num(pick(f, ['totalApartments', 'apartmentsCount', 'total'], 0)), free: num(pick(f, ['freeApartments', 'freeCount', 'free'], 0)) }; },
     apt(a, floorNo) {
       const area = num(pick(a, ['area', 'totalArea', 'squareMeters'], 0)), pps = num(pick(a, ['pricePerM2', 'pricePerSqm', 'pricePerSquareMeter'], 0));
       return { id: a.id, floorId: pick(a, ['floorId'], null), buildingId: pick(a, ['buildingId'], null), floor: floorNo !== undefined ? floorNo : num(pick(a, ['floorNumber', 'floor'], 0)), number: pick(a, ['number', 'apartmentNumber'], ''), rooms: num(pick(a, ['rooms', 'roomsCount'], 0)), area, pricePerSqm: pps, price: num(pick(a, ['price', 'totalPrice'], area * pps)), currency: String(pick(a, ['currency'], 'TJS')).toUpperCase(),
         // residential | penthouse | commercial (a shop of floors 1–2) | parking (a space of −1/−2).
-        kind: String(pick(a, ['kind'], 'Residential')).toLowerCase(), block: pick(a, ['blockCode', 'block'], null), layoutCode: a.layoutCode || null, terraceArea: a.terraceArea == null ? null : num(a.terraceArea), status: normStatus(pick(a, ['status'], 'free')), planSlot: pick(a, ['planSlot'], null) === null ? null : num(a.planSlot), model3dId: pick(a, ['model3dId'], null) };
+        kind: String(pick(a, ['kind'], 'Residential')).toLowerCase(), block: pick(a, ['blockCode', 'block'], null), layoutCode: a.layoutCode || null, windows: a.windows == null ? null : num(a.windows), windowSides: Array.isArray(a.windowSides) ? a.windowSides : null, terraceArea: a.terraceArea == null ? null : num(a.terraceArea), status: normStatus(pick(a, ['status'], 'free')), planSlot: pick(a, ['planSlot'], null) === null ? null : num(a.planSlot), model3dId: pick(a, ['model3dId'], null) };
     },
     lead(l) { return { id: l.id, name: pick(l, ['name', 'fullName', 'customerName'], ''), phone: pick(l, ['phone', 'phoneNumber'], ''), comment: pick(l, ['comment', 'message'], ''), status: leadStatus(pick(l, ['status'], 'New')), apiStatus: String(pick(l, ['status'], 'New')), managerId: pick(l, ['managerId'], null), assignee: pick(l, ['assignee', 'assignedTo', 'managerName', 'responsibleName'], ''), createdAt: pick(l, ['createdAt', 'created'], ''), apartmentId: pick(l, ['apartmentId'], null), buildingId: pick(l, ['buildingId'], null), source: String(pick(l, ['source'], 'Website')) }; },
     customer(c) { return { id: c.id, fullName: pick(c, ['fullName', 'name'], ''), phone: pick(c, ['phone'], ''), email: pick(c, ['email'], ''), passport: pick(c, ['passportData', 'passport', 'passportNumber'], ''), createdAt: pick(c, ['createdAt'], ''), dealsCount: pick(c, ['dealsCount'], null), homeBuildingId: pick(c, ['homeBuildingId'], null), isBuyer: !!pick(c, ['isBuyer'], false), managerId: pick(c, ['managerId'], null), managerName: pick(c, ['managerName'], null), deals: arr(c.deals).map(M.deal) }; },
@@ -581,6 +583,9 @@
     installmentSettings() { return request('GET', '/owner/installment-settings'); },
     saveInstallmentSettings(b) { return request('PUT', '/owner/installment-settings', { body: b }); },
     saveBuildingLocation(id, body) { return request('PUT', '/buildings/' + id + '/location', { body }).then(M.building); },
+    // The tour parameters of a building (leaders): the whole set; «Проверено» marks them as seen.
+    saveBuildingTour(id, body) { return request('PUT', '/buildings/' + id + '/tour', { body }).then(M.building); },
+    verifyBuildingTour(id) { return request('POST', '/buildings/' + id + '/tour/verify').then(M.building); },
     // A block of the complex: the letter, the order, the outline, the place on the site and the setbacks — as a whole.
     // The developer's layouts (JSON, the format of planirovki-data.js): the public list of the site, the CRM's own ones.
     publicLayouts() { return cfgSlug() ? request('GET', '/public/' + encodeURIComponent(cfgSlug()) + '/layouts', { auth: false }) : Promise.resolve([]); },

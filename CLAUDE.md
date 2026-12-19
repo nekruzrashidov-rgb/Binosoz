@@ -204,6 +204,9 @@ Binosoz/
 - **Бронь** — одна активная на квартиру: partial unique index `IX_Bookings_ApartmentId_Active` + `SELECT FOR UPDATE` в транзакции. Двойная бронь → 409.
   Бронь с сайта (гость или покупатель, не сотрудник): одна активная на телефон (409) и не больше `Booking__GuestActivePerIp` (3)
   активных на IP (`Booking.ClientIp`, 429 `booking_ip_limit`); лимит формы `PublicForms` снят только для сотрудников.
+- **3D-тур** — параметры дома (`Building.FacadeAzimuthDeg`, лифты, лестница, паркинг… — `PUT /buildings/{id}/tour`, руководители,
+  AuditLog) и «Проверено» (`TourDataVerifiedAt`); окна квартиры и их стороны (`windows`, `windowSides`) и длина коридора
+  (`tour.corridorLengthM`, оценка) только считаются — `BuildingTourMath` (`docs/DECISIONS.md`, «3D-тур: ответы покупателю»).
 - **Статус квартиры** — меняют только `Book()`, `ReleaseBooking()`, `Sell()`, `SetOnRequest()` на сущности. Через PUT статус не меняется.
 - **AuditLog** — любое изменение статуса, цены, платежа, документа пишется в той же транзакции.
 - **Права** — проверяются на сервере в каждом запросе. Чужая сделка → 404 (не 403).

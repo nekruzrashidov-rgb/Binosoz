@@ -125,7 +125,7 @@ public class CatalogService(
                 .Skip(p.Skip).Take(p.PageSize)
                 .Select(ToApartmentResponse)
                 .ToListAsync(ct);
-            return new PagedResult<ApartmentResponse>(await ReleaseExpiredAsync(items, ct), p.Page, p.PageSize, total);
+            return new PagedResult<ApartmentResponse>(await WithWindowsAsync(await ReleaseExpiredAsync(items, ct), ct), p.Page, p.PageSize, total);
         });
     }
 
@@ -147,15 +147,15 @@ public class CatalogService(
                 .Skip(p.Skip).Take(p.PageSize)
                 .Select(ToApartmentResponse)
                 .ToListAsync(ct);
-            return new PagedResult<ApartmentResponse>(await ReleaseExpiredAsync(items, ct), p.Page, p.PageSize, total);
+            return new PagedResult<ApartmentResponse>(await WithWindowsAsync(await ReleaseExpiredAsync(items, ct), ct), p.Page, p.PageSize, total);
         });
     }
 
     public Task<ApartmentResponse> GetApartmentAsync(Guid id, CancellationToken ct = default) =>
         Cached($"apartment:{id}", async () =>
-            (await ReleaseExpiredAsync([
+            (await WithWindowsAsync(await ReleaseExpiredAsync([
                 await db.Apartments.AsNoTracking().Where(a => a.Id == id).Select(ToApartmentResponse).FirstOrDefaultAsync(ct)
-                ?? throw new NotFoundException(ApartmentNotFound)], ct))[0]);
+                ?? throw new NotFoundException(ApartmentNotFound)], ct), ct))[0]);
 
     // Бронь истекла, а фоновая задача (раз в 5 минут; на Render сервис засыпает, и задача не идёт) её ещё не сняла:
     // для каталога квартира уже свободна. Брони читаются без фильтров организации: квартиры уже отобраны запросом
@@ -203,11 +203,51 @@ public class CatalogService(
         // Незаполненный эко-паспорт в ответ не попадает совсем.
         // Пустой список удобств — тоже.
         items = items.Select(b => b.Eco is { IsEmpty: true } ? b with { Eco = null } : b)
-            .Select(b => b.Amenities is { Count: 0 } ? b with { Amenities = null } : b).ToList();
+            .Select(b => b.Amenities is { Count: 0 } ? b with { Amenities = null } : b)
+            .Select(WithTour).ToList();
         var buildingIds = items.Select(b => b.Id).ToList();
         var stale = await ExpiredBookedAsync(db, timeProvider, db.Apartments.Where(a => buildingIds.Contains(a.Floor.BuildingId)), ct);
         return items.Select(b => stale.Count(x => x.BuildingId == b.Id) is var n and > 0
             ? b with { FreeApartments = b.FreeApartments + n } : b).ToList();
+    }
+
+    // Длина коридора типового этажа — из контура (оценка); пустые параметры тура в ответ не попадают.
+    private static BuildingResponse WithTour(BuildingResponse b)
+    {
+        var shape = new Building { FloorsCount = b.FloorsCount, Footprint = b.Footprint, Setbacks = b.Setbacks, SitePosition = b.SitePosition };
+        var tour = b.Tour is null ? null : b.Tour with { CorridorLengthM = BuildingTourMath.CorridorLength(shape) };
+        return b with { Tour = tour is { IsEmpty: false } ? tour : null };
+    }
+
+    // Окна квартир и их стороны (BuildingTourMath): по этажу целиком — планировка позиции зависит от соседей по полосе.
+    // Квартиры и пентхаусы; у коммерции и машино-мест окон в ответе нет.
+    private async Task<List<ApartmentResponse>> WithWindowsAsync(List<ApartmentResponse> items, CancellationToken ct)
+    {
+        var floorIds = items.Where(a => a.Kind is ApartmentKind.Residential or ApartmentKind.Penthouse).Select(a => a.FloorId).Distinct().ToList();
+        if (floorIds.Count == 0)
+            return items;
+        var buildingIds = items.Select(a => a.BuildingId).Distinct().ToList();
+        var shapes = await db.Buildings.AsNoTracking().IgnoreQueryFilters().Where(b => buildingIds.Contains(b.Id))
+            .Select(b => new Building { Id = b.Id, FloorsCount = b.FloorsCount, Footprint = b.Footprint, Setbacks = b.Setbacks,
+                SitePosition = b.SitePosition, FacadeAzimuthDeg = b.FacadeAzimuthDeg })
+            .ToDictionaryAsync(b => b.Id, ct);
+        var units = await db.Apartments.AsNoTracking().IgnoreQueryFilters()
+            .Where(a => floorIds.Contains(a.FloorId) && (a.Kind == ApartmentKind.Residential || a.Kind == ApartmentKind.Penthouse))
+            .Select(a => new { a.Id, a.FloorId, a.Floor.Number, a.Floor.BuildingId, a.PlanSlot, a.Rooms, a.Area })
+            .ToListAsync(ct);
+        var windows = new Dictionary<Guid, BuildingTourMath.Windows>();
+        foreach (var floor in units.GroupBy(u => u.FloorId))
+        {
+            var first = floor.First();
+            if (!shapes.TryGetValue(first.BuildingId, out var shape) || shape.Footprint is not { Count: >= 3 })
+                continue;
+            var list = floor.Select(u => new BuildingTourMath.UnitInput(u.Id, u.PlanSlot, u.Rooms, u.Area)).ToList();
+            var result = BuildingTourMath.ForFloor(shape, first.Number, list);
+            for (var i = 0; i < list.Count; i++)
+                if (result[i] is { } w)
+                    windows[list[i].Id] = w;
+        }
+        return items.Select(a => windows.TryGetValue(a.Id, out var w) ? a with { Windows = w.Count, WindowSides = w.Sides } : a).ToList();
     }
 
     // Дом создаёт владелец в своей организации (создатель платформы — войдя как владелец).
@@ -302,6 +342,51 @@ public class CatalogService(
         await SaveAsync("Такой дом уже есть", ct);
         return await GetBuildingAsync(id, ct);
     }
+
+    // Параметры дома для 3D-тура: заменяются целиком (пустое — «не задано»). Изменение — в журнал и снимает «Проверено»:
+    // проверенными считаются только те значения, которые руководитель видел.
+    public async Task<BuildingResponse> UpdateBuildingTourAsync(Guid id, SaveBuildingTourRequest request, CancellationToken ct = default)
+    {
+        var building = await db.Buildings.FirstOrDefaultAsync(b => b.Id == id, ct)
+            ?? throw new NotFoundException(BuildingNotFound);
+        var before = TourSnapshot(building);
+        building.FacadeAzimuthDeg = request.FacadeAzimuthDeg;
+        building.EntrancesCount = request.EntrancesCount;
+        building.LiftsPerEntrance = request.LiftsPerEntrance;
+        building.FreightLiftsPerEntrance = request.FreightLiftsPerEntrance;
+        building.StairType = request.StairType;
+        building.CorridorHasWindow = request.CorridorHasWindow;
+        building.CeilingHeightM = request.CeilingHeightM;
+        building.ParkingUnderground = request.ParkingUnderground;
+        building.ParkingSpaces = request.ParkingSpaces;
+        building.ParkingEntranceSide = request.ParkingEntranceSide;
+        building.GroundFloorCommercial = request.GroundFloorCommercial;
+        var after = TourSnapshot(building);
+        if (!Equals(before, after))
+        {
+            building.TourDataVerifiedAt = null;
+            audit.Record(nameof(Building), building.Id, "TourDataUpdated", before, after);
+            await SaveAsync("Дом изменён другим пользователем", ct);
+        }
+        return await GetBuildingAsync(id, ct);
+    }
+
+    // «Проверено»: руководитель посмотрел параметры тура — плашка «Значения заполнены автоматически» в CRM гаснет.
+    public async Task<BuildingResponse> VerifyBuildingTourAsync(Guid id, CancellationToken ct = default)
+    {
+        var building = await db.Buildings.FirstOrDefaultAsync(b => b.Id == id, ct)
+            ?? throw new NotFoundException(BuildingNotFound);
+        building.TourDataVerifiedAt = timeProvider.GetUtcNow().UtcDateTime;
+        audit.Record(nameof(Building), building.Id, "TourDataVerified", null, new { building.TourDataVerifiedAt });
+        await SaveAsync("Дом изменён другим пользователем", ct);
+        return await GetBuildingAsync(id, ct);
+    }
+
+    private static object TourSnapshot(Building b) => new
+    {
+        b.FacadeAzimuthDeg, b.EntrancesCount, b.LiftsPerEntrance, b.FreightLiftsPerEntrance, b.StairType, b.CorridorHasWindow,
+        b.CeilingHeightM, b.ParkingUnderground, b.ParkingSpaces, b.ParkingEntranceSide, b.GroundFloorCommercial
+    };
 
     // Блок ЖК: буква, порядок, контур, место на участке, уступы — целиком. Контур уже проверен валидатором (вершины,
     // площадь, самопересечения); здесь — то, для чего нужна база: уступ внутри контура и не выше крыши, буква не занята,
@@ -707,7 +792,10 @@ public class CatalogService(
         b.Floors.SelectMany(f => f.Apartments).Count(a => a.Kind == ApartmentKind.Commercial),
         b.Floors.SelectMany(f => f.Apartments).Count(a => a.Kind == ApartmentKind.Parking),
         b.IsPublished,
-        b.CommissionedOn);
+        b.CommissionedOn,
+        new BuildingTourResponse(b.FacadeAzimuthDeg, b.EntrancesCount, b.LiftsPerEntrance, b.FreightLiftsPerEntrance, b.StairType,
+            b.CorridorHasWindow, b.CeilingHeightM, b.ParkingUnderground, b.ParkingSpaces, b.ParkingEntranceSide, b.GroundFloorCommercial,
+            null, b.TourDataVerifiedAt));
 
     private static readonly Expression<Func<Floor, FloorResponse>> ToFloorResponse = f => new FloorResponse(
         f.Id,

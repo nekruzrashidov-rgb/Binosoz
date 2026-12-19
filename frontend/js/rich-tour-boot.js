@@ -89,11 +89,15 @@
     await Promise.all(blocks.map(async (b) => {
       const floors = await S.api.floors(b.id);
       const units = await S.api.allApartments(floors);
-      out.blocks[b.blockCode] = { id: b.id, name: b.name, currency: (b.priceRule && b.priceRule.currency) || null };
+      // tour: the building's answers for buyers (lifts, stairs, corridor, parking, shops, facade azimuth) — only what the API has.
+      // floorHeight: metres from floor to floor; null — the tour uses 3.0 m marked «оценка».
+      out.blocks[b.blockCode] = { id: b.id, name: b.name, currency: (b.priceRule && b.priceRule.currency) || null, tour: b.tour || null,
+        floorHeight: b.floorHeight == null ? null : b.floorHeight, amenities: b.amenities || [] };
       units.forEach((a) => {
         if (a.kind === 'parking' || a.floor < 1) return;
         out.units[b.blockCode + '|' + a.floor + '|' + String(a.number)] = { id: a.id, number: a.number, status: a.status, price: a.price > 0 ? a.price : null,
-          currency: a.currency, area: a.area > 0 ? a.area : null, rooms: a.rooms, pricePerSqm: a.pricePerSqm > 0 ? a.pricePerSqm : null, kind: a.kind, buildingId: b.id };
+          currency: a.currency, area: a.area > 0 ? a.area : null, rooms: a.rooms, pricePerSqm: a.pricePerSqm > 0 ? a.pricePerSqm : null, kind: a.kind, buildingId: b.id,
+          windows: a.windows, windowSides: a.windowSides };
       });
       progress('data', ++step, blocks.length + 1);
     }));

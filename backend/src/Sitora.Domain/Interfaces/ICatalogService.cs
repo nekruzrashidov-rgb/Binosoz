@@ -21,6 +21,8 @@ public interface ICatalogService
     Task<BuildingResponse> UpdateBuildingEcoAsync(Guid id, SaveBuildingEcoRequest request, CancellationToken ct = default);
     Task<BuildingResponse> UpdateBuildingAmenitiesAsync(Guid id, SaveBuildingAmenitiesRequest request, CancellationToken ct = default);
     Task<BuildingResponse> UpdateBuildingLocationAsync(Guid id, SaveBuildingLocationRequest request, CancellationToken ct = default);
+    Task<BuildingResponse> UpdateBuildingTourAsync(Guid id, SaveBuildingTourRequest request, CancellationToken ct = default);
+    Task<BuildingResponse> VerifyBuildingTourAsync(Guid id, CancellationToken ct = default);
     Task<BuildingResponse> UpdateBuildingShapeAsync(Guid id, SaveBuildingShapeRequest request, CancellationToken ct = default);
     Task<BuildingResponse> SetPublishedAsync(Guid id, bool isPublished, CancellationToken ct = default);
     Task<BuildingResponse> SetCommissionedAsync(Guid id, DateOnly? commissionedOn, CancellationToken ct = default);

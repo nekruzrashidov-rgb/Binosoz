@@ -848,7 +848,7 @@
           b.isPublished === false ? S.chip('warn', t('cat.hidden')) : null, h('p', { class: 'hint' }, t('cat.onSiteHint')));
         // The developer's layouts (JSON with a preview): apartments with their code are drawn by them on the site.
         const layoutsForm = S.blockForms ? S.blockForms.layouts() : null;
-        body.replaceChildren(buildingBar(bs, bid, 'catalog'), pubCard, bform, locationForm(b), shapeForm, priceForm, layoutsForm, amenForm, ecoForm, h('h3', { style: { marginTop: '10px' } }, t('cat.apts')), tools, holder);
+        body.replaceChildren(buildingBar(bs, bid, 'catalog'), pubCard, bform, locationForm(b), tourForm(b), shapeForm, priceForm, layoutsForm, amenForm, ecoForm, h('h3', { style: { marginTop: '10px' } }, t('cat.apts')), tools, holder);
         async function drawApts() {
           const fl = floors.find((f) => String(f.id) === String(floorId)); holder.replaceChildren(S.skeleton(4, 38));
           const list = (await S.api.floorApartments(fl)).sort((a, c) => (a.planSlot || 0) - (c.planSlot || 0));
@@ -2007,6 +2007,56 @@
       e.preventDefault(); S.showErrors(f, null);
       await S.busy(btn, async () => {
         try { const r = await S.api.saveOwnerLocation({ latitude: val(lat), longitude: val(lon) }); Object.assign(br, { latitude: r.latitude, longitude: r.longitude }); tools.draw(); S.toast(t('common.saved'), 'ok'); } catch (er) { S.showErrors(f, er); }
+      });
+    });
+    return f;
+  }
+  // «Параметры дома» для 3D-тура (PROMPT_3D_ZINDA): лифты, лестница, коридор, паркинг, магазины, азимут фасада. Править —
+  // руководители (владелец, руководитель дома); остальные видят значения только для чтения. Пока руководитель не нажал
+  // «Проверено», горит плашка: значения могли прийти из --fill-tour-defaults.
+  function tourForm(b) {
+    const canEdit = S.api.isLeader();
+    const tr = b.tour || {};
+    const num = (name, v, attrs) => S.input(name, Object.assign({ type: 'number', inputmode: 'numeric', value: v == null ? '' : v, disabled: !canEdit }, attrs));
+    const pick = (name, opts, v) => { const el = S.select(name, [['', t('tourf.unset')]].concat(opts), v == null ? '' : String(v)); el.disabled = !canEdit; return el; };
+    const yesNo = [['true', t('common.yes')], ['false', t('common.no')]];
+    const az = num('facadeAzimuthDeg', tr.facadeAzimuthDeg, { min: 0, max: 359, step: 1, placeholder: '180' });
+    const ent = num('entrancesCount', tr.entrancesCount, { min: 1, max: 20, step: 1 });
+    const lifts = num('liftsPerEntrance', tr.liftsPerEntrance, { min: 0, max: 12, step: 1 });
+    const freight = num('freightLiftsPerEntrance', tr.freightLiftsPerEntrance, { min: 0, max: 6, step: 1 });
+    const stair = pick('stairType', [['Enclosed', t('tour.stair.Enclosed')], ['Open', t('tour.stair.Open')]], tr.stairType);
+    const corrWin = pick('corridorHasWindow', yesNo, tr.corridorHasWindow);
+    const ceil = num('ceilingHeightM', tr.ceilingHeightM, { min: 2.4, max: 6, step: '0.05', inputmode: 'decimal', placeholder: '3.0' });
+    const pUnder = pick('parkingUnderground', yesNo, tr.parkingUnderground);
+    const pSpaces = num('parkingSpaces', tr.parkingSpaces, { min: 0, max: 5000, step: 1 });
+    const pSide = pick('parkingEntranceSide', ['N', 'E', 'S', 'W'].map((k) => [k, t('tour.side.' + k)]), tr.parkingEntranceSide);
+    const shops = pick('groundFloorCommercial', yesNo, tr.groundFloorCommercial);
+    const filled = ['facadeAzimuthDeg', 'entrancesCount', 'liftsPerEntrance', 'freightLiftsPerEntrance', 'stairType', 'corridorHasWindow', 'ceilingHeightM', 'parkingUnderground', 'parkingSpaces', 'parkingEntranceSide', 'groundFloorCommercial'].some((k) => tr[k] != null);
+    const btn = h('button', { class: 'btn', type: 'submit', hidden: !canEdit }, t('common.save'));
+    const verify = h('button', { class: 'btn ghost', type: 'button' }, t('tourf.verify'));
+    const banner = h('div', { class: 'tourf-check', role: 'status', hidden: !(filled && !tr.verifiedAt) }, h('span', null, t('tourf.check')), canEdit ? verify : null);
+    const corridor = tr.corridorLengthM != null ? h('p', { class: 'muted' }, t('tourf.corridor', { m: String(tr.corridorLengthM).replace('.', ',') })) : null;
+    const f = h('form', { class: 'card stack tour-form', novalidate: true }, h('h3', null, t('tourf.title')), h('p', { class: 'muted' }, t('tourf.hint')), banner,
+      h('div', { class: 'grid g3' }, S.field(t('tourf.azimuth'), az, t('tourf.azimuthHint')), S.field(t('tourf.entrances'), ent), S.field(t('tourf.ceiling'), ceil),
+        S.field(t('tourf.lifts'), lifts), S.field(t('tourf.freight'), freight), S.field(t('tourf.stair'), stair),
+        S.field(t('tourf.corridorWindow'), corrWin), S.field(t('tourf.shops'), shops), S.field(t('tourf.parking'), pUnder),
+        S.field(t('tourf.spaces'), pSpaces), S.field(t('tourf.parkingSide'), pSide)), corridor, h('div', { class: 'row' }, btn));
+    const val = (el) => (el.value.trim() === '' ? null : Number(el.value.replace(',', '.')));
+    const sel = (el) => (el.value === '' ? null : el.value);
+    const bool = (el) => (el.value === '' ? null : el.value === 'true');
+    const apply = (r) => { b.tour = r.tour || null; f.replaceWith(tourForm(b)); };
+    verify.addEventListener('click', () => S.busy(verify, async () => {
+      try { apply(await S.api.verifyBuildingTour(b.id)); S.toast(t('tourf.verified'), 'ok'); } catch (er) { S.showErrors(f, er); }
+    }));
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault(); S.showErrors(f, null);
+      await S.busy(btn, async () => {
+        try {
+          apply(await S.api.saveBuildingTour(b.id, { facadeAzimuthDeg: val(az), entrancesCount: val(ent), liftsPerEntrance: val(lifts), freightLiftsPerEntrance: val(freight),
+            stairType: sel(stair), corridorHasWindow: bool(corrWin), ceilingHeightM: val(ceil), parkingUnderground: bool(pUnder), parkingSpaces: val(pSpaces),
+            parkingEntranceSide: sel(pSide), groundFloorCommercial: bool(shops) }));
+          S.toast(t('common.saved'), 'ok');
+        } catch (er) { S.showErrors(f, er); }
       });
     });
     return f;

@@ -3771,3 +3771,7 @@ tr.wk-inactive > * { color: var(--muted); }
 .pm-seg button:hover:not(.on) { background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--ink); }
 .cab-accept { border-left: 3px solid var(--info); }
 .odoc-building h3 { margin: 0; }
+/* CRM «Параметры дома» (3D-тур): плашка «заполнено автоматически — проверьте» до отметки «Проверено». */
+.tourf-check { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: 2px;
+  background: var(--warn-soft); color: var(--ink); border-left: 3px solid var(--warn); }
+.tourf-check[hidden] { display: none; }
