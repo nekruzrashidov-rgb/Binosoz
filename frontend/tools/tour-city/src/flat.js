@@ -46,7 +46,9 @@ export function makeFlat(S, u, t) { // u: { block: {footprint, setbacks, floors}
   // The first look at a room: from a free place (0.45 m from the walls and the furniture) to where the view is the longest, best of
   // all towards the window — not into a wall or a wardrobe.
   // Counted on the plan (walls and the footprints of the furniture), not by rays through the meshes: a few milliseconds.
-  const bx3 = new T.Box3(), foot = built.furniture.children.map((q) => { bx3.setFromObject(q); return { x0: bx3.min.x, z0: bx3.min.z, x1: bx3.max.x, z1: bx3.max.z, tall: bx3.max.y > 1.25 }; });
+  const bx3 = new T.Box3(), rectOf = (o, tall) => { bx3.setFromObject(o); return { x0: bx3.min.x, z0: bx3.min.z, x1: bx3.max.x, z1: bx3.max.z, tall, top: bx3.max.y }; };
+  // the whole item on the floor, and apart from it its parts on the height of the eyes (a wardrobe, the upper cupboards, a mirror)
+  const foot = built.furniture.children.flatMap((q) => { const parts = []; q.traverse((m) => { if (m.isMesh) { const r = rectOf(m, true); if (r.top > 1.25) parts.push(r); } }); return [rectOf(q, false), ...parts]; });
   const sides = foot.filter((q) => q.tall).flatMap((q) => [[q.x0, q.z0, q.x1, q.z0], [q.x1, q.z0, q.x1, q.z1], [q.x1, q.z1, q.x0, q.z1], [q.x0, q.z1, q.x0, q.z0]]), lines = walls.map((w) => [w, 0.1]).concat(sides.map((w) => [w, 0.02]));
   let open = false; // a terrace has no wall on every side; a look that meets nothing in a room started inside a wall
   const far = (x, z, yaw) => {
@@ -54,7 +56,7 @@ export function makeFlat(S, u, t) { // u: { block: {footprint, setbacks, floors}
     for (const [[x1, z1, x2, z2], half] of lines) { const ex = x2 - x1, ez = z2 - z1, det = ex * dz - ez * dx; if (Math.abs(det) < 1e-9) continue; const t = (ex * (z1 - z) - ez * (x1 - x)) / det, k = (dx * (z1 - z) - dz * (x1 - x)) / det; if (t > 0 && k >= -0.01 && k <= 1.01) best = Math.min(best, t - half); }
     return best > 1e8 ? (open ? 9 : 0) : Math.max(0, best);
   };
-  const room4 = (x, z) => { let d = 9; for (const [x1, z1, x2, z2] of walls) { const ux = x2 - x1, uz = z2 - z1, q = Math.max(0, Math.min(1, ((x - x1) * ux + (z - z1) * uz) / (ux * ux + uz * uz || 1))); d = Math.min(d, Math.hypot(x - x1 - ux * q, z - z1 - uz * q) - 0.08); } for (const q of foot) d = Math.min(d, Math.hypot(Math.max(q.x0 - x, 0, x - q.x1), Math.max(q.z0 - z, 0, z - q.z1))); return d; };
+  const room4 = (x, z) => { let d = 9; for (const [x1, z1, x2, z2] of walls) { const ux = x2 - x1, uz = z2 - z1, q = Math.max(0, Math.min(1, ((x - x1) * ux + (z - z1) * uz) / (ux * ux + uz * uz || 1))); d = Math.min(d, Math.hypot(x - x1 - ux * q, z - z1 - uz * q) - 0.08); } for (const q of foot) { const f = Math.hypot(Math.max(q.x0 - x, 0, x - q.x1), Math.max(q.z0 - z, 0, z - q.z1)); d = Math.min(d, q.tall || !f ? f : f + 0.25); } return d; }; // one may stand close to a table: the eyes are above it
   const within = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if (poly[i].y > y !== poly[j].y > y && x < ((poly[j].x - poly[i].x) * (y - poly[i].y)) / (poly[j].y - poly[i].y) + poly[i].x) c = !c; return c; };
   function stand(r, x0, z0, yaw0) {
     open = /balcony|terrace|loggia/.test(r.key); const room = lay.rooms.find((q) => q.i === r.i), poly = room && room.poly, pts = [[x0, z0]]; let best = { x: x0, z: z0, yaw: yaw0, clear: 0, score: -1 };

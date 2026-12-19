@@ -198,6 +198,15 @@
         }
       });
       void rIndex;
+      // A side of the rectangle that is not a wall of the room (an L-shaped, slanted or rounded one) is open: furniture there would
+      // stand in the middle of the room, across the passage. «open» — such parts of the side.
+      const len = { front: r.w, back: r.w, left: r.h, right: r.h };
+      Object.keys(W).forEach((k) => {
+        const alongX = k === 'front' || k === 'back', line = k === 'front' ? r.y : k === 'back' ? r.y + r.h : k === 'left' ? r.x : r.x + r.w, from = alongX ? r.x : r.y, walls = [];
+        (r.poly || []).forEach((p, i) => { const q = r.poly[(i + 1) % r.poly.length], a = alongX ? [p.y, q.y, p.x, q.x] : [p.x, q.x, p.y, q.y]; if (Math.abs(a[0] - line) < 0.1 && Math.abs(a[1] - line) < 0.1) walls.push([Math.min(a[2], a[3]) - from, Math.max(a[2], a[3]) - from]); });
+        walls.sort((a, b) => a[0] - b[0]); let at = 0; W[k].open = [];
+        walls.forEach(([a, b]) => { if (a > at + 0.05) W[k].open.push([at, a]); at = Math.max(at, b); }); if (r.poly && at < len[k] - 0.05) W[k].open.push([at, len[k]]);
+      });
       return W;
     }
     // What already stands in the room (its own coordinates, metres): an item takes a free place or is left out — never through another.
@@ -217,12 +226,17 @@
     const stripOf = (r, side, c, len, depth) => (side === 'back' ? [c - len / 2, r.h - 0.07 - depth, c + len / 2, r.h] : side === 'front' ? [c - len / 2, 0, c + len / 2, 0.14 + depth] : side === 'left' ? [0, c - len / 2, 0.07 + depth, c + len / 2] : [r.w - 0.07 - depth, c - len / 2, r.w, c + len / 2]);
     // Put an item along the first wall with room for it.
     function place(r, W, item, len, depth, prefer) {
+      const sides = prefer.concat(['back', 'left', 'right', 'front'].filter((k) => !prefer.includes(k)));
+      // against a real wall first: the favourite one, then any; a room with no straight wall long enough — as close to the wall as it goes
+      return put(r, W, item, len, depth, sides, true) || put(r, W, item, len, depth, prefer, false);
+    }
+    function put(r, W, item, len, depth, prefer, real) {
       for (const side of prefer) {
         const w = W[side];
         // the places of the items that reach into this wall's strip are taken too (the corners)
         const strip = stripOf(r, side, w.len / 2, w.len, depth), along = side === 'front' || side === 'back' ? 0 : 1;
         const near = taken(r).filter((t) => Math.min(strip[2], t[2]) - Math.max(strip[0], t[0]) > 0.01 && Math.min(strip[3], t[3]) - Math.max(strip[1], t[1]) > 0.01).map((t) => [t[along] - 0.02, t[along + 2] + 0.02]);
-        const c = spotOnWall(len, w.len, w.blocked.concat(near));
+        const c = spotOnWall(len, w.len, w.blocked.concat(near, real ? w.open : []));
         if (c == null) continue;
         const sideDepth = side === 'front' || side === 'back' ? r.h : r.w;
         if (depth > sideDepth - 0.6) continue;
