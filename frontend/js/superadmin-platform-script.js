@@ -11,7 +11,7 @@
     if (!S.api.isPlatform()) { root.appendChild(h('div', { class: 'wrap page-in' }, h('div', { class: 'card login-card login' }, h('h2', null, t('plat.only')), h('div', { class: 'row', style: { marginTop: '14px' } }, h('button', { class: 'btn', onclick: () => S.go(S.homeFor(S.api.user)) }, t('cab.toCrm')))))); return () => {}; }
     const page = h('div', { class: 'page-in' }); root.appendChild(page);
     const items = [
-      { key: 'dashboard', label: t('plat.dashboard'), icon: 'chart' }, { key: 'orgs', label: t('plat.orgs'), icon: 'building' },
+      { key: 'dashboard', label: t('plat.dashboard'), icon: 'gauge' }, { key: 'orgs', label: t('plat.orgs'), icon: 'building' },
       { key: 'users', label: t('plat.usersTitle'), icon: 'users' }, { key: 'reviews', label: t('plat.reviews'), icon: 'star' },
       { key: 'tariffs', label: t('plat.tariffs'), icon: 'wallet' }, { key: 'apps', label: t('apps.title'), icon: 'inbox' },
       { key: 'activity', label: t('pact.title'), icon: 'clock' }, { key: 'notify', label: t('pnot.titleNav'), icon: 'bell' },
@@ -34,34 +34,43 @@
     // Audit 03.12, item 37: «.stars» is also the hidden night-sky decoration (display: none) — the rating has its own class.
     const stars = (n) => { const v = Math.max(0, Math.min(5, Math.round(+n || 0))); return h('span', { class: 'rating-stars', title: v + '/5', 'aria-label': v + '/5' }, '★'.repeat(v), h('span', { class: 'rating-off' }, '☆'.repeat(5 - v))); };
     const tariffChip = (tr) => (tr ? S.chip(tr.isPaid ? 'good' : 'warn', tr.tariffName + (tr.isPaid ? '' : ' · ' + t('plat.unpaid'))) : h('span', { class: 'muted' }, t('plat.noTariff')));
-    let chart = null;
 
     const views = {
-      // Platform totals, deals by month (Chart.js from cdnjs) and the five organizations with the most deals.
+      // Platform overview in the «Премиум» design (stage 2, E): totals as tiles (a grid by their number, no blurred spots),
+      // deals by month as bars and their sum as a copper line — two charts, each with its own scale, no line under the bars;
+      // no tariff this month — «Тариф не назначен → Назначить», not a revenue of «0 TJS». SVG of S.ui, no Chart.js.
       dashboard(body) {
+        body.classList.add('pm');
         const holder = h('div', { class: 'stack' }, S.skeleton(3, 90));
         body.replaceChildren(holder);
         (async () => {
           try {
             const d = await S.api.platformDashboard();
-            const canvas = h('canvas', { height: 260, role: 'img', 'aria-label': t('plat.dealsByMonth') });
+            const months = d.dealsByMonth.map((r) => ({ label: t('cab.month.' + (+r.month.slice(5) - 1)) + ' ' + r.month.slice(0, 4), short: t('stats.months').split(',')[+r.month.slice(5) - 1], count: r.count, sum: r.sum }));
+            const compact = (v) => { const a = Math.abs(v); return a >= 1e6 ? (v / 1e6).toFixed(1).replace('.', ',') + ' ' + t('pm.mln') : a >= 1e3 ? Math.round(v / 1e3) + ' ' + t('pm.thousand') : String(Math.round(v)); };
+            const noTariff = !d.activeTariffs;
+            const revenue = noTariff
+              ? S.ui.kpi({ label: t('plat.kpiRevenue'), value: t('plat.noTariffYet'), valueTone: 'accent', sub: t('plat.assignTariff') + ' →', tone: 'accent', onClick: () => ws.go('orgs') })
+              : S.ui.kpi({ label: t('plat.kpiRevenue'), value: money(d.platformRevenueMonth), sub: d.organizationsWithoutTariff ? t('plat.withoutTariff', { n: d.organizationsWithoutTariff }) : t('plat.allHaveTariff'), tone: d.organizationsWithoutTariff ? 'minus' : 'muted' });
             holder.replaceChildren(
-              h('div', { class: 'kpis' },
-                kpi(t('plat.kpiOrgs'), S.fmt.n(d.totalOrganizations), 'var(--accent)', t('plat.kpiOrgsSub', { a: S.fmt.n(d.activeOrganizations), n: S.fmt.n(d.newOrganizationsMonth) })),
-                kpi(t('plat.kpiBuildings'), S.fmt.n(d.totalBuildings), 'var(--info)'),
-                kpi(t('plat.kpiDeals'), S.fmt.n(d.totalDeals), 'var(--good)', t('plat.kpiNewMonth', { n: S.fmt.n(d.newDealsMonth) })),
-                kpi(t('plat.kpiRevenue'), money(d.platformRevenueMonth), 'var(--gold)')),
-              h('div', { class: 'kpis' },
-                kpi(t('plat.kpiPayments'), money(d.totalPaymentsSum), 'var(--good)'),
-                kpi(t('plat.kpiCustomers'), S.fmt.n(d.totalCustomers), 'var(--info)'),
-                kpi(t('plat.kpiStaff'), S.fmt.n(d.totalStaff), 'var(--accent)')),
-              h('div', { class: 'card' }, h('h3', null, t('plat.dealsByMonth')), h('div', { class: 'plat-chart' }, canvas)),
-              h('div', { class: 'card' }, h('h3', null, t('plat.topOrgs')), S.tbl([
+              h('div', { class: 'pm-top' }, S.ui.live(new Date().toISOString())),
+              h('div', { class: 'pm-grid pm-grid-4' },
+                S.ui.kpi({ label: t('plat.kpiOrgs'), value: S.fmt.n(d.totalOrganizations), sub: t('plat.kpiOrgsSub', { a: S.fmt.n(d.activeOrganizations), n: S.fmt.n(d.newOrganizationsMonth) }), tone: 'muted' }),
+                S.ui.kpi({ label: t('plat.kpiBuildings'), value: S.fmt.n(d.totalBuildings) }),
+                S.ui.kpi({ label: t('plat.kpiDeals'), value: S.fmt.n(d.totalDeals), sub: t('plat.kpiNewMonth', { n: S.fmt.n(d.newDealsMonth) }), tone: 'muted' }),
+                revenue),
+              h('div', { class: 'pm-grid pm-grid-3' },
+                S.ui.kpi({ label: t('plat.kpiPayments'), value: money(d.totalPaymentsSum), valueTone: d.totalPaymentsSum ? 'plus' : null }),
+                S.ui.kpi({ label: t('plat.kpiCustomers'), value: S.fmt.n(d.totalCustomers) }),
+                S.ui.kpi({ label: t('plat.kpiStaff'), value: S.fmt.n(d.totalStaff) })),
+              h('div', { class: 'pm-grid pm-grid-2' },
+                S.ui.card(t('plat.dealsByMonth'), S.ui.chart.months({ label: t('plat.dealsByMonth'), months: months.map((m) => ({ label: m.label, short: m.short, value: m.count })), fmt: (v) => S.fmt.n(v), barLabel: t('plat.dealsCount'), zeroLabel: true })),
+                S.ui.card(t('plat.dealsSum'), S.ui.chart.months({ label: t('plat.dealsSum'), months: months.map((m) => ({ label: m.label, short: m.short, value: m.sum })), fmt: money, short: compact, barLabel: t('plat.dealsSum'), line: true }))),
+              S.ui.card(t('plat.topOrgs'), S.tbl([
                 { label: '#', render: (o) => d.topOrganizations.indexOf(o) + 1 },
                 { label: t('plat.name'), render: (o) => h('b', null, o.name) },
                 { label: t('plat.deals'), r: true, num: true, render: (o) => S.fmt.n(o.dealsCount) },
                 { label: t('plat.paymentsSum'), r: true, num: true, render: (o) => money(o.paymentsSum) }], d.topOrganizations, { empty: t('plat.none') })));
-            drawChart(canvas, d.dealsByMonth);
           } catch (e) { fail(holder, e); }
         })();
       },
@@ -387,31 +396,6 @@
     }
 
     // Deals by month: bars — how many, line — for how much (TJS, right axis). Colours follow the theme.
-    function drawChart(canvas, rows) {
-      if (chart) { chart.destroy(); chart = null; }
-      if (!window.Chart) { canvas.replaceWith(h('p', { class: 'muted' }, t('plat.noChart'))); return; }
-      const css = getComputedStyle(document.documentElement);
-      const gold = css.getPropertyValue('--gold').trim() || '#c9a227', info = css.getPropertyValue('--info').trim() || '#8d9bff';
-      const ink = css.getPropertyValue('--muted').trim() || '#8894ba', line = css.getPropertyValue('--line').trim() || '#26325e';
-      const months = t('stats.months').split(',');
-      chart = new window.Chart(canvas, {
-        data: {
-          labels: rows.map((r) => months[+r.month.slice(5) - 1] + ' ' + r.month.slice(2, 4)),
-          datasets: [
-            { type: 'bar', label: t('plat.dealsCount'), data: rows.map((r) => r.count), backgroundColor: gold, borderRadius: 6, yAxisID: 'y' },
-            { type: 'line', label: t('plat.dealsSum'), data: rows.map((r) => r.sum), borderColor: info, backgroundColor: info, tension: 0, yAxisID: 'sum' }], // straight segments: no invented rises between months (audit 03.12, item 39)
-        },
-        options: {
-          responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: ink } }, tooltip: { callbacks: { label: (c) => c.dataset.yAxisID === 'sum' ? money(c.parsed.y) : c.dataset.label + ': ' + c.parsed.y } } },
-          scales: {
-            x: { ticks: { color: ink }, grid: { color: line } },
-            y: { beginAtZero: true, ticks: { color: ink, precision: 0 }, grid: { color: line } },
-            sum: { position: 'right', beginAtZero: true, ticks: { color: ink, callback: (v) => S.fmt.n(v) }, grid: { drawOnChartArea: false } } },
-        },
-      });
-    }
-
     // Organization card: totals, buildings, owners, tariff history; rename, give a tariff, invite an owner.
     async function orgCard(id, done) {
       const body = h('div', { class: 'stack' }, S.skeleton(4, 30));

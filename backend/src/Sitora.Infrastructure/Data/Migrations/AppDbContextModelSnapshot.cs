@@ -18,7 +18,7 @@ namespace Sitora.Infrastructure.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -497,6 +497,10 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .HasMaxLength(4)
                         .HasColumnType("character varying(4)");
 
+                    b.Property<decimal?>("CeilingHeightM")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("numeric(4,2)");
+
                     b.Property<decimal?>("CommercialPricePerM2")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -506,6 +510,9 @@ namespace Sitora.Infrastructure.Data.Migrations
 
                     b.Property<int?>("CompletionYear")
                         .HasColumnType("integer");
+
+                    b.Property<bool?>("CorridorHasWindow")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -525,6 +532,12 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<int?>("ElevatorsCount")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("EntrancesCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("FacadeAzimuthDeg")
+                        .HasColumnType("integer");
+
                     b.Property<decimal?>("FloorHeight")
                         .HasPrecision(4, 2)
                         .HasColumnType("numeric(4,2)");
@@ -534,6 +547,12 @@ namespace Sitora.Infrastructure.Data.Migrations
 
                     b.Property<string>("Footprint")
                         .HasColumnType("jsonb");
+
+                    b.Property<int?>("FreightLiftsPerEntrance")
+                        .HasColumnType("integer");
+
+                    b.Property<bool?>("GroundFloorCommercial")
+                        .HasColumnType("boolean");
 
                     b.PrimitiveCollection<List<string>>("Handover")
                         .IsRequired()
@@ -549,6 +568,9 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<decimal?>("Latitude")
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)");
+
+                    b.Property<int?>("LiftsPerEntrance")
+                        .HasColumnType("integer");
 
                     b.Property<decimal?>("Longitude")
                         .HasPrecision(9, 6)
@@ -583,9 +605,19 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ParkingEntranceSide")
+                        .HasMaxLength(1)
+                        .HasColumnType("character varying(1)");
+
+                    b.Property<int?>("ParkingSpaces")
+                        .HasColumnType("integer");
+
                     b.Property<decimal?>("ParkingSpotPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<bool?>("ParkingUnderground")
+                        .HasColumnType("boolean");
 
                     b.Property<decimal?>("PenthousePricePerM2")
                         .HasPrecision(18, 2)
@@ -625,6 +657,13 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(0);
+
+                    b.Property<string>("StairType")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime?>("TourDataVerifiedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");

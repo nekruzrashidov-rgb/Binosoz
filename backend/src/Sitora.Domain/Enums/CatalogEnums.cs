@@ -23,3 +23,19 @@ public enum Currency
     TJS,
     USD
 }
+
+// Лестница блока: закрытая незадымляемая (отдельная клетка с дверями) или открытая.
+public enum StairType
+{
+    Enclosed,
+    Open
+}
+
+// Сторона света (въезд в паркинг, окна квартир): север, восток, юг, запад.
+public enum CardinalSide
+{
+    N,
+    E,
+    S,
+    W
+}

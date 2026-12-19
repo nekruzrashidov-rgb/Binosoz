@@ -72,7 +72,9 @@ public class PlatformDashboardService(AppDbContext db, TimeProvider timeProvider
             await db.Organizations.CountAsync(o => o.CreatedAt >= monthStart, ct),
             await deals.CountAsync(d => d.CreatedAt >= monthStart, ct),
             top.Select(o => new TopOrganizationRow(o.Id, o.Name, o.Deals, o.Payments)).ToList(),
-            chart);
+            chart,
+            await db.OrganizationTariffs.CountAsync(t => t.StartsAt < nextMonth && (t.EndsAt == null || t.EndsAt > monthStart), ct),
+            await db.Organizations.CountAsync(o => o.IsActive && !db.OrganizationTariffs.Any(t => t.OrganizationId == o.Id && t.StartsAt < nextMonth && (t.EndsAt == null || t.EndsAt > monthStart)), ct));
     }
 
     // Полночь 1-го числа по Душанбе в UTC.

@@ -22,6 +22,9 @@ public class BuildingConfiguration : IEntityTypeConfiguration<Building>
         builder.Property(b => b.Latitude).HasPrecision(9, 6);
         builder.Property(b => b.Longitude).HasPrecision(9, 6);
         builder.Property(b => b.FloorHeight).HasPrecision(4, 2);
+        builder.Property(b => b.CeilingHeightM).HasPrecision(4, 2);
+        builder.Property(b => b.StairType).HasConversion<string>().HasMaxLength(16);
+        builder.Property(b => b.ParkingEntranceSide).HasConversion<string>().HasMaxLength(1);
         builder.Property(b => b.Amenities).HasColumnType("text[]").HasDefaultValueSql("'{}'::text[]").IsRequired();
         builder.Property(b => b.Handover).HasColumnType("text[]").HasDefaultValueSql("'{}'::text[]").IsRequired();
         builder.Property(b => b.PermitNumber).HasMaxLength(64);

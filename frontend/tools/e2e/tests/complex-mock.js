@@ -50,6 +50,11 @@ const oldHouse = { id: OLD_ID, name: 'Старый дом', nameRu: 'Стары�
   blockCode: null, sortOrder: 0, amenities: [], priceCurrency: 'TJS', isPublished: true };
 const oldUnits = (f) => Array.from({ length: 8 }, (_, k) => ({ id: 'old-' + f + '-' + k, floorId: 'fold' + f, floorNumber: f, number: f * 100 + k + 1, rooms: 1 + (k % 3), area: 42 + k, pricePerM2: 7590, price: 318800 + k * 1000, currency: 'TJS', status: 'Free', planSlot: k, kind: 'Residential' }));
 const floorId = (code, n) => 'f' + code + (n < 0 ? 'm' + -n : n);
+// opts.tour — the building's answers for the 3D tour (PROMPT_3D_ZINDA) and the windows of the apartments, as the API gives
+// them after --fill-tour-defaults; without it the API has none (the tour must show nothing of it).
+const TOUR = { facadeAzimuthDeg: 180, entrancesCount: 1, liftsPerEntrance: 2, freightLiftsPerEntrance: 1, stairType: 'Enclosed', corridorHasWindow: true,
+  ceilingHeightM: 3.0, parkingUnderground: true, parkingSpaces: 56, parkingEntranceSide: 'S', groundFloorCommercial: true, corridorLengthM: 96 };
+const windowsOf = (u) => (u.kind === 'Residential' || u.kind === 'Penthouse' ? { windows: u.rooms + 1, windowSides: u.planSlot < 4 ? ['S', 'E'] : ['N', 'W'] } : {});
 
 // opts.oldHouse — the old house is published too (first in the list); opts.legacy — an older API without
 // GET /buildings/{id}/apartments (404: the site falls back to one request per floor).
@@ -59,24 +64,26 @@ async function mockComplex(page, opts) {
   await page.route('**/api/v1/**', (route) => {
     const p = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '');
     const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-    const list = (o.oldHouse ? [oldHouse] : []).concat(BLOCKS.map(building));
+    const bld = (b) => (o.tour ? Object.assign(building(b), { tour: Object.assign({}, TOUR, o.tour === true ? {} : o.tour) }) : building(b));
+    const win = (u) => (o.tour ? Object.assign(u, windowsOf(u)) : u);
+    const list = (o.oldHouse ? [oldHouse] : []).concat(BLOCKS.map(bld));
     if (p === '/buildings') return json({ items: list, totalCount: list.length, page: 1, pageSize: 100 });
     if (o.oldHouse && p === '/buildings/' + OLD_ID) return json(oldHouse);
     if (o.oldHouse && p === '/buildings/' + OLD_ID + '/floors') return json({ items: Array.from({ length: 20 }, (_, i) => ({ id: 'fold' + (i + 1), buildingId: OLD_ID, number: i + 1, totalApartments: 8, freeApartments: 8 })), totalCount: 20 });
     if (o.oldHouse && p === '/buildings/' + OLD_ID + '/apartments' && !o.legacy) { const items = Array.from({ length: 20 }, (_, i) => oldUnits(i + 1)).flat(); return json({ items, totalCount: items.length, page: 1, pageSize: 1000 }); }
     if (o.oldHouse && /^\/floors\/fold\d+\/apartments$/.test(p)) { const items = oldUnits(+p.match(/fold(\d+)/)[1]); return json({ items, totalCount: items.length }); }
     const ba = !o.legacy && BLOCKS.find((b) => p === '/buildings/' + bid(b.code) + '/apartments');
-    if (ba) { const items = floorsOf(ba).flatMap((n) => units(ba, n).map((u) => Object.assign({ floorId: floorId(ba.code, n), floorNumber: n, buildingId: bid(ba.code) }, u))); return json({ items, totalCount: items.length, page: 1, pageSize: 1000 }); }
+    if (ba) { const items = floorsOf(ba).flatMap((n) => units(ba, n).map((u) => win(Object.assign({ floorId: floorId(ba.code, n), floorNumber: n, buildingId: bid(ba.code) }, u)))); return json({ items, totalCount: items.length, page: 1, pageSize: 1000 }); }
     const one = BLOCKS.find((b) => p === '/buildings/' + bid(b.code));
-    if (one) return json(building(one));
+    if (one) return json(bld(one));
     const fl = BLOCKS.find((b) => p === '/buildings/' + bid(b.code) + '/floors');
     if (fl) return json({ items: floorsOf(fl).map((n) => ({ id: floorId(fl.code, n), buildingId: bid(fl.code), number: n, isParking: n < 0, isCommercial: n > 0 && n <= 2, totalApartments: units(fl, n).length, freeApartments: 3 })), totalCount: fl.floors + 2 });
     const fm = p.match(/^\/floors\/f([ABC])(m?)(\d+)\/apartments$/);
-    if (fm) { const b = BLOCKS.find((x) => x.code === fm[1]); const items = units(b, (fm[2] ? -1 : 1) * +fm[3]); return json({ items, totalCount: items.length, page: 1, pageSize: 100 }); }
-    if (p === '/public/brand') return json({ organizationId: '01a20000-0000-7000-8000-000000000001', name: 'Rich Tower', slug: 'nekruz', buildings: BLOCKS.map(building), sitePlan: SITE });
+    if (fm) { const b = BLOCKS.find((x) => x.code === fm[1]); const items = units(b, (fm[2] ? -1 : 1) * +fm[3]).map(win); return json({ items, totalCount: items.length, page: 1, pageSize: 100 }); }
+    if (p === '/public/brand') return json({ organizationId: '01a20000-0000-7000-8000-000000000001', name: 'Rich Tower', slug: 'nekruz', buildings: BLOCKS.map(bld), sitePlan: SITE });
     if (p === '/rates/current') return json({ currency: 'USD', rateToTjs: 10.92, date: '2026-11-26', source: 'NBT' });
     return route.fulfill({ status: 404, contentType: 'application/json', body: '{"title":"Не найдено"}' });
   });
 }
 
-module.exports = { mockComplex, BLOCKS, SITE, units, floorsOf, building };
+module.exports = { mockComplex, BLOCKS, SITE, units, floorsOf, building, TOUR };

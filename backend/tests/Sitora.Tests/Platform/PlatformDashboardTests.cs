@@ -29,6 +29,9 @@ public class PlatformDashboardTests(SitoraApiFactory factory) : IClassFixture<Si
             Assert.Equal(await db.Payments.SumAsync(p => p.AmountTjs), dashboard.TotalPaymentsSum);
             Assert.Equal(await db.Customers.CountAsync(), dashboard.TotalCustomers);
             Assert.Equal(await db.Users.CountAsync(u => u.OrganizationId != null), dashboard.TotalStaff);
+            // Без тарифа «0 TJS» — не доход: число действующих тарифов и активных организаций без тарифа (этап 2 «Премиум»).
+            Assert.Equal(await db.OrganizationTariffs.CountAsync(t => t.EndsAt == null || t.EndsAt > DateTime.UtcNow), dashboard.ActiveTariffs);
+            Assert.Equal(await db.Organizations.CountAsync(o => o.IsActive && !db.OrganizationTariffs.Any(t => t.OrganizationId == o.Id && (t.EndsAt == null || t.EndsAt > DateTime.UtcNow))), dashboard.OrganizationsWithoutTariff);
         });
         Assert.True(dashboard!.NewDealsMonth >= 1);
         Assert.InRange(dashboard.TopOrganizations.Count, 1, 5);

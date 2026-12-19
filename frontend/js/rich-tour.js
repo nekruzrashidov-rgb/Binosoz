@@ -22339,6 +22339,14 @@ void main() {
       s("flat").innerHTML = "<strong>" + esc(y.label) + "</strong>" + d(y);
       s("size").textContent = dr(y.area);
       s("rooms").textContent = y.kind;
+      let wa = y.api && y.api.windows != null ? y.api.windows : null,
+        ws = y.api && y.api.windowSides && y.api.windowSides.length ? y.api.windowSides : null;
+      s("winfo").textContent = wa == null ? "" : rtT("windows", { n: wa }) + (ws ? " \xB7 " + ws.map((k) => rtT("side." + k).toLowerCase()).join(", ") : "");
+      s("winfo").hidden = wa == null;
+      s("winView").hidden = !ws;
+      let fx = rtFacts(rtTourOf(h));
+      s("bfacts").innerHTML = fx.map((x) => "<li>" + esc(x) + "</li>").join("");
+      s("bfacts").hidden = !fx.length;
       s("total").textContent = y.api ? (y.price == null ? rtT("priceOnRequest") : rn(y.price, y.cur)) : "";
       s("rate").textContent = y.rate != null ? rn(y.rate, y.cur) + " / " + rtT("m2") : "";
       let E = y.price != null && window.S && S.priceEq ? S.priceEq(y.price, y.cur, D.rate) : null;
@@ -23436,6 +23444,66 @@ void main() {
         re(le, w + 1.34, 1.3, F + 0.071, 0.12, 0.12, 0.05),
         ae(rtT("sign.lift"), w, 2.79, F + 0.1, 1.32, 0.33, 0, () => yn("lift"));
     }
+    // PROMPT_3D_ZINDA, PR А: lifts, stairs and the corridor from the API (RT.data.blocks[B].tour). No data — the model's
+    // concept lifts stay, with no numbers and no signs that would claim anything.
+    function rtTour() {
+      let d = window.RT && RT.data && RT.data.blocks && RT.data.blocks[B];
+      return (d && d.tour) || null;
+    }
+    function rtHallLen() {
+      let tr = rtTour();
+      return tr && tr.corridorLengthM != null ? Math.max(12, Math.min(40, +tr.corridorLengthM)) : 20;
+    }
+    // The lift bank of the API: passenger lifts, then the freight one (wider door), each with its own sign.
+    function rtLiftBank(F) {
+      let tr = rtTour();
+      if (!tr || tr.liftsPerEntrance == null) return !1;
+      let list = [];
+      for (let k = 0; k < tr.liftsPerEntrance; k++) list.push(0);
+      for (let k = 0; k < (tr.freightLiftsPerEntrance || 0); k++) list.push(1);
+      let wid = (q) => (q ? 1.8 : 1.32),
+        W = list.reduce((a, q) => a + wid(q), 0),
+        x = -W / 2;
+      window.RT && RT.interior && (RT.interior.lifts = list.map((q) => (q ? "freight" : "passenger")));
+      list.forEach((q, k) => {
+        let w = wid(q),
+          c = x + w / 2,
+          dw = q ? 1.3 : 0.945;
+        x += w;
+        for (let R of [-1, 1]) ee(3157548, c + R * (dw / 2 + 0.09), 1.28, F, 0.16, 2.56, 0.27);
+        Be(ee(q ? 7368816 : k % 2 ? 10003363 : 8753041, c, 1.24, F, dw, 2.46, 0.144), () => yn("lift")).userData.rtLift = q ? "freight" : "passenger";
+        ee(V, c, 2.55, F, dw + 0.34, 0.15, 0.29);
+        ae(q ? rtT("sign.freight") : rtT("sign.liftN", { n: k + 1 }), c, 2.79, F + 0.1, Math.min(1.32, w - 0.1), 0.33, 0, () => yn("lift"));
+      });
+      ee(b, -W / 2 - 0.3, 1.28, F, 0.21, 0.46, 0.12), re(le, -W / 2 - 0.3, 1.3, F + 0.071, 0.12, 0.12, 0.05);
+      return !0;
+    }
+    // The stairs next to the lifts: a flight with a handrail; a click leads up to the floor corridor. Enclosed stairs get a
+    // partition with a door and the sign of the API's stair type.
+    function rtStairs(F) {
+      let tr = rtTour();
+      if (!tr || !tr.stairType) return;
+      // Along the back wall, right of the lifts: 12 steps rising to the right, a handrail, the sign of the API's type.
+      let go = () => ((Ee = Math.max(Ee, 3)), yn("hall"));
+      window.RT && RT.interior && (RT.interior.stairs = tr.stairType);
+      for (let k = 0; k < 12; k++) {
+        let hk = 0.15 * (k + 1);
+        Be(ee(13617357, 2.75 + k * 0.27, hk / 2, F + 0.95, 0.27, hk, 1.25), go).userData.rtStair = 1;
+      }
+      for (let k = 0; k <= 12; k += 3) ee(le, 2.75 + k * 0.27, 0.15 * k + 0.55, F + 1.62, 0.04, 1.0, 0.04);
+      ee(le, 4.3, 0.9 + 0.95, F + 1.62, 3.5, 0.05, 0.05, 0, 0.51);
+      tr.stairType === "Enclosed" && ee(V, 2.55, 1.3, F + 0.95, 0.08, 2.6, 1.35);
+      ae(rtT("sign.stair." + tr.stairType), 4.3, 2.95, F + 0.12, 1.5, 0.37, 0, go);
+    }
+    // The floor corridor: the window at its end (CorridorHasWindow) and the sign with its length (estimate).
+    function rtHallExtras(len) {
+      let tr = rtTour();
+      window.RT && RT.interior && (RT.interior.corridorLength = len);
+      if (!tr) return;
+      window.RT && RT.interior && (RT.interior.corridorWindow = tr.corridorHasWindow === !0);
+      tr.corridorHasWindow === !0 && (ee(V, len / 2 - 0.1, 1.6, 0, 0.03, 1.78, 2.08), ee(11129072, len / 2 - 0.13, 1.6, 0, 0.02, 1.62, 1.92).userData.rtWindow = 1, ee(V, len / 2 - 0.15, 1.6, 0, 0.03, 1.62, 0.05));
+      tr.corridorLengthM != null && ae(rtT("sign.corridor", { m: String(tr.corridorLengthM).replace(".", ",") }), -len / 2 + 0.13, 2.35, 0, 2.6, 0.5, Ut / 2);
+    }
     function mt() {
       N && l.remove(N), (N = new Gt()), l.add(N);
       let w = Bn(B.charCodeAt(0) - 65, Ee, Ge),
@@ -23521,10 +23589,12 @@ void main() {
         U = F ? 3168586 : R ? 3621210 : 9653298,
         W = F ? 15259057 : R ? 11779274 : 15911829;
       N && l.remove(N), (N = new Gt()), l.add(N);
+      // What the API put into this interior (for the e2e tests): the lifts, the stairs, the corridor window and length.
+      window.RT && (RT.interior = { place: w, lifts: [], stairs: null, corridorWindow: !1, corridorLength: null });
       let Z = w === "garage",
         te = w === "lift",
         ye = w === "hall",
-        be = Z ? 28 : te ? 3.2 : ye ? 20 : 12,
+        be = Z ? 28 : te ? 3.2 : ye ? rtHallLen() : 12,
         Ae = Z ? 22 : te ? 3.4 : ye ? 5 : 12,
         Ye = Z ? 3.55 : te ? 2.9 : 3.42,
         qe = -Ae / 2 + 0.12;
@@ -23556,7 +23626,9 @@ void main() {
         return;
       }
       if (Z) {
-        Je(0, qe + 0.07);
+        rtLiftBank(qe + 0.07) || Je(0, qe + 0.07);
+        let tz = rtTour();
+        tz && tz.parkingSpaces != null && ae(rtT("sign.spaces", { n: tz.parkingSpaces }), 0, 2.63, 10.8, 3.31, 0.67, Ut);
         for (let K of [-1, 1]) {
           ee(tt === -1 ? 15643972 : 5028014, K * 13.87, 1.24, 0, 0.05, 0.45, 22);
           for (let pe = -4; pe <= 4; pe++) ee(k, K * 8, 0.016, pe * 2.41, 6, 0.025, 0.087);
@@ -23588,8 +23660,8 @@ void main() {
         for (let K = -4; K <= 4; K++) ee(16772014, 0, 0.018, K * 2, 0.13, 0.012, 1);
         ae(rtT("sign.liftP", { n: tt }), 0, 2.63, -6, 3.31, 0.67);
       } else if (ye) {
-        Je(0, qe + 0.12), ee(U, 0, 0.01, 0, 19.9, 0.016, 1.55);
-        for (let K of [-1, 1]) ee(W, 0, 0.022, K * 0.68, 19.9, 0.014, 0.05), ee(le, 0, 3.37, K * 1.91, 19.9, 0.06, 0.06);
+        rtLiftBank(qe + 0.12) || Je(0, qe + 0.12), ee(U, 0, 0.01, 0, be - 0.1, 0.016, 1.55), rtHallExtras(be);
+        for (let K of [-1, 1]) ee(W, 0, 0.022, K * 0.68, be - 0.1, 0.014, 0.05), ee(le, 0, 3.37, K * 1.91, be - 0.1, 0.06, 0.06);
         if (Ee === Re) for (let K of [-6, 6]) _(K, 0, 1.7, 1.6), ue(U, K, 0.38, -1.66, 3.14, 0.69, 1.02), H(K, -1.66, 0.52);
         for (let K of Jn(B.charCodeAt(0) - 65, Ee)) {
           let pe = K.u,
@@ -23609,7 +23681,7 @@ void main() {
         for (let K of [-1, 1]) _(8.76 * K, 0, -1.63, 1.67);
       } else {
         for (let K = -28; K <= 28; K++) ee(K % 2 ? U : De, K * 0.2, 1.7, qe, 0.17, 3.4, 0.12);
-        Je(-1.5, qe + 0.21), Je(1.5, qe + 0.21), ae("RICH TOWER   /   " + B, 0, 3.11, qe + 0.31, 2.3, 0.37);
+        rtLiftBank(qe + 0.21) || (Je(-1.5, qe + 0.21), Je(1.5, qe + 0.21)), rtStairs(qe + 0.21), ae("RICH TOWER   /   " + B, 0, 3.11, qe + 0.31, 2.3, 0.37);
         for (let K of [-1, 1])
           ee(le, K * 2.99, 1.6, qe + 0.21, 0.06, 3.2, 0.05),
             ee(U, 1.7 * K, 0.012, 0, 0.11, 0.019, 11.78),
@@ -23816,7 +23888,7 @@ void main() {
               : Se === "garage"
                 ? [13.64, 10.65, -10.65]
                 : Se === "hall"
-                  ? [9.68, 2.18, -2.18]
+                  ? [rtHallLen() / 2 - 0.32, 2.18, -2.18]
                   : [5.62, 5.62, -5.62],
         U = u.position;
       function W(Z, te) {
@@ -24520,6 +24592,133 @@ varying vec3 wp;varying vec2 tex;
         (b.material.opacity = T.u === Xt ? 0.82 : 0.5));
     });
   }
+  // PROMPT_3D_ZINDA, PR А — answers for buyers from the API. The model's north is −Z (as the site plan's −y and the catalog).
+  var RT_DIR = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+  function rtTourOf(i) {
+    let d = window.RT && RT.data && RT.data.blocks && RT.data.blocks["ABC"[i]];
+    return (d && d.tour) || null;
+  }
+  function rtTex(text, w, h, bg, fg) {
+    let c = document.createElement("canvas");
+    (c.width = w), (c.height = h);
+    let g = c.getContext("2d");
+    bg && ((g.fillStyle = bg), g.fillRect(0, 0, w, h)),
+      (g.fillStyle = fg || "#ffffff"),
+      (g.font = "700 " + Math.round(h * 0.56) + "px Onest, Arial, sans-serif"),
+      (g.textAlign = "center"),
+      (g.textBaseline = "middle"),
+      g.fillText(text, w / 2, h / 2 + 2, w - 20);
+    let t = new Xr(c);
+    return (t.colorSpace = "srgb"), (t.anisotropy = 4), t;
+  }
+  // The sides of the world on the ground around the complex (the compass in the corner turns with the camera).
+  var rtSidesG = new Gt();
+  rtSidesG.name = "rtSides";
+  Ct.add(rtSidesG);
+  function rtBuildSides() {
+    rtSidesG.children.slice().forEach((m) => (rtSidesG.remove(m), m.material.map && m.material.map.dispose(), m.material.dispose(), m.geometry.dispose()));
+    for (let k of ["N", "E", "S", "W"]) {
+      let [dx, dz] = RT_DIR[k],
+        m = new _t(new nn(36, 9), new Pt({ map: rtTex(rtT("side." + k).toUpperCase(), 1024, 256), transparent: !0, opacity: 0.6, depthWrite: !1 }));
+      m.rotation.x = -Math.PI / 2;
+      m.rotation.z = k === "E" ? -Math.PI / 2 : k === "W" ? Math.PI / 2 : 0;
+      m.position.set(dx * 112, 0.06, -4 + dz * 92), (m.renderOrder = 2), (m.userData.rtSide = k), rtSidesG.add(m);
+    }
+  }
+  rtBuildSides();
+  // The ramp into the underground parking: on the side the API names, with the number of spaces on its sign.
+  var rtRampG = new Gt();
+  rtRampG.name = "rtRamps";
+  Ct.add(rtRampG);
+  function rtBuildRamps() {
+    rtRampG.children.slice().forEach((m) => {
+      rtRampG.remove(m);
+      m.traverse((o) => (o.geometry && o.geometry.dispose(), o.material && (o.material.map && o.material.map.dispose(), o.material.dispose())));
+    });
+    for (let i = 0; i < 3; i++) {
+      let tr = rtTourOf(i);
+      if (!tr || tr.parkingUnderground !== !0 || !RT_DIR[tr.parkingEntranceSide]) continue;
+      let F = Ft[i],
+        side = tr.parkingEntranceSide,
+        [dx, dz] = RT_DIR[side],
+        half = dx ? 13.8 : 10.9,
+        tx = dz ? 1 : 0,
+        tz = dx ? 1 : 0,
+        g = new Gt(),
+        L = 14,
+        Wd = 6,
+        ox = F.x + dx * (half + 1.2) + tx * 7.5,
+        oz = F.z + dz * (half + 1.2) + tz * 7.5,
+        box = (col, cx, cy, cz, along, h, across, rough = 0.85) => {
+          let m = new _t(new Yt(dx ? along : across, h, dx ? across : along), new es({ color: col, roughness: rough }));
+          return m.position.set(cx, cy, cz), (m.castShadow = !0), (m.receiveShadow = !0), g.add(m), m;
+        };
+      (g.name = "rtRamp" + "ABC"[i]), (g.userData.rtRamp = { block: "ABC"[i], side, spaces: tr.parkingSpaces == null ? null : tr.parkingSpaces });
+      box(3355443, ox + (dx * L) / 2, 0.04, oz + (dz * L) / 2, L, 0.08, Wd);
+      for (let k = 0; k < 6; k++) box(15786036, ox + dx * (1.5 + k * 2.2), 0.09, oz + dz * (1.5 + k * 2.2), 1.2, 0.02, 0.14, 0.6);
+      for (let q of [-1, 1]) {
+        box(10790052, ox + (dx * L) / 2 + tx * q * (Wd / 2 + 0.15), 0.55, oz + (dz * L) / 2 + tz * q * (Wd / 2 + 0.15), L, 1.1, 0.3);
+        box(5592405, ox + dx * 0.4 + tx * q * (Wd / 2 + 0.15), 1.6, oz + dz * 0.4 + tz * q * (Wd / 2 + 0.15), 0.5, 3.2, 0.4);
+      }
+      box(1052688, ox + dx * 0.15, 1.45, oz + dz * 0.15, 0.1, 2.9, Wd);
+      box(5592405, ox + dx * 0.4, 3.35, oz + dz * 0.4, 0.6, 0.5, Wd + 1.1);
+      let sign = new _t(new nn(Wd + 0.6, 1.1), new Pt({ map: rtTex(tr.parkingSpaces == null ? rtT("ramp.sign") : rtT("ramp.signN", { n: tr.parkingSpaces }), 1024, 192, "#183337", "#ffdeaa") }));
+      sign.position.set(ox + dx * 0.72, 3.35, oz + dz * 0.72), (sign.rotation.y = Math.atan2(dx, dz)), g.add(sign);
+      rtRampG.add(g);
+    }
+  }
+  // «Вид из окна»: the camera stands at the window of the chosen apartment (its floor in the model) and looks to the side
+  // of its windows from the API. A note says it is a visualisation; «Назад» returns the usual view.
+  var rtWinSide = null;
+  function rtWindowView(i, f, u) {
+    let T = Bn(i, f, u),
+      sides = T && T.api && T.api.windowSides;
+    if (!sides || !sides.length) return !1;
+    let sd = sides[0],
+      [dx, dz] = RT_DIR[sd],
+      F = Ft[i],
+      p = an(i, f, u),
+      y = It + (f - 1) * ot + 1.55,
+      px = dx ? F.x + dx * 14.6 : F.x + p.x,
+      pz = dz ? F.z + dz * 11.7 : F.z + (p.front ? 5.45 : -5.45),
+      d = window.RT && RT.data && RT.data.blocks && RT.data.blocks["ABC"[i]],
+      fh = d && d.floorHeight ? +d.floorHeight : 3;
+    pr(Nt(px, y, pz), Nt(px + dx * 60, y - 3, pz + dz * 60)), (rtWinSide = sd);
+    let n = Ke("winNote");
+    return (
+      n &&
+        ((Ke("winNoteText").textContent = rtT("winNote", { side: rtT("side." + sd).toLowerCase(), f, h: Math.round((f - 1) * fh + 1.5) })), (n.hidden = !1)),
+      !0
+    );
+  }
+  function rtWinEnd() {
+    rtWinSide = null;
+    let n = Ke("winNote");
+    n && (n.hidden = !0);
+  }
+  // The building's facts for the card: only the fields the API has.
+  function rtFacts(tr) {
+    if (!tr) return [];
+    let out = [],
+      dec = (v) => String(v).replace(".", ",");
+    tr.liftsPerEntrance != null &&
+      out.push(rtT("fact.lifts", { n: tr.liftsPerEntrance }) + (tr.freightLiftsPerEntrance ? " + " + rtT("fact.freight", { n: tr.freightLiftsPerEntrance }) : "") + (tr.entrancesCount > 1 ? " · " + rtT("fact.perEntrance") : ""));
+    tr.stairType && out.push(rtT("fact.stair." + tr.stairType));
+    tr.ceilingHeightM != null && out.push(rtT("fact.ceiling", { m: dec((+tr.ceilingHeightM).toFixed(2).replace(/0$/, "")) }));
+    tr.corridorLengthM != null &&
+      out.push(rtT("fact.corridor", { m: dec(tr.corridorLengthM) }) + (tr.corridorHasWindow === !0 ? " · " + rtT("fact.corridorWindow") : tr.corridorHasWindow === !1 ? " · " + rtT("fact.corridorNoWindow") : ""));
+    tr.parkingUnderground === !0 &&
+      out.push((tr.parkingSpaces != null ? rtT("fact.parkingN", { n: tr.parkingSpaces }) : rtT("fact.parking")) + (tr.parkingEntranceSide ? " · " + rtT("fact.ramp." + tr.parkingEntranceSide) : ""));
+    tr.groundFloorCommercial === !0 && out.push(rtT("fact.shops"));
+    return out;
+  }
+  var rtCompassAz = 999;
+  function rtCompassTick() {
+    let c = Ke("compass");
+    if (!c) return;
+    let az = (Math.atan2(ht.target.x - St.position.x, -(ht.target.z - St.position.z)) * 180) / Math.PI;
+    Math.abs(az - rtCompassAz) > 0.5 && ((rtCompassAz = az), (c.style.transform = "rotate(" + -az.toFixed(1) + "deg)"));
+  }
   function rtHoverAt(e) {
     let p = an(e.i, e.f, e.u);
     (rtHover.visible = !0), (rtHover.scale.x = 27.6 / p.n), rtHover.position.set(Ft[e.i].x + p.x, It + (e.f - 0.5) * ot, Ft[e.i].z + (p.front ? 5.45 : -5.45));
@@ -24577,6 +24776,7 @@ varying vec3 wp;varying vec2 tex;
     kn = { start: St.position.clone(), to: i, startT: ht.target.clone(), tar: e, began: performance.now() };
   }
   function xa(i = !1) {
+    rtWinSide && rtWinEnd();
     let e = St.aspect,
       t = Math.max(1, 1.31 / Math.max(e, 0.91)),
       n = innerWidth > 730 ? 1 : 0;
@@ -24768,6 +24968,7 @@ varying vec3 wp;varying vec2 tex;
     i === "unit" && ms(e < 3 ? "shop" : "flat");
   });
   function ms(i, e = 1) {
+    rtWinSide && rtWinEnd();
     st < 0 && ((st = 1), (ct = 10), (Xt = 1));
     let t = Ft[st];
     va(!1), zi(!1), ps(), df(null), (kn = null), (Vn.visible = mi.visible = !1), gi.enter(i, t, ct, Xt, Rh["Tower " + t.letter], e);
@@ -24781,6 +24982,8 @@ varying vec3 wp;varying vec2 tex;
   );
   Ke("goLobby").onclick = () => ms("lobby");
   Ke("goPark").onclick = () => ms("garage");
+  Ke("winView") && (Ke("winView").onclick = () => rtWindowView(st, ct, Xt));
+  Ke("winBack") && (Ke("winBack").onclick = () => xa());
   var zn = !1,
     mr = 0,
     Kd = 1;
@@ -24932,6 +25135,7 @@ varying vec3 wp;varying vec2 tex;
   );
   function Wl(i) {
     if (window.RT && RT.disposed) return;
+    rtCompassTick();
     let e = Math.max(0, Math.min((i - $d) * 0.001, 0.38));
     if ((($d = i), document.hidden || !Ke("catalog").hidden)) {
       (rtRaf = requestAnimationFrame(Wl));
@@ -25001,7 +25205,7 @@ varying vec3 wp;varying vec2 tex;
   // The API's data came (or changed): prices, statuses, the windows, the open card and list.
   window.RT &&
     ((RT.onData = (D) => {
-      rtApply(D), rtWindows(), st >= 0 && uf(), rtPaint(), Ke("catalog").hidden || Ke("filters").oninput();
+      rtApply(D), rtWindows(), rtBuildRamps(), st >= 0 && uf(), rtPaint(), Ke("catalog").hidden || Ke("filters").oninput();
     }),
     RT.data && !RT.data.pending && RT.onData(RT.data),
     // For the e2e tests and debugging (like window.__house3d of the catalog): the tour's state, a selection, the windows.
@@ -25016,10 +25220,14 @@ varying vec3 wp;varying vec2 tex;
       shot: zn ? Math.floor(mr / 6) : -1,
       filmTime: zn ? mr : 0,
       hour: rtHour,
+      windowView: rtWinSide,
+      ramps: rtRampG.children.map((g) => g.userData.rtRamp),
+      sides: rtSidesG.children.map((m) => m.userData.rtSide),
       number: st >= 0 ? Bn(st, ct, Xt).number : null,
       boxes: rtBoxes.filter((b) => b.visible).map((b, j) => ({ number: Jn(st, ct)[j].number, color: b.material.color.getHex() })),
     })),
     (RT.select = (i, f, u) => An(i, f, u)),
+    (RT.windowView = () => rtWindowView(st, ct, Xt)),
     // the film's own clock (seconds, 0–36): the tests move it forward on slow software rendering, never back
     (RT.filmSeek = (t) => {
       zn && t > mr && (mr = Math.min(t, 35.99));

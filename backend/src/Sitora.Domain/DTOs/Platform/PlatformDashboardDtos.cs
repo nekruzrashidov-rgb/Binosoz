@@ -14,7 +14,11 @@ public record PlatformDashboardResponse(
     int NewOrganizationsMonth,
     int NewDealsMonth,
     IReadOnlyList<TopOrganizationRow> TopOrganizations,
-    IReadOnlyList<DealsByMonthRow> DealsByMonth);
+    IReadOnlyList<DealsByMonthRow> DealsByMonth,
+    // Тарифов, действующих в этом месяце (оплаченных и нет), и активных организаций без тарифа: «0 TJS» без тарифа —
+    // не доход, а «тариф не назначен».
+    int ActiveTariffs = 0,
+    int OrganizationsWithoutTariff = 0);
 
 public record TopOrganizationRow(Guid Id, string Name, int DealsCount, decimal PaymentsSum);
 

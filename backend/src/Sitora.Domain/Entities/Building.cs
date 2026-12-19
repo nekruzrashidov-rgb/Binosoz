@@ -71,6 +71,26 @@ public class Building : BaseEntity
     // Лифтов в блоке (на сайте — «Лифтов: 3», в 3D — шахты в ядре); не задано — не показывается.
     public int? ElevatorsCount { get; set; }
 
+    // Ответы покупателю в 3D-туре (PROMPT_3D_ZINDA, PR А). Всё nullable: не задано — сайт поле не показывает, ничего не
+    // подставляет. Меняются только через PUT /buildings/{id}/tour (руководители, AuditLog «TourDataUpdated»).
+    // Азимут главного фасада (самое длинное ребро контура), градусы по часовой от севера: из него и геометрии планировки
+    // считаются стороны окон квартир (BuildingTourMath). Не задан — стороны окон не отдаются.
+    public int? FacadeAzimuthDeg { get; set; }
+    public int? EntrancesCount { get; set; }
+    public int? LiftsPerEntrance { get; set; }
+    public int? FreightLiftsPerEntrance { get; set; }
+    public Sitora.Domain.Enums.StairType? StairType { get; set; }
+    public bool? CorridorHasWindow { get; set; }
+    // Высота потолка в квартире, м (не путать с FloorHeight — от пола до пола).
+    public decimal? CeilingHeightM { get; set; }
+    public bool? ParkingUnderground { get; set; }
+    public int? ParkingSpaces { get; set; }
+    public Sitora.Domain.Enums.CardinalSide? ParkingEntranceSide { get; set; }
+    public bool? GroundFloorCommercial { get; set; }
+    // Когда руководитель нажал «Проверено»; null — плашка «Значения заполнены автоматически — проверьте» в CRM горит.
+    // Любое изменение параметров снимает отметку.
+    public DateTime? TourDataVerifiedAt { get; set; }
+
     // На публичном сайте: false — дом скрыт из каталога, бренда, AI-помощника гостя и «Зелёного эффекта»; сотрудники видят его
     // в CRM, покупатель — свою сделку, график, платежи и документы. Меняется через PUT /buildings/{id}/published (AuditLog).
     public bool IsPublished { get; set; } = true;

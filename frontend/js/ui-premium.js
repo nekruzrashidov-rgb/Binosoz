@@ -126,9 +126,16 @@
       if (ev && ev.type === 'focus') tip.style.top = '0px'; else tip.style.top = '0px';
     };
     const hide = () => { tip.hidden = true; };
+    // o.line — the values as a line with dots and labels (no bars), on its own scale: for a sum next to a bar chart of counts.
+    const lineOnly = !!o.line;
+    const yPt = (v) => H - bottom - (Math.max(0, v) / maxBar) * (H - top - bottom) * 0.86;
+    const label = (i) => (o.short ? o.short(vals[i]) : o.fmt(vals[i]));
     const bars = o.months.map((m, i) => sv('g', { class: 'pm-bar-g', tabindex: '0', role: 'listitem', 'aria-label': m.label + ': ' + o.fmt(vals[i]) },
-      sv('rect', { class: 'pm-bar' + (vals[i] < 0 ? ' minus' : ''), x: x(i) - bw / 2, y: yBar(vals[i]), width: bw, height: Math.max(vals[i] ? 2 : 0, H - bottom - yBar(vals[i])), rx: 5 }),
-      vals[i] && step >= 46 ? sv('text', { class: 'pm-bar-v', x: x(i), y: yBar(vals[i]) - 6, 'text-anchor': 'middle' }, o.short ? o.short(vals[i]) : o.fmt(vals[i])) : null,
+      lineOnly ? null : sv('rect', { class: 'pm-bar' + (vals[i] < 0 ? ' minus' : ''), x: x(i) - bw / 2, y: yBar(vals[i]), width: bw, height: Math.max(vals[i] || o.zeroLabel ? 2 : 0, H - bottom - yBar(vals[i])), rx: 5 }),
+      // Empty months keep a stub and «0» when asked (the accountant's chart: every month of the period is there, D).
+      !lineOnly && (vals[i] || o.zeroLabel) && step >= 30 ? sv('text', { class: 'pm-bar-v' + (vals[i] ? '' : ' zero'), x: x(i), y: yBar(vals[i]) - 6, 'text-anchor': 'middle' }, vals[i] ? label(i) : '0') : null,
+      lineOnly ? sv('circle', { class: 'pm-dot', cx: x(i), cy: yPt(vals[i]), r: 4 }) : null,
+      lineOnly && step >= 40 ? sv('text', { class: 'pm-bar-v', x: x(i), y: yPt(vals[i]) - 10, 'text-anchor': 'middle' }, vals[i] ? label(i) : '0') : null,
       sv('text', { class: 'pm-axis', x: x(i), y: H - 9, 'text-anchor': 'middle' }, m.short || m.label),
       sv('rect', { class: 'pm-hit', x: padL + step * i, y: 0, width: step, height: H, fill: 'transparent' })));
     bars.forEach((g, i) => { g.addEventListener('mouseenter', (e) => show(i, e)); g.addEventListener('focus', (e) => show(i, e)); g.addEventListener('click', (e) => show(i, e)); g.addEventListener('mouseleave', hide); g.addEventListener('blur', hide); });
@@ -139,6 +146,7 @@
         sv('linearGradient', { id: id + 'f', x1: 0, y1: 0, x2: 0, y2: 1 }, sv('stop', { offset: '0%', class: 'pm-fill-top' }), sv('stop', { offset: '100%', class: 'pm-fill-bottom' })),
         sv('filter', { id: id + 'b', x: '-10%', y: '-30%', width: '120%', height: '160%' }, sv('feGaussianBlur', { stdDeviation: 4 }))),
       sv('line', { class: 'pm-base', x1: padL, x2: W - padR, y1: H - bottom, y2: H - bottom }),
+      lineOnly ? sv('path', { class: 'pm-line', d: vals.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + yPt(v).toFixed(1)).join(' ') }) : null,
       sv('g', { role: 'list' }, bars),
       area ? sv('path', { d: area, fill: 'url(#' + id + 'f)', class: 'pm-area' }) : null,
       line ? sv('path', { d: line, class: 'pm-line-glow', filter: 'url(#' + id + 'b)' }) : null,
@@ -146,20 +154,22 @@
       line ? sv('circle', { class: 'pm-dot', cx: x(n - 1), cy: yLine(cum[n - 1]), r: 4.5 }) : null,
       o.goal ? sv('line', { class: 'pm-goal', x1: padL, x2: W - padR, y1: yLine(o.goal), y2: yLine(o.goal) }) : null,
       o.goal ? sv('text', { class: 'pm-goal-t', x: W - padR, y: yLine(o.goal) - 6, 'text-anchor': 'end' }, (o.goalLabel || t('pm.goal')) + ' · ' + (o.short ? o.short(o.goal) : o.fmt(o.goal))) : null);
-    const legend = h('div', { class: 'pm-legend' }, h('span', null, h('i', { class: 'lg-bar' }), o.barLabel || ''),
+    const legend = h('div', { class: 'pm-legend' }, h('span', null, h('i', { class: lineOnly ? 'lg-line' : 'lg-bar' }), o.barLabel || ''),
       o.cumulative ? h('span', null, h('i', { class: 'lg-line' }), t('pm.total')) : null, o.goal ? h('span', null, h('i', { class: 'lg-goal' }), o.goalLabel || t('pm.goal')) : null);
     return h('div', { class: 'pm-chart-wrap' }, tip, svg, legend);
   }
 
-  // Half-circle gauge: 0–100 %, the number in the middle. pct null — «нет данных».
-  function gauge(pct, label, note) {
+  // Half-circle gauge: 0–100 %, the number in the middle (S.fmt.pct: 99,7% is never «100%»). pct null — «нет данных».
+  // hint — a second small line (what the number is based on).
+  function gauge(pct, label, note, hint) {
     const R = 80, C = Math.PI * R; const v = pct == null ? 0 : Math.max(0, Math.min(100, pct));
     const arc = 'M 20 100 A 80 80 0 0 1 180 100';
-    const svg = sv('svg', { class: 'pm-gauge', viewBox: '0 0 200 112', role: 'img', 'aria-label': label + ': ' + (pct == null ? t('pm.noData') : String(pct).replace('.', ',') + ' %') },
+    const svg = sv('svg', { class: 'pm-gauge', viewBox: '0 0 200 112', role: 'img', 'aria-label': label + ': ' + (pct == null ? t('pm.noData') : S.fmt.pct(pct)) },
       sv('path', { d: arc, class: 'pm-gauge-track' }),
       sv('path', { d: arc, class: 'pm-gauge-val', 'stroke-dasharray': C, 'stroke-dashoffset': C * (1 - v / 100) }),
-      sv('text', { x: 100, y: 92, 'text-anchor': 'middle', class: 'pm-gauge-t num' }, pct == null ? '—' : String(Math.round(pct)) + '%'));
-    return h('section', { class: 'pm-card pm-gauge-card' }, h('span', { class: 'pm-label' }, label), svg, note ? h('span', { class: 'pm-sub' }, note) : null);
+      sv('text', { x: 100, y: 92, 'text-anchor': 'middle', class: 'pm-gauge-t num' }, pct == null ? '—' : S.fmt.pct(pct)));
+    return h('section', { class: 'pm-card pm-gauge-card' }, h('span', { class: 'pm-label' }, label), svg, note ? h('span', { class: 'pm-sub' }, note) : null,
+      hint ? h('span', { class: 'pm-hint' }, hint) : null);
   }
 
   // Horizontal bars: rows [{ label, value, display, tone }]; the value on the right; max — the largest value or o.max.
