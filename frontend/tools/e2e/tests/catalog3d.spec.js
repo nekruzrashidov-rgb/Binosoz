@@ -11,9 +11,14 @@ const tour = (page) => page.evaluate(() => {
   const f = document.querySelector('.rt-embed-frame'), w = f && f.contentWindow;
   return w && w.RT && w.RT.state ? Object.assign(w.RT.state(), { embed: w.document.body.classList.contains('rt-embed') }) : null;
 });
+// On a phone — by the button; on a computer it loads by itself near the screen, without a video card (CI) — by the button too.
+async function startTour(page, sel, isMobile) {
+  const tap = page.locator(sel + ' .nr-3d-load');
+  if (!isMobile) { await page.locator(sel).scrollIntoViewIfNeeded(); await page.waitForFunction((s) => document.querySelector(s + ' .nr-3d-load') || document.querySelector(s + ' .rt-embed-frame') || document.querySelector(s + ' .nr-no3d'), sel, { timeout: 30_000 }); }
+  if (await tap.count()) await tap.evaluate((b) => b.click());
+}
 async function load(page, isMobile) {
-  if (isMobile) await page.locator('.nr-3d-load').click();
-  else await page.locator('.nr-model').scrollIntoViewIfNeeded();
+  await startTour(page, '.nr-model', isMobile);
   await page.waitForFunction(() => document.querySelector('.nr-house.is-ready .rt-embed-frame'), null, { timeout: 60_000 });
 }
 // On software rendering a pointer click waits for a busy frame: the buttons are pressed from the page, the handler is the same.
@@ -27,7 +32,7 @@ async function fullScreen(page, sel) {
 }
 
 test.describe('3D in the catalog', () => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000); // the processor of CI draws the scene
 
   test('the tour loads near the stage (on a phone — on a tap), asks the API nothing twice, shows the chosen apartment', async ({ page, isMobile }) => {
     await mockComplex(page, { tour: true }); await mockRest(page);
@@ -112,8 +117,7 @@ test.describe('3D in the catalog', () => {
     await mockComplex(page, { tour: true }); await mockRest(page);
     const errors = watchErrors(page);
     await page.goto('/');
-    await page.locator('#tour3d').scrollIntoViewIfNeeded();
-    if (isMobile) await page.locator('.nr-3d-load').click();
+    await startTour(page, '#tour3d', isMobile);
     await page.waitForFunction(() => document.querySelector('#tour3d .nr-house.is-ready .rt-embed-frame'), null, { timeout: 60_000 });
     expect((await tour(page)).units).toBeGreaterThan(400);
     const box = await page.locator('.nr-tour-stage').boundingBox();
@@ -182,7 +186,7 @@ test.describe('3D in the catalog', () => {
     });
     await mockComplex(page, { tour: true }); await mockRest(page);
     await page.goto('/apartments');
-    if (isMobile) await page.locator('.nr-3d-load').click(); else await page.locator('.nr-model').scrollIntoViewIfNeeded();
+    await startTour(page, '.nr-model', isMobile);
     await expect(page.locator('.nr-no3d')).toContainText('не поддерживает 3D', { timeout: 30_000 });
     await expect(page.locator('.nr-open3d')).toBeHidden();
     await page.locator('.nr-rail-btn', { hasText: /^7$/ }).click();

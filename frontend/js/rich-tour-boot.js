@@ -37,6 +37,12 @@
   // phone's models, no shadows. The choice is kept on this device; the scene is built again at the same apartment.
   RT.quality = 'auto';
   try { const q = localStorage.getItem('richTourQuality'); if (q === 'high' || q === 'eco') RT.quality = q; } catch (e) { /* storage may be blocked */ }
+  // Without a video card every pixel is drawn by the processor: the scene is drawn at half the sharpness (except «Высокое»).
+  try {
+    const gl = document.createElement('canvas').getContext('webgl'), ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    RT.soft = !!gl && /swiftshader|llvmpipe|softpipe|basic render/i.test(String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+    const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+  } catch (e) { RT.soft = false; }
   document.querySelectorAll('#quality button').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.q === RT.quality));
     b.addEventListener('click', () => {

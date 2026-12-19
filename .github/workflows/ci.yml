@@ -87,7 +87,7 @@ jobs:
 
   # 3D-сцена в CI рисуется на SwiftShader (без видеокарты): кадр идёт ~0,5 с, параллельно с другими тестами — секунды.
   # Поэтому 3D — отдельными задачами на своих машинах (десктоп и телефон, каталог и тур — параллельно), внутри — в один поток.
-  # Каталог и тур разделены: вместе на медленной машине GitHub они не укладывались в 20 минут.
+  # Каталог, кнопки, тур и комнаты разделены: вместе на медленной машине GitHub они не укладывались в 20 минут.
   # Сцена на программном WebGL сама сразу берёт низшее качество (modeli-3d-bino-script.js, softwareGL).
   e2e-3d:
     name: 3D в браузере (Playwright, ${{ matrix.project }}, ${{ matrix.part.name }})
@@ -100,7 +100,10 @@ jobs:
         part:
           - name: каталог
             id: catalog
-            specs: tests/catalog3d.spec.js tests/tour-buttons.spec.js
+            specs: tests/catalog3d.spec.js
+          - name: кнопки
+            id: buttons
+            specs: tests/tour-buttons.spec.js
           - name: тур
             id: tour
             specs: tests/rich-tour.spec.js tests/rich-city.spec.js

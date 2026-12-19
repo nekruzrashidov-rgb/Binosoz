@@ -23,7 +23,9 @@ async function inside(page, block, floor) {
 const things = (page) => page.evaluate(() => window.RT.things());
 
 test.describe('3D tour rooms', () => {
-  test.setTimeout(150_000);
+  // On CI the processor draws every pixel: a smaller frame on the desktop (the test of the interface sets its own sizes) and time.
+  test.setTimeout(300_000);
+  test.beforeEach(async ({ page, isMobile }) => { if (!isMobile) await page.setViewportSize({ width: 800, height: 520 }); });
 
   test('nothing runs into anything: the lobby, the corridors of every kind of floor, the parking — in all three blocks', async ({ page }) => {
     const errors = await inside(page, 0, 9);

@@ -25183,7 +25183,7 @@ varying vec3 wp;varying vec2 tex;
       (St.aspect = innerWidth / innerHeight),
       (St.fov = (360 / _r) * Math.atan(0.28675 * Math.max(1, 0.91 / St.aspect))),
       St.updateProjectionMatrix(),
-      Tt.setPixelRatio(window.RT && RT.shot ? devicePixelRatio : Math.min(devicePixelRatio, RT_Q === "high" ? 2 : RT_Q === "eco" ? 1 : RT_M ? 1.5 : 1.8, Math.sqrt((RT_Q === "high" ? 6e6 : 3e6) / (innerWidth * innerHeight)))),
+      Tt.setPixelRatio(window.RT && RT.shot ? devicePixelRatio : Math.min(devicePixelRatio, RT_Q === "high" ? 2 : window.RT && RT.soft ? 0.5 : RT_Q === "eco" ? 1 : RT_M ? 1.5 : 1.8, Math.sqrt((RT_Q === "high" ? 6e6 : 3e6) / (innerWidth * innerHeight)))),
       Tt.setSize(innerWidth, innerHeight),
       zn || xa(!0);
   }

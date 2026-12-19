@@ -20,7 +20,7 @@ async function open(page, query) {
 }
 
 test.describe('3D tour buttons', () => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000); // the processor of CI draws the scene
 
   test('views: Общий, Двор, Улица, Сверху, home, + and −, the rotation, the pause', async ({ page }) => {
     const errors = await open(page);

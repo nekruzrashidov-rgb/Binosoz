@@ -104,6 +104,20 @@
     return tourLoading;
   }
 
+  // No video card (or no driver): the processor draws every pixel, the scene would take the whole page with it. Asked once, only
+  // when the stage is near the screen.
+  let noGpu = null;
+  function softwareGL() {
+    if (noGpu != null) return noGpu;
+    noGpu = false;
+    try {
+      const gl = document.createElement('canvas').getContext('webgl'), ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+      if (gl) noGpu = /swiftshader|llvmpipe|softpipe|basic render/i.test(String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+      const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+    } catch (e) { /* no WebGL: the tour shows its own card */ }
+    return noGpu;
+  }
+
   // The tour inside a page: a picture → the live scene (near the screen on a computer, on a tap on a phone) → the whole screen of
   // the same page. o: { poster, data, onSelect, onFail, onReady, onLink }. /tour.html stays only as a spare address.
   function tourStage(o) {
@@ -139,12 +153,15 @@
       cover.hidden = false; done.hidden = true; house.frame.tabIndex = -1;
       box.append(cover, done);
     }
-    // Near the screen and when the browser is idle — on a computer; a button over the picture — on a phone (A-06).
+    // Near the screen and when the browser is idle — on a computer; a button over the picture — on a phone (A-06) and on a computer
+    // without a video card.
     function arm() {
-      if (touch) { tap = h('button', { class: 'btn nr-btn nr-btn--primary nr-3d-load', type: 'button', onclick: start }, landIcon('cube'), t('nr.cat.load3d')); box.append(tap); return; }
+      const byTap = () => { if (tap || started || dead) return; tap = h('button', { class: 'btn nr-btn nr-btn--primary nr-3d-load', type: 'button', onclick: start }, landIcon('cube'), t('nr.cat.load3d')); box.append(tap); };
+      if (touch) { byTap(); return; }
+      const go = () => { if (alive) { if (softwareGL()) byTap(); else start(); } };
       const idle = (fn) => ('requestIdleCallback' in window ? window.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 1200));
-      if (!('IntersectionObserver' in window)) { idle(start); return; }
-      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); idle(() => alive && start()); } }, { rootMargin: '200px' });
+      if (!('IntersectionObserver' in window)) { idle(go); return; }
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); idle(go); } }, { rootMargin: '200px' });
       io.observe(box);
     }
     // The whole screen: the browser's own (Fullscreen API); where it is not given (iPhone, no click) — the box over the page.

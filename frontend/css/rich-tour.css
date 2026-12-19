@@ -242,3 +242,5 @@ footer{justify-content:center}#views{position:static;transform:none}#views butto
 @media(max-width:500px){.inside #interior #locations button{padding:0 7px;font-size:12px}}
 /* a phone: the hint stands beside the arrows, not over the doors */
 @media(max-width:820px) and (min-height:581px){.inside #interior #moveHint,.inside #interior:has(#roomNav:not([hidden])) #moveHint{left:148px;right:12px;bottom:calc(136px + env(safe-area-inset-bottom));width:auto;max-width:210px;transform:none;white-space:normal;text-align:center}.inside #interior:has(#roomNav:not([hidden])) #moveHint{bottom:calc(220px + env(safe-area-inset-bottom))}}
+/* the lamps' button: under the name of the place, not under the panel of the hours */
+@media(min-width:1101px) and (min-height:581px){.inside #lamps{left:3%;right:auto;top:84px}}
