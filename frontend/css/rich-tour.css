@@ -238,3 +238,7 @@ footer{justify-content:center}#views{position:static;transform:none}#views butto
 @media(max-height:580px){.inside #interior #locations{bottom:10px}.inside #interior #roomNav{bottom:74px}.inside #interior #pad{bottom:150px;left:14px;transform:scale(.82);transform-origin:left bottom}.inside #moveHint{display:none}
 .inside #roomName{font-size:14px;top:70px;left:12px;transform:none;max-width:calc(100vw - 24px);padding:6px 12px}.inside .rt-return{bottom:auto;top:14px}.inside #lamps{top:74px;bottom:auto;left:auto;right:12px}.inside header{top:8px}}
 @media(max-width:820px) and (min-height:581px){.inside #lamps{top:126px;left:auto;right:12px;min-height:44px;padding:0 14px;font-size:12px}}
+/* a phone: all six places of the panel are on the screen, none is cut */
+@media(max-width:500px){.inside #interior #locations button{padding:0 7px;font-size:12px}}
+/* a phone: the hint stands beside the arrows, not over the doors */
+@media(max-width:820px) and (min-height:581px){.inside #interior #moveHint,.inside #interior:has(#roomNav:not([hidden])) #moveHint{left:148px;right:12px;bottom:calc(136px + env(safe-area-inset-bottom));width:auto;max-width:210px;transform:none;white-space:normal;text-align:center}.inside #interior:has(#roomNav:not([hidden])) #moveHint{bottom:calc(220px + env(safe-area-inset-bottom))}}

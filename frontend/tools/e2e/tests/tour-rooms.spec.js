@@ -146,6 +146,7 @@ test.describe('3D tour rooms', () => {
           const cut = [...document.querySelectorAll('#locations button, #roomName, #moveHint, #pad small')].filter((e) => !e.closest('[hidden]') && e.offsetParent !== null && e.scrollWidth > e.clientWidth + 1).map((e) => e.id || e.textContent);
           const off = ui.filter((a) => a.x0 < -1 || a.x1 > innerWidth + 1 || a.y0 < -1 || a.y1 > innerHeight + 1).map((a) => a.s);
           const L = document.querySelector('#locations'), on = L.querySelector('.on').getBoundingClientRect(), lb = L.getBoundingClientRect();
+          if (innerWidth === 375 && L.scrollWidth > L.clientWidth + 1) cut.push('the panel scrolls at 375'); // all six places fit
           const pairs = []; for (let i = 0; i < ui.length; i++) for (let j = i + 1; j < ui.length; j++) if (Math.min(ui[i].x1, ui[j].x1) - Math.max(ui[i].x0, ui[j].x0) > 1 && Math.min(ui[i].y1, ui[j].y1) - Math.max(ui[i].y0, ui[j].y0) > 1) pairs.push(ui[i].s + ' × ' + ui[j].s);
           return { out, cut, off, pairs, on: on.left >= lb.left - 1 && on.right <= lb.right + 1 };
         });
