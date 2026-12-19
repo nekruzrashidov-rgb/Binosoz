@@ -23270,8 +23270,23 @@ void main() {
     }
     let fe = [],
       se = [];
+    // rtFlat — the apartment from the plan generator (RT.flat, rich-city.js); null — the tour's typical one below.
+    let rtFlat = null,
+      rtC = null;
     function He() {
       N && l.remove(N), (N = new Gt()), l.add(N);
+      {
+        let i3 = B.charCodeAt(0) - 65,
+          q = an(i3, Ee, Ge),
+          K3 = Ft[i3];
+        rtFlat = window.RT && RT.flat ? RT.flat(B, Ee, Et(), { x: K3.x + q.x, z: K3.z + (q.front ? 5.45 : -5.45), bx: K3.x, bz: K3.z, front: q.front }) : null;
+        if (rtFlat) {
+          N.add(rtFlat.group), (I = rtFlat.ceiling), (E = rtFlat.turn), (rtC = C.clone()), (C = Th(rtFlat.at.x, rtC.y, rtFlat.at.z));
+          fe = [[rtT("room.plan")], ...rtFlat.rooms.map((r) => [r.name, r.x, r.z, r.yaw])];
+          window.RT && (RT.interior = { place: "flat", generated: !0, side: rtFlat.side, sides: rtFlat.sides, rooms: rtFlat.rooms.map((r) => ({ key: r.key, area: r.area })), sun: null });
+          return;
+        }
+      }
       let { w, d: F, L: R, H: U, split: W, bal: Z, bath: te, beds: ye, bay: be, variant: Ae, style: Ye, ph: qe, rooms: K } = Et(),
         pe = w / 2,
         me = F / 2,
@@ -23743,7 +23758,7 @@ void main() {
     }
     function ki() {
       if (((u.aspect = innerWidth / innerHeight), (u.fov = g === 0 ? 46 : innerWidth < 670 ? 87 : 76), u.updateProjectionMatrix(), !g)) {
-        let w = Math.max(1.16, 1.22 / u.aspect) * (Se === "flat" ? Math.max(0.86, Et().w / 9.8) : 1);
+        let w = Math.max(1.16, 1.22 / u.aspect) * (rtFlat ? Math.max(0.7, rtFlat.size / 10.5) : Se === "flat" ? Math.max(0.86, Et().w / 9.8) : 1);
         u.position.set(5.4 * w, 13.8 * w, 8.5 * w), (f.maxDistance = 37 * w), f.target.set(0, 0.85, 0), f.update();
       }
     }
@@ -23773,7 +23788,7 @@ void main() {
                     : [0, 0.95, 0];
         u.position.set(F * N.scale.x, 1.58, R * N.scale.z),
           (m = U),
-          (h = Se === "flat" ? (w === 3 ? -0.41 : w === 4 ? -0.13 : -0.22) : -0.14);
+          (h = rtFlat ? -0.08 : Se === "flat" ? (w === 3 ? -0.41 : w === 4 ? -0.13 : -0.22) : -0.14);
       }
       xi.replaceChildren(),
         Se === "flat" &&
@@ -23798,10 +23813,15 @@ void main() {
         ["garage", "P " + tt],
       ])
         jn(_s, F, () => yn(w), w === Se);
-      jn(_s, rtT("loc.yard"), xr);
+      // «Двор»: out of the entrance on foot when the living city is here, otherwise back to the view of the block.
+      jn(_s, rtT("loc.yard"), () => {
+        let b = B.charCodeAt(0) - 65;
+        xr(), window.RT && RT.city && RT.city.startWalk(b);
+      });
     }
     function yn(w, F = 1) {
       if (!We) {
+        rtC && ((C = rtC), (rtC = null)), rtFlat && (rtFlat.dispose(), (rtFlat = null));
         if (
           ((Se = w),
           (E = (an(B.charCodeAt(0) - 65, Ee, Ge).front ? Ut : 0) + (w === "shop" ? Ut : 0)),
@@ -23832,11 +23852,12 @@ void main() {
         }
         z.position.set(w === "flat" ? (Et().L + Et().H) / 2 : 0, 2.45, -1.55),
           D.position.set(w === "flat" ? 2 - Et().w / 2 : 2, 2.35, 2.1),
+          rtFlat && rtLamps(),
           Sa(),
           N.updateMatrixWorld(!0),
           (ke = []);
         for (let R of N.children) {
-          if (R === I || R.geometry === Le || R.geometry === xe) continue;
+          if (rtFlat || R === I || R.geometry === Le || R.geometry === xe) continue;
           let U = new Sn().setFromObject(R);
           U.max.y > 0.27 && U.min.y < 1.69 && ke.push(U.expandByScalar(0.14));
         }
@@ -23879,7 +23900,36 @@ void main() {
         (C = Th(F.x + an(B.charCodeAt(0) - 65, Ee, U).x, 0.36 + (R - 1) * 3.24, F.z + (an(B.charCodeAt(0) - 65, Ee, U).front ? 5 : -5))),
         yn(w, Z);
     }
+    // Daylight of the generated apartment: the real sun in its axes; the room is bright when the sun meets the windows.
+    let rtSunWas = null,
+      rtSunAng = null;
+    function rtShade(r, far) {
+      Object.assign(O.shadow.camera, { left: -r, right: r, bottom: -r, top: r, far }), O.shadow.camera.updateProjectionMatrix();
+    }
+    function rtSunIn(F) {
+      rtSunWas || ((rtSunWas = O.position.clone()), rtShade(rtFlat.size * 0.75 + 1.5, 60));
+      let s = rtFlat.sun(rtSunV),
+        day = 1 - F,
+        k = Math.min(1, s.meets * 1.6);
+      O.position.set(s.x * 22, Math.max(0.05, s.y) * 22, s.z * 22);
+      (O.intensity = (g ? 3.1 : 2.4) * day * Math.min(1, s.y * 6)), (S.intensity = g ? 0.42 + day * (0.75 + 0.85 * k) : 1.35);
+      let lamp = $ && g ? (0.25 + 0.75 * F) : 0;
+      (z.intensity = 11 * lamp), (D.intensity = 8 * lamp);
+      (!rtSunAng || rtSunAng.distanceTo(O.position) > 0.4) && ((rtSunAng = O.position.clone()), (i.shadowMap.needsUpdate = !0));
+      window.RT && RT.interior && (RT.interior.sun = { meets: +s.meets.toFixed(3), light: +S.intensity.toFixed(3) });
+    }
+    // The lamps of the generated apartment: one in the room where the visitor is, one in the middle of the living room.
+    function rtLamps() {
+      let a = rtFlat.rooms[0],
+        b = rtFlat.near(u.position.x, u.position.z);
+      z.position.set(b.x, 2.35, b.z), D.position.set(a.x, 2.35, a.z);
+    }
     function Ql(w, F) {
+      if (rtFlat && Se === "flat") {
+        let [X3, Z3] = rtFlat.move(u.position.x + w, u.position.z + F);
+        (u.position.x = X3), (u.position.z = Z3), rtLamps();
+        return;
+      }
       let R =
           Se === "flat"
             ? se
@@ -23981,6 +24031,7 @@ void main() {
         (S.intensity = Se === "garage" ? 1.79 : Se === "flat" ? 1.93 - 0.44 * F : 2.45),
         g && !$ && (S.intensity *= 0.58),
         (O.intensity = g ? (Se === "flat" ? 1.43 - F : 1.04) : 2.22),
+        rtFlat && Se === "flat" ? rtSunIn(F) : rtSunWas && (O.position.copy(rtSunWas), rtShade(8, 33), (rtSunWas = null), (rtSunAng = null), (i.shadowMap.needsUpdate = !0)),
         (Se === "flat" || Se === "shop") &&
           g &&
           (d.position
@@ -24232,6 +24283,17 @@ varying vec3 wp;varying vec2 tex;
  outgoingLight+=vec3(.065,.19,.21)*(.9+waves*.31)+vec3(.73,.77,.75)*pow(max(0.,waves*.5),5.);
 `,
   );
+  // The ground is cut where a ramp goes down (rtBuildRamps): the hole of each block — centre x, z and half sizes.
+  var rtHoles = { value: [0, 1, 2].map(() => new ft(0, 0, -1, -1)) };
+  Zl("solid", "", "");
+  {
+    let was = Ah.solid.onBeforeCompile;
+    Ah.solid.onBeforeCompile = (n) => {
+      was(n), (n.uniforms.rtHoles = rtHoles),
+        (n.fragmentShader = n.fragmentShader
+          .replace("void main() {", "uniform vec4 rtHoles[3];\nvoid main() {\n if(wp.y<.25)for(int k=0;k<3;k++){vec4 h=rtHoles[k];if(abs(wp.x-h.x)<h.z&&abs(wp.z-h.y)<h.w)discard;}"));
+    };
+  }
   Zl("rail", "outgoingLight=mix(outgoingLight,vec3(.085,.194,.255)*(1.-darkness*.8),.67);");
   var Wd = 8734,
     Xd = () => (Wd = Math.imul(Wd, 16807) >>> 0) / 4294967296;
@@ -24300,7 +24362,7 @@ varying vec3 wp;varying vec2 tex;
     let s = new ci(rf, new Pt({ color: e, map: Jl, transparent: !0, depthWrite: !1, opacity: t, blending: n }), i.length);
     return i.forEach(([r, a, o, c, l], u) => s.setMatrixAt(u, new at().makeScale(c, 1, l).setPosition(r, a, o))), Ct.add(s), s;
   }
-  af(
+  var rtBlobs = af(
     [
       ...s_.map(([i, e, t]) => [i, 0.37, e, t * 2.2, t * 2.2]),
       ...Ft.map(({ x: i, z: e }) => [i, 0.096, e, 53, 47]),
@@ -24635,37 +24697,65 @@ varying vec3 wp;varying vec2 tex;
       rtRampG.remove(m);
       m.traverse((o) => (o.geometry && o.geometry.dispose(), o.material && (o.material.map && o.material.map.dispose(), o.material.dispose())));
     });
+    let holes = [];
     for (let i = 0; i < 3; i++) {
       let tr = rtTourOf(i);
       if (!tr || tr.parkingUnderground !== !0 || !RT_DIR[tr.parkingEntranceSide]) continue;
-      let F = Ft[i],
-        side = tr.parkingEntranceSide,
-        [dx, dz] = RT_DIR[side],
-        half = dx ? 13.8 : 10.9,
-        tx = dz ? 1 : 0,
-        tz = dx ? 1 : 0,
+      let side = tr.parkingEntranceSide,
+        q = rtRampSpot(i, side),
         g = new Gt(),
-        L = 14,
-        Wd = 6,
-        ox = F.x + dx * (half + 1.2) + tx * 7.5,
-        oz = F.z + dz * (half + 1.2) + tz * 7.5,
-        box = (col, cx, cy, cz, along, h, across, rough = 0.85) => {
-          let m = new _t(new Yt(dx ? along : across, h, dx ? across : along), new es({ color: col, roughness: rough }));
-          return m.position.set(cx, cy, cz), (m.castShadow = !0), (m.receiveShadow = !0), g.add(m), m;
+        W = 6,
+        deep = 2.9,
+        L = q.len,
+        slope = Math.atan2(deep, L),
+        // along — metres from the top of the ramp down, across — from its axis
+        box = (col, along, y, across, la, h, lc, tilt = 0, basic) => {
+          let m = new _t(new Yt(q.dx ? la : lc, h, q.dx ? lc : la), basic ? new Pt({ color: col }) : new es({ color: col, roughness: 0.9 }));
+          m.position.set(q.x + q.dx * along + (q.dz ? across : 0), y, q.z + q.dz * along + (q.dx ? across : 0));
+          q.dx ? (m.rotation.z = -tilt * q.dx) : (m.rotation.x = tilt * q.dz);
+          return (m.receiveShadow = !0), g.add(m), m;
         };
       (g.name = "rtRamp" + "ABC"[i]), (g.userData.rtRamp = { block: "ABC"[i], side, spaces: tr.parkingSpaces == null ? null : tr.parkingSpaces });
-      box(3355443, ox + (dx * L) / 2, 0.04, oz + (dz * L) / 2, L, 0.08, Wd);
-      for (let k = 0; k < 6; k++) box(15786036, ox + dx * (1.5 + k * 2.2), 0.09, oz + dz * (1.5 + k * 2.2), 1.2, 0.02, 0.14, 0.6);
-      for (let q of [-1, 1]) {
-        box(10790052, ox + (dx * L) / 2 + tx * q * (Wd / 2 + 0.15), 0.55, oz + (dz * L) / 2 + tz * q * (Wd / 2 + 0.15), L, 1.1, 0.3);
-        box(5592405, ox + dx * 0.4 + tx * q * (Wd / 2 + 0.15), 1.6, oz + dz * 0.4 + tz * q * (Wd / 2 + 0.15), 0.5, 3.2, 0.4);
+      let run = Math.hypot(L, deep);
+      box(4014409, L / 2, -deep / 2 - 0.06, 0, run + 0.1, 0.12, W, slope);
+      for (let k = 0; k < 5; k++) { let u = (k + 0.6) / 5; box(15786036, L * u, -deep * u + 0.012, 0, 1.1, 0.02, 0.12, slope); }
+      for (let c of [-1, 1]) {
+        box(11579568, L / 2, -deep / 2 + 0.05, c * (W / 2 + 0.12), L, deep + 0.25, 0.24);
+        box(13025976, L / 2, 0.42, c * (W / 2 + 0.15), L, 0.75, 0.24);
+        for (let k = 0; k < 4; k++) box(16770227, 2 + k * ((L - 3) / 3), -0.35 - (k * deep) / 5, c * (W / 2 - 0.01), 0.5, 0.07, 0.03, 0, !0);
       }
-      box(1052688, ox + dx * 0.15, 1.45, oz + dz * 0.15, 0.1, 2.9, Wd);
-      box(5592405, ox + dx * 0.4, 3.35, oz + dz * 0.4, 0.6, 0.5, Wd + 1.1);
-      let sign = new _t(new nn(Wd + 0.6, 1.1), new Pt({ map: rtTex(tr.parkingSpaces == null ? rtT("ramp.sign") : rtT("ramp.signN", { n: tr.parkingSpaces }), 1024, 192, "#183337", "#ffdeaa") }));
-      sign.position.set(ox + dx * 0.72, 3.35, oz + dz * 0.72), (sign.rotation.y = Math.atan2(dx, dz)), g.add(sign);
+      box(13025976, L + 0.12, 0.42, 0, 0.24, 0.75, W + 0.5);
+      box(8223351, L + 0.1, -0.25, 0, 0.3, 0.75, W);
+      box(1184533, L + 0.2, -deep / 2 - 0.4, 0, 0.1, deep, W, 0, !0);
+      let sign = new _t(new nn(W - 0.2, 0.62), new Pt({ map: rtTex(tr.parkingSpaces == null ? rtT("ramp.sign") : rtT("ramp.signN", { n: tr.parkingSpaces }), 1024, 110, "#183337", "#ffdeaa") }));
+      sign.position.set(q.x + q.dx * (L - 0.02), 0.44, q.z + q.dz * (L - 0.02)), (sign.rotation.y = Math.atan2(-q.dx, -q.dz)), g.add(sign);
+      // a blue «P» at the street
+      let pole = box(3424331, -0.2, 1.3, W / 2 + 0.75, 0.08, 2.6, 0.08), P = new _t(new nn(0.8, 0.8), new Pt({ map: rtTex("P", 128, 128, "#1f6fb2"), side: sn }));
+      P.position.copy(pole.position), (P.position.y = 2.5), (P.position.x -= q.dx * 0.06), (P.position.z -= q.dz * 0.06), (P.rotation.y = Math.atan2(-q.dx, -q.dz)), g.add(P);
       rtRampG.add(g);
+      holes.push([q.x + (q.dx * L) / 2, q.z + (q.dz * L) / 2, q.dx ? L / 2 : W / 2, q.dz ? L / 2 : W / 2]);
     }
+    rtHoles.value.forEach((v, k) => v.set(...(holes[k] || [0, 0, -1, -1])));
+    Tt.shadowMap.needsUpdate = !0;
+  }
+  // Lawns, trees, lamps and benches of the plaza give place to the yard and the ramps: their instances inside are drawn at size 0.
+  function rtClear(rects) {
+    let m = new at(), p = new L(), q = new hn(), s = new L(), zero = new at().makeScale(0, 0, 0);
+    for (let g of [Rh.Park, l_, rtBlobs]) (g.isInstancedMesh ? [g] : g.children).forEach((k) => {
+      if (!k.isInstancedMesh) return;
+      for (let j = 0; j < k.count; j++) {
+        k.getMatrixAt(j, m), m.decompose(p, q, s);
+        (s.x > 60 || s.z > 60) || (rects.some((r) => Math.abs(p.x - r.x) < r.hx + (s.y < 0.3 && s.x > 5 ? Math.min(s.x / 2, 4) : 1.3) && Math.abs(p.z - r.z) < r.hz + (s.y < 0.3 && s.x > 5 ? Math.min(s.z / 2, 3) : 1.3)) && k.setMatrixAt(j, zero));
+      }
+      k.instanceMatrix.needsUpdate = !0;
+    });
+    Tt.shadowMap.needsUpdate = !0;
+  }
+  // From the street on the API's side down under the plaza (the same plan as frontend/tools/tour-city/src/layout.js).
+  function rtRampSpot(i, side) {
+    let s = side === "S" || side === "E" ? 1 : -1;
+    if (side === "S" || side === "N") return { x: (side === "S" ? [-39.2, 6.6, 39.2] : [-23, 8, 23])[i], z: 44.6 * s, dx: 0, dz: -s, len: side === "S" ? 13 : 11 };
+    return { x: 68.6 * s, z: [-12, 0, 12][i], dx: -s, dz: 0, len: 11 };
   }
   // «Вид из окна»: the camera stands at the window of the chosen apartment (its floor in the model) and looks to the side
   // of its windows from the API. A note says it is a visualisation; «Назад» returns the usual view.
@@ -25136,6 +25226,7 @@ varying vec3 wp;varying vec2 tex;
   function Wl(i) {
     if (window.RT && RT.disposed) return;
     rtCompassTick();
+    let rtWalk = window.RT && RT.city && RT.city.walk.on;
     let e = Math.max(0, Math.min((i - $d) * 0.001, 0.38));
     if ((($d = i), document.hidden || !Ke("catalog").hidden)) {
       (rtRaf = requestAnimationFrame(Wl));
@@ -25156,7 +25247,9 @@ varying vec3 wp;varying vec2 tex;
       gi.tick(Math.min(e, 0.12), _n), (rtRaf = requestAnimationFrame(Wl));
       return;
     }
-    if (!zn && kn) {
+    window.RT && RT.city && RT.city.frame(Ni ? 0 : e, !0);
+    if (rtWalk) {
+    } else if (!zn && kn) {
       let t = kn,
         n = Ui.clamp((performance.now() - t.began) / 1190, 0, 1);
       (n = n * n * (3 - 2 * n)),
@@ -25170,12 +25263,12 @@ varying vec3 wp;varying vec2 tex;
           .sub(ht.target)
           .applyAxisAngle(Nt(0, 1, 0), e * 0.085)
           .add(ht.target);
-    zn || ht.update(), df(St.position), St.updateMatrixWorld(), Ph.position.copy(St.position);
+    zn || rtWalk || ht.update(), df(St.position), St.updateMatrixWorld(), Ph.position.copy(St.position);
     for (let t = 0; t < 3; t++) {
       let n = p_[t],
         { x: s, z: r, n: a } = Ft[t],
         o = Nt(s, It + ot * a + 5, r).project(St);
-      (n.hidden = zn || st >= 0 || o.z > 1 || o.z < 0 || Oi === 1 || o.y > 0.85 || o.y < -0.91),
+      (n.hidden = zn || rtWalk || st >= 0 || o.z > 1 || o.z < 0 || Oi === 1 || o.y > 0.85 || o.y < -0.91),
         (n.style.transform =
           "translate(-50%,-100%) translate(" +
           Math.round(((o.x + 1) * innerWidth) / 2) +
@@ -25206,6 +25299,16 @@ varying vec3 wp;varying vec2 tex;
   window.RT &&
     ((RT.onData = (D) => {
       rtApply(D), rtWindows(), rtBuildRamps(), st >= 0 && uf(), rtPaint(), Ke("catalog").hidden || Ke("filters").oninput();
+    }),
+    // For the living city (rich-city.js, tools/tour-city): what it needs of this scene.
+    (RT.env = {
+      scene: Ct, camera: St, controls: ht, canvas: Tt.domElement, night: () => _n, trees: s_, tour: rtTourOf,
+      amenities: () => Object.values((RT.data && RT.data.blocks) || {}).flatMap((b) => b.amenities || []),
+      hideCars: () => ef.forEach((c) => (c.obj.visible = !1)),
+      hidePeople: () => i_.forEach((c) => (c.obj.visible = !1)),
+      clear: rtClear,
+      walking: (on) => { (ht.enabled = !on), on ? (zi(!1), (kn = null)) : hf(); },
+      enterLobby: (i) => { (st = i), (ct = 3), (Xt = 1), ms("lobby"); },
     }),
     RT.data && !RT.data.pending && RT.onData(RT.data),
     // For the e2e tests and debugging (like window.__house3d of the catalog): the tour's state, a selection, the windows.

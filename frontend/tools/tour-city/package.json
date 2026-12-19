@@ -1,0 +1,8 @@
+{
+  "name": "binosoz-tour-city",
+  "private": true,
+  "type": "module",
+  "description": "Living city of the 3D tour (tour.html): people, cars, street, yard, walk. Source of frontend/js/rich-city.js.",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": { "esbuild": "0.25.10", "three": "0.180.0" }
+}

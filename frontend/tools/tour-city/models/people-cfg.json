@@ -1,0 +1,593 @@
+{
+ "man1": {
+  "macro": {
+   "gender": 1,
+   "age": 0.52,
+   "height": 0.55,
+   "weight": 0.5,
+   "muscle": 0.58,
+   "proportions": 0.6,
+   "race": {
+    "asian": 0.25,
+    "caucasian": 0.75,
+    "african": 0
+   }
+  },
+  "clothes": [
+   "male_casualsuit01",
+   "shoes01"
+  ],
+  "hair": "short02",
+  "skin": "young_caucasian_male",
+  "clips": [
+   "Idle_Loop",
+   "Walk_Loop",
+   "Jog_Fwd_Loop",
+   "Pram",
+   "Sitting_Idle_Loop",
+   "Sitting_Talking_Loop"
+  ],
+  "tint": {
+   "hair": [
+    0.1,
+    0.075,
+    0.06,
+    0.85
+   ]
+  },
+  "eyes": "brown"
+ },
+ "man2": {
+  "macro": {
+   "gender": 1,
+   "age": 0.62,
+   "height": 0.5,
+   "weight": 0.62,
+   "muscle": 0.5,
+   "proportions": 0.6,
+   "race": {
+    "asian": 0.5,
+    "caucasian": 0.5,
+    "african": 0
+   }
+  },
+  "clothes": [
+   "male_elegantsuit01",
+   "shoes03"
+  ],
+  "hair": "short04",
+  "skin": "middleage_caucasian_male",
+  "clips": [
+   "Idle_Loop",
+   "Walk_Loop",
+   "Jog_Fwd_Loop",
+   "Pram",
+   "Sitting_Idle_Loop",
+   "Sitting_Talking_Loop"
+  ],
+  "tint": {
+   "hair": [
+    0.1,
+    0.075,
+    0.06,
+    0.85
+   ]
+  },
+  "eyes": "brown"
+ },
+ "man3": {
+  "macro": {
+   "gender": 1,
+   "age": 0.82,
+   "height": 0.45,
+   "weight": 0.58,
+   "muscle": 0.42,
+   "proportions": 0.6,
+   "race": {
+    "asian": 0.25,
+    "caucasian": 0.75,
+    "african": 0
+   }
+  },
+  "clothes": [
+   "male_casualsuit04",
+   "shoes04"
+  ],
+  "hair": "short01",
+  "skin": "old_caucasian_male",
+  "clips": [
+   "Idle_Loop",
+   "Walk_Loop",
+   "Jog_Fwd_Loop",
+   "Pram",
+   "Sitting_Idle_Loop",
+   "Sitting_Talking_Loop"
+  ],
+  "tint": {
+   "hair": [
+    0.62,
+    0.61,
+    0.6,
+    0.9
+   ]
+  },
+  "eyes": "brown",
+  "shirt": {
+   "logo": [
+    0.495,
+    0.1,
+    0.135,
+    0.135,
+    0.095
+   ],
+   "area": [
+    [
+     0,
+     0,
+     1,
+     0.415
+    ]
+   ],
+   "c": [
+    0.78,
+    0.76,
+    0.7
+   ],
+   "trim": [
+    0.55,
+    0.52,
+    0.46
+   ]
+  }
+ },
+ "woman1": {
+  "macro": {
+   "gender": 0,
+   "age": 0.5,
+   "height": 0.5,
+   "weight": 0.42,
+   "muscle": 0.5,
+   "proportions": 0.6,
+   "race": {
+    "asian": 0.25,
+    "caucasian": 0.75,
+    "african": 0
+   },
+   "cupsize": 0.4,
+   "firmness": 0.6
+  },
+  "clothes": [
+   "female_casualsuit01",
+   "shoes02"
+  ],
+  "hair": "long01",
+  "skin": "young_caucasian_female",
+  "clips": [
+   "Idle_Loop",
+   "Walk_Loop",
+   "Jog_Fwd_Loop",
+   "Pram",
+   "Sitting_Idle_Loop",
+   "Sitting_Talking_Loop"
+  ],
+  "tint": {
+   "hair": [
+    0.1,
+    0.075,
+    0.06,
+    0.85
+   ]
+  },
+  "eyes": "brown",
+  "shirt": {
+   "logo": [
+    0.715,
+    0.155,
+    0.15,
+    0.15,
+    0.2
+   ],
+   "area": [
+    [
+     0,
+     0,
+     1,
+     0.43
+    ],
+    [
+     0.72,
+     0.56,
+     1,
+     0.86
+    ]
+   ],
+   "c": [
+    0.86,
+    0.84,
+    0.82
+   ],
+   "trim": [
+    0.7,
+    0.3,
+    0.28
+   ]
+  }
+ },
+ "woman2": {
+  "macro": {
+   "gender": 0,
+   "age": 0.58,
+   "height": 0.52,
+   "weight": 0.48,
+   "muscle": 0.48,
+   "proportions": 0.6,
+   "race": {
+    "asian": 0.5,
+    "caucasian": 0.5,
+    "african": 0
+   },
+   "cupsize": 0.4,
+   "firmness": 0.6
+  },
+  "clothes": [
+   "female_elegantsuit01",
+   "shoes05"
+  ],
+  "hair": "bob01",
+  "skin": "middleage_caucasian_female",
+  "clips": [
+   "Idle_Loop",
+   "Walk_Loop",
+   "Jog_Fwd_Loop",
+   "Pram",
+   "Sitting_Idle_Loop",
+   "Sitting_Talking_Loop"
+  ],
+  "tint": {
+   "hair": [
+    0.24,
+    0.15,
+    0.09,
+    0.8
+   ]
+  },
+  "eyes": "brown",
+  "trousers": false
+ },
+ "woman3": {
+  "macro": {
+   "gender": 0,
+   "age": 0.52,
+   "height": 0.46,
+   "weight": 0.46,
+   "muscle": 0.5,
+   "proportions": 0.6,
+   "race": {
+    "asian": 0.5,
+    "caucasian": 0.5,
+    "african": 0
+   },
+   "cupsize": 0.4,
+   "firmness": 0.6
+  },
+  "clothes": [
+   "female_casualsuit01",
+   "shoes05"
+  ],
+  "hair": "ponytail01",
+  "skin": "young_asian_female",
+  "clips": [
+   "Idle_Loop",
+   "Walk_Loop",
+   "Jog_Fwd_Loop",
+   "Pram",
+   "Sitting_Idle_Loop",
+   "Sitting_Talking_Loop"
+  ],
+  "tint": {
+   "hair": [
+    0.1,
+    0.075,
+    0.06,
+    0.85
+   ]
+  },
+  "eyes": "brown",
+  "shirt": {
+   "logo": [
+    0.715,
+    0.155,
+    0.15,
+    0.15,
+    0.2
+   ],
+   "area": [
+    [
+     0,
+     0,
+     1,
+     0.43
+    ],
+    [
+     0.72,
+     0.56,
+     1,
+     0.86
+    ]
+   ],
+   "c": [
+    0.16,
+    0.42,
+    0.36
+   ],
+   "trim": [
+    0.85,
+    0.82,
+    0.7
+   ]
+  }
+ },
+ "boy1": {
+  "macro": {
+   "gender": 1,
+   "age": 0.21,
+   "height": 0.5,
+   "weight": 0.45,
+   "muscle": 0.5,
+   "proportions": 0.6,
+   "race": {
+    "asian": 0.25,
+    "caucasian": 0.75,
+    "african": 0
+   }
+  },
+  "clothes": [
+   "male_casualsuit02",
+   "shoes01"
+  ],
+  "hair": "short03",
+  "skin": "young_caucasian_male",
+  "clips": [
+   "Idle_Loop",
+   "Walk_Loop",
+   "Jog_Fwd_Loop",
+   "Sitting_Idle_Loop",
+   "Kick"
+  ],
+  "tint": {
+   "hair": [
+    0.1,
+    0.075,
+    0.06,
+    0.85
+   ]
+  },
+  "eyes": "brown",
+  "shirt": {
+   "logo": [
+    0.495,
+    0.1,
+    0.135,
+    0.135,
+    0.095
+   ],
+   "area": [
+    [
+     0,
+     0,
+     0.7,
+     0.415
+    ],
+    [
+     0.7,
+     0,
+     1,
+     0.41
+    ],
+    [
+     0.79,
+     0.41,
+     1,
+     0.97
+    ],
+    [
+     0.735,
+     0.665,
+     1,
+     0.97
+    ]
+   ],
+   "c": [
+    0.8,
+    0.2,
+    0.16
+   ],
+   "trim": [
+    0.95,
+    0.95,
+    0.92
+   ]
+  }
+ },
+ "boy2": {
+  "macro": {
+   "gender": 1,
+   "age": 0.19,
+   "height": 0.5,
+   "weight": 0.5,
+   "muscle": 0.5,
+   "proportions": 0.6,
+   "race": {
+    "asian": 0.5,
+    "caucasian": 0.5,
+    "african": 0
+   }
+  },
+  "clothes": [
+   "male_casualsuit05",
+   "shoes04"
+  ],
+  "hair": "short01",
+  "skin": "young_asian_male",
+  "clips": [
+   "Idle_Loop",
+   "Walk_Loop",
+   "Jog_Fwd_Loop",
+   "Sitting_Idle_Loop",
+   "Kick"
+  ],
+  "tint": {
+   "hair": [
+    0.1,
+    0.075,
+    0.06,
+    0.85
+   ]
+  },
+  "eyes": "brown"
+ },
+ "girl1": {
+  "macro": {
+   "gender": 0,
+   "age": 0.2,
+   "height": 0.5,
+   "weight": 0.45,
+   "muscle": 0.5,
+   "proportions": 0.6,
+   "race": {
+    "asian": 0.25,
+    "caucasian": 0.75,
+    "african": 0
+   },
+   "cupsize": 0.0,
+   "firmness": 0.6
+  },
+  "clothes": [
+   "female_casualsuit01",
+   "shoes01"
+  ],
+  "hair": "ponytail01",
+  "skin": "young_caucasian_female",
+  "clips": [
+   "Idle_Loop",
+   "Walk_Loop",
+   "Jog_Fwd_Loop",
+   "Sitting_Idle_Loop",
+   "Kick"
+  ],
+  "tint": {
+   "hair": [
+    0.24,
+    0.15,
+    0.09,
+    0.8
+   ]
+  },
+  "eyes": "brown",
+  "shirt": {
+   "logo": [
+    0.715,
+    0.155,
+    0.15,
+    0.15,
+    0.2
+   ],
+   "area": [
+    [
+     0,
+     0,
+     1,
+     0.43
+    ],
+    [
+     0.72,
+     0.56,
+     1,
+     0.86
+    ]
+   ],
+   "c": [
+    0.93,
+    0.68,
+    0.2
+   ],
+   "trim": [
+    0.98,
+    0.95,
+    0.88
+   ]
+  }
+ },
+ "girl2": {
+  "macro": {
+   "gender": 0,
+   "age": 0.18,
+   "height": 0.5,
+   "weight": 0.46,
+   "muscle": 0.5,
+   "proportions": 0.6,
+   "race": {
+    "asian": 0.5,
+    "caucasian": 0.5,
+    "african": 0
+   },
+   "cupsize": 0.0,
+   "firmness": 0.6
+  },
+  "clothes": [
+   "female_casualsuit01",
+   "shoes02"
+  ],
+  "hair": "braid01",
+  "skin": "young_asian_female",
+  "clips": [
+   "Idle_Loop",
+   "Walk_Loop",
+   "Jog_Fwd_Loop",
+   "Sitting_Idle_Loop",
+   "Kick"
+  ],
+  "tint": {
+   "hair": [
+    0.1,
+    0.075,
+    0.06,
+    0.85
+   ]
+  },
+  "eyes": "brown",
+  "shirt": {
+   "logo": [
+    0.715,
+    0.155,
+    0.15,
+    0.15,
+    0.2
+   ],
+   "area": [
+    [
+     0,
+     0,
+     1,
+     0.43
+    ],
+    [
+     0.72,
+     0.56,
+     1,
+     0.86
+    ]
+   ],
+   "c": [
+    0.82,
+    0.42,
+    0.58
+   ],
+   "trim": [
+    0.98,
+    0.92,
+    0.94
+   ]
+  }
+ }
+}

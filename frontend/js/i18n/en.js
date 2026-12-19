@@ -1,4 +1,4 @@
-/* English interface texts (3107 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* English interface texts (3121 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -3123,5 +3123,19 @@
     "tour.sign.spaces": "{n} SPACES",
     "tour.ramp.sign": "PARKING ENTRANCE",
     "tour.ramp.signN": "PARKING · {n} SPACES",
+    "tour.walk.go": "Go out to the yard",
+    "tour.walk.hint": "W A S D to walk, mouse to look, Esc to leave",
+    "tour.walk.hintTouch": "Circle on the left to walk, drag to look around",
+    "tour.walk.exit": "End the walk ✕",
+    "tour.walk.pad": "Joystick: walk",
+    "tour.walk.door": "Enter block {b}",
+    "tour.shop.food": "Groceries",
+    "tour.shop.pharmacy": "Pharmacy",
+    "tour.shop.cafe": "Cafe",
+    "tour.shop.example": "example",
+    "tour.city.taxi": "TAXI",
+    "tour.room.hall": "Hallway",
+    "tour.room.dressing": "Dressing room",
+    "tour.city.minibus": "MINIBUS",
 };
 })();

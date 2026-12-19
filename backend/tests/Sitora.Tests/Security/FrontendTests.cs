@@ -35,6 +35,18 @@ public class FrontendTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFa
         Assert.Contains("frame-src https://www.google.com;", policy);
     }
 
+    // Модели 3D-тура: у ASP.NET Core нет типа для .glb, без него файл — 404 (люди и машины пропали бы только на проде).
+    [Theory]
+    [InlineData("/img/rich/models/man1.glb", "model/gltf-binary")]
+    [InlineData("/img/rich/models/car-sonata-low.glb", "model/gltf-binary")]
+    [InlineData("/img/rich/models/people.json", "application/json")]
+    public async Task TourModels_AreServed(string path, string type)
+    {
+        var response = await factory.CreateClient().GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(type, response.Content.Headers.ContentType?.MediaType);
+    }
+
     [Fact]
     public async Task StaticFiles_AreCompressed_ApiJson_IsNot()
     {

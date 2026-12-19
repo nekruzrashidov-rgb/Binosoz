@@ -207,6 +207,9 @@ Binosoz/
 - **3D-тур** — параметры дома (`Building.FacadeAzimuthDeg`, лифты, лестница, паркинг… — `PUT /buildings/{id}/tour`, руководители,
   AuditLog) и «Проверено» (`TourDataVerifiedAt`); окна квартиры и их стороны (`windows`, `windowSides`) и длина коридора
   (`tour.corridorLengthM`, оценка) только считаются — `BuildingTourMath` (`docs/DECISIONS.md`, «3D-тур: ответы покупателю»).
+- **Живой город тура** — `frontend/js/rich-city.js` собран из `frontend/tools/tour-city` (`npm ci && npm run build`), руками не править. Модели —
+  `frontend/img/rich/models/`: только CC0 или CC BY с подтверждённым авторством (не из игр), автор и ссылка — в `img/rich/CREDITS.md`;
+  исходники в репозиторий не кладутся.
 - **Статус квартиры** — меняют только `Book()`, `ReleaseBooking()`, `Sell()`, `SetOnRequest()` на сущности. Через PUT статус не меняется.
 - **AuditLog** — любое изменение статуса, цены, платежа, документа пишется в той же транзакции.
 - **Права** — проверяются на сервере в каждом запросе. Чужая сделка → 404 (не 403).

@@ -1,0 +1,71 @@
+// The living city of the 3D tour (js/rich-city.js, source tools/tour-city; PROMPT_3D_ZINDA, PR Б): people, cars, street, yard and
+// the walk. The group is «3D tour» — CI runs it in the 3D jobs. Minutes of city life are played by RT.city.frame(), not waited for.
+const { test, expect } = require('@playwright/test');
+const { mockComplex } = require('./complex-mock');
+const ok = (page, url, body) => page.route(url, (r) => r.fulfill({ status: 200, contentType: 'application/json', body }));
+async function open(page, opts) {
+  await ok(page, '**/health/live', '{"status":"ok","version":"test"}'); await mockComplex(page, opts || { tour: true });
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text() + ' ' + (m.location().url || '')); });
+  await page.goto('/tour.html');
+  await page.waitForFunction(() => window.RT && (window.RT.cityReady || window.RT.cityError), null, { timeout: 60_000 });
+  expect(await page.evaluate(() => window.RT.cityError || window.RT.city.state().error)).toBeNull();
+  return errors;
+}
+const state = (page) => page.evaluate(() => window.RT.city.state());
+test.describe('3D tour', () => { test.describe('living city', () => {
+  test.setTimeout(120_000);
+  test('people, cars, the yard, shops and ramps from the API; the weight and the number of models on a phone', async ({ page, isMobile }) => {
+    const errors = await open(page); const s = Object.assign(await state(page)); Object.assign(s, s.placed); // on a slow machine part of them leaves later
+    if (isMobile) { expect(s.cars).toBeLessThanOrEqual(6); expect(s.people).toBeGreaterThanOrEqual(8); expect(s.people).toBeLessThanOrEqual(15); expect(s.modelBytes).toBeLessThan(2.5e6); }
+    else { expect(s.cars).toBeGreaterThanOrEqual(6); expect(s.people).toBeGreaterThanOrEqual(20); expect(s.people).toBeLessThanOrEqual(40); expect(s.modelBytes).toBeLessThan(6e6); }
+    expect(s.football).toBe(true); expect(s.playground).toBe(true); expect(s.shops).toEqual(['A', 'B', 'C']); expect(s.ramps.map((r) => r.side)).toEqual(['S', 'S', 'S']); expect(errors).toEqual([]);
+  });
+  test('no parameters in the API — no shops and no ramps', async ({ page }) => {
+    await open(page, {}); const s = await state(page); expect(s.shops).toEqual([]); expect(s.ramps).toEqual([]);
+  });
+  test('two minutes: no crash, nobody hit, nobody in a wall or on the roadway off the zebra, the traffic does not stop', async ({ page }) => {
+    await open(page);
+    const r = await page.evaluate(() => {
+      const c = window.RT.city, t = c.traffic, P = t.cars, W = c.people(), B = [[-42, -2], [0, -19], [42, -1]], o = { crash: 0, hit: 0, wall: 0, road: 0, idle: 0 }; let idle = 0;
+      for (let i = 0; i < 1800; i++) {
+        c.frame(0.066); idle = P.every((a) => a.v < 0.05) ? idle + 1 : 0; o.idle = Math.max(o.idle, idle * 0.066);
+        for (const a of P) { const p = a.obj.position; for (const b of P) if (a !== b && a.obj.visible && b.obj.visible && Math.abs(Math.cos(a.yaw - b.yaw)) > 0.9 && (() => { const dx = b.obj.position.x - p.x, dz = b.obj.position.z - p.z, s = Math.sin(a.yaw), k = Math.cos(a.yaw); return Math.abs(dx * s + dz * k) < ((a.length + b.length) / 2) * 0.96 && Math.abs(dx * k - dz * s) < a.half + b.half - 0.35; })()) o.crash++;
+          if (a.v > 0.5 && a.obj.visible && p.y > -0.5) for (const q of W.list) { if (q.hidden) continue; const dx = q.x - p.x, dz = q.z - p.z, s = Math.sin(a.yaw), k = Math.cos(a.yaw); if (Math.abs(dx * s + dz * k) < a.length / 2 && Math.abs(dx * k - dz * s) < 0.95) o.hit++; } }
+        for (const q of W.list) { if (q.hidden) continue; const z = Math.abs(q.z); if (!q.phase && z > 45.6 && z < 56.6 && Math.abs(q.x) > 3.6) o.road++; // (a phase — getting on or off at the stop)
+           if (!q.phase && B.some((b) => Math.abs(q.x - b[0]) < 14 && Math.abs(q.z - b[1]) < 11)) o.wall++; }
+      } return o;
+    });
+    expect(r.idle).toBeLessThan(25); delete r.idle; expect(r).toEqual({ crash: 0, hit: 0, wall: 0, road: 0 });
+  });
+  test('the stop: buses and minibuses pull in, people get on and off', async ({ page }) => {
+    await open(page);
+    const r = await page.evaluate(() => { const c = window.RT.city, t = c.traffic, w = c.people(), o = { bus: 0, mini: 0, on: 0, off: 0, kerb: 9 }, was = new Map(); let last = null;
+      for (let i = 0; i < 9000; i++) { c.frame(0.05); const v = t.atStop(); if (v) { if (v !== last) o[v.length > 8 ? 'bus' : 'mini']++; o.kerb = Math.min(o.kerb, v.obj.position.z - v.half - 45); } last = v; for (const p of w.list) { if (p.phase !== was.get(p) && (p.phase === 'on' || p.phase === 'off')) o[p.phase]++; was.set(p, p.phase); } } return o; });
+    expect(r.bus).toBeGreaterThan(0); expect(r.mini).toBeGreaterThan(0); expect(r.on).toBeGreaterThan(0); expect(r.off).toBeGreaterThan(0); expect(r.kerb).toBeGreaterThan(0.1); expect(r.kerb).toBeLessThan(1.6);
+  });
+  test('the walk: eyes at 1.65 m, five metres forward, a wall stops, the door leads to the lobby, Esc ends it', async ({ page }) => {
+    await open(page);
+    await page.locator('#goWalk').evaluate((b) => b.click()); await expect(page.locator('#walkUI')).toBeVisible(); await expect(page.locator('#walkExit')).toBeVisible();
+    const go = (code, sec) => page.evaluate(([c, n]) => { const w = window.RT.city.walk; w.keys.add(c); for (let i = 0; i < n * 20; i++) w.update(0.05); w.keys.clear(); for (let i = 0; i < 10; i++) w.update(0.05); return window.RT.city.state().at; }, [code, sec]);
+    const a = (await state(page)).at; const b = await page.evaluate(() => { const w = window.RT.city.walk; w.x = 20; w.z = 38; w.yaw = Math.PI / 2; return 0; }).then(() => go('f', 3.2));
+    expect(Math.abs(a.y - 1.65)).toBeLessThan(0.05); expect(b.x - 20).toBeGreaterThan(5);
+    await page.evaluate(() => { const w = window.RT.city.walk; w.x = 8; w.z = -4; w.yaw = Math.PI; }); const c = await go('f', 6); // straight at block B
+    expect(c.z).toBeGreaterThan(-19 + 11.2); expect(c.z).toBeLessThan(-6);
+    await page.evaluate(() => { const w = window.RT.city.walk; w.x = 0; w.z = -5; w.update(0.02); }); await expect(page.locator('#walkDoor')).toBeVisible(); await expect(page.locator('#walkDoor')).toContainText('B');
+    await page.keyboard.press('Escape'); await expect(page.locator('#walkUI')).toBeHidden(); expect((await state(page)).walking).toBe(false);
+  });
+  test('the apartment: rooms of the generator, windows to the API side, the sun by the side and the hour, walls stop', async ({ page }) => {
+    const errors = await open(page); await page.evaluate(() => { document.querySelector('#times [data-hour=day]').click(); window.RT.select(0, 9, 1); document.getElementById('goFlat').click(); });
+    await page.waitForFunction(() => window.RT.interior && window.RT.interior.place === 'flat' && window.RT.interior.sun);
+    const r = await page.evaluate(() => { const k = Object.keys(window.RT.data.units).find((q) => q.startsWith('A|9|') && q.endsWith('|' + window.RT.state().number)); return { i: window.RT.interior, u: window.RT.data.units[k], nav: document.querySelectorAll('#roomNav button').length }; });
+    expect(r.i.generated).toBe(true); expect(r.i.side).toBe(r.u.windowSides[0]); expect(r.i.rooms.filter((q) => /^(living|bedroom)/.test(q.key)).length).toBe(Math.max(1, r.u.rooms)); expect(r.nav).toBe(r.i.rooms.length + 1);
+    expect(Math.abs(r.i.rooms.reduce((q, x) => q + x.area, 0) - r.u.area) / r.u.area).toBeLessThan(0.05);
+    // at noon a flat to the south is sunny, the same flat turned to the north is not
+    const meets = await page.evaluate(() => { const D = window.RT.data.units, k = Object.keys(D).find((q) => q.startsWith('A|9|')), f = (sides) => { const q = window.RT.flat('A', 9, { api: Object.assign(D[k], { windowSides: sides }) }, { x: 0, z: 0, bx: 0, bz: 0, front: true }); const m = q.sun({ x: 0, y: 0.5, z: 0.86 }).meets; const [x, z] = q.move(q.rooms[0].x, q.rooms[0].z); q.dispose(); return [m, Number.isFinite(x + z)]; }; return [f(['S']), f(['N'])]; });
+    expect(meets[0][0]).toBeGreaterThan(0.7); expect(meets[1][0]).toBeLessThan(0.7); expect(meets[0][1]).toBe(true); expect(errors).toEqual([]);
+  });
+  test('reduced motion: people and cars stand still', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page);
+    const pos = () => page.evaluate(() => JSON.stringify([window.RT.city.traffic.cars.map((c) => c.obj.position.toArray()), window.RT.city.people().list.map((p) => [p.x, p.z])])); const a = await pos(); await page.evaluate(() => { for (let i = 0; i < 60; i++) window.RT.city.frame(0.05); }); expect(await pos()).toBe(a);
+  });
+}); });
