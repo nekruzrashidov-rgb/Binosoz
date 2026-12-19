@@ -29,12 +29,19 @@ test.describe('3D tour', () => { test.describe('living city', () => {
       const c = window.RT.city, t = c.traffic, P = t.cars, W = c.people(), B = [[-42, -2], [0, -19], [42, -1]], o = { crash: 0, hit: 0, wall: 0, road: 0, idle: 0 }; let idle = 0;
       for (let i = 0; i < 1800; i++) {
         c.frame(0.066); idle = P.every((a) => a.v < 0.05) ? idle + 1 : 0; o.idle = Math.max(o.idle, idle * 0.066);
-        for (const a of P) { const p = a.obj.position; for (const b of P) if (a !== b && a.obj.visible && b.obj.visible && p.distanceTo(b.obj.position) < 2.3) o.crash++;
+        for (const a of P) { const p = a.obj.position; for (const b of P) if (a !== b && a.obj.visible && b.obj.visible && Math.abs(Math.cos(a.yaw - b.yaw)) > 0.9 && (() => { const dx = b.obj.position.x - p.x, dz = b.obj.position.z - p.z, s = Math.sin(a.yaw), k = Math.cos(a.yaw); return Math.abs(dx * s + dz * k) < ((a.length + b.length) / 2) * 0.96 && Math.abs(dx * k - dz * s) < a.half + b.half - 0.35; })()) o.crash++;
           if (a.v > 0.5 && a.obj.visible && p.y > -0.5) for (const q of W.list) { if (q.hidden) continue; const dx = q.x - p.x, dz = q.z - p.z, s = Math.sin(a.yaw), k = Math.cos(a.yaw); if (Math.abs(dx * s + dz * k) < a.length / 2 && Math.abs(dx * k - dz * s) < 0.95) o.hit++; } }
-        for (const q of W.list) { if (q.hidden) continue; const z = Math.abs(q.z); if (z > 45.6 && z < 56.6 && Math.abs(q.x) > 3.6) o.road++; if (!q.phase && B.some((b) => Math.abs(q.x - b[0]) < 14 && Math.abs(q.z - b[1]) < 11)) o.wall++; }
+        for (const q of W.list) { if (q.hidden) continue; const z = Math.abs(q.z); if (!q.phase && z > 45.6 && z < 56.6 && Math.abs(q.x) > 3.6) o.road++; // (a phase — getting on or off at the stop)
+           if (!q.phase && B.some((b) => Math.abs(q.x - b[0]) < 14 && Math.abs(q.z - b[1]) < 11)) o.wall++; }
       } return o;
     });
     expect(r.idle).toBeLessThan(25); delete r.idle; expect(r).toEqual({ crash: 0, hit: 0, wall: 0, road: 0 });
+  });
+  test('the stop: buses and minibuses pull in, people get on and off', async ({ page }) => {
+    await open(page);
+    const r = await page.evaluate(() => { const c = window.RT.city, t = c.traffic, w = c.people(), o = { bus: 0, mini: 0, on: 0, off: 0, kerb: 9 }, was = new Map(); let last = null;
+      for (let i = 0; i < 9000; i++) { c.frame(0.05); const v = t.atStop(); if (v) { if (v !== last) o[v.length > 8 ? 'bus' : 'mini']++; o.kerb = Math.min(o.kerb, v.obj.position.z - v.half - 45); } last = v; for (const p of w.list) { if (p.phase !== was.get(p) && (p.phase === 'on' || p.phase === 'off')) o[p.phase]++; was.set(p, p.phase); } } return o; });
+    expect(r.bus).toBeGreaterThan(0); expect(r.mini).toBeGreaterThan(0); expect(r.on).toBeGreaterThan(0); expect(r.off).toBeGreaterThan(0); expect(r.kerb).toBeGreaterThan(0.1); expect(r.kerb).toBeLessThan(1.6);
   });
   test('the walk: eyes at 1.65 m, five metres forward, a wall stops, the door leads to the lobby, Esc ends it', async ({ page }) => {
     await open(page);

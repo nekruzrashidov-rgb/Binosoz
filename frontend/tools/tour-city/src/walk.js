@@ -22,7 +22,7 @@ export class Walk {
     if (Math.abs(x) > 92 || Math.abs(z) > 66) return true; for (const b of BLOCKS) if (Math.abs(x - b.x) < HALF.x + r && Math.abs(z - b.z) < HALF.z - 0.3 + r) return true;
     if (Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r + r) return true; for (const c of this.circles) if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true;
     for (const b of this.boxes) if (Math.abs(x - b.x) < b.hx + r && Math.abs(z - b.z) < b.hz + r) return true;
-    for (const c of this.cars()) { const dx = x - c.obj.position.x, dz = z - c.obj.position.z, s = Math.sin(c.yaw || 0), k = Math.cos(c.yaw || 0); if (c.obj.visible && Math.abs(dx * s + dz * k) < c.length / 2 + r && Math.abs(dx * k - dz * s) < 1 + r) return true; } return false;
+    for (const c of this.cars()) { const dx = x - c.obj.position.x, dz = z - c.obj.position.z, s = Math.sin(c.yaw || 0), k = Math.cos(c.yaw || 0); if (c.obj.visible && Math.abs(dx * s + dz * k) < c.length / 2 + r && Math.abs(dx * k - dz * s) < (c.half || 1) + r) return true; } return false;
   }
   update(dt) {
     const k = this.keys; let f = (k.has('f') ? 1 : 0) - (k.has('b') ? 1 : 0) + this.joy[1], r = (k.has('r') ? 1 : 0) - (k.has('l') ? 1 : 0) + this.joy[0]; const n = Math.hypot(f, r); if (n > 1) { f /= n; r /= n; }

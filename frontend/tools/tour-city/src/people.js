@@ -33,7 +33,7 @@ export class Walkers {
   constructor(o) { Object.assign(this, o); this.list = []; this.places = this.makePlaces(); } // nav, lights, shops, visitor()
   makePlaces() {
     const p = []; for (const b of BLOCKS) { p.push({ x: b.x, z: b.z + 14.3, in: b.z + 11.6, w: 3, kind: 'door' }); if (this.shops) for (const s of [-1, 1]) p.push({ x: b.x + s * 9, z: b.z + 12.9, in: b.z + 11.3, w: 1.4, kind: 'shop' }); }
-    p.push({ x: STOP.x - 3.2, z: STOP.z + 0.2, w: 1.2, kind: 'stand' }, { x: 66, z: 60, w: 1.2 }, { x: -66, z: 60, w: 1.2 }, { x: 66, z: -60, w: 1 }, { x: -66, z: -60, w: 1 }, { x: 0, z: 32, w: 1.5, kind: 'stand' }, { x: 11, z: 24, w: 1, kind: 'stand' }, { x: -11, z: 18, w: 1, kind: 'stand' }, { x: 66.5, z: 0, w: 1 }, { x: -66.5, z: 4, w: 1 }, { x: 22, z: 12, w: 1 }, { x: -22, z: 12, w: 1 });
+    p.push({ x: STOP.x - 3.4, z: STOP.z + 0.2, w: 9, kind: 'stop' }, { x: 66, z: 60, w: 1.2 }, { x: -66, z: 60, w: 1.2 }, { x: 66, z: -60, w: 1 }, { x: -66, z: -60, w: 1 }, { x: 0, z: 32, w: 1.5, kind: 'stand' }, { x: 11, z: 24, w: 1, kind: 'stand' }, { x: -11, z: 18, w: 1, kind: 'stand' }, { x: 66.5, z: 0, w: 1 }, { x: -66.5, z: 4, w: 1 }, { x: 22, z: 12, w: 1 }, { x: -22, z: 12, w: 1 });
     return p;
   }
   add(p, o = {}) { // dropped somewhere on a random route so that the town is already walking
@@ -45,16 +45,24 @@ export class Walkers {
   route(p, to) { const j = to.kind === 'door' || to.kind === 'shop' ? 0 : 1.6; p.to = to; p.path = this.nav.path(p.x, p.z, to.x + (R() - 0.5) * j, to.z + (R() - 0.5) * j); p.k = 1; p.wait = 0; p.stuck = 0; }
   onZebra(sign) { return this.list.some((p) => Math.abs(p.x) < 3.6 && Math.abs(p.z * sign - ROAD.z) < 5.9 && !p.hidden); }
   update(dt) {
-    const L = this.list, me = this.visitor();
+    const L = this.list, me = this.visitor(); this.alight = Math.max(0, (this.alight || 0) - dt);
     for (const p of L) {
+      if (p.riding) { const b = this.bus(); p.wait -= dt; if (p.wait < 0 && b && !this.alight) { this.alight = 0.9; p.riding = p.hidden = false; p.obj.visible = true; p.x = b.x; p.z = b.z; p.out = { x: p.x + 0.4 - R(), z: STOP.z + 0.6 }; p.phase = 'off'; } continue; }
       if (p.hidden) { p.wait -= dt; if (p.wait < 0) { p.hidden = false; p.obj.visible = true; p.phase = 'out'; p.z = p.at.in; p.x = p.at.x; } continue; }
       if (p.phase === 'out' || p.phase === 'in') { // through a door: straight, without the grid
         const z = p.phase === 'out' ? p.at.z : p.to.in, d = z - p.z, s = Math.sign(d); p.v = Math.min(p.vmax, p.v + dt * 2); p.z += s * Math.min(Math.abs(d), p.v * dt); p.turn(s > 0 ? 0 : Math.PI, dt, 9);
         p.gait(p.v, p.o.push); if (Math.abs(d) < 0.05) { if (p.phase === 'out') { p.phase = null; this.route(p, this.next(p.at)); } else { p.phase = null; p.at = p.to; p.hidden = true; p.obj.visible = false; p.wait = 4 + R() * 14; } } continue;
       }
+      if (p.phase === 'on' || p.phase === 'off') { // through the door of the bus
+        const dx = p.out.x - p.x, dz = p.out.z - p.z, d = Math.hypot(dx, dz); p.v = Math.min(p.vmax, p.v + dt * 2); p.x += (dx / (d || 1)) * Math.min(d, p.v * dt); p.z += (dz / (d || 1)) * Math.min(d, p.v * dt); p.turn(Math.atan2(dx, dz), dt, 9); p.gait(p.v, p.o.push);
+        if (p.phase === 'on' && !this.bus()) { p.phase = null; p.z = Math.min(p.z, STOP.z + 1.2); p.wait = 2; } // left without this one
+        else if (d < 0.12) { if (p.phase === 'on') { p.phase = null; p.hidden = p.riding = true; p.obj.visible = false; p.wait = 20 + R() * 40; } else { p.phase = null; p.at = this.places.find((q) => q.kind === 'stop'); this.route(p, this.next(p.at)); } }
+        continue;
+      }
+      if (p.waits > 0) { const b = this.bus(); p.waits -= dt; p.v *= 0.8; p.gait(p.v); p.turn(0, dt, 3); if (b && b.left > 2.6 && !p.o.push) { p.waits = 0; p.phase = 'on'; p.out = { x: b.x, z: b.z }; } else if (p.waits <= 0) this.route(p, this.next(p.at)); continue; }
       if (p.wait > 0) { p.wait -= dt; p.v *= 0.8; p.gait(p.v, p.o.push); if (p.wait <= 0) this.route(p, this.next(p.at)); continue; }
       if (!p.path) { p.wait = 1 + R() * 2; continue; }
-      const q = p.path[p.k]; if (!q) { p.at = p.to; if (p.to.kind === 'door' || p.to.kind === 'shop') { p.phase = 'in'; } else p.wait = p.to.kind === 'stand' ? 4 + R() * 9 : 0.1; continue; }
+      const q = p.path[p.k]; if (!q) { p.at = p.to; if (p.to.kind === 'door' || p.to.kind === 'shop') { p.phase = 'in'; } else if (p.to.kind === 'stop') p.waits = 70 + R() * 50; else p.wait = p.to.kind === 'stand' ? 4 + R() * 9 : 0.1; continue; }
       let dx = q[0] - p.x, dz = q[1] - p.z; const d = Math.hypot(dx, dz); if (d < 0.45) { p.k++; continue; } dx /= d; dz /= d;
       let want = p.vmax;
       if (Math.abs(p.x) < 4) for (const s of [1, -1]) { // at the kerb of a zebra: only with the green signal

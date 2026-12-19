@@ -33,13 +33,13 @@ async function start(env) {
     const X = l.x + (l.car > 0 ? 0.13 : -0.13); ['#ff2a1c', '#ffb21a', '#27e06a'].forEach((c, i) => (mk(X, 3.38 - i * 0.28, l.z, c).userData.car = ['red', 'yellow', 'green'][i])); mk(l.x, 2.36, l.z + l.walk * 0.1, '#ff2a1c').userData.walk = false; mk(l.x, 2.13, l.z + l.walk * 0.1, '#27e06a').userData.walk = true;
   }
   // ---------- cars ----------
-  const paints = { sonata: ['#e9eaec', '#17191c', '#8c9298', '#233a5e', '#7c1f22', '#b9b4a6'], hiace: ['#f1f1ee', '#c9ccce', '#2d3237'] }, cars = [], glow = glowTexture(), carRoot = new Group(); root.add(carRoot);
+  const paints = { sonata: ['#e9eaec', '#17191c', '#8c9298', '#233a5e', '#7c1f22', '#b9b4a6'], hiace: ['#f1f1ee', '#e9edf0', '#dfe3e0'], bus: ['#2f7d5b', '#2b6aa3'] }, cars = [], glow = glowTexture(), carRoot = new Group(); root.add(carRoot);
   const traffic = new Traffic({ ramps, lights });
   const low = mobile ? '-low' : ''; const models = {};
   const blob = canvasTexture(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 4, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(0.6, 'rgba(0,0,0,.42)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
   const flat = new PlaneGeometry(1, 1); flat.rotateX(-Math.PI / 2); const shadeMat = new MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false }), beamMat = new MeshBasicMaterial({ map: glow, transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0 });
   const taxiSign = canvasTexture(128, 48, (c, w, h) => { c.fillStyle = '#ffd23c'; c.fillRect(0, 0, w, h); c.fillStyle = '#141414'; c.font = '800 34px Onest, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t('city.taxi'), w / 2, h / 2 + 2); });
-  const bodyMat = {};
+  const bodyMat = {}, transitSign = canvasTexture(512, 80, (c, w, h) => { c.fillStyle = '#16211f'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffd98a'; c.font = '800 52px Onest, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t('city.minibus'), w / 2, h / 2 + 3, w - 30); });
   function makeCar(name, color, taxi) {
     const o = models[name].scene.clone(true), wheels = [], box = new Box3().setFromObject(o), size = box.getSize(new Vector3()), outer = new Group(); let rear = null, front = null;
     o.traverse((m) => {
@@ -52,11 +52,13 @@ async function start(env) {
     const spot = (z, c) => [-1, 1].map((s) => { const m = new Mesh(new PlaneGeometry(0.55, 0.4), new MeshBasicMaterial({ map: glow, color: c, transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0 })); m.position.set(s * size.x * 0.36, size.y * 0.42, z); if (z < 0) m.rotation.y = Math.PI; outer.add(m); return m; });
     const head = spot(size.z / 2 + 0.03, '#fff3d8'), tail = spot(-size.z / 2 - 0.03, '#ff2a1a');
     if (taxi) { const k = new Kit(), s = new Group(); k.box(0x1a1a1a, 0, 0, 0, 0.62, 0.05, 0.24); s.add(k.build(false)); for (const d of [0, Math.PI]) { const p = plane(0.56, 0.2, taxiSign, { basic: true }); p.rotation.y = d; p.position.set(0, 0.13, d ? -0.08 : 0.08); s.add(p); } s.position.set(0, size.y + 0.02, -0.15); outer.add(s); }
+    if (name === 'hiace') { const p = plane(0.95, 0.15, transitSign, { basic: true }); p.position.set(0, size.y * 0.885, size.z * 0.318); p.rotation.x = -0.55; outer.add(p); }
     carRoot.add(outer); return { outer, wheels, length: size.z, mats: { rear, front }, head, tail };
   }
-  const carsReady = Promise.all(['sonata', 'hiace'].map(async (n) => { models[n] = await load('car-' + n + low + '.glb'); })).then(() => {
-    if (dead) return; const plan = mobile ? ['s0', 't', 'h0', 's3', 's1', 'h1'] : ['s0', 't', 'h0', 's3', 's1', 'h1', 's2', 't', 's4', 'h2', 's5', 's0']; // a phone never shows more than 6
-    plan.forEach((c, i) => { const taxi = c === 't', n = c[0] === 'h' ? 'hiace' : 'sonata', m = makeCar(n, taxi ? '#f4b81c' : paints[n][+c[1]], taxi), loop = i % 2 ? 1 : -1; traffic.add(m.outer, m.wheels, m.length, loop, (traffic.loops[loop].length / Math.ceil(plan.length / 2)) * (i >> 1) + Math.random() * 12 + 30, null); Object.assign(traffic.cars[traffic.cars.length - 1], m); });
+  const carsReady = Promise.all(['sonata', 'hiace', 'bus'].map(async (n) => { models[n] = await load('car-' + n + low + '.glb'); })).then(() => {
+    if (dead) return; // buses and minibuses keep to the plaza's side, where the stop is; the order is inner lane, outer lane, inner…
+    const plan = mobile ? ['b0', 's0', 'h0', 't', 's1', 's3'] : ['b0', 's0', 's1', 't', 'h0', 's3', 't', 's2', 'h1', 's4', 's0', 's5']; // a phone never shows more than 6
+    plan.forEach((c, i) => { const taxi = c === 't', n = { h: 'hiace', b: 'bus' }[c[0]] || 'sonata', m = makeCar(n, taxi ? '#f4b81c' : paints[n][+c[1]], taxi), loop = i % 2 ? 1 : -1, transit = n !== 'sonata'; traffic.add(m.outer, m.wheels, m.length, loop, (traffic.loops[loop].length / Math.ceil(plan.length / 2)) * (i >> 1) + Math.random() * 12 + 30, null); Object.assign(traffic.cars[traffic.cars.length - 1], m, { transit, half: n === 'bus' ? 1.3 : 1 }); });
     if (reduced) traffic.cars.forEach((c) => { c.v = 0; traffic.place(c, 0.016); }); env.hideCars();
   });
   // ---------- people ----------
@@ -77,9 +79,9 @@ async function start(env) {
     const tint = (c) => (m) => { const n = m.clone(); n.onBeforeCompile = (s) => { s.uniforms.cloth = { value: new Color().setRGB(...c) }; s.fragmentShader = 'uniform vec3 cloth;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if(vMapUv.x<.5&&vMapUv.y>.5)diffuseColor.rgb*=cloth;'); }; n.customProgramCacheKey = () => 'cloth'; return n; };
     const make = (p) => { const k = (seen[p.id] = (seen[p.id] ?? -1) + 1), q = new Person(M[p.id], Object.assign({}, p, { tint: tint(TINT[k % TINT.length]) })); root.add(q.obj); persons.push(q); const s = new Mesh(flat, shadeMat); s.scale.set(0.62 * p.height / 1.7, 1, 0.62 * p.height / 1.7); s.position.y = 0.03; s.renderOrder = 1; q.obj.add(s); q.still = reduced; return q; };
     const adult = () => make(adults[ia++ % adults.length]), kid = () => make(kids[ik++ % kids.length]);
-    walkers = new Walkers({ nav, lights, shops: shopBlocks.length > 0, visitor: () => (walk.on ? walk : null), busy: (s) => traffic.onZebra(s) });
+    walkers = new Walkers({ nav, lights, shops: shopBlocks.length > 0, visitor: () => (walk.on ? walk : null), busy: (s) => traffic.onZebra(s), bus: () => { const c = traffic.atStop(); if (!c) return null; const p = c.obj.position; return { x: p.x - (c.length > 8 ? 0.35 : 0.4), z: p.z - c.half - 0.15, left: c.stand }; } });
     const N = mobile ? { walk: 6, ball: 4, play: 2, sit: 1, pram: 1 } : { walk: 17, ball: 8, play: 5, sit: 4, pram: 2 };
-    for (let i = 0; i < N.walk; i++) walkers.add(adult()); for (let i = 0; i < N.pram; i++) { const p = walkers.add(adult(), { push: true }); p.obj.add(stroller()); }
+    for (let i = 0; i < N.walk; i++) { const p = walkers.add(adult()); if (i < (mobile ? 1 : 3)) { p.at = p.to = walkers.places.find((q) => q.kind === 'stop'); p.x = p.at.x - 1.1 + i * 0.9; p.z = p.at.z + (i % 2) * 0.5; p.yaw = 0; p.waits = 60 + i * 20; } } for (let i = 0; i < N.pram; i++) { const p = walkers.add(adult(), { push: true }); p.obj.add(stroller()); }
     const seats = has.play ? [[PLAY.x - 8.5, PLAY.z + 7.1, Math.PI], [PLAY.x + 1.5, PLAY.z + 7.1, Math.PI], [-18, 42.9, Math.PI], [STOP.x, STOP.z, 0]] : [[-18, 42.9, Math.PI], [STOP.x, STOP.z, 0], [18, 42.9, Math.PI], [-52, 42.9, Math.PI]];
     for (let i = 0; i < N.sit; i++) { const p = adult(), [x, z, r] = seats[i]; p.sit = true; p.x = x + 0.35; p.z = z + Math.cos(r) * 0.02; p.y = i < 2 && has.play ? 0.1 : 0.06; p.yaw = r; p.play(i % 2 ? 'Sitting_Talking_Loop' : 'Sitting_Idle_Loop'); p.obj.children[p.obj.children.length - 1].visible = false; }
     if (has.field) { const b = new Mesh(new SphereGeometry(0.11, 18, 12), new MeshStandardMaterial({ map: canvasTexture(128, 64, (c) => { c.fillStyle = '#fafafa'; c.fillRect(0, 0, 128, 64); c.fillStyle = '#1b1b1b'; for (let i = 0; i < 12; i++) { c.beginPath(); c.arc((i * 37) % 128, (i * 23) % 64, 6, 0, 7); c.fill(); } }), roughness: 0.6 })); root.add(b); groups.ball = b; const pl = []; for (let i = 0; i < N.ball; i++) pl.push(kid()); game = new Football(pl, b); }
@@ -103,7 +105,7 @@ async function start(env) {
   function lighten() {
     level++; const keep = level === 1 ? 0.55 : 0.25, drop = (o) => { root.remove(o); carRoot.remove(o); };
     if (walkers) for (const p of walkers.list.splice(Math.max(4, Math.round(walkers.list.length * keep)))) { drop(p.obj); persons.splice(persons.indexOf(p), 1); p.mixer.stopAllAction(); }
-    const c = traffic.cars; for (let i = c.length - 1; i >= 0 && c.length > Math.max(4, Math.round(full.cars * keep)); i--) if (!c[i].plan && c[i].wish == null) { drop(c[i].obj); c.splice(i, 1); }
+    const c = traffic.cars; for (let i = c.length - 1; i >= 0 && c.length > Math.max(4, Math.round(full.cars * keep)); i--) if (!c[i].plan && c[i].wish == null && !c[i].stand) { drop(c[i].obj); c.splice(i, 1); }
   }
   function pace() {
     const n = performance.now(), d = n - last; last = n; if (reduced || level > 1 || !persons.length || d > 2000 || document.hidden) return; full.cars = Math.max(full.cars, traffic.cars.length); full.people = Math.max(full.people, persons.length);
@@ -113,7 +115,7 @@ async function start(env) {
     root, walk, traffic, people: () => walkers, ready: Promise.all([carsReady, peopleReady]),
     frame(dt, real) { if (dead) return; if (real) pace(); dt = Math.min(dt, 0.1); tick(dt); if (walk.on) walk.update(dt); },
     startWalk(i) { const b = BLOCKS[i] || BLOCKS[1]; walk.start(b.x, b.z + 18.6, 0); },
-    state: () => ({ cars: traffic.cars.length, people: persons.length, placed: { cars: Math.max(full.cars, traffic.cars.length), people: Math.max(full.people, persons.length) }, level, shown: persons.filter((p) => p.obj.visible).length, football: !!root.getObjectByName('football'), playground: !!root.getObjectByName('playground'), shops: shopBlocks.map((b) => b.code), ramps: ramps.map((r) => ({ block: BLOCKS[r.i].code, side: r.side, x: r.x, z: r.z })), goals: game ? game.goals || 0 : 0, visits: traffic.cars.reduce((a, c) => a + c.visits, 0), modelBytes: bytes.n, walking: walk.on, at: walk.on ? { x: walk.x, z: walk.z, y: camera.position.y, yaw: walk.yaw } : null, lights: lights.cars, error: groups.error || null }),
+    state: () => ({ cars: traffic.cars.length, people: persons.length, placed: { cars: Math.max(full.cars, traffic.cars.length), people: Math.max(full.people, persons.length) }, level, shown: persons.filter((p) => p.obj.visible).length, football: !!root.getObjectByName('football'), playground: !!root.getObjectByName('playground'), shops: shopBlocks.map((b) => b.code), ramps: ramps.map((r) => ({ block: BLOCKS[r.i].code, side: r.side, x: r.x, z: r.z })), goals: game ? game.goals || 0 : 0, visits: traffic.cars.reduce((a, c) => a + c.visits, 0), transit: traffic.cars.filter((c) => c.transit).length, riding: walkers ? walkers.list.filter((p) => p.riding).length : 0, modelBytes: bytes.n, walking: walk.on, at: walk.on ? { x: walk.x, z: walk.z, y: camera.position.y, yaw: walk.yaw } : null, lights: lights.cars, error: groups.error || null }),
     dispose() { dead = true; walk.dispose(); scene.remove(root); root.traverse((o) => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach((x) => { if (x.map) x.map.dispose(); x.dispose(); }); if (o.skeleton) o.skeleton.dispose(); }); },
   };
 }

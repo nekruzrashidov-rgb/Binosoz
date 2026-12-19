@@ -13,10 +13,12 @@ const CARS = {
   hiace: { src: 'low_poly_2013_toyota_hiace', length: 4.7, dropMat: /BADGE|glass_with|^glass$|white/, wheel: /wheel(\.\d+)?$/,
     part: (m, g) => (g !== 'body' ? 'trim' : m === 'base' ? 'paint' : m === 'window' ? 'glass' : /^headlight/.test(m) ? 'front' : /tail|brake/.test(m) ? 'rear' : 'trim'),
     color: (m, f, p) => (p === 'paint' ? [1, 1, 1] : m === 'indicator_light' ? [0.8, 0.35, 0.05] : m === 'rubber' ? [0.02, 0.02, 0.02] : m === 'hubcaps' || m === 'wheel' ? [0.42, 0.43, 0.44] : f.slice(0, 3).map((x) => Math.max(0.015, x))) },
+  bus: { file: '../out/src/bus.glb', length: 11.75, ratio: 1, wheel: /^(FL|FR|RL|RR)_/, // our own model (bus.py)
+    part: (m, g) => (g !== 'body' ? 'trim' : ({ paint: 'paint', lower: 'paint', glass: 'glass', front: 'front', rear: 'rear' })[m] || 'trim'), color: (m, f) => f.slice(0, 3) },
 };
 const mul = (m, p) => [0, 1, 2].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]);
 for (const [name, c] of Object.entries(CARS)) {
-  const src = await io.read(`../sketchfab/${c.src}.glb`);
+  const src = await io.read(c.file || `../sketchfab/${c.src}.glb`);
   const parts = [];
   const walk = (n, names) => {
     const path = names.concat(n.getName());
@@ -54,7 +56,7 @@ for (const [name, c] of Object.entries(CARS)) {
   fs.mkdirSync('../out', { recursive: true });
   const tri = () => doc.getRoot().listMeshes().reduce((s, m) => s + m.listPrimitives().reduce((x, p) => x + p.getIndices().getCount() / 3, 0), 0);
   await doc.transform(weld(), dedup()); const t0 = tri(); await io.write(`../out/raw-${name}.glb`, doc);
-  for (const [lod, ratio, error] of [['', 0.75, 0.0015], ['-low', 0.3, 0.008]]) {
+  for (const [lod, ratio, error] of [['', c.ratio || 0.75, 0.0015], ['-low', c.ratio ? 0.5 : 0.3, 0.008]]) {
     const d = await io.read(`../out/raw-${name}.glb`);
     await d.transform(simplify({ simplifier: MeshoptSimplifier, ratio, error }), prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
     await io.write(`../out/car-${name}${lod}.glb`, d);

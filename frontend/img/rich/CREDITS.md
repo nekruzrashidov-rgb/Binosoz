@@ -20,6 +20,7 @@
 |---|---|---|---|---|
 | `car-sonata*.glb` | '20 Hyundai Sonata \| Rover | S.K. ([Streetsraker](https://sketchfab.com/Streetsraker)) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://sketchfab.com/3d-models/20-hyundai-sonata-rover-60be2868b10147d48b421f261a5b3fed |
 | `car-hiace*.glb` | Low Poly 2013 Toyota HiAce | [Alvin.Woodly](https://sketchfab.com/Alvin.Woodly) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://sketchfab.com/3d-models/low-poly-2013-toyota-hiace-f83b4ed4d8534efb81def77b6c1b642d |
+| `car-bus*.glb` | Городской автобус | сделан для проекта (Blender, `tools/tour-city/models/bus.py`) | собственная, проекта | — |
 | `man*`, `woman*`, `boy*`, `girl*` | Люди: MakeHuman (MPFB2), MakeHuman system assets | MakeHuman Community | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html |
 | анимации людей | Universal Animation Library [Standard] | [Quaternius](https://quaternius.com/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://quaternius.itch.io/universal-animation-library |
 
