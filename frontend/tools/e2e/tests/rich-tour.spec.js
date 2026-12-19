@@ -28,6 +28,10 @@ const state = (page) => page.evaluate(() => window.RT.state());
 // The whole file is one group «3D tour»: CI runs it in the 3D jobs (one worker), not with the site's tests.
 test.describe('3D tour', () => {
 test.describe('with the API', () => {
+  // On CI there is no video card: every pixel of the scene is drawn by the processor, and a slow GitHub machine did not finish
+  // in time. A smaller frame and more time; nothing here depends on the width (the layout has its own test).
+  test.setTimeout(150_000);
+  test.beforeEach(async ({ page, isMobile }) => { if (!isMobile) await page.setViewportSize({ width: 960, height: 600 }); });
   test.beforeEach(async ({ page }) => { await mockComplex(page); await mockRest(page); });
 
   test('loads: a real progress bar, then the scene; no console errors', async ({ page }) => {
@@ -97,7 +101,7 @@ test.describe('with the API', () => {
   });
 
   test('the film tour runs the whole route, «Пропустить» ends it and the camera is back at the overview', async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     const errors = watchErrors(page);
     // every shot caption the film shows, recorded from the first frame on
     await page.addInitScript(() => {
