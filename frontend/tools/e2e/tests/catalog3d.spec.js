@@ -14,7 +14,8 @@ const tour = (page) => page.evaluate(() => {
 // On a phone — by the button; on a computer it loads by itself near the screen, without a video card (CI) — by the button too.
 async function startTour(page, sel, isMobile) {
   const tap = page.locator(sel + ' .nr-3d-load');
-  if (!isMobile) { await page.locator(sel).scrollIntoViewIfNeeded(); await page.waitForFunction((s) => document.querySelector(s + ' .nr-3d-load') || document.querySelector(s + ' .rt-embed-frame') || document.querySelector(s + ' .nr-no3d'), sel, { timeout: 30_000 }); }
+  if (isMobile) { await tap.waitFor({ timeout: 30_000 }); } // the button comes with the catalog's data
+  else { await page.locator(sel).scrollIntoViewIfNeeded(); await page.waitForFunction((s) => document.querySelector(s + ' .nr-3d-load') || document.querySelector(s + ' .rt-embed-frame') || document.querySelector(s + ' .nr-no3d'), sel, { timeout: 30_000 }); }
   if (await tap.count()) await tap.evaluate((b) => b.click());
 }
 async function load(page, isMobile) {
