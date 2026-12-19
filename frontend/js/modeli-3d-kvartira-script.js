@@ -202,7 +202,18 @@
     }
     // What already stands in the room (its own coordinates, metres): an item takes a free place or is left out — never through another.
     const taken = (r) => r.taken || (r.taken = []);
-    const free = (r, q) => taken(r).every((t) => Math.min(q[2], t[2]) - Math.max(q[0], t[0]) < 0.01 || Math.min(q[3], t[3]) - Math.max(q[1], t[1]) < 0.01);
+    // Inside the room's polygon: no wall of a slanted or rounded room goes through the item.
+    const fits = (r, q) => {
+      if (!r.poly) return true;
+      const x0 = r.x + q[0] + 0.12, y0 = r.y + q[1] + 0.12, x1 = r.x + q[2] - 0.12, y1 = r.y + q[3] - 0.12, mx = (x0 + x1) / 2, my = (y0 + y1) / 2; let c = false;
+      for (let i = 0, j = r.poly.length - 1; i < r.poly.length; j = i++) {
+        const a = r.poly[j], b = r.poly[i]; if (b.y > my !== a.y > my && mx < ((a.x - b.x) * (my - b.y)) / (a.y - b.y) + b.x) c = !c;
+        let t0 = 0, t1 = 1; [[a.x, b.x - a.x, x0, x1], [a.y, b.y - a.y, y0, y1]].forEach(([p, d, lo, hi]) => { if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) t1 = -1; return; } const u = (lo - p) / d, v = (hi - p) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); });
+        if (t1 - t0 > 1e-6) return false;
+      }
+      return c;
+    };
+    const free = (r, q) => fits(r, q) && taken(r).every((t) => Math.min(q[2], t[2]) - Math.max(q[0], t[0]) < 0.01 || Math.min(q[3], t[3]) - Math.max(q[1], t[1]) < 0.01);
     const stripOf = (r, side, c, len, depth) => (side === 'back' ? [c - len / 2, r.h - 0.07 - depth, c + len / 2, r.h] : side === 'front' ? [c - len / 2, 0, c + len / 2, 0.14 + depth] : side === 'left' ? [0, c - len / 2, 0.07 + depth, c + len / 2] : [r.w - 0.07 - depth, c - len / 2, r.w, c + len / 2]);
     // Put an item along the first wall with room for it.
     function place(r, W, item, len, depth, prefer) {
@@ -238,7 +249,7 @@
     };
     lay.rooms.forEach((room) => {
       // The furniture stands in the largest rectangle inside the room (a polygon room keeps its corners free).
-      const r = Object.assign({ key: room.key, i: room.i }, S.plans.innerRect ? S.plans.innerRect(room.poly) : room);
+      const r = Object.assign({ key: room.key, i: room.i, poly: room.poly }, S.plans.innerRect ? S.plans.innerRect(room.poly) : room);
       const W = roomWalls(r, r.i);
       const fitLen = (max, wall) => Math.min(max, Math.max(r.w, r.h) - 0.6);
       if (r.key === 'living') {

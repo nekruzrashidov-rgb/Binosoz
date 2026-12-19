@@ -85,6 +85,52 @@ test.describe('3D tour rooms', () => {
     expect(errors).toEqual([]);
   });
 
+  test('an apartment stands in its place in the tower: every room button puts the eyes inside it, the tower stays, nothing sticks out', async ({ page }) => {
+    const errors = await inside(page, 0, 5);
+    const bad = await page.evaluate(async (N) => {
+      const out = [];
+      for (let b = 0; b < 3; b++) for (const f of [3, 5, 12, N[b]]) for (let u = 0; u < (f === N[b] ? 4 : 8); u++) {
+        window.RT.select(b, f, u); document.getElementById('goFlat').click(); // from apartment to apartment, without going out
+        const name = 'ABC'[b] + '-' + window.RT.state().number + ' floor ' + f, rooms = window.RT.rooms();
+        if (!rooms) { out.push(name + ' no plan'); continue; }
+        const seen = new Set();
+        for (const q of [...document.querySelectorAll('#roomNav button')].slice(1)) {
+          q.click(); const p = window.RT.place(); seen.add(p.camera.join());
+          if (!p.inside || p.plan3d) out.push(name + ' ' + q.textContent + ': the camera is outside');
+          if (p.eye !== 1.65 || Math.abs(p.camera[1] - (0.36 + (f - 1) * 3.24 + 1.65)) > 0.02) out.push(name + ': height ' + p.camera[1]);
+          if (!p.tower || p.kept < 2000) out.push(name + ': the tower is hidden');
+        }
+        if (seen.size !== rooms.length) out.push(name + ': two rooms with one place');
+        const p = window.RT.place(), [x0, z0, x1, z1] = p.box;
+        if (p.plan.some(([x, z]) => x < x0 - 0.05 || x > x1 + 0.05 || z < z0 - 0.05 || z > z1 + 0.05)) out.push(name + ' sticks out of the tower');
+        for (const c of window.RT.clashes()) out.push(name + ' ' + c.join(' × '));
+        await new Promise((r) => setTimeout(r, 0));
+      }
+      return out;
+    }, BLOCKS.map((x) => x.floors));
+    expect(bad).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('the visitor cannot walk out of the apartment through a wall, by day, at night and in «Сутки»; outside the tower is whole again', async ({ page }) => {
+    const errors = await inside(page, 1, 5);
+    const whole = await page.evaluate(() => { window.RT.select(1, 5, 2); document.getElementById('goFlat').click(); const p = window.RT.place(); return p.kept + p.cut; });
+    for (const hour of ['day', 'night', 'cycle']) {
+      await page.evaluate((h) => { const b = document.querySelector('#times [data-hour=' + h + ']') || [...document.querySelectorAll('#times button')].pop(); b.click(); }, hour);
+      for (const code of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) {
+        await page.evaluate((c) => { const L = [...document.querySelectorAll('#roomNav button')]; L[L.length - 1].click(); dispatchEvent(new KeyboardEvent('keydown', { code: c })); }, code);
+        await page.waitForTimeout(1500);
+        const p = await page.evaluate((c) => { dispatchEvent(new KeyboardEvent('keyup', { code: c })); return window.RT.place(); }, code);
+        expect([p.inside, p.eye, p.tower], hour + ' ' + code).toEqual([true, 1.65, true]);
+      }
+    }
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { window.RT.select(0, 9, 1); window.RT.select(1, 9, 2); document.getElementById('goFlat').click(); });
+    const p = await page.evaluate(() => window.RT.place());
+    expect(p.kept + p.cut).toBe(whole); // nothing stays cut out after another apartment
+    expect(errors).toEqual([]);
+  });
+
   test('the interface never covers signs and doors, and every label is whole', async ({ page, isMobile }) => {
     const sizes = isMobile ? [[375, 812], [360, 640], [812, 375]] : [[1440, 900], [1024, 700], [1366, 620], [1280, 560]];
     const errors = await inside(page, 1, 1);

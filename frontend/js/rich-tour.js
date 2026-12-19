@@ -24107,6 +24107,7 @@ void main() {
         w === "lift" && (ge = 1),
         (y = W),
         (E = (an(B.charCodeAt(0) - 65, Ee, U).front ? Ut : 0) + (w === "shop" ? Ut : 0)),
+        (rtC = null), // the place of the apartment left before is not the place of this one
         (C = Th(F.x + an(B.charCodeAt(0) - 65, Ee, U).x, 0.36 + (R - 1) * 3.24, F.z + (an(B.charCodeAt(0) - 65, Ee, U).front ? 5 : -5))),
         yn(w, Z);
     }
@@ -24133,12 +24134,24 @@ void main() {
         }
       }
     }
+    // The outline of the own tower on the height of the apartment, with its slabs and balconies: [x0, z0, x1, z1].
+    function rtTowerBox() {
+      if (!y) return null;
+      let r = [1e9, 1e9, -1e9, -1e9], see = (a, o1) => {
+        let hx = (Math.abs(a[o1]) + Math.abs(a[o1 + 4]) + Math.abs(a[o1 + 8])) / 2, hy = (Math.abs(a[o1 + 1]) + Math.abs(a[o1 + 5]) + Math.abs(a[o1 + 9])) / 2, hz = (Math.abs(a[o1 + 2]) + Math.abs(a[o1 + 6]) + Math.abs(a[o1 + 10])) / 2;
+        if (hx + hy + hz < 1e-4 || a[o1 + 13] - hy > C.y + 2.6 || a[o1 + 13] + hy < C.y - 0.5) return;
+        (r[0] = Math.min(r[0], a[o1 + 12] - hx)), (r[1] = Math.min(r[1], a[o1 + 14] - hz)), (r[2] = Math.max(r[2], a[o1 + 12] + hx)), (r[3] = Math.max(r[3], a[o1 + 14] + hz));
+      };
+      for (let m1 of y.children) if (m1.isInstancedMesh) for (let k = 0; k < m1.count; k++) see(m1.instanceMatrix.array, k * 16);
+      for (let [, , a] of rtCutL) see(a, 0);
+      return r.map((v) => +v.toFixed(2));
+    }
     // For the tests: where the visitor of an apartment really is.
     function rtPlace() {
       if (Se !== "flat" || !p) return null;
       let q = u.position.clone().applyAxisAngle(Th(0, 1, 0), E).add(C);
       return { generated: !!rtFlat, plan3d: !g, inside: rtFlat ? rtFlat.inside(u.position.x, u.position.z) : null, eye: +u.position.y.toFixed(2), camera: [q.x, q.y, q.z].map((v) => +v.toFixed(2)), outer: [d.position.x, d.position.y, d.position.z].map((v) => +v.toFixed(2)),
-        floorY: +C.y.toFixed(2), tower: !!(y && y.visible), cut: rtCutL.length, kept: y ? y.children.reduce((a, m1) => a + (m1.count || 0), 0) - rtCutL.length : 0, over: rtFlat ? +rtFlat.over.toFixed(2) : null, plan: rtFlat ? rtFlat.plan : null };
+        floorY: +C.y.toFixed(2), tower: !!(y && y.visible), cut: rtCutL.length, box: rtTowerBox(), kept: y ? y.children.reduce((a, m1) => a + (m1.count || 0), 0) - rtCutL.length : 0, over: rtFlat ? +rtFlat.over.toFixed(2) : null, plan: rtFlat ? rtFlat.plan : null };
     }
     // Daylight of the generated apartment: the real sun in its axes; the room is bright when the sun meets the windows.
     let rtSunWas = null,

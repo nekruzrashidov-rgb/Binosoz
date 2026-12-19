@@ -29,14 +29,14 @@ export function makeFlat(S, u, t) { // u: { block: {footprint, setbacks, floors}
   const want = (u.sides || []).join(), set = (l) => [...l].sort().join();
   // (The plan of the catalog is already turned inside the apartment's own axes, so the turn is found from the list. Windows on
   // bevelled corners stand between two sides: small turns, up to 44°, are tried as well, the smallest one that fits is taken.)
-  // A turn that makes the plan wider than the tower (27.1 × 21.1 m inside the walls) loses to one that fits.
-  const span = (v) => Math.max(...v) - Math.min(...v), beyond = (th) => { const c = Math.cos(th), n = Math.sin(th); return Math.max(0, span(lay.outline.map((q) => q.x * c + q.y * n)) - 27.1, span(lay.outline.map((q) => -q.x * n + q.y * c)) - 21.1); };
+  // A turn that makes the plan wider than the tower (28.1 × 22.1 m by the slabs) loses to one that fits.
+  const span = (v) => Math.max(...v) - Math.min(...v), beyond = (th) => { const c = Math.cos(th), n = Math.sin(th); return Math.max(0, span(lay.outline.map((q) => q.x * c + q.y * n)) - 28.1, span(lay.outline.map((q) => -q.x * n + q.y * c)) - 22.1); };
   const best = [...sum.values()].flatMap(([L, x, z]) => [0, 4, -4, 8, -8, 12, -12, 16, -16, 20, -20, 24, -24, 28, -28, 32, -32, 36, -36, 40, -40, 44, -44].map((d) => { const th = wrap(Math.atan2(dx, dz) - Math.atan2(x, z) + (d * Math.PI) / 180), l = listOf(Math.cos(th), Math.sin(th)); return { th, mx: x / L, mz: z / L, score: (l.join() === want ? 2e3 : set(l) === set(u.sides || []) ? 1e3 : 0) + L - Math.abs(d) * 4 - beyond(th) * 150 }; })).sort((x, y) => y.score - x.score)[0];
   const { mx, mz, th: turn } = best, cos = Math.cos(turn), sin = Math.sin(turn), out = (x, z) => [x * cos + z * sin, -x * sin + z * cos];
   const front = win.filter((w) => w.nx * mx + w.nz * mz > 0.9), fx = front.reduce((a, w) => a + w.x, 0) / front.length, fz = front.reduce((a, w) => a + w.z, 0) / front.length, [ox, oz] = out(fx, fz);
   const at = { x: (dx ? u.model.bx + dx * 13.6 : u.model.x) - ox, z: (dz ? u.model.bz + dz * 10.7 : u.model.z) - oz };
   // In its place in the tower: the plan (without its balcony) is moved along the walls until it stands inside the tower's outline.
-  const TOWER = { hx: 13.55, hz: 10.55 }, world = (list) => list.map((p) => { const [x, z] = out(p.x - cx, p.y - cz); return [x + at.x, z + at.z]; });
+  const TOWER = { hx: 14.05, hz: 11.05 } /* by the edge of the slabs */, world = (list) => list.map((p) => { const [x, z] = out(p.x - cx, p.y - cz); return [x + at.x, z + at.z]; });
   const fit = (c, half, k) => { const v = world(lay.outline).map((q) => q[k]), lo = Math.min(...v) - (c - half), hi = c + half - Math.max(...v); return lo < 0 && hi < 0 ? (hi - lo) / 2 : lo < 0 ? -lo : hi < 0 ? hi : 0; };
   at.x += fit(u.model.bx, TOWER.hx, 0); at.z += fit(u.model.bz, TOWER.hz, 1);
   const plan = world(lay.outline), over = Math.max(0, ...plan.map(([x, z]) => Math.max(Math.abs(x - u.model.bx) - TOWER.hx, Math.abs(z - u.model.bz) - TOWER.hz)));
