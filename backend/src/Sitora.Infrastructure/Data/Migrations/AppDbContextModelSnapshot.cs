@@ -554,6 +554,12 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<bool?>("GroundFloorCommercial")
                         .HasColumnType("boolean");
 
+                    b.PrimitiveCollection<List<string>>("Handover")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'::text[]");
+
                     b.Property<bool>("IsPublished")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -588,6 +594,14 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("ObjectDescriptionRu")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("ObjectDescriptionTg")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
 
@@ -608,6 +622,17 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<decimal?>("PenthousePricePerM2")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateOnly?>("PermitDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PermitIssuer")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("PermitNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<int?>("PlannedApartments")
                         .HasColumnType("integer");
@@ -1582,6 +1607,9 @@ namespace Sitora.Infrastructure.Data.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Explication")
+                        .HasColumnType("jsonb");
 
                     b.Property<string>("Json")
                         .IsRequired()
@@ -3222,14 +3250,18 @@ namespace Sitora.Infrastructure.Data.Migrations
                                 .HasColumnType("numeric(6,3)")
                                 .HasColumnName("DocPenaltyDailyPct");
 
-                            b1.Property<int?>("RefundDays")
+                            b1.Property<int?>("RefundMonthsAfterResale")
                                 .HasColumnType("integer")
-                                .HasColumnName("DocRefundDays");
+                                .HasColumnName("DocRefundMonthsAfterResale");
 
                             b1.Property<decimal?>("TerminationRetentionPct")
                                 .HasPrecision(5, 2)
                                 .HasColumnType("numeric(5,2)")
                                 .HasColumnName("DocTerminationRetentionPct");
+
+                            b1.Property<int?>("UnilateralOverdueMonths")
+                                .HasColumnType("integer")
+                                .HasColumnName("DocUnilateralOverdueMonths");
 
                             b1.HasKey("OrganizationId");
 

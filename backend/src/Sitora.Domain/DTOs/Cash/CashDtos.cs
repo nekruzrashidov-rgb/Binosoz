@@ -52,4 +52,6 @@ public record CashReceiptData(
     string? DealText,
     string? ReversalOfNumber,
     DateTime GeneratedAtUtc,
-    Sitora.Domain.DTOs.Documents.DocumentFrame? Frame = null);
+    Sitora.Domain.DTOs.Documents.DocumentFrame? Frame = null,
+    // «Қабул шуд аз / Принято от» (приход) или «Дода шуд ба / Выдано» (расход): покупатель сделки; нет — пустая линия.
+    string? Counterparty = null);

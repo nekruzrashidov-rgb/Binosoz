@@ -77,7 +77,7 @@ public partial class OfficialDocumentService(
                                            ?? throw new BusinessRuleException("Просроченной задолженности нет"), null),
             DocumentType.PaymentCertificate => new(await PaymentCertificateAsync(deal, request.Lang, null, ct), null),
             DocumentType.AcceptanceAct => await AcceptanceActAsync(deal, request.Lang, request.Acceptance, ct),
-            DocumentType.Termination => new(await TerminationAsync(deal, request.Lang, null, ct), null),
+            DocumentType.Termination => new(await TerminationAsync(deal, request.Lang, null, ct, request.NonPayment), null),
             DocumentType.Annex => new(await AnnexAsync(deal, request.Lang, request.Reason, null, ct)
                                       ?? throw new BusinessRuleException("Условия сделки не менялись — доп. соглашение не нужно"), null),
             _ => throw new BusinessRuleException("Этот документ так не создаётся")

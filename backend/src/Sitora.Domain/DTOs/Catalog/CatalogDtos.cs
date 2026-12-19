@@ -55,6 +55,8 @@ public record BuildingResponse(
     bool IsPublished = true,
     // Дата ввода в эксплуатацию; не задана — поля нет (акт приёма-передачи не формируется).
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateOnly? CommissionedOn = null,
+    // Для договора: разрешение на строительство, описание объекта, состояние при передаче (сотрудникам; на сайте — тоже честно).
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Sitora.Domain.DTOs.Documents.BuildingContractInfoDto? ContractInfo = null,
     // Ответы покупателю в 3D-туре: только заданные поля; ничего не задано и коридор не посчитан — поля нет.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BuildingTourResponse? Tour = null);
 
@@ -208,10 +210,14 @@ public record ApartmentResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? WindowSides = null);
 
 // Планировка застройщика: код, название, JSON в формате сайта (frontend/js/planirovki-data.js), когда изменена.
-public record LayoutResponse(string Code, string Name, System.Text.Json.JsonElement Layout, DateTime UpdatedAt);
+public record LayoutResponse(string Code, string Name, System.Text.Json.JsonElement Layout, DateTime UpdatedAt,
+    // Экспликация помещений [{ name, area }]; не задана — поля нет.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ExplicationRoom>? Explication = null);
+
+public record ExplicationRoom(string Name, decimal Area);
 
 // PUT /layouts/{code}: название и JSON планировки (контур, комнаты-многоугольники, двери, вход, балкон).
-public record SaveLayoutRequest(string? Name, System.Text.Json.JsonElement Layout);
+public record SaveLayoutRequest(string? Name, System.Text.Json.JsonElement Layout, IReadOnlyList<ExplicationRoom>? Explication = null);
 
 public record SaveBuildingRequest(
     string NameRu,

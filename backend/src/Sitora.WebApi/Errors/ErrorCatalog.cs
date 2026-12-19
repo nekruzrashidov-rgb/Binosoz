@@ -432,6 +432,18 @@ public static class ErrorCatalog
         E("У дома нет этапов стройки — отчёт пуст", "progress_empty", "Бино марҳилаҳои сохтмон надорад — ҳисобот холӣ аст", "The building has no construction stages — the report is empty");
         E("Ставка за день — от 0 до 100 000 сомони", "invalid_daily_rate", "Музди рӯз — аз 0 то 100 000 сомонӣ", "Daily rate — from 0 to 100,000 somoni");
         E("Поставщик — не длиннее 200 символов", "supplier_too_long", "Таъминкунанда — на дарозтар аз 200 аломат", "Supplier — up to 200 characters");
+        P("Односторонний отказ — только при просрочке больше ", "termination_overdue_too_short", "Бекоркунии яктарафа — танҳо ҳангоми қарзи мӯҳлатгузашта зиёда аз ", "Unilateral termination only when overdue for more than ");
+        P("Неизвестный пункт состояния при передаче: ", "invalid_handover_item", "Банди номаълуми ҳолат ҳангоми супурдан: ", "Unknown handover item: ");
+        E("Дата разрешения не может быть в будущем", "invalid_permit_date", "Санаи иҷозатнома наметавонад дар оянда бошад", "The permit date cannot be in the future");
+        E("Номер разрешения — не длиннее 64 символов", "permit_too_long", "Рақами иҷозатнома — на дарозтар аз 64 аломат", "Permit number — up to 64 characters");
+        E("Кем выдано разрешение — не длиннее 300 символов", "permit_too_long", "Аз ҷониби кӣ дода шудааст — на дарозтар аз 300 аломат", "Permit issuer — up to 300 characters");
+        E("Описание объекта — не длиннее 2000 символов", "description_too_long", "Тавсифи объект — на дарозтар аз 2000 аломат", "Object description — up to 2000 characters");
+        E("Описание объекта (tg) — не длиннее 2000 символов", "description_too_long", "Тавсифи объект (tg) — на дарозтар аз 2000 аломат", "Object description (tg) — up to 2000 characters");
+        E("Экспликация — не больше 30 помещений", "explication_too_long", "Экспликатсия — на зиёда аз 30 ҳуҷра", "Explication — up to 30 rooms");
+        E("Название помещения — от 1 до 60 символов", "invalid_room_name", "Номи ҳуҷра — аз 1 то 60 аломат", "Room name — from 1 to 60 characters");
+        E("Площадь помещения — больше 0 и не больше 500 м²", "invalid_room_area", "Масоҳати ҳуҷра — аз 0 зиёд ва на зиёда аз 500 м²", "Room area — more than 0 and up to 500 m²");
+        P("Срок возврата, месяцев — от ", "invalid_document_terms", "Мӯҳлати баргардонидан, моҳ — аз ", "Refund term, months — from ");
+        P("Просрочка для расторжения, месяцев — от ", "invalid_document_terms", "Қарзи мӯҳлатгузашта барои бекоркунӣ, моҳ — аз ", "Overdue for termination, months — from ");
         P("Заполните реквизиты организации: ", "requisites_missing", "Маълумоти бонкии ташкилотро пур кунед: ", "Fill in the organization's details: ");
         P("Заполните данные покупателя для документа: ", "buyer_data_missing", "Маълумоти харидорро барои ҳуҷҷат пур кунед: ", "Fill in the buyer's details for the document: ");
         P("Заполните данные покупателя: ", "buyer_data_missing", "Маълумоти харидорро пур кунед: ", "Fill in the buyer's details: ");

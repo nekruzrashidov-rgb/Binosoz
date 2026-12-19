@@ -37,14 +37,24 @@ public class OrganizationRequisites
 // о расторжении. Не заполнено — документ, которому цифра нужна, не создаётся (422), ничего не подставляется «по умолчанию».
 public class OrganizationDocumentSettings
 {
-    // Удержание при расторжении, % от оплаченного.
+    // Удержание при отказе дольщика, % от внесённой суммы (не задано — 14%, как принято на практике).
     public decimal? TerminationRetentionPct { get; set; }
+    // Возврат остатка — через столько месяцев после продажи квартиры новому покупателю (не задано — 2).
+    public int? RefundMonthsAfterResale { get; set; }
+    // Застройщик вправе расторгнуть договор в одностороннем порядке при просрочке больше N месяцев (не задано — 4).
+    public int? UnilateralOverdueMonths { get; set; }
+
+    public const decimal DefaultRetentionPct = 14m;
+    public const int DefaultRefundMonths = 2;
+    public const int DefaultOverdueMonths = 4;
+    public decimal RetentionPct => TerminationRetentionPct ?? DefaultRetentionPct;
+    public int RefundMonths => RefundMonthsAfterResale ?? DefaultRefundMonths;
+    public int OverdueMonths => UnilateralOverdueMonths ?? DefaultOverdueMonths;
     // Неустойка за просрочку, % от просроченной суммы в день, и потолок, % от просроченной суммы.
     public decimal? PenaltyDailyPct { get; set; }
     public decimal? PenaltyCapPct { get; set; }
     // Срок брони, часов (null — 48, как раньше); срок возврата денег при расторжении и срок приёмки, дней.
     public int? BookingHours { get; set; }
-    public int? RefundDays { get; set; }
     public int? AcceptanceDays { get; set; }
     // Язык документов по умолчанию: ru или tg (null — ru).
     public string? DefaultLang { get; set; }

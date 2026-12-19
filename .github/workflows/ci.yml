@@ -86,16 +86,24 @@ jobs:
           path: frontend/tools/e2e/playwright-report
 
   # 3D-сцена в CI рисуется на SwiftShader (без видеокарты): кадр идёт ~0,5 с, параллельно с другими тестами — секунды.
-  # Поэтому 3D — отдельной задачей на своих машинах (десктоп и телефон параллельно), внутри — в один поток.
+  # Поэтому 3D — отдельными задачами на своих машинах (десктоп и телефон, каталог и тур — параллельно), внутри — в один поток.
+  # Каталог и тур разделены: вместе на медленной машине GitHub они не укладывались в 20 минут.
   # Сцена на программном WebGL сама сразу берёт низшее качество (modeli-3d-bino-script.js, softwareGL).
   e2e-3d:
-    name: 3D в браузере (Playwright, ${{ matrix.project }})
+    name: 3D в браузере (Playwright, ${{ matrix.project }}, ${{ matrix.part.name }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
         project: [desktop, mobile]
+        part:
+          - name: каталог
+            id: catalog
+            specs: tests/house3d.spec.js tests/complex3d.spec.js tests/ui3d.spec.js
+          - name: тур
+            id: tour
+            specs: tests/rich-tour.spec.js tests/rich-city.spec.js
     defaults:
       run:
         working-directory: frontend/tools/e2e
@@ -115,13 +123,13 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Тесты 3D (в один поток)
-        run: npx playwright test tests/house3d.spec.js tests/complex3d.spec.js tests/ui3d.spec.js tests/rich-tour.spec.js tests/rich-city.spec.js --project=${{ matrix.project }} --workers=1
+        run: npx playwright test ${{ matrix.part.specs }} --project=${{ matrix.project }} --workers=1
 
       - name: Отчёт при ошибке
         if: failure()
         uses: actions/upload-artifact@v5
         with:
-          name: playwright-report-3d-${{ matrix.project }}
+          name: playwright-report-3d-${{ matrix.project }}-${{ matrix.part.id }}
           path: frontend/tools/e2e/playwright-report
 
   docker:

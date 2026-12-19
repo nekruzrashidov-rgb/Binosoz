@@ -32,7 +32,8 @@ public partial class ContractService(
     BuyerIdentityService identities,
     DocumentFrames frames,
     TimeProvider time,
-    ILogger<ContractService> logger) : IContractService
+    ILogger<ContractService> logger,
+    IExchangeRateService rates) : IContractService
 {
     private static readonly string[] Langs = ["ru", "tg"];
 
@@ -286,7 +287,8 @@ public partial class ContractService(
         d.PenaltyDailyPct = Pct(request.PenaltyDailyPct, 5, "Неустойка в день, %");
         d.PenaltyCapPct = Pct(request.PenaltyCapPct, 100, "Потолок неустойки, %");
         d.BookingHours = Days(request.BookingHours, 1, 720, "Срок брони, часов");
-        d.RefundDays = Days(request.RefundDays, 1, 365, "Срок возврата, дней");
+        d.RefundMonthsAfterResale = Days(request.RefundMonthsAfterResale, 1, 24, "Срок возврата, месяцев");
+        d.UnilateralOverdueMonths = Days(request.UnilateralOverdueMonths, 1, 24, "Просрочка для расторжения, месяцев");
         d.AcceptanceDays = Days(request.AcceptanceDays, 1, 365, "Срок приёмки, дней");
         var lang = request.DefaultLang?.Trim().ToLowerInvariant();
         d.DefaultLang = string.IsNullOrEmpty(lang) ? null : Langs.Contains(lang) ? lang : throw new BusinessRuleException("Язык документов — ru или tg");
@@ -297,7 +299,8 @@ public partial class ContractService(
     }
 
     private static DocumentSettingsDto ToDto(OrganizationDocumentSettings d) =>
-        new(d.TerminationRetentionPct, d.PenaltyDailyPct, d.PenaltyCapPct, d.BookingHours, d.RefundDays, d.AcceptanceDays, d.DefaultLang);
+        new(d.TerminationRetentionPct, d.PenaltyDailyPct, d.PenaltyCapPct, d.BookingHours, d.RefundMonthsAfterResale, d.AcceptanceDays, d.DefaultLang,
+            d.UnilateralOverdueMonths);
 
     // ---------- договор по сделке ----------
 
@@ -441,7 +444,8 @@ public partial class ContractService(
         Currency Currency,
         IReadOnlyList<ContractScheduleRow> Schedule,
         int? Months,
-        Organization Organization);
+        Organization Organization,
+        Building Building);
 
     private async Task<(ContractTemplate Template, DealSource Source)> LoadAsync(Guid dealId, Guid templateId, CancellationToken ct)
     {
@@ -475,7 +479,8 @@ public partial class ContractService(
 
         return (template, new DealSource(deal.Id, deal.OrganizationId, deal.BuildingId, deal.FullName, deal.Phone, deal.Email, deal.CustomerId, deal.UserId,
             deal.BlockCode, deal.Kind, deal.Number, deal.Floor, deal.Rooms, deal.Area, deal.NameRu, deal.NameTg, deal.Address,
-            deal.Price, deal.Discount, deal.Price - deal.Discount, deal.Currency, rows, plan?.Months, organization));
+            deal.Price, deal.Discount, deal.Price - deal.Discount, deal.Currency, rows, plan?.Months, organization,
+            await db.Buildings.AsNoTracking().IgnoreQueryFilters().FirstAsync(b => b.Id == deal.BuildingId, ct)));
     }
 
     private static readonly NumberFormatInfo Num = new() { NumberGroupSeparator = " ", NumberDecimalSeparator = "," };
@@ -535,13 +540,35 @@ public partial class ContractService(
             ["org.directorPosition"] = r.DirectorPosition ?? "",
             ["buyer.birthDate"] = "",
             ["buyer.address"] = "",
-            ["terms.retentionPct"] = Pct(s.Organization.Documents.TerminationRetentionPct),
+            ["terms.retentionPct"] = Pct(s.Organization.Documents.RetentionPct),
+            ["terms.refundMonths"] = s.Organization.Documents.RefundMonths.ToString(CultureInfo.InvariantCulture),
+            ["terms.overdueMonths"] = s.Organization.Documents.OverdueMonths.ToString(CultureInfo.InvariantCulture),
+            ["building.permit"] = Permit(s.Building, lang),
+            ["building.description"] = (lang == "tg" ? s.Building.ObjectDescriptionTg ?? s.Building.ObjectDescriptionRu : s.Building.ObjectDescriptionRu) ?? "",
+            ["building.floors"] = s.Building.FloorsCount.ToString(CultureInfo.InvariantCulture),
+            ["building.handover"] = HandoverItems.Text(s.Building.Handover, lang),
+            ["apartment.areaInWords"] = AreaInWords(s.Area, lang),
             ["terms.penaltyDailyPct"] = Pct(s.Organization.Documents.PenaltyDailyPct),
             ["terms.penaltyCapPct"] = Pct(s.Organization.Documents.PenaltyCapPct),
-            ["terms.refundDays"] = s.Organization.Documents.RefundDays?.ToString(CultureInfo.InvariantCulture) ?? "",
             ["terms.acceptanceDays"] = s.Organization.Documents.AcceptanceDays?.ToString(CultureInfo.InvariantCulture) ?? "",
             ["terms.bookingHours"] = (s.Organization.Documents.BookingHours ?? 48).ToString(CultureInfo.InvariantCulture),
         };
+
+        // Цена в долларах и в сомони по курсу НБТ на дату договора (оба числа и прописью); курса нет — поля пусты.
+        var usd = await rates.GetRateOnAsync(Currency.USD, Today, s.OrganizationId, ct);
+        if (usd is { } rate && rate > 0)
+        {
+            var priceUsd = s.Currency == Currency.USD ? s.FinalPrice : Math.Round(s.FinalPrice / rate, 2, MidpointRounding.AwayFromZero);
+            var priceTjs = s.Currency == Currency.TJS ? s.FinalPrice : Math.Round(s.FinalPrice * rate, 2, MidpointRounding.AwayFromZero);
+            values["deal.rate"] = rate.ToString("0.0000", Num);
+            values["deal.priceUsd"] = Money(priceUsd, Currency.USD, lang);
+            values["deal.priceUsdInWords"] = MoneyInWords.Format(priceUsd, Currency.USD, lang);
+            values["deal.priceTjs"] = Money(priceTjs, Currency.TJS, lang);
+            values["deal.priceTjsInWords"] = MoneyInWords.Format(priceTjs, Currency.TJS, lang);
+        }
+        else
+            foreach (var key in new[] { "deal.rate", "deal.priceUsd", "deal.priceUsdInWords", "deal.priceTjs", "deal.priceTjsInWords" })
+                values[key] = "";
 
         // Данные покупателя для документов (окно «Данные покупателя»): паспорт полностью, дата рождения, адрес.
         var (identity, identityMissing) = await identities.LoadAsync(s.CustomerId, ct);
@@ -585,6 +612,24 @@ public partial class ContractService(
         return sb.ToString();
     }
 
+    // «№ 123 от 01.02.2025, выдано Главархитектурой г. Душанбе»; чего-то нет — пусто (договор не создаётся).
+    public static string Permit(Building b, string lang) =>
+        string.IsNullOrWhiteSpace(b.PermitNumber) || b.PermitDate is null || string.IsNullOrWhiteSpace(b.PermitIssuer) ? ""
+        : lang == "tg" ? $"№ {b.PermitNumber} аз {b.PermitDate:dd.MM.yyyy}, дода шудааст: {b.PermitIssuer}"
+        : $"№ {b.PermitNumber} от {b.PermitDate:dd.MM.yyyy}, выдано: {b.PermitIssuer}";
+
+    // «66,45 м²» прописью: «шестьдесят шесть целых сорок пять сотых»; tg — «шасту шаш бутуну чилу панҷ садяк».
+    public static string AreaInWords(decimal area, string lang)
+    {
+        var rounded = Math.Round(area, 2, MidpointRounding.AwayFromZero);
+        var whole = (long)Math.Truncate(rounded);
+        var hundredths = (int)((rounded - whole) * 100);
+        var w = MoneyInWords.Number(whole, lang);
+        if (hundredths == 0)
+            return w;
+        return lang == "tg" ? $"{w} бутуну {MoneyInWords.Number(hundredths, "tg")} садяк" : $"{w} целых {MoneyInWords.Number(hundredths, "ru")} сотых";
+    }
+
     private static string Pct(decimal? v) => v?.ToString("0.###", Num) ?? "";
 
     // Чего не хватает договору: поля шаблона, обязательные реквизиты организации (все, даже если их нет в тексте — они
@@ -596,6 +641,9 @@ public partial class ContractService(
         foreach (var key in s.Organization.Requisites.MissingForDocuments().Select(k => "org." + k))
             if (missing.All(m => m.Key != key) && ContractFields.Find(key) is { } f)
                 missing.Add(new ContractFieldResponse(f.Key, Label(f, lang), false));
+        // Основание строительства — разрешение (карточка дома): без него договор не создаётся.
+        if (Permit(s.Building, lang).Length == 0 && missing.All(m => m.Key != "building.permit"))
+            missing.Add(new ContractFieldResponse("building.permit", Label(ContractFields.Find("building.permit")!, lang), false));
         var (_, identityMissing) = await identities.LoadAsync(s.CustomerId, ct);
         if (identityMissing.Count > 0 && missing.All(m => m.Key != "buyer.identity"))
         {

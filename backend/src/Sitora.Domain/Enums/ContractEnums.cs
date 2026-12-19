@@ -12,7 +12,9 @@ public enum ContractKind
     // Дополнительное соглашение (например, к графику платежей).
     Annex,
     // Акт приёма-передачи.
-    Acceptance
+    Acceptance,
+    // Договор долевого участия в строительстве (ДДУ) — основной договор на практике Душанбе.
+    Equity
 }
 
 public static class ContractKinds
@@ -32,6 +34,7 @@ public static class ContractKinds
         ContractKind.Installment => "ДР-{yyyy}-{0001}",
         ContractKind.Booking => "ДБ-{yyyy}-{0001}",
         ContractKind.Annex => "ДС-{yyyy}-{0001}",
+        ContractKind.Equity => "ДДУ-{yyyy}-{0001}",
         _ => "АПП-{yyyy}-{0001}"
     };
 }

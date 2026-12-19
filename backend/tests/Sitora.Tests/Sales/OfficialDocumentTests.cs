@@ -189,7 +189,7 @@ public class OfficialDocumentTests(SitoraApiFactory factory) : IClassFixture<Sit
         Task<int> Notices() => CountAsync(deal.DealId, DocumentType.DebtNotice);
 
         // Без условий неустойки уведомление не создаётся.
-        (await owner.PutAsJsonAsync("/api/v1/owner/document-settings", new DocumentSettingsDto(null, null, null, null, null, null, null))).EnsureSuccessStatusCode();
+        (await owner.PutAsJsonAsync("/api/v1/owner/document-settings", new DocumentSettingsDto(null, null, null, null, null, null, null, null))).EnsureSuccessStatusCode();
         await RunDebtAsync();
         Assert.Equal(0, await Notices());
         await TestScenarios.SetDocumentSettingsAsync(owner);
@@ -260,7 +260,7 @@ public class OfficialDocumentTests(SitoraApiFactory factory) : IClassFixture<Sit
 
         // Отмена сделки с договором — соглашение о расторжении ровно одно; квартира вернулась в продажу.
         var contractTemplate = await TestScenarios.ReadAsync<List<ContractTemplateResponse>>(await owner.PostAsync("/api/v1/contract-templates/defaults", null));
-        var installment = contractTemplate.Single(t => t.Kind == ContractKind.Installment && t.Lang == "ru");
+        var installment = contractTemplate.Single(t => t.Kind == ContractKind.Equity && t.Lang == "ru");
         var cancelled = await TestScenarios.CreateDealAsync(factory);
         await TestScenarios.SetIdentityAsync(manager, cancelled);
         var cplan = await TestScenarios.CreatePlanAsync(factory, cancelled.DealId, start: TestScenarios.Today.AddMonths(-1));
@@ -268,7 +268,16 @@ public class OfficialDocumentTests(SitoraApiFactory factory) : IClassFixture<Sit
         var contract = await TestScenarios.ReadAsync<GeneratedContractResponse>(await manager.PostAsJsonAsync(
             $"/api/v1/deals/{cancelled.DealId}/contracts", new GenerateContractRequest(installment.Id)));
         var contractText = SchedulePdfTests.ExtractText(await DownloadAsync(manager, contract.Document.Id));
-        Assert.Contains("купли-продажипомещениясрассрочкойплатежа", contractText);
+        // Договор долевого участия: 12 обязательных пунктов, разрешение, цена в $ и сомони прописью, площадь прописью, экземпляры.
+        Assert.Contains("долевогоучастиявстроительствемногоэтажногожилогодома", contractText);
+        Assert.Contains("№15/2024от12.03.2024", contractText);
+        Assert.Contains("долл.США", contractText);
+        Assert.Contains("10,9700", contractText);
+        Assert.Contains("входнаядверьустановлена", contractText);
+        Assert.Contains("БТИ", contractText);
+        Assert.Contains("удерживает10%", contractText);
+        Assert.Contains("больше4месяцев", contractText);
+        Assert.Contains("Отпечатанов2экземплярах", contractText);
         Assert.Contains("неустойку0,1%", contractText);
         Assert.NotNull(contract.Document.VerifyCode);
 

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Net.Http.Json;
 using Sitora.Domain.Common;
 using Sitora.Domain.DTOs.Documents;
@@ -43,12 +44,28 @@ public static class TestScenarios
     public static readonly RequisitesDto FullRequisites = new("ООО «Тест Строй»", "020012345", "Алиф Банк", "20202972000000000123",
         "350101626", "Рахимов Рустам Каримович", "г. Душанбе, ул. Рудаки, 1", "0110012345", "Директор");
 
-    public static async Task SetRequisitesAsync(HttpClient owner) =>
+    // Реквизиты и (для договора) разрешение на строительство у всех домов организации — тестовые значения.
+    public static async Task SetRequisitesAsync(HttpClient owner)
+    {
         (await owner.PutAsJsonAsync("/api/v1/owner/requisites", FullRequisites)).EnsureSuccessStatusCode();
+        await SetPermitsAsync(owner);
+    }
+
+    public static async Task SetPermitsAsync(HttpClient owner)
+    {
+        var buildings = await owner.GetFromJsonAsync<JsonElement>("/api/v1/buildings?pageSize=100", TestJson.Options);
+        foreach (var b in buildings.GetProperty("items").EnumerateArray())
+            (await owner.PutAsJsonAsync($"/api/v1/buildings/{b.GetProperty("id").GetGuid()}/contract-info", Permit, TestJson.Options)).EnsureSuccessStatusCode();
+        // Курс НБТ на сегодня — договор долевого участия пишет цену в долларах и сомони.
+        (await owner.PutAsJsonAsync("/api/v1/rates", new SetRateRequest(Today, Currency.USD, 10.9700m), TestJson.Options)).EnsureSuccessStatusCode();
+    }
+
+    public static readonly BuildingContractInfoDto Permit = new("15/2024", new DateOnly(2024, 3, 12), "Главное управление архитектуры и градостроительства г. Душанбе",
+        "Блок из 16 этажей, нижние два этажа — коммерческие помещения", "Блоки 16-ошёна, ду ошёнаи поён — биноҳои тиҷоратӣ", ["entranceDoor", "windows", "electricity", "water", "noPlaster", "noScreed"]);
 
     public static async Task SetDocumentSettingsAsync(HttpClient owner, string lang = "ru") =>
         (await owner.PutAsJsonAsync("/api/v1/owner/document-settings",
-            new DocumentSettingsDto(10m, 0.1m, 10m, null, 30, 10, lang))).EnsureSuccessStatusCode();
+            new DocumentSettingsDto(10m, 0.1m, 10m, null, 2, 10, lang, 4))).EnsureSuccessStatusCode();
 
     // Данные покупателя для документов (тестовые; номер паспорта уникален на вызов — его ищут в журнале).
     public static BuyerIdentityDto Identity(string phone, string number = "1234567", string fullName = "Каримов Фаррух Рустамович") =>
