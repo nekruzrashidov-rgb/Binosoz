@@ -285,7 +285,10 @@ var hasFrontend = app.HasFrontend();
 if (hasFrontend)
 {
     app.UseResponseCompression();
-    app.UseStaticFiles();
+    // 3D-модели тура (.glb): без типа ASP.NET Core отвечает на них 404.
+    var contentTypes = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+    contentTypes.Mappings[".glb"] = "model/gltf-binary";
+    app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = contentTypes });
 }
 
 app.UseRequestLocalization(options => options
