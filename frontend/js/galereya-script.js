@@ -8,7 +8,17 @@
   const t = (...a) => S.t(...a);
   S.views = S.views || {};
 
-  const FILTERS = [['all', 'galpg.f.all'], ['renders', 'galpg.f.renders'], ['city', 'galpg.f.city'], ['plans', 'galpg.f.plans']];
+  const FILTERS = [['all', 'galpg.f.all'], ['house', 'galpg.f.house'], ['renders', 'galpg.f.renders'], ['drawings', 'galpg.f.drawings'], ['city', 'galpg.f.city'], ['plans', 'galpg.f.plans']];
+  // Renders of the house from Blender and the drawings of the complex (frontend/tools/blender; chertezhi-script.js).
+  const HOUSE = (S.sheets ? S.sheets.HOUSE : []).map((name) => ({ house: name, cat: 'house', time: 'nr.house.' + name }));
+  const sheetTitle = (id) => {
+    const m = /^(floor|facades)-([A-Z])(?:-(typ|top))?$/.exec(id);
+    if (id === 'genplan') return t('draw.genplan');
+    if (id === 'section') return t('draw.section');
+    if (m && m[1] === 'floor') return (m[3] === 'top' ? t('draw.topPlan') : t('draw.floorPlan')) + ' · ' + t('draw.block') + ' ' + m[2];
+    if (m) return t('draw.facade') + ' · ' + t('draw.block') + ' ' + m[2];
+    return id;
+  };
   // Frames of the 3D tour (frontend/tools/renders): name and the caption key — what is on it.
   const RENDERS = [['evening-wide', 'dusk'], ['yard-wide', 'yard'], ['street-wide', 'street'], ['parking-wide', 'parking'], ['lobby-wide', 'lobby'],
     ['window-wide', 'window'], ['penthouse-wide', 'penthouse'], ['night-wide', 'night']]
@@ -20,7 +30,7 @@
 
   S.views.gallery = function (root) {
     const site = S.site;
-    let filter = 'all', lightbox = null, opener = null, planTypes = [], releaseFocus = null;
+    let filter = 'all', lightbox = null, opener = null, planTypes = [], releaseFocus = null, sheets = [];
     const page = h('div', { class: 'page-in nr gallery-page' });
     root.appendChild(page);
 
@@ -30,22 +40,26 @@
 
     const bar = h('div', { class: 'nr-pills', role: 'group', 'aria-label': t('galpg.filters') });
     const grid = h('div', { class: 'galpg-grid' });
-    const items = () => RENDERS.concat(site.galleryPhotos.map((p) => ({ photo: p, cat: 'city', cap: 'galpg.p.' + p.id })), plansOf(planTypes));
+    const items = () => HOUSE.concat(RENDERS, sheets.map((sh) => ({ sheet: sh.id, cat: 'drawings' })), site.galleryPhotos.map((p) => ({ photo: p, cat: 'city', cap: 'galpg.p.' + p.id })), plansOf(planTypes));
     const shown = () => items().filter((it) => filter === 'all' || it.cat === filter);
     // Caption: the title and, for a photo, «Фото: автор, лицензия» with a link to the file page.
     // A render: «Визуализация 3D-модели · закат»; a photo — its place and «Фото: автор, лицензия».
-    const title = (it) => (it.render ? t('nr.render') + ' · ' + t(it.time) : t(it.cap));
+    const title = (it) => (it.render ? t('nr.render') + ' · ' + t(it.time) : it.house ? t('draw.vizHouse') + ' · ' + t(it.time) : it.sheet ? sheetTitle(it.sheet) + ' · ' + t('draw.concept') : t(it.cap));
     const caption = (it) => [h('span', { class: 'galpg-title' }, title(it)), it.photo ? site.galleryCredit(it.photo) : null];
-    const picture = (it, sizes, cls) => (it.render ? site.renderImg(it.render, sizes, t('nr.render.alt') + ' — ' + t(it.time)) : site.galleryImg(it.photo, sizes, cls));
+    const sheetUrl = (it) => '/img/estate/' + it.sheet + '.' + S.sheets.lang() + '.svg';
+    const picture = (it, sizes, cls) => (it.render ? site.renderImg(it.render, sizes, t('nr.render.alt') + ' — ' + t(it.time))
+      : it.house ? S.sheets.picture('/img/estate/house-' + it.house, sizes, t('draw.vizHouse') + ' — ' + t(it.time), 2400, it.house === 'top' ? 1227 : 1350)
+        : it.sheet ? h('img', { src: sheetUrl(it), width: 420, height: 297, alt: sheetTitle(it.sheet), loading: 'lazy', decoding: 'async', class: 'galpg-sheet' })
+          : site.galleryImg(it.photo, sizes, cls));
 
     function drawBar() {
-      bar.replaceChildren(...FILTERS.filter(([k]) => k !== 'plans' || planTypes.length).map(([k, key]) => h('button', { type: 'button', class: 'nr-pill', 'aria-pressed': String(filter === k), onclick: () => { filter = k; drawBar(); drawGrid(); } }, t(key))));
+      bar.replaceChildren(...FILTERS.filter(([k]) => (k !== 'plans' || planTypes.length) && (k !== 'drawings' || sheets.length) && (k !== 'house' || HOUSE.length)).map(([k, key]) => h('button', { type: 'button', class: 'nr-pill', 'aria-pressed': String(filter === k), onclick: () => { filter = k; drawBar(); drawGrid(); } }, t(key))));
     }
     function drawGrid() {
       const list = shown();
       grid.replaceChildren(...list.map((it, i) => {
         let pic;
-        if (it.photo || it.render) pic = picture(it, '(max-width: 600px) calc(100vw - 32px), (max-width: 1000px) calc(50vw - 30px), 380px');
+        if (it.photo || it.render || it.house || it.sheet) pic = picture(it, '(max-width: 600px) calc(100vw - 32px), (max-width: 1000px) calc(50vw - 30px), 380px');
         else { pic = h('canvas', { role: 'img', 'aria-label': t(it.cap) }); paintPlan(pic, it.plan, 300, 200); }
         return h('figure', { class: 'galpg-card' },
           h('button', { type: 'button', class: 'galpg-shot' + (it.plan != null ? ' is-plan' : ''), 'aria-label': t('galpg.zoom') + ': ' + title(it), onclick: () => open(i) }, pic,
@@ -66,7 +80,8 @@
       const draw = () => {
         const it = list[i];
         let pic;
-        if (it.photo || it.render) { pic = picture(it, '(max-width: 680px) 100vw, 680px', 'lb-img'); pic.classList.add('lb-img'); pic.setAttribute('loading', 'eager'); }
+        if (it.sheet) pic = S.sheets.drawing(sheetUrl(it), null, sheetTitle(it.sheet));
+        else if (it.photo || it.render || it.house) { pic = picture(it, '(max-width: 680px) 100vw, 680px', 'lb-img'); pic.classList.add('lb-img'); pic.setAttribute('loading', 'eager'); }
         else { pic = h('canvas', { class: 'lb-canvas', role: 'img', 'aria-label': t(it.cap) }); paintPlan(pic, it.plan, 600, 400); }
         stage.replaceChildren(pic);
         cap.replaceChildren(...caption(it));
@@ -96,6 +111,7 @@
 
     drawBar(); drawGrid();
     let alive = true;
+    if (S.sheets) S.sheets.sheets().then((list) => { if (!alive || !list.length) return; sheets = list; drawBar(); drawGrid(); });
     (async () => {
       try {
         const id = await site.building();

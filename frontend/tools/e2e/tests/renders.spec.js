@@ -30,16 +30,21 @@ test('the hero: День / Вечер / Ночь change the frame of the tour, t
   }
 });
 
-// Every picture of the house on the public pages is a frame of the tour or a photo of the city with its author; no illustrations.
+// Every picture of the house on the public pages is a frame of the tour, a render or drawing made from the model's data
+// (frontend/tools/blender) or a photo of the city with its author; no illustrations.
 test('pictures: only frames of the 3D tour and signed photos of Dushanbe', async ({ page }) => {
   await mockComplex(page);
   for (const path of ['/', '/about', '/gallery', '/apartments', '/login']) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
-    const pics = await page.evaluate(() => [...document.querySelectorAll('main img, #app img, #view img')].map((i) => ({ src: new URL(i.currentSrc || i.src, location.href).pathname, credit: !!(i.closest('figure') && i.closest('figure').querySelector('.photo-credit')) })));
+    const pics = await page.evaluate(() => [...document.querySelectorAll('main img, #app img, #view img')].map((i) => ({ src: new URL(i.currentSrc || i.src, location.href).pathname, credit: !!(i.closest('figure') && i.closest('figure').querySelector('.photo-credit')),
+      note: ((i.closest('figure, .nr-planview') || {}).textContent || '') })));
     for (const p of pics) {
-      expect(p.src, path).toMatch(/^\/img\/(renders\/tour-|gallery\/|qr-binosoz\.svg)/);
+      // + the Blender renders of the house and the drawings (frontend/tools/blender), each with its note (drawings.spec.js).
+      expect(p.src, path).toMatch(/^\/img\/(renders\/tour-|gallery\/|qr-binosoz\.svg|estate\/(house-[A-Za-z0-9-]+-\d+\.webp|[A-Za-z0-9-]+\.(ru|tg|en)\.svg)$|plans\/p[0-9a-f]{8}-\d+\.webp$)/);
       if (p.src.startsWith('/img/gallery/')) expect(p.credit, path + ' ' + p.src).toBe(true);
+      // A render or a drawing from Blender always says what it is.
+      if (/^\/img\/(estate|plans)\//.test(p.src)) expect(p.note, path + ' ' + p.src).toMatch(/Визуализация|Концепт/);
     }
   }
 });

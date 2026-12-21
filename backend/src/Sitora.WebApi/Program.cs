@@ -56,6 +56,8 @@ builder.Services.AddSerilog((services, logger) =>
 });
 
 builder.Services.AddInfrastructure();
+// Чертежи и рендеры для PDF квартиры и альбома лежат в статике сайта (img/plans, img/estate).
+builder.Services.Configure<Sitora.Infrastructure.Services.PlanSheetOptions>(o => o.WebRoot = builder.Environment.WebRootPath ?? "");
 builder.Services.AddHttpContextAccessor();
 // Сжатие только статики сайта (CSS, JS, HTML, SVG): ответы API (JSON) не сжимаются — так нет риска BREACH для данных со
 // входом. Уровень Fastest: сжатие на лету не должно тормозить ответ.

@@ -18,6 +18,8 @@ public class RateLimitSettings
     public int ApplicationsPerHour { get; set; } = 3;
     // Страница проверки документа по QR (/verify): перебор кодов не даёт ничего, но и не бесплатен.
     public int VerifyPerMinute { get; set; } = 30;
+    // PDF чертежа квартиры (собирается на сервере): гостю — по IP.
+    public int PlanPdfPerMinute { get; set; } = 20;
 
     // AI-помощник: каждое сообщение — платный запрос к Claude, поэтому лимит на пользователя.
     public int AiPerHour { get; set; } = 60;
@@ -45,6 +47,7 @@ public static class RateLimitPolicies
     // Помощник на публичном сайте: по IP, минутный и суточный счётчики сразу.
     public const string AiPublic = "ai-public";
     public const string Verify = "verify";
+    public const string PlanPdf = "plan-pdf";
 }
 
 public static class SecuritySetup
@@ -72,6 +75,9 @@ public static class SecuritySetup
             // Свой счётчик, отдельный от заявок на квартиры и броней.
             options.AddPolicy(RateLimitPolicies.Verify, context =>
                 PerIp(context, s => s.VerifyPerMinute, TimeSpan.FromMinutes(1), "verify:"));
+
+            options.AddPolicy(RateLimitPolicies.PlanPdf, context =>
+                PerIp(context, s => s.PlanPdfPerMinute, TimeSpan.FromMinutes(1), "plan-pdf:"));
 
             options.AddPolicy(RateLimitPolicies.Applications, context =>
                 PerIp(context, s => s.ApplicationsPerHour, TimeSpan.FromHours(1), "applications:"));
