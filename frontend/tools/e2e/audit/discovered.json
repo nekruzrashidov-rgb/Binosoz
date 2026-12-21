@@ -1,0 +1,711 @@
+{
+ "manager": [
+  {
+   "base": "pipeline",
+   "path": [
+    0
+   ],
+   "label": "row:kcard:",
+   "title": "Заявка",
+   "modal": true
+  },
+  {
+   "base": "clients",
+   "path": [
+    1
+   ],
+   "label": "Новые · 6",
+   "title": "",
+   "modal": false
+  },
+  {
+   "base": "deals",
+   "path": [
+    8
+   ],
+   "label": "Новая сделка",
+   "title": "Новая сделка",
+   "modal": true
+  },
+  {
+   "base": "deals",
+   "path": [
+    9
+   ],
+   "label": "row:click.:",
+   "title": "Квартира № 2008",
+   "modal": true
+  },
+  {
+   "base": "clients",
+   "path": [
+    5
+   ],
+   "label": "📥 Импортировать из Excel",
+   "title": "Импорт клиентов",
+   "modal": true
+  },
+  {
+   "base": "clients",
+   "path": [
+    6
+   ],
+   "label": "Новый клиент",
+   "title": "Новый клиент",
+   "modal": true
+  },
+  {
+   "base": "clients",
+   "path": [
+    7
+   ],
+   "label": "row:click.:",
+   "title": "Карточка клиента",
+   "modal": true
+  },
+  {
+   "base": "clients-new",
+   "path": [
+    8
+   ],
+   "label": "Создать заявку",
+   "title": "Создать заявку",
+   "modal": true
+  },
+  {
+   "base": "clients-new",
+   "path": [
+    9
+   ],
+   "label": "Назначить менеджера",
+   "title": "Назначить менеджера",
+   "modal": true
+  },
+  {
+   "base": "templates",
+   "path": [
+    0
+   ],
+   "label": "Новый шаблон",
+   "title": "Новый шаблон",
+   "modal": true
+  },
+  {
+   "base": "templates",
+   "path": [
+    2
+   ],
+   "label": "Отправить в Telegram",
+   "title": "Отправить в Telegram: Напоминание о платеже",
+   "modal": true
+  },
+  {
+   "base": "templates",
+   "path": [
+    3
+   ],
+   "label": "Изменить",
+   "title": "Шаблон сообщения",
+   "modal": true
+  },
+  {
+   "base": "templates",
+   "path": [
+    4
+   ],
+   "label": "Удалить",
+   "title": "Подтверждение",
+   "modal": true
+  },
+  {
+   "base": "reviews",
+   "path": [
+    1
+   ],
+   "label": "Ответить",
+   "title": "Ответить",
+   "modal": true
+  },
+  {
+   "base": "objects",
+   "path": [
+    0
+   ],
+   "label": "row:card.obj-card:",
+   "title": "Rich Tower",
+   "modal": false
+  },
+  {
+   "base": "clients",
+   "path": [
+    7,
+    0
+   ],
+   "label": "✏️ Изменить",
+   "title": "Изменить клиента",
+   "modal": true
+  },
+  {
+   "base": "deals",
+   "path": [
+    9,
+    1
+   ],
+   "label": "График",
+   "title": "Квартира № 2008",
+   "modal": false
+  },
+  {
+   "base": "deals",
+   "path": [
+    9,
+    3
+   ],
+   "label": "Документы",
+   "title": "Квартира № 2008",
+   "modal": false
+  },
+  {
+   "base": "objects",
+   "path": [
+    0,
+    2
+   ],
+   "label": "Статистика",
+   "title": "Rich Tower",
+   "modal": false
+  },
+  {
+   "base": "deals",
+   "path": [
+    9,
+    3,
+    6
+   ],
+   "label": "Сформировать договор",
+   "title": "Договор по шаблону",
+   "modal": true
+  },
+  {
+   "base": "deals",
+   "path": [
+    9,
+    3,
+    7
+   ],
+   "label": "Создать документ",
+   "title": "Создать документ по сделке",
+   "modal": true
+  },
+  {
+   "base": "deals",
+   "path": [
+    9,
+    3,
+    8
+   ],
+   "label": "Данные покупателя",
+   "title": "Данные покупателя",
+   "modal": true
+  }
+ ],
+ "customer": [
+  {
+   "base": "wallet",
+   "path": [
+    0
+   ],
+   "label": "Показать данные карты",
+   "title": "Показать данные карты",
+   "modal": true
+  },
+  {
+   "base": "pay",
+   "path": [
+    3
+   ],
+   "label": "👛 Оплатить с кошелька",
+   "title": "Оплатить с кошелька",
+   "modal": true
+  },
+  {
+   "base": "review",
+   "path": [
+    0
+   ],
+   "label": "✏️ Изменить",
+   "title": "Изменить отзыв",
+   "modal": false
+  }
+ ],
+ "accountant": [
+  {
+   "base": "chats",
+   "path": [
+    0
+   ],
+   "label": "row:chat-row:",
+   "title": "Квартира № 2008",
+   "modal": true
+  },
+  {
+   "base": "cash",
+   "path": [
+    2
+   ],
+   "label": "+ Добавить операцию",
+   "title": "Добавить операцию",
+   "modal": true
+  },
+  {
+   "base": "cash",
+   "path": [
+    4
+   ],
+   "label": "↩ Сторно",
+   "title": "Сторно",
+   "modal": true
+  },
+  {
+   "base": "chats",
+   "path": [
+    0,
+    1
+   ],
+   "label": "График",
+   "title": "Квартира № 2008",
+   "modal": false
+  },
+  {
+   "base": "chats",
+   "path": [
+    0,
+    2
+   ],
+   "label": "Платежи",
+   "title": "Квартира № 2008",
+   "modal": false
+  },
+  {
+   "base": "chats",
+   "path": [
+    0,
+    3
+   ],
+   "label": "Документы",
+   "title": "Квартира № 2008",
+   "modal": false
+  },
+  {
+   "base": "chats",
+   "path": [
+    0,
+    1,
+    6
+   ],
+   "label": "🔔 Напомнить сейчас",
+   "title": "Подтверждение",
+   "modal": true
+  },
+  {
+   "base": "chats",
+   "path": [
+    0,
+    2,
+    7
+   ],
+   "label": "Сторно",
+   "title": "Сторно платежа",
+   "modal": true
+  },
+  {
+   "base": "chats",
+   "path": [
+    0,
+    3,
+    6
+   ],
+   "label": "Создать документ",
+   "title": "Создать документ по сделке",
+   "modal": true
+  },
+  {
+   "base": "chats",
+   "path": [
+    0,
+    3,
+    7
+   ],
+   "label": "Данные покупателя",
+   "title": "Данные покупателя",
+   "modal": true
+  }
+ ],
+ "content": [
+  {
+   "base": "catalog",
+   "path": [
+    0
+   ],
+   "label": "🧊 3D-помощник",
+   "title": "3D-помощник · Rich Tower",
+   "modal": true
+  },
+  {
+   "base": "construction",
+   "path": [
+    1
+   ],
+   "label": "Материалы",
+   "title": "",
+   "modal": false
+  },
+  {
+   "base": "construction",
+   "path": [
+    3
+   ],
+   "label": "Добавить этап",
+   "title": "Добавить этап",
+   "modal": true
+  },
+  {
+   "base": "construction",
+   "path": [
+    4
+   ],
+   "label": "Изменить",
+   "title": "Котлован",
+   "modal": true
+  },
+  {
+   "base": "catalog",
+   "path": [
+    11
+   ],
+   "label": "Добавить квартиру",
+   "title": "Добавить квартиру",
+   "modal": true
+  },
+  {
+   "base": "catalog",
+   "path": [
+    12
+   ],
+   "label": "Изменить",
+   "title": "Квартира № 101",
+   "modal": true
+  },
+  {
+   "base": "construction",
+   "path": [
+    1,
+    2
+   ],
+   "label": "Добавить материал",
+   "title": "Новый материал",
+   "modal": true
+  },
+  {
+   "base": "catalog",
+   "path": [
+    0,
+    1
+   ],
+   "label": "Заполнить вручную",
+   "title": "3D-помощник · Rich Tower",
+   "modal": false
+  }
+ ],
+ "objectadmin": [
+  {
+   "base": "objects",
+   "path": [
+    0
+   ],
+   "label": "row:card.obj-card:",
+   "title": "Rich Tower",
+   "modal": false
+  },
+  {
+   "base": "project",
+   "path": [
+    0
+   ],
+   "label": "row:card.proj-tile:",
+   "title": "3D-прогресс стройки — Rich Tower",
+   "modal": true
+  },
+  {
+   "base": "adminOverview",
+   "path": [
+    8
+   ],
+   "label": "Материалы →",
+   "title": "",
+   "modal": false
+  },
+  {
+   "base": "workers",
+   "path": [
+    1
+   ],
+   "label": "Список рабочих",
+   "title": "",
+   "modal": false
+  },
+  {
+   "base": "workers",
+   "path": [
+    3
+   ],
+   "label": "+ Рабочий",
+   "title": "Новый рабочий",
+   "modal": true
+  },
+  {
+   "base": "workers",
+   "path": [
+    4
+   ],
+   "label": "Поправить время: Ғафуров Тест, 14.12.202",
+   "title": "Ғафуров Тест — 14.12.2026",
+   "modal": true
+  },
+  {
+   "base": "users",
+   "path": [
+    0
+   ],
+   "label": "Пригласить сотрудника",
+   "title": "Пригласить сотрудника",
+   "modal": true
+  },
+  {
+   "base": "construction",
+   "path": [
+    1
+   ],
+   "label": "Материалы",
+   "title": "Итого по дому",
+   "modal": false
+  },
+  {
+   "base": "catalog",
+   "path": [
+    1
+   ],
+   "label": "Ввод в эксплуатацию",
+   "title": "Ввод дома в эксплуатацию",
+   "modal": true
+  },
+  {
+   "base": "construction",
+   "path": [
+    3
+   ],
+   "label": "Отчёт о ходе строительства",
+   "title": "Отчёт о ходе строительства",
+   "modal": true
+  },
+  {
+   "base": "catalog",
+   "path": [
+    2
+   ],
+   "label": "Данные для договора ✓",
+   "title": "Данные дома для договора долевого участия",
+   "modal": true
+  },
+  {
+   "base": "catalog",
+   "path": [
+    12
+   ],
+   "label": "Пересчитать цены",
+   "title": "Пересчитать цены",
+   "modal": true
+  },
+  {
+   "base": "objects",
+   "path": [
+    0,
+    2
+   ],
+   "label": "Сотрудники",
+   "title": "Rich Tower",
+   "modal": false
+  },
+  {
+   "base": "workers",
+   "path": [
+    1,
+    2
+   ],
+   "label": "Табель (PDF)",
+   "title": "Табель рабочих",
+   "modal": true
+  },
+  {
+   "base": "construction",
+   "path": [
+    1,
+    0
+   ],
+   "label": "Этапы",
+   "title": "Документы дома",
+   "modal": false
+  },
+  {
+   "base": "construction",
+   "path": [
+    1,
+    3
+   ],
+   "label": "Акт",
+   "title": "Акт приёма материалов",
+   "modal": true
+  }
+ ],
+ "owner": [
+  {
+   "base": "ownOverview",
+   "path": [
+    7
+   ],
+   "label": "row:pm-card.pm-kpi:",
+   "title": "Поступления по месяцам",
+   "modal": false
+  },
+  {
+   "base": "users",
+   "path": [
+    2
+   ],
+   "label": "все дома",
+   "title": "Дома сотрудника",
+   "modal": true
+  },
+  {
+   "base": "contracts",
+   "path": [
+    5
+   ],
+   "label": "Изменить",
+   "title": "Шаблон договора",
+   "modal": true
+  },
+  {
+   "base": "workers",
+   "path": [
+    1
+   ],
+   "label": "Новый дом",
+   "title": "Новый дом",
+   "modal": true
+  },
+  {
+   "base": "workers",
+   "path": [
+    3,
+    7
+   ],
+   "label": "Изменить",
+   "title": "Рабочий",
+   "modal": true
+  }
+ ],
+ "superadmin": [
+  {
+   "base": "users",
+   "path": [
+    0
+   ],
+   "label": "Заблокировать",
+   "title": "Подтверждение",
+   "modal": true
+  },
+  {
+   "base": "orgs",
+   "path": [
+    0
+   ],
+   "label": "Новая организация",
+   "title": "Новая организация",
+   "modal": true
+  },
+  {
+   "base": "orgs",
+   "path": [
+    1
+   ],
+   "label": "row:click.app-row:",
+   "title": "Карточка организации",
+   "modal": true
+  },
+  {
+   "base": "orgs",
+   "path": [
+    3
+   ],
+   "label": "Пригласить владельца",
+   "title": "Пригласить владельца",
+   "modal": true
+  },
+  {
+   "base": "tariffs",
+   "path": [
+    0
+   ],
+   "label": "Назначить тариф",
+   "title": "Назначить тариф",
+   "modal": true
+  },
+  {
+   "base": "tariffs",
+   "path": [
+    1
+   ],
+   "label": "Новый тариф",
+   "title": "Новый тариф",
+   "modal": true
+  },
+  {
+   "base": "tariffs",
+   "path": [
+    2
+   ],
+   "label": "Изменить",
+   "title": "Free",
+   "modal": true
+  },
+  {
+   "base": "apps",
+   "path": [
+    5
+   ],
+   "label": "Одобрить",
+   "title": "Одобрить заявку",
+   "modal": true
+  },
+  {
+   "base": "apps",
+   "path": [
+    6
+   ],
+   "label": "Отклонить",
+   "title": "Отклонить заявку",
+   "modal": true
+  },
+  {
+   "base": "orgs",
+   "path": [
+    1,
+    0
+   ],
+   "label": "Изменить название",
+   "title": "Изменить название",
+   "modal": true
+  }
+ ]
+}
