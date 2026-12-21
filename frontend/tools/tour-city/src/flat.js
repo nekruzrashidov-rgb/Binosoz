@@ -4,6 +4,7 @@ import * as T from 'three';
 import { buildHome, overlap, within } from './home.js';
 const DIR = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const MAIN = { bed: 5, sofa: 4, kitchen: 4, sink: 3, toilet: 2, tub: 2, shower: 2, closet: 2, table: 2 }; // what must be in the first look at a room
 export function makeFlat(S, u, t) { // u: { block: {footprint, setbacks, floors}, floor, areas, slot, rooms, area, kind, sides, model: {x, z, front} }
   if (!S || !S.plans || u.slot == null || !(u.slot >= 0)) return null;
   const gen = S.plans.forUnit(u.block, u.floor, u.areas, u.slot, u.rooms, { terrace: u.kind === 'penthouse' }); if (!gen) return null;
@@ -54,18 +55,18 @@ export function makeFlat(S, u, t) { // u: { block: {footprint, setbacks, floors}
     const xs = poly.map((p) => p.x), ys = poly.map((p) => p.y), ax = Math.min(...xs), bx = Math.max(...xs), ay = Math.min(...ys), by = Math.max(...ys), dots = [], spots = [], aims = [], N = 9;
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const x = ax + ((bx - ax) * (i + 0.5)) / N, z = ay + ((by - ay) * (j + 0.5)) / N; if (within(poly, x, z)) dots.push([x - cx, z - cz]); }
     for (const p of poly) { const mx = (ax + bx) / 2, mz = (ay + by) / 2; dots.push([p.x + (mx - p.x) * 0.06 - cx, p.y + (mz - p.y) * 0.06 - cz]); }
-    for (const t of built.items) if (t.room === r.i && !t.low) { const a = t.rect, m = [(a[0][0] + a[2][0]) / 2 - cx, (a[0][1] + a[2][1]) / 2 - cz], f = [(a[2][0] + a[3][0]) / 2 - cx, (a[2][1] + a[3][1]) / 2 - cz]; aims.push([f[0] + (f[0] - m[0]) * 0.1, f[1] + (f[1] - m[1]) * 0.1]); }
+    for (const t of built.items) if (t.room === r.i && !t.low) { const a = t.rect, m = [(a[0][0] + a[2][0]) / 2 - cx, (a[0][1] + a[2][1]) / 2 - cz], f = [(a[2][0] + a[3][0]) / 2 - cx, (a[2][1] + a[3][1]) / 2 - cz]; aims.push([f[0] + (f[0] - m[0]) * 0.1, f[1] + (f[1] - m[1]) * 0.1, MAIN[t.o] || 1]); }
     const wins = q ? q.walls.flatMap((w) => w.wins.filter((v) => !v.frost).map((v) => [0.25, 0.5, 0.75].map((k) => { const t = v.a + (v.b - v.a) * k; return [w.x + w.ux * t + w.nx * 0.25 - cx, w.z + w.uz * t + w.nz * 0.25 - cz]; }))) : [];
     let door = null; if (q) for (const w of q.walls) for (const d of w.doors) { const t = (d.a + d.b) / 2; if (d.entrance) door = [w.x + w.ux * t + w.nx * 0.2 - cx, w.z + w.uz * t + w.nz * 0.2 - cz]; if (d.entrance && q.key === 'hall') continue; for (const k of (r.area < 8 ? [0.1, 0.25, 0.4, 0.6, 0.75, 0.95] : [0.6, 0.75, 0.95, 1.2])) for (const l of [0, -0.3, 0.3, -0.6, 0.6]) spots.push([w.x + w.ux * (t + l) + w.nx * (w.h + k) - cx, w.z + w.uz * (t + l) + w.nz * (w.h + k) - cz, 1]); }
     for (const d of dots) spots.push([...d, 0]); // the rest of the room: when a thing or a corner is in the way at the door
-    const half = 0.78; let best = null;
+    const half = innerWidth < innerHeight ? 0.34 : 0.78; /* half of what the screen takes in: a phone held upright sees less */  let best = null;
     for (const least of r.area < 8 ? [0.3, 0.2, 0.05] : [0.5, 0.4, 0.3, 0.2, 0.05]) {
       for (const [x, z, at] of spots) {
         if (!within(poly, x + cx, z + cz)) continue; const free = room4(x, z); if (free < least) continue;
-        const see = dots.map(([a, b]) => ({ a: Math.atan2(-(a - x), -(b - z)), ok: Math.hypot(a - x, b - z) > 0.3 && hit(x, z, a, b) > 0.98 })), as = aims.map(([a, b]) => ({ a: Math.atan2(-(a - x), -(b - z)), ok: Math.hypot(a - x, b - z) > 0.35 && hit(x, z, a, b) > 0.97 })), ws = wins.map((w) => w.map(([a, b]) => ({ a: Math.atan2(-(a - x), -(b - z)), ok: hit(x, z, a, b) > 0.97 })));
+        const see = dots.map(([a, b]) => ({ a: Math.atan2(-(a - x), -(b - z)), ok: Math.hypot(a - x, b - z) > 0.3 && hit(x, z, a, b) > 0.98 })), as = aims.map(([a, b, k]) => ({ k, a: Math.atan2(-(a - x), -(b - z)), ok: Math.hypot(a - x, b - z) > (r.area > 8 ? 1.3 : 0.35) && hit(x, z, a, b) > 0.97 })), ws = wins.map((w) => w.map(([a, b]) => ({ a: Math.atan2(-(a - x), -(b - z)), ok: hit(x, z, a, b) > 0.97 })));
         for (let k = 0; k < 32; k++) {
           const yaw = (k * Math.PI) / 16, inv = (e) => e.ok && Math.abs(wrap(e.a - yaw)) < half, room = see.filter(inv).length / see.length, glass = ws.length ? ws.reduce((m, w) => Math.max(m, w.filter(inv).length / 3), 0) : 0, ahead = hit(x, z, x - Math.sin(yaw) * 12, z - Math.cos(yaw) * 12) * 12;
-          const ent = door && r.key === 'hall' && Math.abs(wrap(Math.atan2(-(door[0] - x), -(door[1] - z)) - yaw)) < half * 0.75 && hit(x, z, door[0], door[1]) > 0.97 ? 0.9 : 0, things1 = as.length ? as.filter(inv).length / as.length : 0, score = room + things1 * 0.8 + glass * 0.5 + (at ? 0.2 : 0) + ent + Math.min(ahead, r.key === 'hall' ? 1.5 : 4) * 0.07 - Math.max(0, 0.5 - free) * 0.8;
+          const ent = door && r.key === 'hall' && Math.abs(wrap(Math.atan2(-(door[0] - x), -(door[1] - z)) - yaw)) < half * 0.75 && hit(x, z, door[0], door[1]) > 0.97 ? 0.9 : 0, things1 = as.length ? as.filter((e) => e.ok && Math.abs(wrap(e.a - yaw)) < half * 0.7).reduce((q, e) => q + e.k, 0) / as.reduce((q, e) => q + e.k, 0) : 0, score = room * (half < 0.5 ? 0.45 : 1) + things1 * (half < 0.5 ? 1.2 : 0.8) + glass * (half < 0.5 ? 0.15 : 0.5) + (at ? 0.2 : 0) + ent + Math.min(ahead, r.key === 'hall' ? 1.5 : 4) * 0.07 - Math.max(0, 0.5 - free) * 0.8;
           if (!best || score > best.score) best = { x, z, yaw, clear: ahead, free, seen: room, glass, score };
         }
       }

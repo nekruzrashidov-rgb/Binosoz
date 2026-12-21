@@ -24002,6 +24002,7 @@ void main() {
           (jn(xi, rtT("room.plan"), () => Vi(0), !w), jn(xi, rtT("room.shopIn"), () => Vi(1), !!w)),
         (xi.hidden = Se !== "flat" && Se !== "shop"),
         (c("flatNote").hidden = Se !== "flat"),
+        requestAnimationFrame(() => { let a1 = xi.querySelector(".on"); a1 && (xi.scrollLeft = a1.offsetLeft - (xi.clientWidth - a1.offsetWidth) / 2); }), // the chosen room is whole in the list
         (c("moveHint").textContent = rtT(w === 0 || (Se !== "lift" && matchMedia("(pointer:coarse)").matches) ? "hint.look" : Se === "lift" ? "hint.lift" : "hint.walk")),
         Se === "hall" &&
           (c("moveHint").textContent = rtT(Ee < 3 ? "hint.shopDoor" : "hint.flatDoor")),
@@ -24170,11 +24171,12 @@ void main() {
     function rtPlace() {
       if (Se !== "flat" || !p) return null;
       let q = u.position.clone().applyAxisAngle(Th(0, 1, 0), E).add(C);
-      return { generated: !!rtFlat, plan3d: !g, inside: rtFlat ? rtFlat.inside(u.position.x, u.position.z) : null, eye: +u.position.y.toFixed(2), camera: [q.x, q.y, q.z].map((v) => +v.toFixed(2)), outer: [d.position.x, d.position.y, d.position.z].map((v) => +v.toFixed(2)),
+      return { generated: !!rtFlat, plan3d: !g, fov: u.fov, shade: rtShadeOf === N, casters: l.children.filter((m1) => m1 !== N && m1.castShadow && !m1.isLight).length, inside: rtFlat ? rtFlat.inside(u.position.x, u.position.z) : null, eye: +u.position.y.toFixed(2), camera: [q.x, q.y, q.z].map((v) => +v.toFixed(2)), outer: [d.position.x, d.position.y, d.position.z].map((v) => +v.toFixed(2)),
         floorY: +C.y.toFixed(2), tower: !!(y && y.visible), cut: rtCutL.length, box: rtTowerBox(), kept: y ? y.children.reduce((a, m1) => a + (m1.count || 0), 0) - rtCutL.length : 0, over: rtFlat ? +rtFlat.over.toFixed(2) : null, plan: rtFlat ? rtFlat.plan : null };
     }
     // Daylight of the generated apartment: the real sun in its axes; the room is bright when the sun meets the windows.
-    let rtLampK = [1, 1], // a small room needs a weaker lamp
+    let rtShadeOf = null, // whose shadows are in the map of the rooms
+      rtLampK = [1, 1], // a small room needs a weaker lamp
       rtShadeNew = !1,
       rtSunWas = null,
       rtSunAng = null;
@@ -24188,7 +24190,7 @@ void main() {
         k = Math.min(1, s.meets * 1.6);
       O.position.set(s.x * 22, Math.max(0.05, s.y) * 22, s.z * 22);
       (O.intensity = (g ? 2.1 : 2.4) * day * Math.min(1, s.y * 6)), (S.intensity = g ? 0.5 + day * (1.05 + 0.75 * k) : 1.7), S.groundColor.setHex(0xcfc6ba), S.color.setHex(0xffffff);
-      let lamp = $ && g ? 0.08 + 0.92 * F : 0;
+      let lamp = $ && g ? 0.08 + 0.92 * Math.max(F, 0.5 * ma.dusk.value) : 0; // warm lamps from the evening on
       (z.intensity = 6.5 * lamp * rtLampK[0]), (D.intensity = 5 * lamp * rtLampK[1]);
       (!rtSunAng || rtSunAng.distanceTo(O.position) > 0.4) && ((rtSunAng = O.position.clone()), (i.shadowMap.needsUpdate = !0));
       window.RT && RT.interior && (RT.interior.sun = { meets: +s.meets.toFixed(3), light: +S.intensity.toFixed(3) });
@@ -24329,6 +24331,7 @@ void main() {
           (i.autoClear = !1),
           i.clearDepth(),
           (i.shadowMap.needsUpdate = rtShadeNew)), // the street has just taken the flag: the rooms draw their own shadows too
+        (i.shadowMap.needsUpdate && (rtShadeOf = N)),
         i.render(l, u),
         (i.autoClear = !0);
     }

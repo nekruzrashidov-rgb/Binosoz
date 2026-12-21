@@ -254,3 +254,5 @@ footer{justify-content:center}#views{position:static;transform:none}#views butto
 @media(max-width:1100px){#flatNote{left:10px;top:122px}}
 @media(max-width:820px){#flatNote{left:12px;top:132px;max-width:calc(100vw - 130px);font-size:11px}}
 @media(max-height:580px){#flatNote{left:10px;top:60px}}
+/* a phone: the bars never make the page wider than the screen */
+@media(max-width:820px){#quick,#tool,.group{max-width:calc(100% - 12px)}#quick{overflow-x:auto;scrollbar-width:none}}

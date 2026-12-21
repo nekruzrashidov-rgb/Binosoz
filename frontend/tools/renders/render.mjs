@@ -37,7 +37,7 @@ const SHOTS = {
   'parking-wide': ['day', WIDE, "RT.select(1, 9, 1); document.getElementById('goPark').click(); for (let i = 0; i < 400; i++) { RT.park().tick(0.05); const s = RT.park().state(); if (s.at && s.moving === 'in' && s.at[2] < 13.6) break; } turn(600, -12); 0", 0.5],
   'lobby-wide': ['day', WIDE, "RT.select(1, 9, 1); document.getElementById('lobbyAlt').click(); walk('KeyW', 1500).then(() => { RT.callLift(2); return 0; })", 2.35],
   'window-wide': ['day', WIDE, 'RT.select(1, 14, 2); RT.windowView(); 0', 2.5],
-  'penthouse-wide': ['evening', WIDE, "document.getElementById('pent').click(); document.querySelectorAll('#roomNav button')[1].click(); turn(500, 22); 0", 2],
+  'penthouse-wide': ['evening', WIDE, "document.getElementById('pent').click(); document.querySelectorAll('#roomNav button')[1].click(); 0", 2],
 };
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
 
