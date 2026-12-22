@@ -262,6 +262,8 @@ public static class ErrorCatalog
         E("Правило цены изменено другим пользователем", "price_rule_conflict", "Қоидаи нархро корбари дигар тағйир дод", "The price rule was changed by another user");
         E("Этаж не найден", "floor_not_found", "Ошёна ёфт нашуд", "Floor not found");
         E("Квартира не найдена", "apartment_not_found", "Манзил ёфт нашуд", "Apartment not found");
+        E("Чертёж этой квартиры ещё не готов", "plan_sheet_not_found", "Нақшаи ин хона ҳоло тайёр нест", "The drawing of this apartment is not ready yet");
+        E("Альбом проекта ещё не собран", "album_not_found", "Албоми лоиҳа ҳоло тайёр нест", "The project album is not ready yet");
         E("План этажа не задан", "floor_plan_not_found", "Нақшаи ошёна муайян нашудааст", "The floor plan is not set");
         E("Пустой шаблон плана", "invalid_floor_plan", "Қолаби нақша холӣ аст", "Empty plan template");
         E("Шаблон должен начинаться с <svg>", "invalid_floor_plan", "Қолаб бояд бо <svg> оғоз шавад", "The template must start with <svg>");

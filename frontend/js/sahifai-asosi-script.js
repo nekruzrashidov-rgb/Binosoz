@@ -568,7 +568,10 @@
       const eq = S.priceEq(a.price, a.currency, st.rate);
       const m = cheapestMonthly(a.price);
       const badge = S.eco && S.eco.badge(st.building.eco);
-      return h('div', { class: 'nr-detail' + (plan ? '' : ' nr-detail--unit') }, plan ? h('div', { class: 'nr-detail-pic' }, plan, planNote) : null,
+      // The drawings of the apartment (chertezhi-script.js): «План / Чертёж / 3D» when it has them, the live 2D plan otherwise.
+      const live = plan ? h('div', null, plan, planNote) : null;
+      const pic = plan ? (S.sheets ? S.sheets.view(a, { old: live, on3d: () => { pickApt(a); scrollTo('home'); } }) : live) : null;
+      return h('div', { class: 'nr-detail' + (plan ? '' : ' nr-detail--unit') }, plan ? h('div', { class: 'nr-detail-pic' }, pic) : null,
         h('div', { class: 'nr-detail-body' },
           h('div', { class: 'nr-detail-kicker' }, S.unitName(a) + ' · ' + S.floorName({ number: a.floor, parking: a.floor < 0 })),
           h('h3', { class: 'nr-detail-type' }, S.unitType(a), a.kind === 'penthouse' ? h('span', { class: 'chip warn nr-badge-ph' }, t('kind.penthouseOne')) : null),

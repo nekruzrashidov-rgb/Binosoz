@@ -28,6 +28,9 @@ using Sitora.WebApi.Validators;
 // Проверка контейнера: опросить уже запущенный API и выйти, не поднимая второй экземпляр.
 if (args.Contains(HealthProbe.Command))
     return await HealthProbe.RunAsync();
+// Проверка образа: шрифт PDF чертежей (Lato) рисует все буквы подписей, без базы и сервера.
+if (args.Contains(PdfFontCheck.Command))
+    return PdfFontCheck.Run(Console.Out);
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -56,6 +59,8 @@ builder.Services.AddSerilog((services, logger) =>
 });
 
 builder.Services.AddInfrastructure();
+// Чертежи и рендеры для PDF квартиры и альбома лежат в статике сайта (img/plans, img/estate).
+builder.Services.Configure<Sitora.Infrastructure.Services.PlanSheetOptions>(o => o.WebRoot = builder.Environment.WebRootPath ?? "");
 builder.Services.AddHttpContextAccessor();
 // Сжатие только статики сайта (CSS, JS, HTML, SVG): ответы API (JSON) не сжимаются — так нет риска BREACH для данных со
 // входом. Уровень Fastest: сжатие на лету не должно тормозить ответ.
