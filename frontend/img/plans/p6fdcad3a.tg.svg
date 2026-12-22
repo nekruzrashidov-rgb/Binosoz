@@ -91,8 +91,8 @@
 <polygon points="195.89,155.72 187.64,147.47 184.82,150.29 193.07,158.54" fill="#ffffff" stroke="#111111" stroke-width="0.18"/>
 <line x1="194.23" y1="157.38" x2="185.98" y2="149.13" stroke="#111111" stroke-width="0.18"/>
 <line x1="194.73" y1="156.88" x2="186.48" y2="148.63" stroke="#111111" stroke-width="0.18"/>
-<line x1="239.23" y1="104.06" x2="245.11" y2="109.93" stroke="#111111" stroke-width="0.35"/>
-<path d="M 245.11 109.93 A 8.31 8.31 0 0 1 233.36 109.94" fill="none" stroke="#111111" stroke-width="0.18" stroke-dasharray="1 0.6"/>
+<line x1="233.36" y1="109.94" x2="239.24" y2="115.81" stroke="#111111" stroke-width="0.35"/>
+<path d="M 239.24 115.81 A 8.31 8.31 0 0 0 239.23 104.06" fill="none" stroke="#111111" stroke-width="0.18" stroke-dasharray="1 0.6"/>
 <line x1="234.99" y1="93" x2="242.06" y2="89.25" stroke="#111111" stroke-width="0.35"/>
 <path d="M 242.06 89.25 A 8.00 8.00 0 0 1 238.74 100.07" fill="none" stroke="#111111" stroke-width="0.18" stroke-dasharray="1 0.6"/>
 <line x1="228.47" y1="111" x2="220.49" y2="115.16" stroke="#111111" stroke-width="0.35"/>

@@ -28,6 +28,9 @@ using Sitora.WebApi.Validators;
 // Проверка контейнера: опросить уже запущенный API и выйти, не поднимая второй экземпляр.
 if (args.Contains(HealthProbe.Command))
     return await HealthProbe.RunAsync();
+// Проверка образа: шрифт PDF чертежей (Lato) рисует все буквы подписей, без базы и сервера.
+if (args.Contains(PdfFontCheck.Command))
+    return PdfFontCheck.Run(Console.Out);
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {

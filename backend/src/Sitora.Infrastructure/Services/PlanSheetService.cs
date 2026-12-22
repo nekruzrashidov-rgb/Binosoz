@@ -92,64 +92,36 @@ public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheet
         foreach (var p in types)
             if (await TryReadBytesAsync($"img/plans/{p.Key}-1600.webp", ct) is { } b)
                 colour.Add((b, Text(l, "block") + " " + p.Block + " · " + Area(p.Area, l)));
-        var renders = new List<(byte[] Img, string Caption)>();
-        foreach (var r in RenderOrder)
-            if (await TryReadBytesAsync($"img/estate/house-{r}-2400.webp", ct) is { } b)
-                renders.Add((b, Text(l, "r." + r)));
-        var cover = await TryReadBytesAsync("img/estate/house-aerial-morning-2400.webp", ct);
-        var facadeImgs = new Dictionary<string, List<byte[]>>();
-        foreach (var code in manifest.Blocks.Keys)
-        {
-            var list = new List<byte[]>();
-            for (var i = 1; i <= 4; i++)
-                if (await TryReadBytesAsync($"img/estate/house-facade-{code}-{i}-1600.webp", ct) is { } b)
-                    list.Add(b);
-            facadeImgs[code] = list;
-        }
         var date = Today();
 
         return QuestDocument.Create(c =>
         {
-            // Обложка.
+            // Обложка — текст и генплан-чертёж дальше; рендеров дома в альбоме нет (решение владельца 22.12: дом на сайте и в
+            // материалах — только в стиле 3D-тура).
             c.Page(page =>
             {
                 page.Size(PageSizes.A3.Landscape());
-                page.Margin(0);
-                page.Content().Layers(layers =>
+                page.Margin(56);
+                page.Content().AlignBottom().Column(col =>
                 {
-                    if (cover is not null)
-                        layers.PrimaryLayer().Image(cover).FitUnproportionally();
-                    else
-                        layers.PrimaryLayer().Background(Colors.Grey.Lighten4);
-                    layers.Layer().AlignBottom().Padding(36).Background(Colors.White).Padding(24).Column(col =>
-                    {
-                        col.Item().Text("Rich Tower").FontSize(40).Bold();
-                        col.Item().Text(Text(l, "album")).FontSize(22);
-                        col.Item().PaddingTop(6).Text(address).FontSize(12).FontColor(Colors.Grey.Darken2);
-                        col.Item().PaddingTop(10).Text(Text(l, "concept")).FontSize(12).Bold();
-                        col.Item().Text(Text(l, "viz") + " · " + date).FontSize(10).FontColor(Colors.Grey.Darken2);
-                    });
+                    col.Item().Text("Rich Tower").FontSize(48).Bold();
+                    col.Item().Text(Text(l, "album")).FontSize(24);
+                    col.Item().PaddingTop(8).Text(address).FontSize(13).FontColor(Colors.Grey.Darken2);
+                    col.Item().PaddingTop(14).Text(Text(l, "concept")).FontSize(13).Bold();
+                    col.Item().Text(date).FontSize(11).FontColor(Colors.Grey.Darken2);
                 });
             });
             void Sheet(string id) { if (svgs.TryGetValue(id, out var s)) SvgPage(c, s); }
             Sheet("genplan");
-            ImagePage(c, renders.FirstOrDefault(r => r.Caption == Text(l, "r.top")), l);
             foreach (var s in sheets.Where(s => s.Kind == "floor"))
                 Sheet(s.Id);
             foreach (var s in sheets.Where(s => s.Kind == "facade"))
-            {
                 Sheet(s.Id);
-                var code = s.Id["facades-".Length..];
-                if (facadeImgs.TryGetValue(code, out var imgs) && imgs.Count > 0)
-                    GridPage(c, imgs.Select((b, i) => (b, $"{Text(l, "facade")} {code}-{i + 1}")).ToList(), l, 4);
-            }
             Sheet("section");
             foreach (var s in typeSvgs)
                 SvgPage(c, s);
             if (colour.Count > 0)
                 GridPage(c, colour, l, 3, Text(l, "vizFlat"));
-            foreach (var r in renders.Where(r => r.Caption != Text(l, "r.top")))
-                ImagePage(c, r, l);
         }).WithMetadata(new DocumentMetadata { Title = "Rich Tower — " + Text(l, "album") }).GeneratePdf();
     }
 
@@ -163,32 +135,68 @@ public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheet
         return string.Equals(slug, org, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static readonly string[] RenderOrder = ["top", "axon", "aerial-morning", "aerial-sunset", "aerial-ne", "yard", "street", "night"];
+    // Шрифт листов в PDF — всегда Lato, встроенный в QuestPDF: системные шрифты QuestPDF не читает (UseSystemFonts = false),
+    // в образе aspnet их и нет, а Onest сайта подключён как woff2. Так PDF одинаков на любой машине и в контейнере.
+    private const string SiteFont = "font-family=\"Onest, Arial, Helvetica, sans-serif\"";
+    public static string ForPdf(string svg) => svg.Replace(SiteFont, "font-family=\"Lato\"", StringComparison.Ordinal);
 
     private static void SvgPage(IDocumentContainer c, string svg) =>
         c.Page(page =>
         {
             page.Size(PageSizes.A3.Landscape());
             page.Margin(0);
-            page.Content().Svg(svg).FitArea();
+            page.Content().Svg(ForPdf(svg)).FitArea();
         });
 
-    private static void ImagePage(IDocumentContainer c, (byte[] Img, string Caption) r, string l)
+    // Буквы всех подписей листов (img/plans, img/estate), которых нет в Lato. Проверка не зависит от шрифтов машины:
+    // QuestPDF рисует только свои и зарегистрированные шрифты. Пустой список — все буквы ru/tg/en (ӣ ӯ ҳ қ ҷ ғ) на месте.
+    // Включает ThrowOnMissingTextGlyphs на время проверки (настройка общая: вызывать без параллельных PDF).
+    public static IReadOnlyList<char> MissingGlyphs(string webRoot)
     {
-        if (r.Img is null)
-            return;
-        c.Page(page =>
+        var chars = new SortedSet<char>();
+        foreach (var dir in new[] { "img/plans", "img/estate" })
         {
-            page.Size(PageSizes.A3.Landscape());
-            page.Margin(28);
-            page.Content().Column(col =>
-            {
-                col.Item().Extend().AlignCenter().AlignMiddle().Image(r.Img).FitArea();
-                col.Item().PaddingTop(8).Text(r.Caption).FontSize(12).Bold();
-            });
-            page.Footer().Text(Text(l, "viz") + " · " + Text(l, "concept")).FontSize(9).FontColor(Colors.Grey.Darken2);
-        });
+            var path = Path.Combine(webRoot, dir);
+            if (!Directory.Exists(path))
+                continue;
+            foreach (var file in Directory.EnumerateFiles(path, "*.svg"))
+                foreach (Match m in SvgText().Matches(File.ReadAllText(file)))
+                    foreach (var ch in System.Net.WebUtility.HtmlDecode(m.Groups[1].Value))
+                        if (!char.IsWhiteSpace(ch))
+                            chars.Add(ch);
+        }
+        return MissingGlyphsOf(chars);
     }
+
+    public static IReadOnlyList<char> MissingGlyphsOf(IEnumerable<char> text)
+    {
+        var chars = new SortedSet<char>(text.Where(ch => !char.IsWhiteSpace(ch)));
+        var before = QuestPDF.Settings.ThrowOnMissingTextGlyphs;
+        QuestPDF.Settings.ThrowOnMissingTextGlyphs = true;
+        try
+        {
+            bool Renders(string text)
+            {
+                try
+                {
+                    QuestDocument.Create(c => c.Page(p => p.Content().Text(text).FontFamily("Lato"))).GeneratePdf();
+                    return true;
+                }
+                catch (QuestPDF.Drawing.Exceptions.DocumentDrawingException)
+                {
+                    return false;
+                }
+            }
+            return chars.Count == 0 || Renders(new string(chars.ToArray())) ? [] : chars.Where(ch => !Renders(ch.ToString())).ToList();
+        }
+        finally
+        {
+            QuestPDF.Settings.ThrowOnMissingTextGlyphs = before;
+        }
+    }
+
+    [GeneratedRegex("<text[^>]*>([^<]*)</text>")]
+    private static partial Regex SvgText();
 
     private static void GridPage(IDocumentContainer c, List<(byte[] Img, string Caption)> items, string l, int columns, string? footer = null) =>
         c.Page(page =>
@@ -205,7 +213,7 @@ public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheet
                         col.Item().PaddingTop(4).Text(caption).FontSize(10);
                     });
             });
-            page.Footer().Text((footer ?? Text(l, "viz")) + " · " + Text(l, "concept")).FontSize(9).FontColor(Colors.Grey.Darken2);
+            page.Footer().Text((footer ?? Text(l, "vizFlat")) + " · " + Text(l, "concept")).FontSize(9).FontColor(Colors.Grey.Darken2);
         });
 
     // ---------- files ----------
@@ -264,18 +272,8 @@ public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheet
         ["flat"] = ("План квартиры", "Нақшаи хона", "Apartment plan"),
         ["album"] = ("Альбом проекта", "Албоми лоиҳа", "Project album"),
         ["concept"] = ("Концепт, не проектная документация", "Консепсия, ҳуҷҷати лоиҳавӣ нест", "Concept, not design documentation"),
-        ["viz"] = ("Визуализация 3D-модели, концепт", "Визуализатсияи модели 3D, консепсия", "3D model visualisation, concept"),
         ["vizFlat"] = ("Визуализация, мебель — пример", "Визуализатсия, мебел — намуна", "Visualisation, furniture is an example"),
         ["block"] = ("Блок", "Блок", "Block"),
-        ["facade"] = ("Фасад", "Намо", "Elevation"),
-        ["r.top"] = ("Генплан, вид сверху", "Нақшаи генералӣ, аз боло", "Site plan from above"),
-        ["r.axon"] = ("Аксонометрия комплекса", "Аксонометрияи маҷмаа", "Axonometric view of the complex"),
-        ["r.aerial-morning"] = ("С птичьего полёта, утро", "Аз баландӣ, субҳ", "Aerial view, morning"),
-        ["r.aerial-sunset"] = ("С птичьего полёта, закат", "Аз баландӣ, ғуруб", "Aerial view, sunset"),
-        ["r.aerial-ne"] = ("С северо-востока, день", "Аз шимолу шарқ, рӯз", "From the north-east, day"),
-        ["r.yard"] = ("Двор", "Ҳавлӣ", "The yard"),
-        ["r.street"] = ("С улицы", "Аз кӯча", "From the street"),
-        ["r.night"] = ("Ночь", "Шаб", "Night"),
     };
 
     private static string Text(string l, string key) =>

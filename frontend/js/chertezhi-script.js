@@ -97,13 +97,12 @@
     x.focus();
   }
 
-  // Sheets of the complex (img/estate/sheets.json) and the renders of the house, for the gallery and /about.
+  // Sheets of the complex (img/estate/sheets.json), for the gallery and /about.
   let estate = null;
   function sheets() {
     if (!estate) estate = fetch('/img/estate/sheets.json').then((r) => (r.ok ? r.json() : [])).catch(() => []);
     return estate;
   }
-  const HOUSE = ['axon', 'aerial-morning', 'aerial-sunset', 'aerial-ne', 'yard', 'street', 'night', 'top'];
 
-  S.sheets = { load, keyOf, view, drawing, picture, lightbox, sheets, HOUSE, lang };
+  S.sheets = { load, keyOf, view, drawing, picture, lightbox, sheets, lang };
 })();

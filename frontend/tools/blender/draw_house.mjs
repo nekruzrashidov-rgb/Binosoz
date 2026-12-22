@@ -72,7 +72,7 @@ function genplan(lang, no) {
       const cy = (b2.y0 + b2.y1) / 2;
       [[b2.x0 + 2, b2.x1 - 2, cy - 1.2], [b2.x1 - 2, b2.x0 + 2, cy + 1.2]].forEach(([x1, x2, y]) => { const d = Math.sign(x2 - x1); s.push(line(x1, y, x2, y, MID), poly([{ x: x2, y }, { x: x2 - d * 1.6, y: y - 0.8 }, { x: x2 - d * 1.6, y: y + 0.8 }], `fill="${INK}"`)); });
     } else s.push(poly(pts, `fill="#ffffff" stroke="${INK}" stroke-width="${THIN}"`));
-    s.push(text(c.x, c.y + (z.kind === 'parking_ramp' ? 7 : 0.8), t('draw.zone.' + z.kind), { size: 2.2, anchor: 'middle' }));
+    s.push(text(c.x, c.y + (z.kind === 'parking_ramp' ? 7 : 0.8), t('draw.zone.' + z.kind), { size: 2.2, anchor: 'middle', halo: true }));
   });
   placed.forEach(({ b, ring, top }) => {
     s.push(`<path d="${ringPath(ring, X)}" fill="#ffffff" stroke="${INK}" stroke-width="${THICK}"/>`, hatch([ring.map(X)], 1.0, 0.12));
@@ -132,15 +132,14 @@ function floorSheet(fl, lang, no) {
   s.push(poly(st, `fill="#ffffff" stroke="${INK}" stroke-width="${MID}"`));
   for (let i = 1; i < 10; i++) { const a = add(st[0], mul(sub(st[1], st[0]), i / 10)), b = add(st[3], mul(sub(st[2], st[3]), i / 10)); s.push(line(a.x, a.y, b.x, b.y, THIN)); }
   const cc = X(centroid(fl.core.poly));
-  s.push(text(cc.x, cc.y + 7, t('draw.lifts') + ' · ' + t('draw.stair'), { size: 2.2, anchor: 'middle' }));
+  s.push(text(cc.x, cc.y + 8.5, t('draw.lifts') + ' · ' + t('draw.stair'), { size: 2.2, anchor: 'middle', halo: true }));
   const corr = X(S.geom.pole(fl.corridor.map((p) => ({ x: p.x, y: p.y }))));
   void corr;
   // Labels of the apartments: numbers on the floors of this type, rooms, area.
   fl.units.forEach((u) => {
     const c = X(S.geom.pole(u.poly.map((p) => ({ x: p.x, y: p.y }))));
     const kind = u.kind === 'Penthouse' ? t('kind.penthouseOne') : t('layouts.type' + Math.min(4, u.rooms));
-    s.push(rectEl(c.x - 14, c.y - 5.2, 28, 10.6, 'fill="#ffffff" fill-opacity="0.9" stroke="none"'));
-    s.push(text(c.x, c.y - 1.6, nums(u.numbers), { size: 2.6, weight: 700, anchor: 'middle' }), text(c.x, c.y + 1.6, kind, { size: 2.1, anchor: 'middle' }), text(c.x, c.y + 4.4, num(lang, u.area, 1) + ' ' + t('draw.m2'), { size: 2.3, weight: 600, anchor: 'middle' }));
+    s.push(text(c.x, c.y - 1.6, nums(u.numbers), { size: 2.6, weight: 700, anchor: 'middle', halo: true }), text(c.x, c.y + 1.6, kind, { size: 2.1, anchor: 'middle', halo: true }), text(c.x, c.y + 4.4, num(lang, u.area, 1) + ' ' + t('draw.m2'), { size: 2.3, weight: 600, anchor: 'middle', halo: true }));
   });
   // Overall dimensions.
   const dy = oy + bb.y1 * k + 10, dx = ox + bb.x0 * k - 10;
@@ -152,7 +151,7 @@ function floorSheet(fl, lang, no) {
   s.push(scaleBar(AREA.x0 + 2, AREA.y0 + 8, scale, 10, t('draw.scale') + ' 1:' + scale, lang === 'en' ? 'm' : 'м'));
   const floorsText = fl.floors.length > 1 ? `${t('draw.floors')} ${fl.floors[0]}–${fl.floors[fl.floors.length - 1]}` : `${t('draw.floor')} ${fl.floors[0]}`;
   const sum = fl.units.reduce((a, u) => a + u.area, 0);
-  s.push(text(AREA.x0 + 2, AREA.y1 - 2, `${t('draw.block')} ${fl.block} · ${floorsText} · ${t('draw.note').split('.')[0]}.`, { size: 2.4 }));
+  s.push(text(AREA.x0 + 2, AREA.y1 - 2, `${t('draw.block')} ${fl.block} · ${floorsText}`, { size: 2.4 }));
   return sheet(s.join('\n'), stamp(t, `${fl.top ? t('draw.topPlan') : t('draw.floorPlan')} · ${t('draw.block')} ${fl.block} · ${floorsText}`, scale, no, num(lang, sum, 1) + ' ' + t('draw.m2')), labelsOf(t));
 }
 
@@ -306,8 +305,8 @@ function sectionSheet(lang, no) {
     }
     // Floor numbers on the left, levels on the right.
     for (let n = -PARKING_LEVELS; n <= sc.m.b.floorsCount; n++) { if (n === 0) continue; const z = (n > 0 ? n - 1 : n) * STOREY; s.push(text(x - 3, Z(z + 1.2), String(n), { size: 1.8, anchor: 'end' })); }
-    [0, 2 * STOREY, sc.m.hMain, sc.m.hTop, -deep].forEach((z) => s.push(line(X(t1) + 2, Z(z), X(t1) + 6, Z(z), THIN), text(X(t1) + 7, Z(z) + 0.7, (z > 0 ? '+' : z < 0 ? '−' : '±') + Math.abs(z).toFixed(3), { size: 1.8 })));
-    s.push(text(x + W / 2, Z(-deep / 2) + 1, t('draw.parking'), { size: 2.2, anchor: 'middle' }), text(x + W / 2, Z(STOREY) + 1, t('draw.shops'), { size: 2.2, anchor: 'middle' }));
+    [0, 2 * STOREY, sc.m.hMain, sc.m.hTop, -deep].forEach((z) => s.push(line(X(t1) + 2, Z(z), X(t1) + 6, Z(z), THIN), text(X(t1) + 7, Z(z) - 0.8, (z > 0 ? '+' : z < 0 ? '−' : '±') + Math.abs(z).toFixed(3), { size: 1.8, halo: true })));
+    s.push(text(x + W / 2, Z(-deep / 2) + 1, t('draw.parking'), { size: 2.2, anchor: 'middle', halo: true }), text(x + W / 2, Z(STOREY * 1.5) + 1, t('draw.shops'), { size: 2.2, anchor: 'middle', halo: true }));
     s.push(text(x + W / 2, ground + deep * k + 12, `${t('draw.block')} ${sc.code}`, { size: 3.2, weight: 700, anchor: 'middle' }));
     x += W + gap;
   });
@@ -334,20 +333,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   // The house sheets are shown as pictures (the gallery): their stamp gets the date they were drawn.
   const d = new Date(), p2 = (v) => String(v).padStart(2, '0'), issued = p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.' + d.getFullYear();
   list.forEach((sh, i) => ['ru', 'tg', 'en'].forEach((lang) => writeFileSync(out + sh.id + '.' + lang + '.svg', sh.make(lang, i + 2).split('{{date}}').join(issued) + '\n')));
-  // The massing for Blender (render_building.py): outlines, heights, the windows and balconies of every floor, the site.
-  const inset = (ring, d) => { const r = S.geom.offsetInward(ring, d); return (r.inner || r).map(P); };
-  const massing = {
-    storey: STOREY, parkingLevels: PARKING_LEVELS, boundary: data.site.boundary, zones: data.site.zones, north: siteNorth,
-    blocks: blocks.map((b) => {
-      const m = blockMassing(b.code);
-      const balconies = [];
-      floorsOf(b.code).forEach((fl) => fl.units.forEach((u) => { const plan = plans[u.key]; if (plan.balcony) fl.floors.forEach((f) => balconies.push({ floor: f, kind: plan.balcony.kind, poly: plan.balcony.poly.map((p) => toFloor(plan, p, u)) })); }));
-      return { code: b.code, position: b.position, floorsCount: b.floorsCount, topFrom: m.topFrom, hMain: m.hMain, hTop: m.hTop, main: m.main, top: m.top,
-        mainInset: inset(m.main, 0.3), topInset: m.top ? inset(m.top, 0.3) : null, windows: windowsOf(b.code), balconies,
-        floors: floorsOf(b.code).map((fl) => ({ floors: fl.floors, top: fl.top, corridor: fl.corridor, core: fl.core, units: fl.units.map((u) => ({ key: u.key, tf: u.tf, numbers: u.numbers })) })) };
-    }),
-  };
-  writeFileSync(here + 'data/massing.json', JSON.stringify(massing) + '\n');
   writeFileSync(out + 'sheets.json', JSON.stringify(list.map((sh) => ({ id: sh.id, kind: sh.kind }))) + '\n');
   console.log('листов дома:', list.length, '× 3 языка');
 }

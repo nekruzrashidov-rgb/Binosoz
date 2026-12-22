@@ -76,8 +76,8 @@
 <polygon points="186.77,151 170.82,151 170.82,155 186.77,155" fill="#ffffff" stroke="#111111" stroke-width="0.18"/>
 <line x1="186.77" y1="153.35" x2="170.82" y2="153.35" stroke="#111111" stroke-width="0.18"/>
 <line x1="186.77" y1="152.65" x2="170.82" y2="152.65" stroke="#111111" stroke-width="0.18"/>
-<line x1="222.39" y1="95.64" x2="231.11" y2="93.43" stroke="#111111" stroke-width="0.35"/>
-<path d="M 231.11 93.43 A 9.00 9.00 0 0 1 224.60 104.36" fill="none" stroke="#111111" stroke-width="0.18" stroke-dasharray="1 0.6"/>
+<line x1="222.39" y1="95.64" x2="213.67" y2="97.85" stroke="#111111" stroke-width="0.35"/>
+<path d="M 213.67 97.85 A 9.00 9.00 0 0 0 224.60 104.36" fill="none" stroke="#111111" stroke-width="0.18" stroke-dasharray="1 0.6"/>
 <line x1="212.01" y1="107" x2="212.01" y2="116" stroke="#111111" stroke-width="0.35"/>
 <path d="M 212.01 116.00 A 9.00 9.00 0 0 1 203.01 107.00" fill="none" stroke="#111111" stroke-width="0.18" stroke-dasharray="1 0.6"/>
 <line x1="191.3" y1="107" x2="191.3" y2="116" stroke="#111111" stroke-width="0.35"/>

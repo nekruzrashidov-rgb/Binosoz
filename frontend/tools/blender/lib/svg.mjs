@@ -35,7 +35,10 @@ export const rectEl = (x, y, w, h, attrs) => `<rect x="${n(x)}" y="${n(y)}" widt
 export function text(x, y, s, o = {}) {
   const size = o.size || 2.5, anchor = o.anchor || 'start', weight = o.weight || 400, fill = o.fill || INK;
   const tr = o.rotate ? ` transform="rotate(${n(o.rotate)} ${n(x)} ${n(y)})"` : '';
-  return `<text x="${n(x)}" y="${n(y)}" font-family="${FONT}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" fill="${fill}"${tr}>${esc(s)}</text>`;
+  // A halo: the same text first as a white outline, so lines under a label do not run through its letters and nothing
+  // else is erased (works in browsers and in the PDF's SVG renderer, unlike paint-order).
+  const halo = o.halo ? `<text x="${n(x)}" y="${n(y)}" font-family="${FONT}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" fill="#ffffff" stroke="#ffffff" stroke-width="${n(size * 0.32)}" stroke-linejoin="round"${tr}>${esc(s)}</text>` : '';
+  return halo + `<text x="${n(x)}" y="${n(y)}" font-family="${FONT}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" fill="${fill}"${tr}>${esc(s)}</text>`;
 }
 // Hatching as plain lines (no <pattern>: a PDF renderer may turn a pattern into a picture). polys — rings in sheet mm,
 // filled even-odd (a ring with a hole is two rings); one global phase, so the hatching of touching walls lines up.

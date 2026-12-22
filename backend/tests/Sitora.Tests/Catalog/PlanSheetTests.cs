@@ -1,7 +1,10 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using System.Net.Http.Json;
+using Sitora.Domain.DTOs.Auth;
 using Sitora.Domain.Enums;
+using Sitora.Infrastructure.Data.Seed;
 using Sitora.Infrastructure.Integrations;
 using Sitora.Tests.Infrastructure;
 
@@ -103,5 +106,33 @@ public class PlanSheetTests(SitoraApiFactory factory) : IClassFixture<SitoraApiF
         var pages = PdfPages.Count(await res.Content.ReadAsByteArrayAsync());
         // Обложка, генплан, 6 этажей, 3 фасада, разрез, 6 типов квартир — не меньше 18 листов.
         Assert.True(pages >= 18, $"pages: {pages}");
+    }
+
+    [Fact]
+    public async Task AnotherDeveloper_WithTheSameBlocks_GetsNoDrawings()
+    {
+        // Другая организация (свой slug) с блоком A, точно как у Rich Tower: те же этажи, позиции и площади. Чертежи — Rich
+        // Tower (manifest.org), чужой квартире и чужому владельцу их не отдают.
+        var platform = await factory.CreateSuperAdminClientAsync();
+        var slug = $"pl-{Guid.NewGuid():N}"[..20];
+        var ownerEmail = $"owner-{slug}@b.test";
+        (await platform.PostAsJsonAsync("/api/v1/platform/organizations", new CreateOrganizationRequest("Застройщик чертежей", slug, ownerEmail, "Владелец"))).EnsureSuccessStatusCode();
+        var aptId = await factory.WithDbAsync(async db =>
+        {
+            var orgId = await db.Organizations.IgnoreQueryFilters().Where(o => o.Slug == slug).Select(o => o.Id).SingleAsync();
+            var block = RichTowerBlocksSeeder.NewBlock(RichTowerBlocksSeeder.Blocks[0], orgId, null);
+            db.Buildings.Add(block);
+            await db.SaveChangesAsync();
+            return block.Floors.Single(f => f.Number == 5).Apartments.Single(a => a.PlanSlot == 1).Id;
+        });
+
+        var res = await factory.CreateClient().GetAsync($"/api/v1/apartments/{aptId}/plan.pdf?lang=ru");
+        Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+        Assert.Contains("plan_sheet_not_found", await res.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        var owner = await factory.CreateStaffClientAsync(ownerEmail);
+        var album = await owner.GetAsync("/api/v1/owner/album.pdf?lang=ru");
+        Assert.Equal(HttpStatusCode.NotFound, album.StatusCode);
+        Assert.Contains("album_not_found", await album.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 }

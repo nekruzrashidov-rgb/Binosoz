@@ -9,7 +9,7 @@ public interface IPlanSheetService
     Task<PlanSheetFile> ApartmentPdfAsync(Guid apartmentId, string? lang, CancellationToken ct = default);
 
     // Альбом проекта организации текущего пользователя (A3, альбомный): обложка, генплан, этажи, фасады, разрез, типы
-    // квартир, рендеры. Нет чертежей для её домов — 404 album_not_found.
+    // квартир (чертежи и цветные планы); рендеров дома нет. Нет чертежей для её домов — 404 album_not_found.
     Task<PlanSheetFile> AlbumPdfAsync(string? lang, CancellationToken ct = default);
 }
 

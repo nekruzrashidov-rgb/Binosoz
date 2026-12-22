@@ -26,7 +26,7 @@ public class PlanSheetsController(IPlanSheetService sheets) : ControllerBase
         return File(file.Content, "application/pdf", file.FileName);
     }
 
-    /// <summary>Альбом проекта A3 в PDF: обложка, генплан, этажи, фасады, разрез, типы квартир, рендеры.</summary>
+    /// <summary>Альбом проекта A3 в PDF: обложка, генплан, этажи, фасады, разрез, типы квартир (чертежи и цветные планы).</summary>
     [HttpGet("owner/album.pdf")]
     [Authorize(Roles = Roles.Workforce)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/pdf")]

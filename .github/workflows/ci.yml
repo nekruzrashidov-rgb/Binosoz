@@ -164,6 +164,10 @@ jobs:
           --build-arg BUILT_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           --tag sitora-webapi:ci --tag "${{ steps.name.outputs.image }}:${{ github.sha }}" .
 
+      # В образе aspnet нет системных шрифтов: PDF чертежей должен рисовать все буквы (ru, tg: ӣ ӯ ҳ қ ҷ ғ) своим Lato.
+      - name: Шрифт PDF чертежей в контейнере
+        run: docker run --rm sitora-webapi:ci --pdf-font-check
+
       - name: Публикация в GHCR (только main)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |

@@ -230,7 +230,7 @@ function schedule(plan, lang) {
     });
   }
   const ty = y + 4 + rh * (per + 1) + 4;
-  s.push(text(x, ty, `${t('draw.total')}: ${num(lang, plan.area, 1)} ${t('draw.m2')}` + (plan.terraceArea ? ` · ${t('draw.terrace')}: ${num(lang, plan.terraceArea, 1)} ${t('draw.m2')}` : ''), { size: 2.6, weight: 700 }));
+  s.push(text(x, ty, `${t('draw.total')}: ${num(lang, plan.area, 1)} ${t('draw.m2')}` + (plan.terraceArea ? ` · ${t('draw.terrace')}: ${num(lang, plan.terraceArea, 1)} ${t('draw.m2')}` + (plan.terraceUnplaced ? ', ' + t('draw.terraceWhere') : '') : ''), { size: 2.6, weight: 700 }));
   s.push(text(x, ty + 4, t('draw.note'), { size: 2.1 }));
   return s.join('');
 }

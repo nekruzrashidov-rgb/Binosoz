@@ -117,8 +117,8 @@
 <path d="M 258.83 141.00 A 8.00 8.00 0 0 0 266.83 149.00" fill="none" stroke="#111111" stroke-width="0.18" stroke-dasharray="1 0.6"/>
 <line x1="243.49" y1="152" x2="243.49" y2="161" stroke="#111111" stroke-width="0.35"/>
 <path d="M 243.49 161.00 A 9.00 9.00 0 0 1 234.49 152.00" fill="none" stroke="#111111" stroke-width="0.18" stroke-dasharray="1 0.6"/>
-<line x1="219.63" y1="152" x2="219.63" y2="160.98" stroke="#111111" stroke-width="0.35"/>
-<path d="M 219.63 160.98 A 8.98 8.98 0 0 1 210.65 152.00" fill="none" stroke="#111111" stroke-width="0.18" stroke-dasharray="1 0.6"/>
+<line x1="210.65" y1="152" x2="210.65" y2="160.98" stroke="#111111" stroke-width="0.35"/>
+<path d="M 210.65 160.98 A 8.98 8.98 0 0 0 219.63 152.00" fill="none" stroke="#111111" stroke-width="0.18" stroke-dasharray="1 0.6"/>
 <line x1="212.73" y1="146.92" x2="206.88" y2="140.08" stroke="#111111" stroke-width="0.35"/>
 <path d="M 206.88 140.08 A 9.00 9.00 0 0 1 219.57 141.07" fill="none" stroke="#111111" stroke-width="0.18" stroke-dasharray="1 0.6"/>
 <line x1="240.49" y1="138" x2="240.49" y2="147" stroke="#111111" stroke-width="0.6"/>

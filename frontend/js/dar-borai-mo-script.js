@@ -40,7 +40,8 @@
     const amenGrid = h('div', { class: 'nr-amen-grid' });
     const amenities = h('section', { class: 'nr-sec nr-sec--tight is-wait', id: 'amenities' }, h('div', { class: 'nr-wrap' }, amenGrid));
 
-    // 3a. The site plan (frontend/tools/blender): the colour view from above and the drawing; shown when the drawings exist.
+    // 3a. The site plan: its drawing (frontend/tools/blender), shown when the drawings exist. The house itself is shown
+    //     only as the 3D tour (the owner's decision of 22.12).
     const genplan = h('section', { class: 'nr-sec', id: 'genplan', hidden: true });
     if (S.sheets) S.sheets.sheets().then((list) => {
       if (!list.some((x) => x.id === 'genplan')) return;
@@ -49,9 +50,7 @@
         h('img', { src: url, width: 420, height: 297, alt: t('draw.genplan'), loading: 'lazy', decoding: 'async' }));
       genplan.replaceChildren(h('div', { class: 'nr-wrap' },
         site.kicker(t('aboutpg.genplan.kicker')), h('h2', { class: 'nr-h2' }, t('aboutpg.genplan.title')), h('p', { class: 'nr-lead' }, t('aboutpg.genplan.text')),
-        h('div', { class: 'nr-genplan' },
-          h('figure', null, S.sheets.picture('/img/estate/house-top', '(max-width: 900px) 100vw, 50vw', t('draw.vizHouse') + ' — ' + t('draw.genplan'), 2400, 1227), h('figcaption', { class: 'nr-plan-note' }, t('draw.vizHouse'))),
-          h('figure', null, sheet, h('figcaption', { class: 'nr-plan-note' }, t('draw.concept'))))));
+        h('figure', { class: 'nr-genplan' }, sheet, h('figcaption', { class: 'nr-plan-note' }, t('draw.concept')))));
       genplan.hidden = false;
     });
 

@@ -41,9 +41,7 @@ const OUT = path.resolve(__dirname, '../../../docs/screens/blender'), BASE = pro
       await page.locator('.nr-planview .nr-sheet svg').first().waitFor();
       await shot('card-drawing-after', d);
       await page.goto(BASE + '/gallery.html', { waitUntil: 'load' });
-      await page.locator('.nr-pills button').nth(1).click();
-      await shot('gallery-house');
-      await page.locator('.nr-pills button').nth(3).click();
+      await page.getByRole('button', { name: lang === 'tg' ? 'Тарҳҳо' : 'Чертежи' }).click();
       await shot('gallery-drawings');
       await page.goto(BASE + '/about.html', { waitUntil: 'load' });
       const g = page.locator('#genplan');
