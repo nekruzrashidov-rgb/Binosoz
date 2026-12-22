@@ -142,6 +142,21 @@
     return out;
   }
 
+  // ---------- live statuses ----------
+  // The whole tour (not inside the catalog — there the catalog owns the data and repaints the frame): a booking, a release
+  // or a sale anywhere recolours the apartment at once (S.live, hub /hubs/catalog). A sold one stays in its place, without a price.
+  function live(d) {
+    if (RT.embedded || !d.ok || !S.live) return;
+    const ids = Object.keys(d.blocks).map((k) => d.blocks[k].id);
+    S.live.watch(ids, (e) => {
+      const u = RT.data && RT.data.units[(e.block || '') + '|' + e.floor + '|' + String(e.number)];
+      if (!u || u.status === e.status) return;
+      u.status = e.status;
+      if (e.status === 'sold') { u.price = null; u.pricePerSqm = null; } else if (e.price > 0) u.price = e.price;
+      if (RT.onData) RT.onData(RT.data);
+    });
+  }
+
   // ---------- start ----------
   async function start() {
     try { if (S.initLang) await S.initLang(); } catch (e) { /* Russian stays */ }
@@ -154,6 +169,7 @@
       document.body.classList.toggle('rt-nodata', !d.ok);
       if (RT.onData) RT.onData(d);
       goQuery();
+      live(d);
       return d;
     });
     const skyUrl = '/img/rich/sky-' + (RT.mobile ? 2048 : 4096) + '.webp';

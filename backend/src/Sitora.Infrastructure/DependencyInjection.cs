@@ -74,6 +74,9 @@ public static class DependencyInjection
         services.AddOptions<RedisOptions>().BindConfiguration(RedisOptions.SectionName);
         services.AddSingleton(sp => RedisOptions.CreateCache(sp.GetRequiredService<IOptions<RedisOptions>>().Value));
         services.AddSingleton<CatalogCache>();
+        // Живое обновление статусов квартир: веб-приложение подменяет рассыльщик на SignalR (хаб /hubs/catalog).
+        services.TryAddSingleton<IApartmentStatusBroadcaster, NullApartmentStatusBroadcaster>();
+        services.AddScoped<ApartmentStatusFeed>();
         services.AddSingleton<StatsCache>();
         services.AddScoped<IStatsService, StatsService>();
         services.AddScoped<OwnerDashboardService>();

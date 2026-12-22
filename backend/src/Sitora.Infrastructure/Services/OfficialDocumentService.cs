@@ -227,12 +227,59 @@ public partial class OfficialDocumentService(
             throw new NotFoundException("Документ не найден");
         var doc = await db.Documents.IgnoreQueryFilters().AsNoTracking()
             .Where(d => d.VerifyCode == clean)
-            .Select(d => new { d.Type, d.ContractNumber, d.Version, d.DocumentDate, d.CreatedAt, d.Status, d.Lang, d.OrganizationId })
+            .Select(d => new { d.Type, d.ContractNumber, d.Version, d.DocumentDate, d.CreatedAt, d.Status, d.Lang, d.OrganizationId, d.DealId, d.BookingId })
             .FirstOrDefaultAsync(ct) ?? throw new NotFoundException("Документ не найден");
         var org = await db.Organizations.IgnoreQueryFilters().AsNoTracking().Where(o => o.Id == doc.OrganizationId)
             .Select(o => new { o.Name, o.Requisites.LegalName }).FirstAsync(ct);
+        // Квартира документа сейчас: сделки (её текущая квартира) или брони.
+        var apartmentId = doc.DealId is { } dealId
+            ? await db.Deals.IgnoreQueryFilters().Where(d => d.Id == dealId).Select(d => (Guid?)d.ApartmentId).FirstOrDefaultAsync(ct)
+            : doc.BookingId is { } bookingId
+                ? await db.Bookings.IgnoreQueryFilters().Where(b => b.Id == bookingId).Select(b => (Guid?)b.ApartmentId).FirstOrDefaultAsync(ct)
+                : null;
+        var apartment = apartmentId is null ? null : await db.Apartments.IgnoreQueryFilters().AsNoTracking().Where(a => a.Id == apartmentId)
+            .Select(a => new { a.Floor.Building.BlockCode, a.Kind, a.Number, a.Status }).FirstOrDefaultAsync(ct);
         return new DocumentVerifyResponse(doc.Type, doc.ContractNumber, doc.Version,
-            doc.DocumentDate ?? DushanbeTime.Today(doc.CreatedAt), string.IsNullOrWhiteSpace(org.LegalName) ? org.Name : org.LegalName!, doc.Status, doc.Lang);
+            doc.DocumentDate ?? DushanbeTime.Today(doc.CreatedAt), string.IsNullOrWhiteSpace(org.LegalName) ? org.Name : org.LegalName!, doc.Status, doc.Lang,
+            apartment is null ? null : UnitNames.Short(apartment.BlockCode, apartment.Kind, apartment.Number), apartment?.Status);
+    }
+
+    public const string ApartmentVerifyNotFound = "Квартира не найдена";
+    private static readonly System.Text.RegularExpressions.Regex UnitPattern =
+        new(@"^\s*(?:([A-Za-z]{1,3})\s*[-–\s]\s*)?(\d{1,5})\s*$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    // Публичная проверка по номеру квартиры («A-61» или «61» у дома без блока): статус и действующий ли договор с датой.
+    // Только опубликованные дома активной организации; без имени покупателя, цены и сумм (XONAI_MAN PR 1).
+    public async Task<ApartmentVerifyResponse> VerifyApartmentAsync(string orgSlug, string? unit, CancellationToken ct)
+    {
+        // Кириллические А, В, С, набранные вместо латинских букв блока, — те же буквы.
+        var typed = (unit ?? "").Replace('А', 'A').Replace('В', 'B').Replace('С', 'C').Replace('а', 'a').Replace('в', 'b').Replace('с', 'c');
+        var match = UnitPattern.Match(typed);
+        if (!match.Success || !int.TryParse(match.Groups[2].Value, out var number))
+            throw new NotFoundException(ApartmentVerifyNotFound);
+        var block = match.Groups[1].Success ? match.Groups[1].Value.ToUpperInvariant() : null;
+        var slug = (orgSlug ?? "").Trim().ToLowerInvariant();
+        var found = await db.Apartments.IgnoreQueryFilters().AsNoTracking()
+            .Where(a => a.Number == number && (a.Kind == ApartmentKind.Residential || a.Kind == ApartmentKind.Penthouse)
+                        && a.Floor.Building.Organization.Slug == slug && a.Floor.Building.Organization.IsActive && a.Floor.Building.IsPublished
+                        && (block == null ? a.Floor.Building.BlockCode == null : a.Floor.Building.BlockCode == block))
+            .Select(a => new { a.Id, a.Floor.Building.BlockCode, a.Kind, a.Number, a.Status, a.Floor.Building.OrganizationId })
+            .Take(2).ToListAsync(ct);
+        // Без блока в запросе и с несколькими домами — номер неоднозначен: не угадываем.
+        if (found.Count != 1)
+            throw new NotFoundException(ApartmentVerifyNotFound);
+        var apt = found[0];
+        var contract = await db.Documents.IgnoreQueryFilters().AsNoTracking()
+            .Where(d => d.Type == DocumentType.Contract && d.Status == DocumentStatus.Valid && d.DealId != null
+                        && db.Deals.IgnoreQueryFilters().Any(x => x.Id == d.DealId && x.ApartmentId == apt.Id && x.Stage != DealStage.Cancelled))
+            .OrderByDescending(d => d.CreatedAt)
+            .Select(d => new { d.DocumentDate, d.CreatedAt })
+            .FirstOrDefaultAsync(ct);
+        var org = await db.Organizations.IgnoreQueryFilters().AsNoTracking().Where(o => o.Id == apt.OrganizationId)
+            .Select(o => new { o.Name, o.Requisites.LegalName }).FirstAsync(ct);
+        return new ApartmentVerifyResponse(UnitNames.Short(apt.BlockCode, apt.Kind, apt.Number), apt.Status, contract is not null,
+            contract is null ? null : contract.DocumentDate ?? DushanbeTime.Today(contract.CreatedAt),
+            string.IsNullOrWhiteSpace(org.LegalName) ? org.Name : org.LegalName!);
     }
 
     // ---------- ядро ----------

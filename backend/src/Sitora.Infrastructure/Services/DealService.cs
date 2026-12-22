@@ -20,10 +20,21 @@ public class DealService(
     CatalogCache cache,
     StatsCache stats,
     BuyerNotifier buyers,
-    OfficialDocumentService documents) : IDealService
+    OfficialDocumentService documents,
+    ApartmentStatusFeed statusFeed) : IDealService
 {
     private const string DealNotFound = "Сделка не найдена";
     private const string OpenDealExists = "По этой квартире уже есть открытая сделка";
+    public const string DealHoldLeadersOnly =
+        "Снять блок со сделки (отменить её или вернуть до брони) может только руководитель дома (владелец или руководитель объекта)";
+    public const string ChangeLeadersOnly = "Сменить квартиру может только руководитель дома (владелец или руководитель объекта)";
+    public const string ChangeTargetBusy = "Новая квартира уже забронирована, продана или под запросом";
+    public const string ChangeSameApartment = "Новая квартира совпадает с прежней";
+    public const string ChangeClosedDeal = "Сделка закрыта, квартиру сменить нельзя";
+    public const string ChangeOtherDeveloper = "Новая квартира принадлежит другому застройщику";
+    public const string ChangeRequestPending = "По этой сделке уже есть заявка на смену квартиры, ожидающая решения";
+    public const string ChangeRequestNotFound = "Заявка на смену квартиры не найдена";
+    public const string ChangeDealMoved = "Сделка изменена другим пользователем: обновите карточку и повторите";
 
     public async Task<PagedResult<DealResponse>> GetAsync(DealStage? stage, Guid? customerId, int page, int pageSize, CancellationToken ct = default)
     {
@@ -125,7 +136,10 @@ public class DealService(
         }
 
         if (apartment.Status != statusBefore)
+        {
             await cache.InvalidateAsync(ct);
+            await statusFeed.PublishAsync([apartment.Id], ct);
+        }
         // Этап и цена договора меняют выручку и конверсию, даже если статус квартиры тот же.
         await stats.InvalidateAsync(ct);
         return await GetByIdAsync(deal.Id, ct);
@@ -143,6 +157,10 @@ public class DealService(
             apartment = await db.LockApartmentAsync(apartmentId, ct);
             statusBefore = apartment.Status;
             var deal = await db.Deals.Include(d => d.Customer).SingleAsync(d => d.Id == id, ct);
+            // Сделка, договор и платёж держат квартиру, пока их не снимет руководитель дома: менеджер не может ни отменить
+            // такую сделку, ни вернуть её до этапа, который квартиру не держит (XONAI_MAN PR 1).
+            if (Deal.HoldsApartment(deal.Stage) && !Deal.HoldsApartment(request.Stage) && !BookingService.CanReleaseHold(currentUser))
+                throw new ForbiddenException(DealHoldLeadersOnly);
 
             if (Deal.HoldsApartment(request.Stage) && !Deal.HoldsApartment(deal.Stage))
                 await TakeOverActiveBookingAsync(deal, deal.Customer, apartment.Id, ct);
@@ -157,7 +175,10 @@ public class DealService(
         }
 
         if (apartment.Status != statusBefore)
+        {
             await cache.InvalidateAsync(ct);
+            await statusFeed.PublishAsync([apartment.Id], ct);
+        }
         // Этап и цена договора меняют выручку и конверсию, даже если статус квартиры тот же.
         await stats.InvalidateAsync(ct);
         await buyers.DealStageChangedAsync(id, ct);
@@ -165,6 +186,209 @@ public class DealService(
         if (request.Stage == DealStage.Cancelled)
             await documents.AutoTerminationAsync(id, ct);
         return await GetByIdAsync(id, ct);
+    }
+
+    // ---------- смена квартиры (покупатель передумал) ----------
+
+    // Атомарно, в одной транзакции: блокировка сделки и обеих квартир (по порядку Id — без взаимных блокировок), сделка
+    // переходит на новую квартиру со своими платежами, цена — цена новой квартиры (скидка прежняя), разница ложится на
+    // будущие платежи графика, старая квартира освобождается. Только Owner или ObjectAdmin. Документ — ДС- «было / стало»
+    // (если по сделке есть договор из системы), покупателю — уведомление.
+    public async Task<DealResponse> ChangeApartmentAsync(Guid id, ChangeDealApartmentRequest request, CancellationToken ct = default)
+    {
+        if (!BookingService.CanReleaseHold(currentUser))
+            throw new ForbiddenException(ChangeLeadersOnly);
+        var reason = (request.Reason ?? "").Trim();
+        if (reason.Length == 0)
+            throw new BusinessRuleException("Укажите причину смены квартиры");
+
+        var current = await db.Deals.AsNoTracking().Where(d => d.Id == id)
+            .Select(d => new { d.ApartmentId, d.Apartment.Floor.Building.OrganizationId, d.Apartment.Floor.Building.BlockCode, d.Apartment.Kind, d.Apartment.Number })
+            .FirstOrDefaultAsync(ct) ?? throw new NotFoundException(DealNotFound);
+        if (request.NewApartmentId == current.ApartmentId)
+            throw new BusinessRuleException(ChangeSameApartment);
+        if (await db.OrganizationOfApartmentAsync(request.NewApartmentId, ct) != current.OrganizationId)
+            throw new BusinessRuleException(ChangeOtherDeveloper);
+        var oldUnit = new UnitRef(current.Number, current.BlockCode, current.Kind);
+
+        Apartment from, to;
+        await using (var transaction = await db.Database.BeginTransactionAsync(ct))
+        {
+            // Порядок блокировок как во всём коде (бронь, этап сделки): сначала квартиры — по порядку Id, чтобы две встречные
+            // смены не ждали друг друга, — потом сделка. Квартиру сделки прочитали до транзакции: изменилась — 409.
+            var locked = new Dictionary<Guid, Apartment>();
+            foreach (var apartmentId in new[] { current.ApartmentId, request.NewApartmentId }.Order())
+                locked[apartmentId] = await db.LockApartmentAsync(apartmentId, ct);
+            var deal = await db.LockDealAsync(id, ct);
+            if (deal.ApartmentId != current.ApartmentId)
+                throw new ConflictException(ChangeDealMoved);
+            (from, to) = (locked[current.ApartmentId], locked[request.NewApartmentId]);
+
+            if (deal.IsClosed)
+                throw new BusinessRuleException(ChangeClosedDeal);
+            if (to.Status != ApartmentStatus.Free)
+                throw new ConflictException(ChangeTargetBusy);
+            if (await db.Deals.IgnoreQueryFilters().AnyAsync(d => d.ApartmentId == to.Id && d.Stage != DealStage.Cancelled, ct))
+                throw new ConflictException(OpenDealExists);
+
+            var before = Snapshot(deal);
+            var (fromBefore, toBefore) = (from.Status, to.Status);
+            var oldFinal = deal.FinalPrice;
+
+            // Старая квартира свободна, новая — в том же состоянии, в каком сделка держала старую.
+            if (Deal.HoldsApartment(deal.Stage))
+            {
+                if (from.Status == ApartmentStatus.Sold)
+                    from.RevertSale();
+                if (from.Status == ApartmentStatus.Booked)
+                    from.ReleaseBooking();
+                if (Deal.SellsApartment(deal.Stage))
+                    to.Sell();
+                else
+                    to.Book();
+            }
+
+            var price = await PriceInCurrencyAsync(to, deal.Currency, current.OrganizationId, ct);
+            if (deal.Discount >= price)
+                throw new BusinessRuleException("Скидка сделки больше цены новой квартиры: сначала измените скидку");
+            deal.SetPrice(price, deal.Currency, deal.Discount, deal.DiscountReason);
+            deal.ApartmentId = to.Id;
+
+            var plan = await db.PaymentPlans.Include(p => p.Items).FirstOrDefaultAsync(p => p.DealId == id, ct);
+            if (plan is not null)
+            {
+                var planBefore = new { plan.Total, Items = plan.Items.Count };
+                var paid = await db.Payments.Where(p => p.DealId == id).SumAsync(p => p.AmountInDealCurrency, ct);
+                PaymentScheduleCalculator.ApplyPriceChange(plan, deal.FinalPrice - oldFinal, paid, DushanbeTime.Today(timeProvider.GetUtcNow().UtcDateTime));
+                audit.Record(nameof(PaymentPlan), plan.Id, "Recalculated", planBefore, new { plan.Total, Items = plan.Items.Count, Paid = paid });
+            }
+
+            audit.Record(nameof(Deal), deal.Id, "ApartmentChanged", before, new { Deal = Snapshot(deal), Reason = reason });
+            RecordApartmentStatus(from, fromBefore);
+            RecordApartmentStatus(to, toBefore);
+
+            await SaveAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+
+        await cache.InvalidateAsync(ct);
+        await stats.InvalidateAsync(ct);
+        await statusFeed.PublishAsync([from.Id, to.Id], ct);
+        await buyers.DealApartmentChangedAsync(id, oldUnit, ct);
+        // Договор уже был — доп. соглашение: квартира, цена, площадь и график «было / стало».
+        await documents.AutoAnnexAsync(id, ct);
+        return await GetByIdAsync(id, ct);
+    }
+
+    // Заявка менеджера: квартира сейчас должна быть свободна (иначе заявку не на что одобрять), решает руководитель дома.
+    public async Task<ApartmentChangeRequestResponse> RequestApartmentChangeAsync(Guid id, CreateApartmentChangeRequest request, CancellationToken ct = default)
+    {
+        var deal = await db.Deals.AsNoTracking().Where(d => d.Id == id)
+            .Select(d => new { d.Id, d.ApartmentId, d.Stage, d.Apartment.Floor.Building.OrganizationId })
+            .FirstOrDefaultAsync(ct) ?? throw new NotFoundException(DealNotFound);
+        if (deal.Stage is DealStage.Completed or DealStage.Cancelled)
+            throw new BusinessRuleException(ChangeClosedDeal);
+        if (request.NewApartmentId == deal.ApartmentId)
+            throw new BusinessRuleException(ChangeSameApartment);
+        if (await db.OrganizationOfApartmentAsync(request.NewApartmentId, ct) != deal.OrganizationId)
+            throw new BusinessRuleException(ChangeOtherDeveloper);
+        var status = await db.Apartments.Where(a => a.Id == request.NewApartmentId).Select(a => a.Status).FirstAsync(ct);
+        if (status != ApartmentStatus.Free)
+            throw new ConflictException(ChangeTargetBusy);
+        if (await db.ApartmentChangeRequests.AnyAsync(r => r.DealId == id && r.Status == ApartmentChangeRequestStatus.Pending, ct))
+            throw new ConflictException(ChangeRequestPending);
+
+        var entry = new ApartmentChangeRequest
+        {
+            DealId = id,
+            FromApartmentId = deal.ApartmentId,
+            ToApartmentId = request.NewApartmentId,
+            Reason = request.Reason.Trim(),
+            RequestedById = currentUser.UserId ?? throw new UnauthorizedException("Требуется вход")
+        };
+        db.ApartmentChangeRequests.Add(entry);
+        audit.Record(nameof(ApartmentChangeRequest), entry.Id, "Created", null,
+            new { entry.DealId, entry.FromApartmentId, entry.ToApartmentId, entry.Reason }, deal.OrganizationId);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.IsUniqueViolation())
+        {
+            throw new ConflictException(ChangeRequestPending);
+        }
+        return await ChangeRequestAsync(entry.Id, ct);
+    }
+
+    public async Task<IReadOnlyList<ApartmentChangeRequestResponse>> GetApartmentChangeRequestsAsync(bool pendingOnly, CancellationToken ct = default)
+    {
+        var query = db.ApartmentChangeRequests.AsNoTracking();
+        if (pendingOnly)
+            query = query.Where(r => r.Status == ApartmentChangeRequestStatus.Pending);
+        var ids = await query.OrderByDescending(r => r.CreatedAt).Take(100).Select(r => r.Id).ToListAsync(ct);
+        var list = new List<ApartmentChangeRequestResponse>();
+        foreach (var requestId in ids)
+            list.Add(await ChangeRequestAsync(requestId, ct));
+        return list;
+    }
+
+    public async Task<ApartmentChangeRequestResponse> ApproveApartmentChangeAsync(Guid requestId, CancellationToken ct = default)
+    {
+        if (!BookingService.CanReleaseHold(currentUser))
+            throw new ForbiddenException(ChangeLeadersOnly);
+        var entry = await db.ApartmentChangeRequests.FirstOrDefaultAsync(r => r.Id == requestId, ct)
+                    ?? throw new NotFoundException(ChangeRequestNotFound);
+        if (entry.Status != ApartmentChangeRequestStatus.Pending)
+            throw new BusinessRuleException("Заявка на смену квартиры уже рассмотрена");
+        await ChangeApartmentAsync(entry.DealId, new ChangeDealApartmentRequest(entry.ToApartmentId, entry.Reason), ct);
+        db.ChangeTracker.Clear();
+        entry = await db.ApartmentChangeRequests.SingleAsync(r => r.Id == requestId, ct);
+        entry.Approve(currentUser.UserId ?? Guid.Empty, timeProvider.GetUtcNow().UtcDateTime);
+        audit.Record(nameof(ApartmentChangeRequest), entry.Id, "Approved", new { Status = ApartmentChangeRequestStatus.Pending }, new { entry.Status });
+        await db.SaveChangesAsync(ct);
+        return await ChangeRequestAsync(requestId, ct);
+    }
+
+    public async Task<ApartmentChangeRequestResponse> RejectApartmentChangeAsync(Guid requestId, RejectApartmentChangeRequest request, CancellationToken ct = default)
+    {
+        if (!BookingService.CanReleaseHold(currentUser))
+            throw new ForbiddenException(ChangeLeadersOnly);
+        var entry = await db.ApartmentChangeRequests.FirstOrDefaultAsync(r => r.Id == requestId, ct)
+                    ?? throw new NotFoundException(ChangeRequestNotFound);
+        entry.Reject(currentUser.UserId ?? Guid.Empty, timeProvider.GetUtcNow().UtcDateTime, request.Reason);
+        audit.Record(nameof(ApartmentChangeRequest), entry.Id, "Rejected", new { Status = ApartmentChangeRequestStatus.Pending },
+            new { entry.Status, entry.DecisionComment });
+        await db.SaveChangesAsync(ct);
+        return await ChangeRequestAsync(requestId, ct);
+    }
+
+    private async Task<ApartmentChangeRequestResponse> ChangeRequestAsync(Guid requestId, CancellationToken ct)
+    {
+        var r = await db.ApartmentChangeRequests.AsNoTracking().Where(x => x.Id == requestId)
+            .Select(x => new
+            {
+                x.Id, x.DealId, Customer = x.Deal.Customer.FullName, x.FromApartmentId, x.ToApartmentId, x.Reason, x.Status,
+                x.RequestedById, x.CreatedAt, x.DecidedAt, x.DecisionComment,
+                To = new { x.ToApartment.Floor.Building.BlockCode, x.ToApartment.Kind, x.ToApartment.Number }
+            })
+            .FirstOrDefaultAsync(ct) ?? throw new NotFoundException(ChangeRequestNotFound);
+        var from = await db.Apartments.IgnoreQueryFilters().AsNoTracking().Where(a => a.Id == r.FromApartmentId)
+            .Select(a => new { a.Floor.Building.BlockCode, a.Kind, a.Number }).FirstAsync(ct);
+        var requestedBy = await db.Users.AsNoTracking().Where(u => u.Id == r.RequestedById).Select(u => u.FullName).FirstOrDefaultAsync(ct);
+        return new ApartmentChangeRequestResponse(r.Id, r.DealId, r.Customer, r.FromApartmentId, UnitNames.Short(from.BlockCode, from.Kind, from.Number),
+            r.ToApartmentId, UnitNames.Short(r.To.BlockCode, r.To.Kind, r.To.Number), r.Reason, r.Status, requestedBy, r.CreatedAt, r.DecidedAt, r.DecisionComment);
+    }
+
+    // Цена квартиры в валюте сделки: та же валюта — как в каталоге, другая — по курсу на сегодня до целой единицы (как CreateAsync).
+    private async Task<decimal> PriceInCurrencyAsync(Apartment apartment, Currency currency, Guid organizationId, CancellationToken ct)
+    {
+        if (apartment.Currency == currency)
+            return apartment.Price;
+        var rate = await rates.GetRateOnAsync(Currency.USD, DushanbeTime.Today(timeProvider.GetUtcNow().UtcDateTime), organizationId, ct)
+                   ?? throw new BusinessRuleException("Нет курса USD. Бухгалтер должен ввести курс, прежде чем оформлять сделку в долларах");
+        return apartment.Currency == Currency.USD
+            ? Math.Round(apartment.Price * rate, 0, MidpointRounding.AwayFromZero)
+            : Math.Round(apartment.Price / rate, 0, MidpointRounding.AwayFromZero);
     }
 
     // Если на квартире есть активная бронь этого покупателя, сделка забирает её себе.

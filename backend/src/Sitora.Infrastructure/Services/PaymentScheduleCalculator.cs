@@ -47,4 +47,50 @@ public static class PaymentScheduleCalculator
 
         return items;
     }
+
+    public const string OverpaidAfterChange =
+        "Оплачено больше, чем стоит новая квартира: сначала оформите возврат (сторно), потом смените квартиру";
+
+    // Цена сделки изменилась на delta (смена квартиры): оплаченное остаётся, разница ложится на будущие неоплаченные платежи.
+    // Доплата делится поровну между ними (последний забирает копейки); если будущих нет — отдельный платёж в ближайший
+    // день платежа. Уменьшение снимается с конца графика; оплачено больше новой цены — ошибка (сначала возврат).
+    public static void ApplyPriceChange(PaymentPlan plan, decimal delta, decimal paid, DateOnly today)
+    {
+        plan.ApplyPayments(paid);
+        var open = plan.Items.Where(i => i.AmountPaid < i.AmountDue && i.DueDate >= today)
+            .OrderBy(i => i.DueDate).ThenBy(i => i.Kind).ToList();
+        if (delta > 0)
+        {
+            if (open.Count == 0)
+            {
+                var next = new DateOnly(today.Year, today.Month, Math.Min(plan.PaymentDay, MaxPaymentDay));
+                if (next < today)
+                    next = next.AddMonths(1);
+                plan.Items.Add(new PaymentScheduleItem { Kind = ScheduleItemKind.Monthly, DueDate = next, AmountDue = delta });
+            }
+            else
+            {
+                var part = Math.Round(delta / open.Count, 2, MidpointRounding.AwayFromZero);
+                for (var n = 0; n < open.Count; n++)
+                    open[n].AmountDue += n == open.Count - 1 ? delta - part * (open.Count - 1) : part;
+            }
+        }
+        else if (delta < 0)
+        {
+            var left = -delta;
+            if (left > open.Sum(i => i.AmountDue - i.AmountPaid))
+                throw new BusinessRuleException(OverpaidAfterChange);
+            foreach (var item in Enumerable.Reverse(open))
+            {
+                var cut = Math.Min(left, item.AmountDue - item.AmountPaid);
+                item.AmountDue -= cut;
+                left -= cut;
+                if (item.AmountDue == 0)
+                    plan.Items.Remove(item);
+                if (left == 0)
+                    break;
+            }
+        }
+        plan.ApplyPayments(paid);
+    }
 }

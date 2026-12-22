@@ -31,6 +31,9 @@ public static class Roles
     // Создают дома и смотрят журнал всей организации.
     public const string OrganizationLeaders = RoleNames.SuperAdmin + "," + RoleNames.Owner;
 
+    // Снимают блок, который сам не снимается (бронь сотрудника, сделка, договор, платёж), и меняют квартиру в сделке.
+    public const string HoldReleasers = RoleNames.Owner + "," + RoleNames.ObjectAdmin;
+
     public const string CatalogEditors = RoleNames.Content + "," + Leaders;
     public const string Sales = RoleNames.Manager + "," + Leaders;
     public const string Accounting = RoleNames.Accountant + "," + Leaders;

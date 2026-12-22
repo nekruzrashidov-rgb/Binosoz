@@ -140,6 +140,18 @@ public static class BuyerTexts
         + L(lang, $"Бронь {Apt(lang, apartment)} больше не действует.", $"Брони {Apt(lang, apartment)} дигар амал намекунад.",
             $"The booking of {Apt(lang, apartment)} is no longer active.") + Link(lang, url);
 
+    public static string BookingReleasedTitle(string lang) => L(lang, "Бронь снята", "Брон бекор шуд", "Booking released");
+
+    public static string DealStageTitle(string lang) => L(lang, "Сделка: новый этап", "Аҳд: марҳилаи нав", "Deal: new stage");
+
+    public static string DealApartmentChangedTitle(string lang) => L(lang, "Квартира в сделке изменена", "Манзил дар аҳд иваз шуд", "Apartment in the deal changed");
+
+    public static string DealApartmentChanged(string lang, UnitRef from, UnitRef to, string? url) =>
+        L(lang, "🔁 *Квартира в сделке изменена*\n", "🔁 *Манзил дар аҳд иваз шуд*\n", "🔁 *Apartment in the deal changed*\n")
+        + L(lang, $"Было: {Apt(lang, from)}. Стало: {Apt(lang, to)}. Платежи и график перенесены на новую квартиру.",
+            $"Буд: {Apt(lang, from)}. Шуд: {Apt(lang, to)}. Пардохтҳо ва ҷадвал ба манзили нав гузаронида шуданд.",
+            $"Was: {Apt(lang, from)}. Now: {Apt(lang, to)}. Payments and the schedule moved to the new apartment.") + Link(lang, url);
+
     public static string DealStageChanged(string lang, UnitRef apartment, DealStage stage, string? url) =>
         L(lang, "📋 *Сделка: новый этап*\n", "📋 *Аҳд: марҳилаи нав*\n", "📋 *Deal: new stage*\n")
         + L(lang, $"По {Apt(lang, apartment)}: {StageName(lang, stage)}.", $"Барои {Apt(lang, apartment)}: {StageName(lang, stage)}.",

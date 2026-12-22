@@ -44,6 +44,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<Deal> Deals => Set<Deal>();
+    public DbSet<ApartmentChangeRequest> ApartmentChangeRequests => Set<ApartmentChangeRequest>();
     public DbSet<PaymentPlan> PaymentPlans => Set<PaymentPlan>();
     public DbSet<PaymentScheduleItem> PaymentScheduleItems => Set<PaymentScheduleItem>();
     public DbSet<Payment> Payments => Set<Payment>();
@@ -95,6 +96,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
         ByBuilding<PaymentPlan>(builder, x => x.Deal.Apartment.Floor.Building.OrganizationId, x => x.Deal.Apartment.Floor.BuildingId);
         ByBuilding<PaymentScheduleItem>(builder, x => x.Plan.Deal.Apartment.Floor.Building.OrganizationId, x => x.Plan.Deal.Apartment.Floor.BuildingId);
         ByBuilding<Payment>(builder, x => x.Deal.Apartment.Floor.Building.OrganizationId, x => x.Deal.Apartment.Floor.BuildingId);
+        ByBuilding<ApartmentChangeRequest>(builder, x => x.Deal.Apartment.Floor.Building.OrganizationId, x => x.Deal.Apartment.Floor.BuildingId);
         ByBuilding<OnlinePayment>(builder, x => x.Deal.Apartment.Floor.Building.OrganizationId, x => x.Deal.Apartment.Floor.BuildingId);
         ByBuilding<CashTransaction>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
         ByBuilding<WeeklyReport>(builder, x => x.Building.OrganizationId, x => x.BuildingId);

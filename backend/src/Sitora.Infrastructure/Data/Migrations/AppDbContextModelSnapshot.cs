@@ -250,6 +250,64 @@ namespace Sitora.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Sitora.Domain.Entities.ApartmentChangeRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DealId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionComment")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("FromApartmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("RequestedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("ToApartmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DealId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ApartmentChangeRequests_DealId_Pending")
+                        .HasFilter("\"Status\" = 'Pending'");
+
+                    b.HasIndex("ToApartmentId");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.ToTable("ApartmentChangeRequests");
+                });
+
             modelBuilder.Entity("Sitora.Domain.Entities.AppUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -436,6 +494,9 @@ namespace Sitora.Infrastructure.Data.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("CreatedByStaff")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid?>("CustomerId")
                         .HasColumnType("uuid");
@@ -2742,6 +2803,25 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Floor");
+                });
+
+            modelBuilder.Entity("Sitora.Domain.Entities.ApartmentChangeRequest", b =>
+                {
+                    b.HasOne("Sitora.Domain.Entities.Deal", "Deal")
+                        .WithMany()
+                        .HasForeignKey("DealId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sitora.Domain.Entities.Apartment", "ToApartment")
+                        .WithMany()
+                        .HasForeignKey("ToApartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Deal");
+
+                    b.Navigation("ToApartment");
                 });
 
             modelBuilder.Entity("Sitora.Domain.Entities.AppUser", b =>

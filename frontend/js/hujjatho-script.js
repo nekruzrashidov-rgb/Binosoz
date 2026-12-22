@@ -317,6 +317,38 @@
   // Status chip of a document in the lists: «действует» or «заменён» / «аннулирован».
   docs.statusChip = (d) => (d.status && d.status !== 'Valid' ? S.chip('warn', t('odoc.status.' + d.status)) : null);
 
+  const aptStatus = (s) => { const v = String(s || '').toLowerCase(); return ['free', 'booked', 'sold', 'onrequest'].includes(v) ? v : 'free'; };
+  // The form «Проверить квартиру»: the number as on the door («A-61»; a house without blocks — just «61»). No personal data, no sums.
+  function aptCheck() {
+    const inp = h('input', { class: 'inp', id: 'verify-unit', name: 'unit', placeholder: t('verify.aptPh'), autocomplete: 'off', spellcheck: 'false', autocapitalize: 'characters', inputmode: 'text', maxlength: 12, required: true });
+    const out = h('div', { class: 'verify-result', 'aria-live': 'polite' });
+    const btn = h('button', { class: 'btn nr-btn', type: 'submit' }, t('verify.aptCheck'));
+    const form = h('form', { class: 'card verify-card stack', novalidate: true }, h('h2', null, t('verify.aptTitle')), h('p', { class: 'muted' }, t('verify.aptHint')),
+      S.field(t('verify.aptNumber'), inp), btn);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const unit = inp.value.trim().replace(/А/g, 'A').replace(/В/g, 'B').replace(/С/g, 'C').replace(/а/g, 'a').replace(/в/g, 'b').replace(/с/g, 'c');
+      if (!/^([A-Za-z]{1,3}\s*[-–\s]\s*)?\d{1,5}$/.test(unit)) { out.replaceChildren(h('div', { class: 'card verify-card bad' }, h('p', null, t('verify.aptBad')))); return; }
+      await S.busy(btn, async () => {
+        try {
+          const r = await S.api.checkApartment(unit);
+          const st = aptStatus(r.status);
+          const row = (k, v) => [h('dt', null, k), h('dd', null, v)];
+          out.replaceChildren(h('article', { class: 'card verify-card ' + (st === 'free' ? 'ok' : 'warn') },
+            h('h2', null, t('verify.aptLine', { unit: r.unit, status: t('status.' + st) })),
+            h('dl', { class: 'verify-list' },
+              ...row(t('verify.contract'), r.contractValid ? t('verify.contractValid') : t('verify.contractNone')),
+              ...(r.contractDate ? row(t('verify.date'), S.fmt.date(r.contractDate)) : []),
+              ...row(t('verify.org'), r.organization)),
+            h('p', { class: 'hint' }, t(st === 'sold' || st === 'booked' ? 'verify.aptTaken' : 'verify.aptFreeHint'))));
+        } catch (er) {
+          out.replaceChildren(h('div', { class: 'card verify-card bad' }, h('h2', null, er.status === 404 ? t('verify.aptNotFound') : t('verify.error')), h('p', null, er.status === 404 ? t('verify.aptNotFoundHint') : er.message)));
+        }
+      });
+    });
+    return h('div', { class: 'stack' }, form, out);
+  }
+
   /* ---------- /verify/{code}: the public check of a document by its QR ---------- */
   S.views.verify = function (root) {
     const code = decodeURIComponent((location.pathname.split('/verify/')[1] || '').split('/')[0] || '').trim();
@@ -324,10 +356,12 @@
     root.appendChild(h('div', { class: 'page-in lux' },
       h('section', { class: 'lux-pagehead' }, h('div', { class: 'wrap' },
         h('nav', { class: 'crumbs', 'aria-label': t('cat.crumbs') }, h('a', { href: '/' }, t('nav.home')), h('span', { 'aria-hidden': 'true' }, '/'), h('span', { 'aria-current': 'page' }, t('verify.title'))),
-        h('p', { class: 'nr-kicker' }, t('verify.kicker')),
-        h('h1', null, t('verify.title')))),
+        h('p', { class: 'nr-kicker' }, t(code ? 'verify.kicker' : 'verify.aptKicker')),
+        h('h1', null, t(code ? 'verify.title' : 'verify.aptPage')))),
       h('section', { class: 'verify-section' }, h('div', { class: 'wrap' }, result)),
       S.site && S.site.footer ? S.site.footer() : null));
+    // /verify without a code — the check of an apartment by its number (XONAI_MAN PR 1): «Квартира A-61: продана · договор действителен».
+    if (!code) { result.replaceChildren(aptCheck()); return; }
     if (!/^[A-Za-z0-9]{8,24}$/.test(code)) { result.replaceChildren(h('div', { class: 'card verify-card bad' }, h('h2', null, t('verify.bad')), h('p', null, t('verify.badHint')))); return; }
     S.api.checkDocument(code).then((r) => {
       const ok = r.status === 'Valid';
@@ -339,7 +373,8 @@
           ...row(t('verify.number'), (r.number || '—') + (r.version > 1 ? ' · ' + t('doc.version', { n: r.version }) : '')),
           ...row(t('verify.date'), r.date ? S.fmt.date(r.date) : '—'),
           ...row(t('verify.org'), r.organization),
-          ...row(t('verify.lang'), r.lang ? t('ctr.lang.' + r.lang) : '—')),
+          ...row(t('verify.lang'), r.lang ? t('ctr.lang.' + r.lang) : '—'),
+          ...(r.unit ? row(t('verify.apt'), t('verify.aptLine', { unit: r.unit, status: t('status.' + aptStatus(r.apartmentStatus)) })) : [])),
         h('p', { class: 'hint' }, t(ok ? 'verify.okHint' : 'verify.replacedHint'))));
     }, (e) => {
       result.replaceChildren(h('div', { class: 'card verify-card bad' }, h('h2', null, e.status === 404 ? t('verify.notFound') : t('verify.error')), h('p', null, e.status === 404 ? t('verify.notFoundHint') : e.message)));

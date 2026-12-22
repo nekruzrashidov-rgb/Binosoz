@@ -342,6 +342,23 @@ public static class ErrorCatalog
         E("С этого адреса уже есть несколько активных броней. Чтобы забронировать ещё, свяжитесь с менеджером", "booking_ip_limit", "Аз ин суроға аллакай якчанд брони фаъол ҳаст. Барои боз брон кардан бо менеҷер тамос гиред", "There are already several active bookings from this address. To book more, contact a manager");
         E("Бронировать на клиента может только менеджер", "manager_only", "Танҳо менеҷер метавонад барои мизоҷ брон кунад", "Only a manager can book for a customer");
 
+        // ---------- блок проданных и смена квартиры (XONAI_MAN PR 1) ----------
+        E(Sitora.Infrastructure.Services.BookingService.StaffBookingLeadersOnly, "release_leaders_only", "Брони кормандро танҳо роҳбари бино (соҳиб ё роҳбари объект) бо нишон додани сабаб бекор мекунад", "A staff booking can be released only by the building's leader (owner or object admin) with a reason");
+        E(Sitora.Infrastructure.Services.DealService.DealHoldLeadersOnly, "release_leaders_only", "Блокро аз аҳд (бекор кардан ё то брон баргардонидан) танҳо роҳбари бино (соҳиб ё роҳбари объект) гирифта метавонад", "Only the building's leader (owner or object admin) can release a deal's hold (cancel it or move it back before booking)");
+        E(Sitora.Infrastructure.Services.DealService.ChangeLeadersOnly, "apartment_change_forbidden", "Манзилро танҳо роҳбари бино (соҳиб ё роҳбари объект) иваз карда метавонад", "Only the building's leader (owner or object admin) can change the apartment");
+        E(Sitora.Infrastructure.Services.DealService.ChangeTargetBusy, "apartment_change_busy", "Манзили нав аллакай брон, фурӯхта ё дар ҳолати «бо дархост» аст", "The new apartment is already booked, sold or on request");
+        E(Sitora.Infrastructure.Services.DealService.ChangeSameApartment, "apartment_change_same", "Манзили нав бо манзили пешина як аст", "The new apartment is the same as the old one");
+        E(Sitora.Infrastructure.Services.DealService.ChangeClosedDeal, "apartment_change_closed", "Аҳд баста шудааст, манзилро иваз кардан мумкин нест", "The deal is closed, the apartment cannot be changed");
+        E(Sitora.Infrastructure.Services.DealService.ChangeOtherDeveloper, "apartment_change_other_org", "Манзили нав ба сохтмончии дигар тааллуқ дорад", "The new apartment belongs to another developer");
+        E(Sitora.Infrastructure.Services.DealService.ChangeRequestPending, "apartment_change_pending", "Барои ин аҳд аллакай дархости ивази манзил ҳаст, ки қарорро интизор аст", "This deal already has an apartment change request waiting for a decision");
+        E(Sitora.Infrastructure.Services.DealService.ChangeDealMoved, "deal_conflict", "Аҳдро корбари дигар тағйир дод: кортро нав кунед ва такрор кунед", "The deal was changed by another user: refresh the card and try again");
+        E(Sitora.Infrastructure.Services.DealService.ChangeRequestNotFound, "apartment_change_request_not_found", "Дархости ивази манзил ёфт нашуд", "Apartment change request not found");
+        E("Заявка на смену квартиры уже рассмотрена", "apartment_change_decided", "Дархости ивази манзил аллакай баррасӣ шудааст", "The apartment change request has already been decided");
+        E("Укажите причину смены квартиры", "reason_required", "Сабаби ивази манзилро нишон диҳед", "Give the reason for changing the apartment");
+        E("Укажите новую квартиру", "apartment_required", "Манзили навро нишон диҳед", "Specify the new apartment");
+        E("Скидка сделки больше цены новой квартиры: сначала измените скидку", "apartment_change_discount", "Тахфифи аҳд аз нархи манзили нав зиёд аст: аввал тахфифро тағйир диҳед", "The deal's discount is greater than the new apartment's price: change the discount first");
+        E(Sitora.Infrastructure.Services.PaymentScheduleCalculator.OverpaidAfterChange, "apartment_change_overpaid", "Аз нархи манзили нав зиёдтар пардохт шудааст: аввал баргардониданро (сторно) расмӣ кунед, баъд манзилро иваз кунед", "More has been paid than the new apartment costs: make a refund (reversal) first, then change the apartment");
+
         // ---------- сделки, графики, платежи ----------
         E("Сделка не найдена", "deal_not_found", "Аҳд ёфт нашуд", "Deal not found");
         E("Сделка не найдена в этом доме", "deal_not_found", "Аҳд дар ин бино ёфт нашуд", "Deal not found in this building");

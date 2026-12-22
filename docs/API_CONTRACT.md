@@ -539,7 +539,7 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 | GET | `/leads?status=&noBuilding=` | Manager, руководители | `status`: `New, InProgress, Converted, Rejected`. Интерфейс показывает `Converted` и `Rejected` как «Закрыта», а «Закрыть» отправляет `Rejected`. В ответе `buildingId` (null — заявка «без дома», её видят все сотрудники продаж организации); `noBuilding=true` — только такие |
 | PATCH | `/leads/{id}` | Manager, руководители | `{ status, managerId, comment }` («Взять себе» — `managerId` текущего пользователя) |
 | POST | `/bookings/{id}/extend` | Manager, руководители | +48 часов |
-| POST | `/bookings/{id}/cancel` | Manager, руководители | `{ reason }` |
+| POST | `/bookings/{id}/cancel` | Manager, руководители | `{ reason }`. Бронь сотрудника (`createdByStaff: true`) сама не истекает и снимается только Owner или ObjectAdmin — иначе 403 `release_leaders_only`; бронь с сайта может снять и менеджер |
 | GET | `/customers?search=&telegram=&noBuilding=&segment=` | Manager, руководители | страница `CustomerListItem`, новые сверху: `homeBuildingId` (null — клиент «без дома», его видят все сотрудники продаж организации), `isBuyer` (есть бронь, сделка или заявка с его телефоном — считается при каждом запросе), `managerId`, `managerName`. `segment=new` — вкладка «Новые» (без брони, сделки и заявки), `segment=buyers` — «Покупатели», другое — 400. `telegram=true` — только покупатели с привязанным и включённым Telegram (диалог «Отправить в Telegram»); `noBuilding=true` — только клиенты без дома |
 | GET | `/customers/export.xlsx?search=&segment=&noBuilding=` | Manager, руководители | Excel той же выборки, что во вкладке: ФИО, телефон, почта, дом, сделок, дата регистрации, дней без контакта, ответственный |
 | PUT | `/customers/{id}/manager` | Manager, руководители | `{ managerId }` (null — снять) → `CustomerResponse`: ответственный за клиента. Руководитель — любой активный сотрудник продаж организации, менеджер — только себя (иначе 403). Вкладку клиента не меняет. AuditLog `ManagerAssigned` |
@@ -550,7 +550,12 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 | GET | `/deals?stage=&customerId=` | Manager, Accountant, руководители | страница `DealResponse` |
 | GET | `/deals/{id}` | Manager, Accountant, руководители | `DealResponse` (с `managerName` — имя ответственного менеджера) без этажа, площади и оплат: `api.deal()` дополняет их из `/apartments/{id}` и `/deals/{id}/schedule` |
 | POST | `/deals` | Manager, руководители | `{ apartmentId, customerId, stage?, currency?, discount?, discountReason? }` |
-| PATCH | `/deals/{id}/stage` | Manager, руководители | `{ stage, reason }`; назад и в отмену — только с причиной (иначе 422) |
+| PATCH | `/deals/{id}/stage` | Manager, руководители | `{ stage, reason }`; назад и в отмену — только с причиной (иначе 422). Сделка, которая держит квартиру (этапы Booking…Completed), отпускается (отмена или этап до брони) только Owner или ObjectAdmin — иначе 403 `release_leaders_only`; покупателю — Telegram и колокольчик кабинета |
+| POST | `/deals/{id}/change-apartment` | Owner, ObjectAdmin | `{ newApartmentId, reason }` → `DealResponse`. «Сменить квартиру»: в одной транзакции (`FOR UPDATE` сделки и обеих квартир) сделка с платежами переходит на новую квартиру, цена — цена новой (скидка прежняя), разница — на будущие платежи графика, старая квартира свободна. Новая занята — 409 `apartment_change_busy`; та же — 422 `apartment_change_same`; оплачено больше новой цены — 422 `apartment_change_overpaid`. Есть договор из системы — ДС- «было / стало» (квартира, площадь, цена, график) |
+| POST | `/deals/{id}/apartment-change-requests` | Manager, руководители | `{ newApartmentId, reason }` → 201 `ApartmentChangeRequestResponse`. Заявка «Запросить смену»; вторая, пока первая ждёт, — 409 `apartment_change_pending` |
+| GET | `/apartment-change-requests?pending=true` | Manager, руководители | Заявки на смену квартиры (последние 100): `{ id, dealId, customerName, fromUnit, toUnit, reason, status, requestedBy, createdAt, decidedAt, decisionComment }` |
+| POST | `/apartment-change-requests/{id}/approve` | Owner, ObjectAdmin | Одобрить — та же смена квартиры, что `change-apartment` |
+| POST | `/apartment-change-requests/{id}/reject` | Owner, ObjectAdmin | `{ reason }` — отклонить |
 
 ## Деньги
 
@@ -659,7 +664,8 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 | POST | `/deals/{id}/buyer-identity/request` | те же | 204: просьба покупателю проверить данные в кабинете (уведомление); без входа в кабинет — 422 `buyer_has_no_account` |
 | GET / PUT | `/profile/identity` | Customer | Свои паспортные данные (кабинет → «Настройки»); PUT меняет их во всех карточках покупателя |
 | PUT | `/buildings/{id}/commissioning` | руководители | `{ commissionedOn }` (дата или null; будущая — 422 `invalid_commissioning_date`); с ней открывается акт приёма-передачи; новая дата — уведомление о готовности (ТЙ-) каждому покупателю дома с договором (один раз на дату). Аудит `CommissioningChanged` |
-| GET | `/public/documents/verify/{code}` | все (лимит `RateLimiting__VerifyPerMinute`, 30/мин на IP) | Проверка по QR: `{ type, number, version, date, organization, status, lang }` — без персональных данных и сумм; нет кода — 404. Страница сайта — `/verify/{code}` |
+| GET | `/public/documents/verify/{code}` | все (лимит `RateLimiting__VerifyPerMinute`, 30/мин на IP) | Проверка по QR: `{ type, number, version, date, organization, status, lang, unit?, apartmentStatus? }` — без персональных данных и сумм; `unit` («A-61») и `apartmentStatus` — квартира документа сейчас; нет кода — 404. Страница сайта — `/verify/{code}` |
+| GET | `/public/{orgSlug}/apartments/verify?unit=A-61` | все (тот же лимит) | Проверка квартиры по номеру: `{ unit, status, contractValid, contractDate, organization }` — без имени покупателя, цены и сумм. Только опубликованные дома; номер без блока при нескольких домах — 404 (не угадываем). Кириллические А/В/С = латинские. Страница — `/verify` |
 | POST | `/deals/{id}/contracts/preview?lang=` | Manager, руководители | `{ templateId }` → `{ templateId, kind, numberPreview, numberIsNew, missing[{ key, label }] }` — номер не резервируется |
 | POST | `/deals/{id}/contracts` | Manager, руководители | `{ templateId }` → 201 `{ document, contractNumber, version }`: PDF (QuestPDF) сохраняется документом сделки (тип по виду: Contract, Annex, Act). Номер — по маске, счётчик организация × вид × год (`ContractNumberCounters`, `UPDATE … RETURNING` в транзакции, параллельные запросы — разные номера); повтор того же вида — тот же номер, версия + 1. Не хватает данных — 422 `contract_fields_missing` с `missing[]`. Паспорт расшифровывается только если поле есть в шаблоне и не пишется в журнал. Аудит `Document` / `ContractGenerated`. Чужая сделка или шаблон — 404 |
 | GET | `/files?token=` | все, по ссылке | сам файл; подделанная или просроченная ссылка — 404 |
@@ -821,3 +827,12 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 1. **Права бухгалтера.** Бухгалтер вносит платежи, но не мог прочитать список сделок (`GET /deals` — только Manager и Admin). Новую сделку без оплат и просрочек ему было не найти. Теперь список и карточку читают Manager, Accountant и Admin, а создают сделки и меняют этап только Manager и Admin. Тест `Accountant_ReadsDeals_ButCannotCreateOrMoveThem`.
 2. **Английские имена полей в ошибках.** `.WithMessage` у FluentValidation относится только к последнему правилу цепочки. Поэтому нулевой курс давал «'Rate To Tjs' должно быть больше '0'.». То же было у площади, цены за м² и взноса. Теперь сообщения стоят у каждой границы, а стандартным сообщениям заданы русские имена полей (`Validators/ValidationSetup.cs`). Тест `SetRate_ZeroRate_ExplainsInRussian` (ru и tg).
 3. **Шум в логах.** Журнал запросов Serilog стоял внутри обработчика исключений и писал каждый ожидаемый 404, 409 или 422 как «responded 500» уровня Error со стеком. Теперь он стоит снаружи и пишет настоящий код ответа. Настоящие 500 по-прежнему пишет `DomainExceptionHandler`.
+
+## Живые статусы квартир (SignalR `/hubs/catalog`)
+
+Анонимный хаб. Клиент вызывает `Watch([buildingId, …])` (до 20 домов; гость — только опубликованные, сотрудник — и скрытые
+своей организации) и получает `apartmentStatusChanged`:
+`{ apartmentId, buildingId, blockCode, floorNumber, number, status: "Free|Booked|Sold|OnRequest", price, currency }` —
+на каждую бронь, снятие брони, истечение, этап сделки, «под запрос» и смену квартиры, после коммита транзакции.
+Без персональных данных; цена проданной — `null`. Публичный каталог отдаёт проданную квартиру гостю и покупателю с
+`price = 0`, `pricePerM2 = 0` (квартира на месте, без цены).

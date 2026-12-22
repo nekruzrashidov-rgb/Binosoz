@@ -21,6 +21,14 @@ public class Booking : BaseEntity
     // число активных броней с одного адреса, чтобы один человек не снял с продажи весь дом.
     public string? ClientIp { get; set; }
 
+    // Бронь сделал сотрудник (менеджер или руководитель): сама по сроку не истекает (ExpireBookingsJob её пропускает),
+    // снять её может только Owner или ObjectAdmin с причиной. Бронь с сайта (гость или покупатель) — false, истекает сама.
+    // Брони до этого поля остались false: их судьба прежняя (docs/DECISIONS.md, «Блок проданных»).
+    public bool CreatedByStaff { get; set; }
+
+    // Истекает ли бронь сама по сроку.
+    public bool ExpiresByItself => !CreatedByStaff;
+
     public DateTime ExpiresAt { get; set; }
     public BookingStatus Status { get; private set; } = BookingStatus.Active;
     public string? CancelReason { get; private set; }

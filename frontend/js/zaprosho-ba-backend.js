@@ -385,6 +385,8 @@
     isPlatform() { return role() === 'SuperAdmin'; },
     isLeader() { return LEADERS.includes(role()); },
     isOwner() { return role() === 'Owner'; },
+    // Releases a hold that does not end by itself (a staff booking, a deal, a contract, a payment) and changes the apartment of a deal.
+    canReleaseHold() { return role() === 'Owner' || role() === 'ObjectAdmin'; },
     // R-11: demo access «только просмотр и чат» (/auth/me readOnly) — the CRM hides the buttons that change data.
     isReadOnly() { return !!(auth && auth.user && auth.user.readOnly); },
     get impersonating() { return !!(auth && (auth.platform || (auth.user && auth.user.impersonation))); },
@@ -682,6 +684,14 @@
     },
     createDeal(b) { return withFields(request('POST', '/deals', { body: { customerId: b.customerId || null, apartmentId: b.apartmentId || null, currency: b.currency || 'TJS', discount: b.discount || null, discountReason: b.discountReason || null, stage: b.stage || null } })).then(M.deal); },
     setStage(id, stage, reason) { return request('PATCH', '/deals/' + id + '/stage', { body: { stage, reason: reason || null } }); },
+    // «Сменить квартиру» (Owner, ObjectAdmin) and the manager's request for it (XONAI_MAN PR 1).
+    changeDealApartment(id, newApartmentId, reason) { return request('POST', '/deals/' + id + '/change-apartment', { body: { newApartmentId, reason } }); },
+    requestApartmentChange(id, newApartmentId, reason) { return request('POST', '/deals/' + id + '/apartment-change-requests', { body: { newApartmentId, reason } }); },
+    apartmentChangeRequests(pending) { return request('GET', '/apartment-change-requests', { query: { pending: pending === false ? 'false' : 'true' } }); },
+    approveApartmentChange(id) { return request('POST', '/apartment-change-requests/' + id + '/approve'); },
+    rejectApartmentChange(id, reason) { return request('POST', '/apartment-change-requests/' + id + '/reject', { body: { reason } }); },
+    // The public check of an apartment by its number (/verify): status, whether the contract is valid and its date.
+    checkApartment(unit) { return request('GET', '/public/' + encodeURIComponent(cfgSlug()) + '/apartments/verify', { auth: false, query: { unit } }); },
     // statistics of the buildings this employee sees (5-minute cache on the server)
     stats() { return request('GET', '/stats/dashboard'); },
     // The owner's cabinet (Обзор / Деньги / Продажи / Объекты): one request per screen with the page's filters.
@@ -857,6 +867,51 @@
   S.fileSrc = (u) => (S.isDemo() ? u : fileHref(u));
   S.hubUrl = () => origin() + '/hubs/chat';
   S.accessToken = () => (auth && auth.accessToken) || '';
+
+  /* Live apartment statuses (XONAI_MAN PR 1): the catalog hub /hubs/catalog sends «apartmentStatusChanged» for every booking,
+     release, sale and apartment change — the tour, the catalog and the CRM chessboard repaint without a reload.
+     The SignalR client (cdnjs, allowed by the CSP) is loaded only when a page asks to watch; no hub (old API, network) —
+     the page keeps the data it has. The event has no personal data and no price of a sold apartment. */
+  S.live = (function () {
+    const LIB = 'https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js';
+    const watched = new Set(), handlers = new Set();
+    let conn = null, starting = null;
+    function lib() {
+      if (window.signalR) return Promise.resolve(window.signalR);
+      return new Promise((ok, no) => { const el = document.createElement('script'); el.src = LIB; el.async = true; el.onload = () => (window.signalR ? ok(window.signalR) : no(new Error('signalR'))); el.onerror = no; document.head.append(el); });
+    }
+    const norm = (e) => ({ apartmentId: e.apartmentId, buildingId: e.buildingId, block: e.blockCode || null, floor: num(e.floorNumber), number: num(e.number),
+      status: normStatus(e.status), price: e.price == null ? null : num(e.price), currency: e.currency || null });
+    function send() { return conn && watched.size ? conn.invoke('Watch', [...watched]).catch(() => { /* not allowed or gone */ }) : Promise.resolve(); }
+    // The hub is a bonus, never in the page's way: the client script is fetched only after the page has loaded.
+    const loaded = () => (document.readyState === 'complete' ? Promise.resolve() : new Promise((ok) => window.addEventListener('load', ok, { once: true })));
+    function start() {
+      if (starting) return starting;
+      starting = loaded().then(lib).then(async (sr) => {
+        const opts = auth && auth.accessToken ? { accessTokenFactory: () => S.accessToken() } : {};
+        conn = new sr.HubConnectionBuilder().withUrl(origin() + '/hubs/catalog', opts).withAutomaticReconnect().configureLogging(sr.LogLevel.None).build();
+        conn.on('apartmentStatusChanged', (e) => { const ev = norm(e || {}); handlers.forEach((fn) => { try { fn(ev); } catch (x) { /* one page part must not stop the others */ } }); });
+        conn.onreconnected(() => { send(); });
+        await conn.start();
+        await send();
+        return conn;
+      }).catch(() => { starting = null; conn = null; return null; });
+      return starting;
+    }
+    return {
+      // buildingIds — the buildings on the screen; fn(event) on every change. Returns «stop watching» for the page's teardown.
+      watch(buildingIds, fn) {
+        if (S.isDemo && S.isDemo()) return () => {};
+        let added = false;
+        (buildingIds || []).filter(Boolean).forEach((id) => { if (!watched.has(String(id))) { watched.add(String(id)); added = true; } });
+        handlers.add(fn);
+        if (conn && added) send(); else start();
+        return () => { handlers.delete(fn); };
+      },
+      // e2e and the demo: deliver an event as if the hub sent it.
+      emit(e) { const ev = norm(e || {}); handlers.forEach((fn) => fn(ev)); },
+    };
+  })();
 
   // Wake the API as soon as any page opens: on the free Render plan it sleeps after 15 idle minutes, and waking takes
   // 30–50 s. One quiet request at load starts that while the visitor is still looking at the page.

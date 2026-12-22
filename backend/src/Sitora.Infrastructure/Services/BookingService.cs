@@ -32,11 +32,14 @@ public class BookingService(
     BuyerNotifier buyers,
     OfficialDocumentService documents,
     TimeProvider timeProvider,
+    ApartmentStatusFeed statusFeed,
     IOptions<BookingOptions> options,
     ILogger<BookingService> logger) : IBookingService
 {
     private const string AlreadyBooked = "Квартира уже забронирована или недоступна";
     public const string OneActivePerBuyer = "У вас уже есть активная бронь. Чтобы забронировать другую квартиру, свяжитесь с менеджером";
+    public const string StaffBookingLeadersOnly =
+        "Бронь сотрудника снимает только руководитель дома (владелец или руководитель объекта) с указанием причины";
     public const string TooManyFromAddress =
         "С этого адреса уже есть несколько активных броней. Чтобы забронировать ещё, свяжитесь с менеджером";
 
@@ -71,7 +74,7 @@ public class BookingService(
             if (apartment.Status != ApartmentStatus.Free)
                 throw new ConflictException(AlreadyBooked);
 
-            booking = new Booking { ApartmentId = apartment.Id, ExpiresAt = now.Add(Booking.DurationFor(place.BookingHours)) };
+            booking = new Booking { ApartmentId = apartment.Id, ExpiresAt = now.Add(Booking.DurationFor(place.BookingHours)), CreatedByStaff = isStaff };
             if (!isStaff)
                 booking.ClientIp = await CheckGuestLimitAsync(ct);
 
@@ -118,6 +121,7 @@ public class BookingService(
         }
 
         await cache.InvalidateAsync(ct);
+        await statusFeed.PublishAsync([apartment.Id], ct);
         await NotifyAsync($"Новая бронь{(isStaff ? "" : " с сайта")}: {clientName}, {clientPhone}, {UnitNames.Full(await BlockCodeAsync(apartment.Id, ct), apartment.Kind, apartment.Number)}, " +
                           $"до {booking.ExpiresAt.Add(DushanbeOffset):dd.MM.yyyy HH:mm} (Душанбе)", ct);
         await telegram.BookingCreatedAsync(booking.Id, ct);
@@ -149,6 +153,9 @@ public class BookingService(
         await using (var transaction = await db.Database.BeginTransactionAsync(ct))
         {
             var (booking, apartment) = await LoadForUpdateAsync(id, ct);
+            // Бронь сотрудника сама не истекает и снимается только руководителем дома; бронь с сайта может снять и менеджер.
+            if (booking.CreatedByStaff && !CanReleaseHold(currentUser))
+                throw new ForbiddenException(StaffBookingLeadersOnly);
 
             var before = Snapshot(booking);
             booking.Cancel(reason.Trim());
@@ -161,6 +168,7 @@ public class BookingService(
             await transaction.CommitAsync(ct);
 
             await cache.InvalidateAsync(ct);
+            await statusFeed.PublishAsync([apartment.Id], ct);
             await buyers.BookingReleasedAsync(booking.Id, ct);
             return await ResponseAsync(booking, apartment, ct);
         }
@@ -170,16 +178,18 @@ public class BookingService(
     {
         var now = Now;
         var overdue = await db.Bookings
-            .Where(b => b.Status == BookingStatus.Active && b.ExpiresAt <= now)
+            .Where(b => b.Status == BookingStatus.Active && !b.CreatedByStaff && b.ExpiresAt <= now)
             .Select(b => b.Id)
             .ToListAsync(ct);
 
         var expired = 0;
+        var released = new List<Guid>();
         foreach (var id in overdue)
         {
-            if (await TryExpireAsync(id, now, ct))
+            if (await TryExpireAsync(id, now, ct) is { } apartmentId)
             {
                 expired++;
+                released.Add(apartmentId);
                 await buyers.BookingReleasedAsync(id, ct);
             }
             db.ChangeTracker.Clear();
@@ -188,20 +198,21 @@ public class BookingService(
         if (expired > 0)
         {
             await cache.InvalidateAsync(ct);
+            await statusFeed.PublishAsync(released, ct);
             logger.LogInformation("Снято просроченных броней: {Count}", expired);
         }
 
         return expired;
     }
 
-    private async Task<bool> TryExpireAsync(Guid id, DateTime now, CancellationToken ct)
+    private async Task<Guid?> TryExpireAsync(Guid id, DateTime now, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var (booking, apartment) = await LoadForUpdateAsync(id, ct);
 
         // Пока ждали блокировку, бронь могли продлить, отменить или превратить в сделку.
-        if (booking.Status != BookingStatus.Active || booking.ExpiresAt > now)
-            return false;
+        if (booking.Status != BookingStatus.Active || booking.ExpiresAt > now || booking.CreatedByStaff)
+            return null;
 
         var before = Snapshot(booking);
         booking.Expire();
@@ -212,14 +223,14 @@ public class BookingService(
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        return true;
+        return apartment.Id;
     }
 
     private async Task<bool> ExpireStaleBookingAsync(Apartment apartment, DateTime now, Guid organizationId, CancellationToken ct)
     {
         var stale = await db.Bookings.IgnoreQueryFilters()
             .FirstOrDefaultAsync(b => b.ApartmentId == apartment.Id && b.Status == BookingStatus.Active, ct);
-        if (stale is null || stale.ExpiresAt > now)
+        if (stale is null || stale.ExpiresAt > now || stale.CreatedByStaff)
             return false;
         var before = Snapshot(stale);
         stale.Expire();
@@ -332,11 +343,14 @@ public class BookingService(
 
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 
+    // Снять блок, который сам не снимается (бронь сотрудника, сделка, договор, платёж), может только Owner или ObjectAdmin.
+    public static bool CanReleaseHold(ICurrentUser user) => user.IsInRole(RoleNames.Owner) || user.IsInRole(RoleNames.ObjectAdmin);
+
     private static object Snapshot(Booking b) => new { b.ApartmentId, b.CustomerId, b.LeadId, b.ExpiresAt, b.Status, b.CancelReason };
 
     private Task<string?> BlockCodeAsync(Guid apartmentId, CancellationToken ct) =>
         db.Apartments.AsNoTracking().Where(a => a.Id == apartmentId).Select(a => a.Floor.Building.BlockCode).FirstOrDefaultAsync(ct);
 
     private async Task<BookingResponse> ResponseAsync(Booking b, Apartment a, CancellationToken ct) =>
-        new(b.Id, b.ApartmentId, a.Number, b.CustomerId, b.LeadId, b.ExpiresAt, b.Status, b.CreatedAt, await BlockCodeAsync(a.Id, ct), a.Kind);
+        new(b.Id, b.ApartmentId, a.Number, b.CustomerId, b.LeadId, b.ExpiresAt, b.Status, b.CreatedAt, await BlockCodeAsync(a.Id, ct), a.Kind, b.CreatedByStaff);
 }
