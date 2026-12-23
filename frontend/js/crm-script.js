@@ -162,6 +162,9 @@
     add('construction', t('crm.construction'), 'brick', t('crm.g.catalog'), has('Content'));
     // Materials live inside «Стройка»; an accountant has no such section, so a separate item (not in the owner's menu).
     add('materials', t('mat.title'), 'box', t('crm.g.finance'), S.materials.canSee() && !has('Content'));
+    // Renovation orders after the buyer's approved variant (KLASS_REMONT_RAQAM PR В): stages, workers, photos, purchase list.
+    // Owner and building admin find it as a tab of «Рабочие» (the crew comes from there); the content manager — here.
+    add('repairs', t('rro.crmTitle'), 'roller', t('crm.g.catalog'), !!S.renovationCrm && has('Content') && !(S.api.user.roles || []).some((r) => r === 'Owner' || r === 'ObjectAdmin') && !S.isDemo());
     // Workers (усто) on site and their daily attendance: the owner and the building admin only (not people who sign in).
     add('workers', t('crm.workers'), 'helmet', t('crm.g.catalog'), (S.api.user.roles || []).some((r) => r === 'Owner' || r === 'ObjectAdmin') && !S.isDemo());
     add('users', t('crm.users'), 'users', t('crm.g.system'), S.api.isLeader());
@@ -207,6 +210,7 @@
     /* ---------- views ---------- */
     const views = {
       ...(S.owner ? S.owner.views : {}),
+      ...(S.renovationCrm ? S.renovationCrm.views : {}),
       async dashboard(body) {
         body.replaceChildren(S.skeleton(4, 80));
         // Statistics for everyone who sees the overview; the sales funnel below only for sales. An accountant gets a financial
@@ -908,9 +912,9 @@
         const sec = (v) => (v ? v + ':00' : null);
         const pane = h('div', { class: 'stack' });
         let tab = 'att';
-        const seg = h('div', { class: 'seg', role: 'tablist' }, [['att', 'wk.attendance'], ['list', 'wk.list']].map(([k, key]) =>
+        const seg = h('div', { class: 'seg', role: 'tablist' }, [['att', 'wk.attendance'], ['list', 'wk.list']].concat(S.renovationCrm && !S.isDemo() ? [['rep', 'rro.crmTitle']] : []).map(([k, key]) =>
           h('button', { class: tab === k ? 'on' : '', role: 'tab', 'aria-selected': String(tab === k), 'data-k': k, onclick: () => { tab = k; S.$$('button', seg).forEach((x) => { x.classList.toggle('on', x.dataset.k === k); x.setAttribute('aria-selected', String(x.dataset.k === k)); }); show(); } }, t(key))));
-        const show = () => (tab === 'att' ? attendance() : list());
+        const show = () => (tab === 'att' ? attendance() : tab === 'rep' ? S.renovationCrm.views.repairs(pane) : list());
 
         function workerForm(w) {
           const name = S.input('fullName', { value: w ? w.fullName : '', maxlength: 200, required: true });
@@ -1282,6 +1286,12 @@
         if (S.eco) body.append(S.eco.settingsForm());
         // Installment terms for the site (owner): the landing and the calculator show only what is set here.
         if (S.eco) body.append(S.eco.installmentForm());
+        // «О компании» for /company and the home page (KLASS_REMONT_RAQAM PR В): description, projects, which numbers.
+        if (S.renovationCrm && S.renovationCrm.canSeeCompany() && !S.isDemo()) {
+          const co = h('section', { class: 'stack', 'aria-label': t('co.crmTitle') });
+          body.append(h('h2', { style: { margin: '24px 0 0' } }, t('co.crmTitle')), h('p', { class: 'sub' }, t('crm.sub.company')), co);
+          S.renovationCrm.views.company(co);
+        }
       },
     };
     S.views.crm._views = views;

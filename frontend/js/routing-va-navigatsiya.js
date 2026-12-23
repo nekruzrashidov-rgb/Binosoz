@@ -5,11 +5,11 @@
   const S = (window.S = window.S || {});
   const h = (...a) => S.h(...a);
   const t = (...a) => S.t(...a);
-  const PAGES = { home: '/', apartments: '/apartments', gallery: '/gallery', about: '/about', contact: '/contact', register: '/register', 'accept-invite': '/accept-invite', login: '/login', cabinet: '/cabinet', crm: '/crm', platform: '/platform', invite: '/accept-invite' };
+  const PAGES = { home: '/', apartments: '/apartments', gallery: '/gallery', about: '/about', company: '/company', contact: '/contact', register: '/register', 'accept-invite': '/accept-invite', login: '/login', cabinet: '/cabinet', crm: '/crm', platform: '/platform', invite: '/accept-invite' };
   const page = document.body.dataset.page;
   const guarded = page === 'cabinet' || page === 'crm' || page === 'platform';
   // The buyer-facing pages are always dark: the design of the showroom is built for it.
-  const isPublic = page === 'home' || page === 'apartments' || page === 'gallery' || page === 'about' || page === 'contact' || page === 'privacy' || page === 'register' || page === 'accept-invite' || page === 'notfound' || page === 'verify';
+  const isPublic = page === 'home' || page === 'apartments' || page === 'gallery' || page === 'about' || page === 'company' || page === 'contact' || page === 'privacy' || page === 'register' || page === 'accept-invite' || page === 'notfound' || page === 'verify';
   const app = document.getElementById('app');
   const header = h('header', { class: 'top' });
   // The page content is the <main> landmark — except where the view draws its own (the login page, the CRM and platform workspaces).
@@ -214,7 +214,7 @@
     const link = (href, label, key) => h('a', { class: page === key ? 'on' : '', href, 'aria-current': page === key ? 'page' : null }, label);
     const menu = h('nav', { class: 'nav lux-nav', 'aria-label': t('nav.main') },
       link('/', t('nav.home'), 'home'), link('/apartments', t('nav.apartments'), 'apartments'), link('/gallery', t('nav.gallery'), 'gallery'),
-      link('/about', t('nav.project'), 'about'), link('/contact', t('nav.contact'), 'contact'));
+      link('/about', t('nav.project'), 'about'), link('/company', t('nav.company'), 'company'), link('/contact', t('nav.contact'), 'contact'));
     const lang = langSwitch();
     const phone = h('a', { class: 'top-phone desk-only', href: PHONE_HREF }, PHONE);
     const toggleTheme = () => {
@@ -230,6 +230,7 @@
       ['/apartments', t('nav.apartments'), page === 'apartments'],
       ['/gallery', t('nav.gallery'), page === 'gallery'],
       ['/about', t('nav.project'), page === 'about'],
+      ['/company', t('nav.company'), page === 'company'],
       ['/contact', t('nav.contact'), page === 'contact'],
     ], themeRow);
     lang.classList.add('top-lang');

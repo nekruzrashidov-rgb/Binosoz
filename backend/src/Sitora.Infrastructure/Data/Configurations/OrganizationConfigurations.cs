@@ -83,6 +83,20 @@ public class OrganizationConfiguration : IEntityTypeConfiguration<Organization>
             d.Ignore(x => x.OverdueMonths);
         });
         builder.Navigation(o => o.Documents).IsRequired();
+
+        // «О компании» — столбцы Company*.
+        builder.OwnsOne(o => o.Company, c =>
+        {
+            c.Property(x => x.AboutRu).HasColumnName("CompanyAboutRu").HasMaxLength(OrganizationCompanyProfile.AboutMaxLength);
+            c.Property(x => x.AboutTg).HasColumnName("CompanyAboutTg").HasMaxLength(OrganizationCompanyProfile.AboutMaxLength);
+            c.Property(x => x.AboutEn).HasColumnName("CompanyAboutEn").HasMaxLength(OrganizationCompanyProfile.AboutMaxLength);
+            c.Property(x => x.FoundedYear).HasColumnName("CompanyFoundedYear");
+            c.Property(x => x.ShowCompletedBuildings).HasColumnName("CompanyShowCompletedBuildings").HasDefaultValue(true);
+            c.Property(x => x.ShowCompletedApartments).HasColumnName("CompanyShowCompletedApartments").HasDefaultValue(true);
+            c.Property(x => x.ShowUnderConstruction).HasColumnName("CompanyShowUnderConstruction").HasDefaultValue(true);
+            c.Property(x => x.ShowPlatformBuildings).HasColumnName("CompanyShowPlatformBuildings").HasDefaultValue(true);
+        });
+        builder.Navigation(o => o.Company).IsRequired();
     }
 }
 

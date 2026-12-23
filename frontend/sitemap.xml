@@ -23,6 +23,13 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://binosoz.vercel.app/about"/>
   </url>
   <url>
+    <loc>https://binosoz.vercel.app/company</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://binosoz.vercel.app/company?lang=ru"/>
+    <xhtml:link rel="alternate" hreflang="tg" href="https://binosoz.vercel.app/company?lang=tg"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://binosoz.vercel.app/company?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://binosoz.vercel.app/company"/>
+  </url>
+  <url>
     <loc>https://binosoz.vercel.app/gallery</loc>
     <xhtml:link rel="alternate" hreflang="ru" href="https://binosoz.vercel.app/gallery?lang=ru"/>
     <xhtml:link rel="alternate" hreflang="tg" href="https://binosoz.vercel.app/gallery?lang=tg"/>

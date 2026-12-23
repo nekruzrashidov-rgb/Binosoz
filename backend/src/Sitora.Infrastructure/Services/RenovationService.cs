@@ -226,6 +226,7 @@ public class RenovationService(
         var main = estimate.Totals.FirstOrDefault();
         (v.Total, v.Currency, v.HasOnRequest) = (main?.Sum ?? 0, main?.Currency ?? Currency.TJS, estimate.HasOnRequest);
         v.Status = RenovationVariantStatus.Draft;
+        v.FrozenEstimateJson = null;
         audit.Record(nameof(RenovationVariant), v.Id, id is null ? "Created" : "Updated", null, new { v.Name, v.Total, v.Currency }, orgId);
         await db.SaveChangesAsync(ct);
         return await VariantAsync(v.Id, ct);
@@ -249,8 +250,13 @@ public class RenovationService(
             throw new BusinessRuleException("Вариант уже отправлен");
         if (v.DealId is { } dealId && await db.RenovationVariants.IgnoreQueryFilters().AnyAsync(x => x.DealId == dealId && x.Status == RenovationVariantStatus.Sent && x.Id != v.Id, ct))
             throw new ConflictException("Другой вариант уже ждёт решения застройщика");
+        // «Утвердить ремонт»: смета замораживается — материалы, площади и цены на этот момент.
+        var frozen = await EstimateAsync(v.ApartmentId, JsonSerializer.Deserialize<List<RenovationSelection>>(v.SelectionsJson, Json) ?? [], ct);
+        var main = frozen.Totals.FirstOrDefault();
+        (v.Total, v.Currency, v.HasOnRequest) = (main?.Sum ?? 0, main?.Currency ?? Currency.TJS, frozen.HasOnRequest);
+        v.FrozenEstimateJson = JsonSerializer.Serialize(frozen, Json);
         (v.Status, v.SentAt, v.DecisionComment) = (RenovationVariantStatus.Sent, Now, null);
-        audit.Record(nameof(RenovationVariant), v.Id, "Sent", null, new { v.Total, v.Currency }, v.OrganizationId);
+        audit.Record(nameof(RenovationVariant), v.Id, "ApprovedByBuyer", null, new { v.Total, v.Currency, frozen.Totals }, v.OrganizationId);
         await db.SaveChangesAsync(ct);
         return await VariantAsync(v.Id, ct);
     }
@@ -333,7 +339,9 @@ public class RenovationService(
     public async Task<RenovationRequestResponse> ApproveAsync(Guid id, DecideRenovationRequest request, CancellationToken ct = default)
     {
         var v = await SentVisibleAsync(id, ct);
-        var estimate = await EstimateAsync(v.ApartmentId, JsonSerializer.Deserialize<List<RenovationSelection>>(v.SelectionsJson, Json) ?? [], ct);
+        // Суммы — из сметы, замороженной при утверждении покупателем (не из текущего каталога).
+        var estimate = Frozen(v.FrozenEstimateJson)
+                       ?? await EstimateAsync(v.ApartmentId, JsonSerializer.Deserialize<List<RenovationSelection>>(v.SelectionsJson, Json) ?? [], ct);
         if (estimate.HasOnRequest)
             throw new BusinessRuleException(OnRequestLeft);
         var dealId = v.DealId!.Value;
@@ -372,6 +380,21 @@ public class RenovationService(
             }
             foreach (var old in await db.RenovationVariants.IgnoreQueryFilters().Where(x => x.DealId == dealId && x.Status == RenovationVariantStatus.Approved && x.Id != v.Id).ToListAsync(ct))
                 (old.Status, old.DecisionComment) = (RenovationVariantStatus.Rejected, "Заменён новым согласованным вариантом");
+            // Заказ на ремонт застройщику: прежний незаконченный — отменён (изменение — только новым вариантом и новым ДС-).
+            foreach (var oldOrder in await db.RenovationOrders.IgnoreQueryFilters()
+                         .Where(o => o.DealId == dealId && o.Stage != RenovationStage.Done && o.Stage != RenovationStage.Cancelled).ToListAsync(ct))
+            {
+                (oldOrder.Stage, oldOrder.StageChangedAt) = (RenovationStage.Cancelled, Now);
+                audit.Record(nameof(RenovationOrder), oldOrder.Id, "Cancelled", null, new { ReplacedBy = v.Id });
+            }
+            var buildingId = await db.Apartments.IgnoreQueryFilters().Where(a => a.Id == v.ApartmentId).Select(a => a.Floor.BuildingId).FirstAsync(ct);
+            var order = new RenovationOrder
+            {
+                OrganizationId = orgId, BuildingId = buildingId, DealId = dealId, ApartmentId = v.ApartmentId, VariantId = v.Id, CustomerId = v.CustomerId,
+                Stage = RenovationStage.Measure, StageChangedAt = Now, EstimateJson = JsonSerializer.Serialize(estimate, Json), Total = amount, Currency = deal.Currency
+            };
+            db.RenovationOrders.Add(order);
+            audit.Record(nameof(RenovationOrder), order.Id, "Created", null, new { order.Total, order.Currency, VariantId = v.Id });
             (v.Status, v.DecidedAt, v.DecidedById, v.DecisionComment) = (RenovationVariantStatus.Approved, Now, currentUser.UserId, Opt(request.Comment));
             v.Total = amount;
             v.Currency = deal.Currency;
@@ -400,12 +423,17 @@ public class RenovationService(
     {
         var v = await db.RenovationVariants.IgnoreQueryFilters().AsNoTracking().Where(x => x.Id == id)
             .Select(x => new { x.Id, x.ApartmentId, x.Name, x.SelectionsJson, x.Status, x.ShareToken, x.CreatedAt, x.SentAt, x.DecisionComment,
-                x.Apartment.Floor.Building.BlockCode, x.Apartment.Kind, x.Apartment.Number, x.Apartment.Code })
+                x.FrozenEstimateJson, x.Apartment.Floor.Building.BlockCode, x.Apartment.Kind, x.Apartment.Number, x.Apartment.Code })
             .FirstAsync(ct);
         var selections = JsonSerializer.Deserialize<List<RenovationSelection>>(v.SelectionsJson, Json) ?? [];
         RenovationEstimateResponse estimate;
-        try { estimate = await EstimateAsync(v.ApartmentId, selections, ct); }
-        catch (BusinessRuleException) { estimate = new RenovationEstimateResponse([], [], false, (decimal)RenovationAreas.DefaultCeiling, true); }
+        if (Frozen(v.FrozenEstimateJson) is { } frozen)
+            estimate = frozen;
+        else
+        {
+            try { estimate = await EstimateAsync(v.ApartmentId, selections, ct); }
+            catch (BusinessRuleException) { estimate = new RenovationEstimateResponse([], [], false, (decimal)RenovationAreas.DefaultCeiling, true); }
+        }
         return new RenovationVariantResponse(v.Id, v.ApartmentId, UnitNames.Short(v.BlockCode, v.Kind, v.Number), v.Code, v.Name, selections, estimate,
             v.Status, v.ShareToken, v.CreatedAt, v.SentAt, v.DecisionComment);
     }
@@ -418,6 +446,9 @@ public class RenovationService(
                    ?? throw new BusinessRuleException("Нет курса USD. Бухгалтер должен ввести курс, прежде чем оформлять сделку в долларах");
         return from == Currency.USD ? Math.Round(amount * rate, 2, MidpointRounding.AwayFromZero) : Math.Round(amount / rate, 2, MidpointRounding.AwayFromZero);
     }
+
+    internal static RenovationEstimateResponse? Frozen(string? json) =>
+        string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<RenovationEstimateResponse>(json, Json);
 
     private static string NewToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
     private static string? Opt(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim().Length > 500 ? s.Trim()[..500] : s.Trim();

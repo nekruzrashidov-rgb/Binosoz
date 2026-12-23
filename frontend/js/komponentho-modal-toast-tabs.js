@@ -86,6 +86,7 @@
     alarm: '<circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.5 1.5M4 5l3-2M20 5l-3-2"/>',
     cash: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',
     exchange: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+    roller: '<rect x="3" y="3" width="15" height="6" rx="1.5"/><path d="M18 6h2v6h-8v3"/><rect x="10.5" y="15" width="3" height="6" rx="1"/>',
     crane: '<path d="M6 21V3l12 4H6M10 3v4M14 7v3"/><path d="M12 10h4v3h-4zM3 21h8"/>',
     floorplan: '<path d="M3 3h18v18H3zM3 12h7M13 3v6M13 13h8M10 12v9"/>',
     brick: '<path d="M3 5h18v14H3zM3 9.7h18M3 14.3h18M9 5v4.7M15 5v4.7M6 9.7v4.6M12 9.7v4.6M18 9.7v4.6M9 14.3V19M15 14.3V19"/>',

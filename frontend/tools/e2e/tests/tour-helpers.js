@@ -7,6 +7,7 @@ async function mockRest(page) {
   await page.route('**/api/v1/public/green-impact**', json('{}'));
   await page.route('**/api/v1/public/*/layouts', json('[]'));
   await page.route('**/api/v1/public/*/apartment-classes', json('[]'));
+  await page.route('**/api/v1/public/*/company', json('{"name":"Rich Tower","about":null,"foundedYear":null,"stats":null,"projects":[]}'));
   // a building without an energy estimate: the real API answers 204 (GreenController.Utility)
   await page.route('**/api/v1/apartments/*/utility', (r) => r.fulfill({ status: 204, body: '' }));
   await page.route('**/api/v1/public/buildings/*/progress', json('{"stages":[],"percent":0}'));

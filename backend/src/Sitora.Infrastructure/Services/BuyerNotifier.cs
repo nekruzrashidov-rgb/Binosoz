@@ -173,6 +173,22 @@ public class BuyerNotifier(
             lang => (BuyerTexts.DealApartmentChangedTitle(lang), BuyerTexts.DealApartmentChanged(lang, from, d.Unit, null)), key, ct);
     });
 
+    // Ремонт по заказу перешёл на новый этап: Telegram и кабинет (без сумм и фото — их покупатель смотрит в кабинете).
+    public Task RenovationStageAsync(Guid orderId, CancellationToken ct = default) => SafeAsync("об этапе ремонта", async () =>
+    {
+        var o = await db.RenovationOrders.IgnoreQueryFilters().AsNoTracking().Where(x => x.Id == orderId)
+            .Select(x => new { x.DealId, x.Stage, x.OrganizationId, x.Deal.Customer.UserId, x.Apartment.Number, x.Apartment.Floor.Building.BlockCode, x.Apartment.Kind })
+            .FirstOrDefaultAsync(ct);
+        if (o is null)
+            return;
+        var unit = new UnitRef(o.Number, o.BlockCode, o.Kind);
+        var key = $"{BuyerEvents.RenovationStage}:{orderId:N}:{o.Stage}";
+        await TelegramAsync(o.UserId, o.OrganizationId, o.DealId, BuyerEvents.RenovationStage,
+            lang => BuyerTexts.RenovationStage(lang, unit, o.Stage, CabinetUrl), key, ct);
+        await InAppAsync(o.UserId, o.OrganizationId, o.DealId, BuyerEvents.RenovationStage,
+            lang => (BuyerTexts.RenovationStageTitle(lang), BuyerTexts.RenovationStage(lang, unit, o.Stage, null)), key, ct);
+    });
+
     public Task PaymentReceivedAsync(Guid paymentId, CancellationToken ct = default) => SafeAsync("о принятом платеже", async () =>
     {
         var p = await db.Payments.IgnoreQueryFilters().AsNoTracking().Where(x => x.Id == paymentId)

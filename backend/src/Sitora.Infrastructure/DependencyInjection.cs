@@ -80,6 +80,8 @@ public static class DependencyInjection
         services.AddScoped<FinishLevelService>();
         services.AddScoped<ApartmentClassService>();
         services.AddScoped<RenovationService>();
+        services.AddScoped<RenovationOrderService>();
+        services.AddScoped<CompanyService>();
         services.AddSingleton<StatsCache>();
         services.AddScoped<IStatsService, StatsService>();
         services.AddScoped<OwnerDashboardService>();

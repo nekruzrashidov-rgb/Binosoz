@@ -49,7 +49,9 @@ public enum DocumentType
     ReadinessNotice,
     Timesheet,
     MaterialsAct,
-    ConstructionReport
+    ConstructionReport,
+    // KLASS_REMONT_RAQAM PR В: акт приёма ремонта — подписывает покупатель в кабинете (РҚ-).
+    RenovationAcceptance
 }
 
 // Статус документа на странице проверки /verify: действует, заменён новой версией, аннулирован.

@@ -515,6 +515,8 @@ public partial class OfficialDocumentService(
         (DocumentType.MaterialsAct, true) => "Санади қабули масолеҳ",
         (DocumentType.ConstructionReport, false) => "Отчёт о ходе строительства",
         (DocumentType.ConstructionReport, true) => "Ҳисоботи рафти сохтмон",
+        (DocumentType.RenovationAcceptance, false) => "Акт приёма ремонта",
+        (DocumentType.RenovationAcceptance, true) => "Санади қабули таъмир",
         (DocumentType.Contract, false) => "Договор",
         (DocumentType.Contract, true) => "Шартнома",
         _ => lang == "tg" ? "Ҳуҷҷат" : "Документ"

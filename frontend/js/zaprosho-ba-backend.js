@@ -652,6 +652,27 @@
     renovationRequests(pending) { return request('GET', '/renovation-requests', { query: { pending: pending === false ? 'false' : 'true' } }); },
     approveRenovation(id, comment) { return request('POST', '/renovation-requests/' + id + '/approve', { body: { comment: comment || null } }); },
     rejectRenovation(id, comment) { return request('POST', '/renovation-requests/' + id + '/reject', { body: { comment } }); },
+    // Renovation orders for the developer (KLASS_REMONT_RAQAM PR В)
+    renovationOrders(active) { return request('GET', '/renovation-orders', { query: active ? { active: 'true' } : {} }); },
+    renovationOrder(id) { return request('GET', '/renovation-orders/' + id); },
+    updateRenovationOrder(id, b) { return request('PUT', '/renovation-orders/' + id, { body: b }); },
+    renovationOrderStage(id, stage) { return request('POST', '/renovation-orders/' + id + '/stage', { body: { stage } }); },
+    renovationOrderWorkers(id) { return request('GET', '/renovation-orders/' + id + '/workers'); },
+    uploadRenovationPhoto(id, file, stage, takenOn, caption) { const f = new FormData(); f.append('file', file); f.append('stage', stage); if (takenOn) f.append('takenOn', takenOn); if (caption) f.append('caption', caption); return request('POST', '/renovation-orders/' + id + '/photos', { form: f, file }); },
+    deleteRenovationPhoto(id, photoId) { return request('DELETE', '/renovation-orders/' + id + '/photos/' + photoId); },
+    renovationPurchaseList(id) { return request('GET', '/renovation-orders/' + id + '/purchase-list'); },
+    renovationToMaterials(id) { return request('POST', '/renovation-orders/' + id + '/purchase-list/to-materials'); },
+    myRenovationOrders() { return request('GET', '/cabinet/renovation-orders'); },
+    acceptRenovation(id) { return request('POST', '/cabinet/renovation-orders/' + id + '/accept'); },
+    // A private photo (staff or buyer) as an object URL: the API needs the token, an <img src> would not send it.
+    async photoUrl(url) { const res = await request('GET', String(url).replace(/^\/api\/v1/, ''), { raw: true }); return URL.createObjectURL(await res.blob()); },
+    // «About the company»
+    company() { return cfgSlug() ? request('GET', '/public/' + encodeURIComponent(cfgSlug()) + '/company') : Promise.resolve(null); },
+    companyAdmin() { return request('GET', '/owner/company'); },
+    saveCompanyProfile(b) { return request('PUT', '/owner/company', { body: b }); },
+    saveCompanyProject(id, b) { return id ? request('PUT', '/owner/company/projects/' + id, { body: b }) : request('POST', '/owner/company/projects', { body: b }); },
+    deleteCompanyProject(id) { return request('DELETE', '/owner/company/projects/' + id); },
+    uploadCompanyPhoto(id, file) { const f = new FormData(); f.append('file', file); return request('POST', '/owner/company/projects/' + id + '/photo', { form: f, file }); },
     // Apartment classes (KLASS_REMONT_RAQAM PR Б): the developer's descriptions for the site; the CRM sets classes.
     apartmentClasses() { return cfgSlug() ? request('GET', '/public/' + encodeURIComponent(cfgSlug()) + '/apartment-classes') : Promise.resolve([]); },
     ownApartmentClasses() { return request('GET', '/owner/apartment-classes'); },

@@ -51,6 +51,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
     public DbSet<ApartmentClassInfo> ApartmentClassInfos => Set<ApartmentClassInfo>();
     public DbSet<RenovationMaterial> RenovationMaterials => Set<RenovationMaterial>();
     public DbSet<RenovationVariant> RenovationVariants => Set<RenovationVariant>();
+    public DbSet<RenovationOrder> RenovationOrders => Set<RenovationOrder>();
+    public DbSet<RenovationOrderPhoto> RenovationOrderPhotos => Set<RenovationOrderPhoto>();
+    public DbSet<CompanyProject> CompanyProjects => Set<CompanyProject>();
     public DbSet<PaymentPlan> PaymentPlans => Set<PaymentPlan>();
     public DbSet<PaymentScheduleItem> PaymentScheduleItems => Set<PaymentScheduleItem>();
     public DbSet<Payment> Payments => Set<Payment>();
@@ -155,6 +158,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
         builder.Entity<ApartmentClassInfo>().HasQueryFilter(x => ScopeAll || x.OrganizationId == ScopeOrganizationId);
         builder.Entity<RenovationMaterial>().HasQueryFilter(x => ScopeAll || x.OrganizationId == ScopeOrganizationId);
         builder.Entity<RenovationVariant>().HasQueryFilter(x => ScopeAll || x.OrganizationId == ScopeOrganizationId);
+        ByBuilding<RenovationOrder>(builder, x => x.OrganizationId, x => x.BuildingId);
+        ByBuilding<RenovationOrderPhoto>(builder, x => x.Order.OrganizationId, x => x.Order.BuildingId);
+        builder.Entity<CompanyProject>().HasQueryFilter(x => ScopeAll || x.OrganizationId == ScopeOrganizationId);
     }
 
     private void ByBuilding<T>(ModelBuilder builder, Expression<Func<T, Guid>> organizationId, Expression<Func<T, Guid>> buildingId)

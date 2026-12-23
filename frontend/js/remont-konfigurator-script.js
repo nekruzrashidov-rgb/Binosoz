@@ -162,7 +162,7 @@
         v ? h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
           h('button', { class: 'btn ghost', type: 'button', onclick: async () => { const url = location.origin + '/apartments?remontShare=' + v.shareToken; try { await navigator.clipboard.writeText(url); S.toast(t('rr.linkCopied'), 'ok'); } catch (e) { S.modal({ title: t('rr.share'), body: h('input', { class: 'inp', value: url, readonly: true, 'aria-label': t('rr.share') }) }); } } }, t('rr.share')),
           h('button', { class: 'btn ghost', type: 'button', onclick: (e) => S.busy(e.currentTarget, () => S.api.openDoc('/cabinet/renovation-variants/' + v.id + '/pdf', null, 'PDF').catch(S.err)) }, t('rr.pdf')),
-          v.status === 'Draft' || v.status === 'Rejected' ? h('button', { class: 'btn', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { o.variant = await S.api.sendRenovationVariant(v.id); S.toast(t('rr.sentToast'), 'ok'); drawActions(); } catch (er) { S.err(er); } }) }, t('rr.send')) : h('span', { class: 'chip' }, t('rr.status.' + v.status))) : null);
+          v.status === 'Draft' || v.status === 'Rejected' ? h('button', { class: 'btn', type: 'button', onclick: async (e) => { const btn = e.currentTarget; if (!(await S.confirm(t('rr.sendConfirm'), t('rr.send')))) return; S.busy(btn, async () => { try { o.variant = await S.api.sendRenovationVariant(v.id); S.toast(t('rr.sentToast'), 'ok'); drawActions(); } catch (er) { S.err(er); } }); } }, t('rr.send')) : h('span', { class: 'chip' }, t('rr.status.' + v.status))) : null);
     }
 
     body.replaceChildren(h('div', { class: 'rr-layout' },

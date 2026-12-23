@@ -9,7 +9,7 @@
    texts below AA (4.5:1, or 3:1 for large text) and the worst ones. Text over a photo or gradient is not measured
    by colour; dark text over such a background is reported separately ("dark on image"). */
 (function () {
-  const PAGES = ['/', '/apartments', '/about', '/gallery', '/contact', '/register', '/login', '/404.html', '/payment.html', '/offline.html'];
+  const PAGES = ['/', '/apartments', '/about', '/company', '/gallery', '/contact', '/register', '/login', '/404.html', '/payment.html', '/offline.html'];
   const parse = (c) => { const m = c && c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
   const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
   const blend = (t, b) => ({ r: t.r * t.a + b.r * (1 - t.a), g: t.g * t.a + b.g * (1 - t.a), b: t.b * t.a + b.b * (1 - t.a), a: 1 });

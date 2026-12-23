@@ -104,4 +104,8 @@ public class RenovationVariant : BaseEntity
     public DateTime? DecidedAt { get; set; }
     public Guid? DecidedById { get; set; }
     public string? DecisionComment { get; set; }
+
+    // «Утвердить ремонт»: снимок сметы (материалы, площади, цены) на момент утверждения — дальше вариант не меняется,
+    // согласование и заказ берут суммы отсюда. Пусто — черновик (смета по текущему каталогу).
+    public string? FrozenEstimateJson { get; set; }
 }

@@ -10,6 +10,7 @@ public class FrontendTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFa
     [InlineData("/", "home")]
     [InlineData("/apartments", "apartments")]
     [InlineData("/about", "about")]
+    [InlineData("/company", "company")]
     [InlineData("/gallery", "gallery")]
     [InlineData("/contact", "contact")]
     [InlineData("/register", "register")]

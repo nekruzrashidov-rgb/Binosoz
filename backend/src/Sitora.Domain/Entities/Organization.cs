@@ -56,6 +56,9 @@ public class Organization : BaseEntity
     // Условия документов: удержание при расторжении, неустойка, сроки, язык (столбцы Doc*).
     public OrganizationDocumentSettings Documents { get; set; } = new();
 
+    // «О компании»: описание, год основания, галочки цифр (столбцы Company*). Меняет только владелец (AuditLog).
+    public OrganizationCompanyProfile Company { get; set; } = new();
+
     public List<Building> Buildings { get; set; } = [];
 }
 

@@ -80,6 +80,8 @@ async function mockComplex(page, opts) {
     if (/^\/buildings\/[^/]+\/finish-levels$/.test(p)) return json(o.finishLevels || []);
     // the developer's class descriptions (KLASS_REMONT_RAQAM PR Б): none in the seed
     if (/^\/public\/[^/]+\/apartment-classes$/.test(p)) return json(o.classes || []);
+    // «О компании» (KLASS_REMONT_RAQAM PR В): no data — the home page shows no company block
+    if (/^\/public\/[^/]+\/company$/.test(p)) return json(o.company || { name: 'Rich Tower', about: null, foundedYear: null, stats: null, projects: [] });
     const one = BLOCKS.find((b) => p === '/buildings/' + bid(b.code));
     if (one) return json(bld(one));
     const fl = BLOCKS.find((b) => p === '/buildings/' + bid(b.code) + '/floors');

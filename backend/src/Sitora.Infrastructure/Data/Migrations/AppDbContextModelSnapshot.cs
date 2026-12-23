@@ -989,6 +989,70 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.ToTable("ChatMessages", (string)null);
                 });
 
+            modelBuilder.Entity("Sitora.Domain.Entities.CompanyProject", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int?>("ApartmentsCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("NameRu")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("NameTg")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PhotoContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PhotoFileKey")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<long?>("PhotoVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.ToTable("CompanyProjects");
+                });
+
             modelBuilder.Entity("Sitora.Domain.Entities.ConstructionMaterial", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2635,6 +2699,131 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.ToTable("RenovationMaterials");
                 });
 
+            modelBuilder.Entity("Sitora.Domain.Entities.RenovationOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AcceptanceDocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ApartmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BuildingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DealId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("EstimateJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime?>("MaterialsAddedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime>("StageChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("VariantId")
+                        .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<List<Guid>>("WorkerIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApartmentId");
+
+                    b.HasIndex("VariantId")
+                        .IsUnique();
+
+                    b.HasIndex("DealId", "Stage");
+
+                    b.HasIndex("OrganizationId", "BuildingId");
+
+                    b.ToTable("RenovationOrders");
+                });
+
+            modelBuilder.Entity("Sitora.Domain.Entities.RenovationOrderPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Caption")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FileKey")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateOnly>("TakenOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId", "Stage");
+
+                    b.ToTable("RenovationOrderPhotos");
+                });
+
             modelBuilder.Entity("Sitora.Domain.Entities.RenovationVariant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2667,6 +2856,9 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<string>("DecisionComment")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<string>("FrozenEstimateJson")
+                        .HasColumnType("jsonb");
 
                     b.Property<bool>("HasOnRequest")
                         .HasColumnType("boolean");
@@ -3685,6 +3877,62 @@ namespace Sitora.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("Sitora.Domain.Entities.Organization", b =>
                 {
+                    b.OwnsOne("Sitora.Domain.Entities.OrganizationCompanyProfile", "Company", b1 =>
+                        {
+                            b1.Property<Guid>("OrganizationId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("AboutEn")
+                                .HasMaxLength(4000)
+                                .HasColumnType("character varying(4000)")
+                                .HasColumnName("CompanyAboutEn");
+
+                            b1.Property<string>("AboutRu")
+                                .HasMaxLength(4000)
+                                .HasColumnType("character varying(4000)")
+                                .HasColumnName("CompanyAboutRu");
+
+                            b1.Property<string>("AboutTg")
+                                .HasMaxLength(4000)
+                                .HasColumnType("character varying(4000)")
+                                .HasColumnName("CompanyAboutTg");
+
+                            b1.Property<int?>("FoundedYear")
+                                .HasColumnType("integer")
+                                .HasColumnName("CompanyFoundedYear");
+
+                            b1.Property<bool>("ShowCompletedApartments")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("boolean")
+                                .HasDefaultValue(true)
+                                .HasColumnName("CompanyShowCompletedApartments");
+
+                            b1.Property<bool>("ShowCompletedBuildings")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("boolean")
+                                .HasDefaultValue(true)
+                                .HasColumnName("CompanyShowCompletedBuildings");
+
+                            b1.Property<bool>("ShowPlatformBuildings")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("boolean")
+                                .HasDefaultValue(true)
+                                .HasColumnName("CompanyShowPlatformBuildings");
+
+                            b1.Property<bool>("ShowUnderConstruction")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("boolean")
+                                .HasDefaultValue(true)
+                                .HasColumnName("CompanyShowUnderConstruction");
+
+                            b1.HasKey("OrganizationId");
+
+                            b1.ToTable("Organizations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrganizationId");
+                        });
+
                     b.OwnsOne("Sitora.Domain.Entities.OrganizationDocumentSettings", "Documents", b1 =>
                         {
                             b1.Property<Guid>("OrganizationId")
@@ -3864,6 +4112,9 @@ namespace Sitora.Infrastructure.Data.Migrations
                                 .HasForeignKey("OrganizationId");
                         });
 
+                    b.Navigation("Company")
+                        .IsRequired();
+
                     b.Navigation("Documents")
                         .IsRequired();
 
@@ -3956,6 +4207,44 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Sitora.Domain.Entities.RenovationOrder", b =>
+                {
+                    b.HasOne("Sitora.Domain.Entities.Apartment", "Apartment")
+                        .WithMany()
+                        .HasForeignKey("ApartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sitora.Domain.Entities.Deal", "Deal")
+                        .WithMany()
+                        .HasForeignKey("DealId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sitora.Domain.Entities.RenovationVariant", "Variant")
+                        .WithMany()
+                        .HasForeignKey("VariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Apartment");
+
+                    b.Navigation("Deal");
+
+                    b.Navigation("Variant");
+                });
+
+            modelBuilder.Entity("Sitora.Domain.Entities.RenovationOrderPhoto", b =>
+                {
+                    b.HasOne("Sitora.Domain.Entities.RenovationOrder", "Order")
+                        .WithMany("Photos")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
                 });
 
             modelBuilder.Entity("Sitora.Domain.Entities.RenovationVariant", b =>
@@ -4100,6 +4389,11 @@ namespace Sitora.Infrastructure.Data.Migrations
             modelBuilder.Entity("Sitora.Domain.Entities.PaymentPlan", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Sitora.Domain.Entities.RenovationOrder", b =>
+                {
+                    b.Navigation("Photos");
                 });
 
             modelBuilder.Entity("Sitora.Domain.Entities.Worker", b =>
