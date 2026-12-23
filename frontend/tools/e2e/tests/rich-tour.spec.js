@@ -318,10 +318,21 @@ test.describe('3D tour: live statuses', () => {
     await other.goto('/apartments');
     const booked = await other.evaluate((id) => window.S.api.book(id, { name: 'Гость', phone: '+992900000002' }).then(() => true), free.id);
     expect(booked).toBe(true);
-    const started = Date.now();
-    await push(page, { apartmentId: free.id, buildingId: building(b).id, blockCode: 'A', floorNumber: 5, number: free.number, status: 'Booked', price: free.price, currency: 'USD' });
-    await expect.poll(colour, { timeout: 3_000, intervals: [100] }).toBe(COL.booked);
-    expect(Date.now() - started).toBeLessThan(3_000);
+    // The time is measured in the page, from the hub's event to the first frame with the new colour: the test's own round
+    // trips (RT.state() on SwiftShader takes ~1 s in CI) are not the visitor's wait.
+    const ms = await page.evaluate(async ({ e, n, want }) => {
+      const t0 = performance.now();
+      window.__hub.h.apartmentStatusChanged(e);
+      for (;;) {
+        await new Promise((r) => requestAnimationFrame(r));
+        const box = window.RT.state().boxes.find((x) => x.number === n);
+        if (box && box.color === want) return performance.now() - t0;
+        if (performance.now() - t0 > 3000) return -1;
+      }
+    }, { e: { apartmentId: free.id, buildingId: building(b).id, blockCode: 'A', floorNumber: 5, number: free.number, status: 'Booked', price: free.price, currency: 'USD' },
+      n: String(free.number), want: COL.booked });
+    expect(ms, 'recoloured in ' + ms + ' ms').toBeGreaterThanOrEqual(0);
+    expect(ms).toBeLessThan(3_000);
 
     await push(page, { apartmentId: free.id, buildingId: building(b).id, blockCode: 'A', floorNumber: 5, number: free.number, status: 'Sold', price: null, currency: 'USD' });
     await expect.poll(colour, { timeout: 3_000, intervals: [100] }).toBe(COL.sold);
