@@ -37,6 +37,33 @@ public class Apartment : BaseEntity
 
     public ApartmentStatus Status { get; private set; } = ApartmentStatus.Free;
 
+    // Постоянный код квартиры («RT-A-12-05»: префикс организации, блок, этаж, место на этаже) — UnitCodes. Ставится один раз,
+    // при первом сохранении (AppDbContext), не меняется при смене номера, цены и планировки, после удаления квартиры не
+    // выдаётся снова (реестр IssuedUnitCode). Пустой — квартира ещё не сохранена.
+    public const int CodeMaxLength = 32;
+    public string Code { get; private set; } = string.Empty;
+
+    public void AssignCode(string code)
+    {
+        if (!string.IsNullOrEmpty(Code))
+            throw new BusinessRuleException("Код квартиры постоянный и не меняется");
+        Code = code;
+    }
+
+    // Принят платёж по сделке, которая держит квартиру: квартира закрыта (KLASS_REMONT_RAQAM, PR А) — её нет в поиске сайта,
+    // забронировать или выбрать её нельзя (409 apartment_closed). Проданная (договор) закрыта всегда. Снимается только вместе
+    // с бронью (ReleaseBooking), а отпустить сделку с квартирой может только Owner или ObjectAdmin.
+    public bool PaidHold { get; private set; }
+
+    public bool IsClosed => Status == ApartmentStatus.Sold || PaidHold;
+
+    public void MarkPaid()
+    {
+        if (Status is not (ApartmentStatus.Booked or ApartmentStatus.Sold))
+            throw new BusinessRuleException("Закрыть оплатой можно только забронированную или проданную квартиру");
+        PaidHold = true;
+    }
+
     public static decimal CalculatePrice(decimal area, decimal pricePerM2) =>
         Math.Round(area * pricePerM2 / 100m, 0, MidpointRounding.AwayFromZero) * 100m;
 
@@ -92,6 +119,7 @@ public class Apartment : BaseEntity
     {
         EnsureStatus(ApartmentStatus.Booked, "Квартира не забронирована");
         Status = ApartmentStatus.Free;
+        PaidHold = false;
     }
 
     public void Sell()

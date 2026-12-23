@@ -238,10 +238,11 @@ public partial class OfficialDocumentService(
                 ? await db.Bookings.IgnoreQueryFilters().Where(b => b.Id == bookingId).Select(b => (Guid?)b.ApartmentId).FirstOrDefaultAsync(ct)
                 : null;
         var apartment = apartmentId is null ? null : await db.Apartments.IgnoreQueryFilters().AsNoTracking().Where(a => a.Id == apartmentId)
-            .Select(a => new { a.Floor.Building.BlockCode, a.Kind, a.Number, a.Status }).FirstOrDefaultAsync(ct);
+            .Select(a => new { a.Floor.Building.BlockCode, a.Kind, a.Number, a.Status, a.PaidHold, a.Code }).FirstOrDefaultAsync(ct);
         return new DocumentVerifyResponse(doc.Type, doc.ContractNumber, doc.Version,
             doc.DocumentDate ?? DushanbeTime.Today(doc.CreatedAt), string.IsNullOrWhiteSpace(org.LegalName) ? org.Name : org.LegalName!, doc.Status, doc.Lang,
-            apartment is null ? null : UnitNames.Short(apartment.BlockCode, apartment.Kind, apartment.Number), apartment?.Status);
+            apartment is null ? null : UnitNames.Short(apartment.BlockCode, apartment.Kind, apartment.Number),
+            apartment is null ? null : apartment.PaidHold ? ApartmentStatus.Sold : apartment.Status, apartment?.Code);
     }
 
     public const string ApartmentVerifyNotFound = "Квартира не найдена";
@@ -254,16 +255,27 @@ public partial class OfficialDocumentService(
     {
         // Кириллические А, В, С, набранные вместо латинских букв блока, — те же буквы.
         var typed = (unit ?? "").Replace('А', 'A').Replace('В', 'B').Replace('С', 'C').Replace('а', 'a').Replace('в', 'b').Replace('с', 'c');
-        var match = UnitPattern.Match(typed);
-        if (!match.Success || !int.TryParse(match.Groups[2].Value, out var number))
-            throw new NotFoundException(ApartmentVerifyNotFound);
-        var block = match.Groups[1].Success ? match.Groups[1].Value.ToUpperInvariant() : null;
         var slug = (orgSlug ?? "").Trim().ToLowerInvariant();
-        var found = await db.Apartments.IgnoreQueryFilters().AsNoTracking()
-            .Where(a => a.Number == number && (a.Kind == ApartmentKind.Residential || a.Kind == ApartmentKind.Penthouse)
-                        && a.Floor.Building.Organization.Slug == slug && a.Floor.Building.Organization.IsActive && a.Floor.Building.IsPublished
-                        && (block == null ? a.Floor.Building.BlockCode == null : a.Floor.Building.BlockCode == block))
-            .Select(a => new { a.Id, a.Floor.Building.BlockCode, a.Kind, a.Number, a.Status, a.Floor.Building.OrganizationId })
+        var published = db.Apartments.IgnoreQueryFilters().AsNoTracking()
+            .Where(a => a.Floor.Building.Organization.Slug == slug && a.Floor.Building.Organization.IsActive && a.Floor.Building.IsPublished);
+        IQueryable<Apartment> candidates;
+        // Постоянный код (RT-A-12-05) — точное совпадение в организации сайта; иначе — номер, как на двери (A-61).
+        if (UnitCodes.LooksLikeCode(typed))
+        {
+            var code = typed.Trim().ToUpperInvariant();
+            candidates = published.Where(a => a.Code == code);
+        }
+        else
+        {
+            var match = UnitPattern.Match(typed);
+            if (!match.Success || !int.TryParse(match.Groups[2].Value, out var number))
+                throw new NotFoundException(ApartmentVerifyNotFound);
+            var block = match.Groups[1].Success ? match.Groups[1].Value.ToUpperInvariant() : null;
+            candidates = published.Where(a => a.Number == number && (a.Kind == ApartmentKind.Residential || a.Kind == ApartmentKind.Penthouse)
+                && (block == null ? a.Floor.Building.BlockCode == null : a.Floor.Building.BlockCode == block));
+        }
+        var found = await candidates
+            .Select(a => new { a.Id, a.Floor.Building.BlockCode, a.Kind, a.Number, a.Status, a.PaidHold, a.Code, a.Floor.Building.OrganizationId })
             .Take(2).ToListAsync(ct);
         // Без блока в запросе и с несколькими домами — номер неоднозначен: не угадываем.
         if (found.Count != 1)
@@ -277,9 +289,10 @@ public partial class OfficialDocumentService(
             .FirstOrDefaultAsync(ct);
         var org = await db.Organizations.IgnoreQueryFilters().AsNoTracking().Where(o => o.Id == apt.OrganizationId)
             .Select(o => new { o.Name, o.Requisites.LegalName }).FirstAsync(ct);
-        return new ApartmentVerifyResponse(UnitNames.Short(apt.BlockCode, apt.Kind, apt.Number), apt.Status, contract is not null,
-            contract is null ? null : contract.DocumentDate ?? DushanbeTime.Today(contract.CreatedAt),
-            string.IsNullOrWhiteSpace(org.LegalName) ? org.Name : org.LegalName!);
+        // Оплаченная бронь для проверки — уже «продана»: квартира закрыта для всех остальных.
+        return new ApartmentVerifyResponse(UnitNames.Short(apt.BlockCode, apt.Kind, apt.Number), apt.PaidHold ? ApartmentStatus.Sold : apt.Status,
+            contract is not null, contract is null ? null : contract.DocumentDate ?? DushanbeTime.Today(contract.CreatedAt),
+            string.IsNullOrWhiteSpace(org.LegalName) ? org.Name : org.LegalName!, apt.Code);
     }
 
     // ---------- ядро ----------

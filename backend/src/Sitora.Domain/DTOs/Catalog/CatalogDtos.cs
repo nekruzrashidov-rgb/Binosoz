@@ -207,7 +207,11 @@ public record ApartmentResponse(
     // Окна квартиры и их стороны света — считаются из геометрии планировки (BuildingTourMath), не хранятся. Нет контура
     // блока — полей нет; нет азимута фасада у дома — нет сторон (число окон есть).
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Windows = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? WindowSides = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? WindowSides = null,
+    // Постоянный код квартиры (UnitCodes, «RT-A-12-05»).
+    string? Code = null,
+    // Закрыта: продана или оплачена (KLASS_REMONT_RAQAM, PR А). Гостю такая квартира приходит только в «карте дома» — серой «Продана».
+    bool IsClosed = false);
 
 // Планировка застройщика: код, название, JSON в формате сайта (frontend/js/planirovki-data.js), когда изменена.
 public record LayoutResponse(string Code, string Name, System.Text.Json.JsonElement Layout, DateTime UpdatedAt,

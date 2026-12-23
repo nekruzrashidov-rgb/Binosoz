@@ -22336,7 +22336,9 @@ void main() {
         D = (window.RT && RT.data) || {},
         B = (D.blocks || {})["ABC"[h]],
         q = y.api && B ? "/apartments?" + new URLSearchParams({ building: B.id, floor: y.f, unit: y.number }) : "/apartments";
-      s("flat").innerHTML = "<strong>" + esc(y.label) + "</strong>" + d(y);
+      s("flat").innerHTML = "<strong>" + esc(y.label) + "</strong>" + d(y) +
+        // the permanent code of the apartment from the API (KLASS_REMONT_RAQAM, PR А): RT-A-12-05
+        (y.api && y.api.code ? '<span class="rt-code">' + esc(rtT("code")) + ' <b translate="no">' + esc(y.api.code) + "</b></span>" : "");
       s("size").textContent = dr(y.area);
       s("rooms").textContent = y.kind;
       let wa = y.api && y.api.windows != null ? y.api.windows : null,

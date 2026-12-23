@@ -45,6 +45,15 @@ public class SeedScriptTests(SitoraApiFactory factory) : IClassFixture<SitoraApi
         Assert.Equal(6, result.Sold);
         Assert.Equal(5, result.Booked);
         Assert.Equal(1, result.Audit);
+
+        // Квартиры, вставленные скриптом, получили постоянные коды, без повторов, и все коды записаны в реестр.
+        var codes = await factory.WithDbAsync(async db => new
+        {
+            Empty = await db.Apartments.IgnoreQueryFilters().CountAsync(a => a.Code == ""),
+            Duplicates = await db.Apartments.IgnoreQueryFilters().GroupBy(a => new { a.Floor.Building.OrganizationId, a.Code }).CountAsync(g => g.Count() > 1),
+            NotIssued = await db.Apartments.IgnoreQueryFilters().CountAsync(a => !db.IssuedUnitCodes.Any(c => c.Code == a.Code && c.ApartmentId == a.Id))
+        });
+        Assert.Equal((0, 0, 0), (codes.Empty, codes.Duplicates, codes.NotIssued));
         // ROUND(area × price / 100) × 100 — как Apartment.CalculatePrice: 42.5 × 7500, 68 × 7000, 92 × 6800, 118.5 × 6500.
         Assert.Equal([318_800m, 476_000m, 625_600m, 770_300m], result.Prices.Order());
 

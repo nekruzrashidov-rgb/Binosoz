@@ -24,6 +24,8 @@ public class PaymentService(
     StatsCache stats,
     PdfIssueRecorder pdfIssues,
     OfficialDocumentService documents,
+    CatalogCache cache,
+    ApartmentStatusFeed statusFeed,
     ILogger<PaymentService> logger) : IPaymentService
 {
     private const string DealNotFound = "Сделка не найдена";
@@ -138,8 +140,13 @@ public class PaymentService(
         Payment payment;
         Guid? customerUserId;
 
+        Apartment? closedNow = null;
         await using (var transaction = await db.Database.BeginTransactionAsync(ct))
         {
+            // Квартира — раньше сделки (тот же порядок блокировок, что у брони и этапа сделки): первый платёж её закрывает.
+            var apartmentId = await db.Deals.Where(d => d.Id == dealId).Select(d => (Guid?)d.ApartmentId).FirstOrDefaultAsync(ct)
+                ?? throw new NotFoundException(DealNotFound);
+            var apartment = await db.LockApartmentAsync(apartmentId, ct);
             var deal = await db.LockDealAsync(dealId, ct);
             if (deal.Stage == DealStage.Cancelled)
                 throw new BusinessRuleException("Сделка отменена");
@@ -171,6 +178,13 @@ public class PaymentService(
             db.Payments.Add(payment);
             plan.ApplyPayments(paidBefore + inDealCurrency);
             audit.Record(nameof(Payment), payment.Id, "Created", null, PaymentSnapshot(payment));
+            // Первый принятый платёж по сделке, которая держит квартиру: квартира закрыта — её нет в поиске сайта, бронь — 409.
+            if (!apartment.PaidHold && apartment.Status is ApartmentStatus.Booked or ApartmentStatus.Sold)
+            {
+                apartment.MarkPaid();
+                audit.Record(nameof(Apartment), apartment.Id, "Closed", new { PaidHold = false }, new { apartment.PaidHold, PaymentId = payment.Id });
+                closedNow = apartment;
+            }
 
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
@@ -178,6 +192,11 @@ public class PaymentService(
         }
 
         await stats.InvalidateAsync(ct);
+        if (closedNow is not null)
+        {
+            await cache.InvalidateAsync(ct);
+            await statusFeed.PublishAsync([closedNow.Id], ct);
+        }
         await NotifyCustomerAsync(customerUserId,
             $"Получен платёж {payment.Amount:0.00} {payment.Currency} от {payment.PaidAt:dd.MM.yyyy}", ct);
         await telegram.PaymentReceivedAsync(payment.Id, ct);

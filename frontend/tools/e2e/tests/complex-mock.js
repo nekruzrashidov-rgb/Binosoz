@@ -71,9 +71,10 @@ async function mockComplex(page, opts) {
     if (p === '/buildings') return json({ items: list, totalCount: list.length, page: 1, pageSize: 100 });
     if (o.oldHouse && p === '/buildings/' + OLD_ID) return json(oldHouse);
     if (o.oldHouse && p === '/buildings/' + OLD_ID + '/floors') return json({ items: Array.from({ length: 20 }, (_, i) => ({ id: 'fold' + (i + 1), buildingId: OLD_ID, number: i + 1, totalApartments: 8, freeApartments: 8 })), totalCount: 20 });
-    if (o.oldHouse && p === '/buildings/' + OLD_ID + '/apartments' && !o.legacy) { const items = Array.from({ length: 20 }, (_, i) => oldUnits(i + 1)).flat(); return json({ items, totalCount: items.length, page: 1, pageSize: 1000 }); }
+    if (o.oldHouse && (p === '/buildings/' + OLD_ID + '/apartments' || p === '/buildings/' + OLD_ID + '/units') && !o.legacy) { const items = Array.from({ length: 20 }, (_, i) => oldUnits(i + 1)).flat(); return json({ items, totalCount: items.length, page: 1, pageSize: 1000 }); }
     if (o.oldHouse && /^\/floors\/fold\d+\/apartments$/.test(p)) { const items = oldUnits(+p.match(/fold(\d+)/)[1]); return json({ items, totalCount: items.length }); }
-    const ba = !o.legacy && BLOCKS.find((b) => p === '/buildings/' + bid(b.code) + '/apartments');
+    // /units — the map of the house (KLASS_REMONT_RAQAM, PR А): every unit in its place; here the same as the list. A legacy API has neither.
+    const ba = !o.legacy && BLOCKS.find((b) => p === '/buildings/' + bid(b.code) + '/apartments' || p === '/buildings/' + bid(b.code) + '/units');
     if (ba) { const items = floorsOf(ba).flatMap((n) => units(ba, n).map((u) => win(Object.assign({ floorId: floorId(ba.code, n), floorNumber: n, buildingId: bid(ba.code) }, u)))); return json({ items, totalCount: items.length, page: 1, pageSize: 1000 }); }
     const one = BLOCKS.find((b) => p === '/buildings/' + bid(b.code));
     if (one) return json(bld(one));

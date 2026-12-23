@@ -286,7 +286,7 @@
           // The real API's list has no paid sum (it is in each deal's schedule): the column shows only when it is known.
           list.some((d) => d.paid !== null) ? { label: t('sch.paid'), r: true, num: true, render: (d) => S.fmt.money(d.paid, d.currency) } : null,
           { label: t('deal.manager'), render: (d) => d.managerName || managers[d.managerId] || '' }].filter(Boolean),
-          list.filter((d) => (stage === 'all' || d.stage === stage) && (!bfilter || d.buildingName === bfilter) && (!q || (d.customerName + ' ' + d.apartmentNumber + ' ' + S.aptNum(d) + ' ' + (d.buildingName || '') + ' ' + d.id).toLowerCase().includes(q))), { onRow: (d) => dealDrawer(d.id, load), empty: t('deal.none') }));
+          list.filter((d) => (stage === 'all' || d.stage === stage) && (!bfilter || d.buildingName === bfilter) && (!q || (d.customerName + ' ' + d.apartmentNumber + ' ' + S.aptNum(d) + ' ' + (d.buildingName || '') + ' ' + (d.apartmentCode || '') + ' ' + d.id).toLowerCase().includes(q))), { onRow: (d) => dealDrawer(d.id, load), empty: t('deal.none') }));
         // The list carries the manager's id only: names come from the staff list (leaders may read it) and from the signed-in user.
         let managers = {};
         const loadManagers = async () => {
@@ -1092,11 +1092,16 @@
             const ssel = S.select('status', [['', t('filter.all')]].concat(['free', 'booked', 'sold', 'onrequest'].map((s) => [s, t('status.' + s)])), '');
             const holder = h('div');
             const edit = has('Content');
+            // Search by the permanent code (RT-A-12-05) or the number (KLASS_REMONT_RAQAM, PR А).
+            const qsel = S.input('q', { type: 'search', placeholder: t('code.searchPh'), 'aria-label': t('code.search'), autocomplete: 'off', spellcheck: 'false' });
             const draw = () => {
-              const l = apts.filter((a) => (!fsel.value || String(a.floor) === fsel.value) && (!ssel.value || a.status === ssel.value)).sort((x, y) => x.floor - y.floor || x.number - y.number);
+              const q = qsel.value.trim().toUpperCase();
+              const l = apts.filter((a) => (!fsel.value || String(a.floor) === fsel.value) && (!ssel.value || a.status === ssel.value)
+                && (!q || String(a.code || '').toUpperCase().includes(q) || String(a.number) === q)).sort((x, y) => x.floor - y.floor || x.number - y.number);
               holder.replaceChildren(S.tbl([
                 { label: t('cat.floor'), render: (a) => (a.floor === 0 ? t('floor.commercial') : a.floor) },
                 { label: '№', render: (a) => h('b', null, a.number) },
+                { label: t('code.col'), render: (a) => (a.code ? h('span', { class: 'code-cell', translate: 'no' }, a.code) : '—') },
                 { label: t('f.rooms'), render: (a) => S.fmt.rooms(a.rooms) },
                 { label: t('f.area'), r: true, num: true, render: (a) => S.fmt.area(a.area) },
                 { label: t('deal.price'), r: true, num: true, render: (a) => S.fmt.money(a.price, a.currency) },
@@ -1105,6 +1110,7 @@
               ].filter(Boolean), l, { empty: t(apts.length ? 'obj.noMatch' : 'cat.noApts'), onRow: (a) => aptPanel(a, again), rowClass: (a) => 'apt-st st-' + a.status }));
             };
             [fsel, ssel].forEach((s) => s.addEventListener('change', draw));
+            qsel.addEventListener('input', S.debounce(draw, 150));
             // Live statuses: a booking on the site or by a colleague repaints the row while the list is open (S.live).
             if (S.live) {
               const stop = S.live.watch([b.id], (e) => {
@@ -1116,7 +1122,7 @@
             const imp = h('input', { type: 'file', id: 'obj-imp', accept: '.xlsx', hidden: true });
             imp.addEventListener('change', async () => { const f = imp.files[0]; imp.value = ''; if (!f) return; try { const r = await S.api.importApartments(b.id, f); S.toast(r && r.message ? r.message : t('cat.imported'), 'ok'); again(); } catch (er) { S.modal({ title: t('cat.importErr'), body: h('div', { class: 'stack' }, h('p', null, er.message), er.errors ? h('pre', { class: 'paper', style: { whiteSpace: 'pre-wrap' } }, JSON.stringify(er.errors, null, 1)) : null) }); } });
             const floorFor = () => floors.find((f) => String(f.number) === fsel.value) || floors.find((f) => !f.commercial) || floors[0];
-            pane.replaceChildren(h('div', { class: 'toolbar' }, h('div', { style: { minWidth: '160px' } }, S.field(t('cat.floor'), fsel)), h('div', { style: { minWidth: '160px' } }, S.field(t('deal.stage'), ssel)), h('span', { class: 'spacer' }),
+            pane.replaceChildren(h('div', { class: 'toolbar' }, h('div', { style: { minWidth: '200px' } }, S.field(t('code.search'), qsel)), h('div', { style: { minWidth: '160px' } }, S.field(t('cat.floor'), fsel)), h('div', { style: { minWidth: '160px' } }, S.field(t('deal.stage'), ssel)), h('span', { class: 'spacer' }),
               edit && !S.isDemo() ? h('button', { class: 'btn ghost', type: 'button', title: t('cat.templateHint'), onclick: (e) => S.busy(e.currentTarget, () => S.api.openDoc('/apartments/import/template', null, t('cat.template')).catch(S.err)) }, t('cat.template')) : null, edit ? imp : null, edit ? h('label', { class: 'btn ghost', for: 'obj-imp' }, t('cat.import')) : null, edit ? h('button', { class: 'btn', onclick: () => aptForm(null, floorFor(), again) }, t('cat.addApt')) : null), holder);
             draw();
           },
@@ -1190,6 +1196,8 @@
         // The address in Tajik and English for the site in those languages (audit 03.12, item 11); empty — the site shows the
         // Russian one (in English, in Latin letters).
         const addrTg = inp('addressTg', br.addressTg, { placeholder: S.addressIn(br.address, 'tg') }), addrEn = inp('addressEn', br.addressEn, { placeholder: S.addressIn(br.address, 'en') });
+        // The prefix of the apartments' permanent codes (RT → RT-A-12-05): 2–4 Latin letters; issued codes never change.
+        const codePrefix = inp('unitCodePrefix', br.unitCodePrefix, { maxlength: 4, autocomplete: 'off', spellcheck: 'false', autocapitalize: 'characters', placeholder: 'RT' });
         const color = h('input', { type: 'color', class: 'color-inp', name: 'primaryColor', id: 'set-color', value: br.primaryColor || '#c9a227' });
         const noColor = h('input', { type: 'checkbox', id: 'set-nocolor', checked: !br.primaryColor });
         color.addEventListener('input', () => { noColor.checked = false; });
@@ -1199,10 +1207,11 @@
           h('div', { class: 'grid g2' }, S.field(t('f.phone'), phone), S.field('Telegram', tg)),
           h('div', { class: 'grid g2' }, S.field(t('set.address'), addr), S.field(t('set.email'), email)),
           h('div', { class: 'grid g2' }, S.field(t('set.addressTg'), addrTg, t('set.addressTrHint')), S.field(t('set.addressEn'), addrEn, t('set.addressTrHint'))),
+          h('div', { class: 'grid g2' }, S.field(t('code.prefix'), codePrefix, t('code.prefixHint'))),
           h('div', { class: 'field', dataset: { name: 'primaryColor' } }, h('label', { for: 'set-color' }, t('set.color')), h('div', { class: 'row', style: { gap: '14px' } }, color, h('label', { class: 'row', style: { gap: '6px', fontWeight: 600 }, for: 'set-nocolor' }, noColor, t('set.noColor'))), h('div', { class: 'ferr' })),
           h('div', null, btn));
         form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try {
-          br = await S.api.saveOwnerBrand({ name: name.value.trim(), slug: slug.value.trim(), primaryColor: noColor.checked ? null : color.value, phone: phone.value.trim() || null, telegram: tg.value.trim() || null, address: addr.value.trim() || null, addressTg: addrTg.value.trim() || null, addressEn: addrEn.value.trim() || null, email: email.value.trim() || null });
+          br = await S.api.saveOwnerBrand({ name: name.value.trim(), slug: slug.value.trim(), primaryColor: noColor.checked ? null : color.value, phone: phone.value.trim() || null, telegram: tg.value.trim() || null, address: addr.value.trim() || null, addressTg: addrTg.value.trim() || null, addressEn: addrEn.value.trim() || null, email: email.value.trim() || null, unitCodePrefix: codePrefix.value.trim().toUpperCase() || null });
           S.toast(t('common.saved'), 'ok');
         } catch (er) { S.showErrors(form, er); } }); });
 
@@ -1933,7 +1942,7 @@
             if (idx && !reason.value.trim()) { S.showErrors(sf, { message: t('val.reason'), errors: { reason: [t('val.reason')] } }); return; }
             if (stageSel.value === 'Cancelled' && !(await S.confirm(t('deal.cancelConfirm'), t('deal.cancelDo'), true))) return;
             await S.busy(btn, async () => { try { await S.api.setStage(d.id, stageSel.value, reason.value.trim()); S.toast(t('common.saved'), 'ok'); await reload(); } catch (er) { S.showErrors(sf, er); } }); });
-          c.append(h('div', { class: 'card flat' }, h('dl', { class: 'kv' }, kv(t('deal.customer'), d.customerName), kv(t('f.phone'), d.customerPhone), kv(t('deal.apt'), S.aptShort(d) + ' · ' + t('floor.n', { n: d.floor })), kv(t('f.rooms'), S.fmt.rooms(d.rooms)), kv(t('f.area'), S.fmt.area(d.area)), kv(t('deal.price'), S.fmt.money(d.price, d.currency)), d.discount ? kv(t('deal.discount'), '− ' + S.fmt.money(d.discount, d.currency) + (d.discountReason ? ' (' + d.discountReason + ')' : '')) : null, kv(t('deal.manager'), d.managerName), kv(t('sch.paid'), S.fmt.money(d.paid, d.currency)), kv(t('sch.left'), S.fmt.money(d.remaining, d.currency)), kv(t('deal.since'), S.fmt.date(d.createdAt)))), canMove ? sf : null, sales() && !ro() && !['Completed', 'Cancelled'].includes(d.stage) ? aptChangeCard(d, reload) : null);
+          c.append(h('div', { class: 'card flat' }, h('dl', { class: 'kv' }, kv(t('deal.customer'), d.customerName), kv(t('f.phone'), d.customerPhone), kv(t('deal.apt'), S.aptShort(d) + ' · ' + t('floor.n', { n: d.floor })), d.apartmentCode ? kv(t('code.col'), h('span', { class: 'code-cell', translate: 'no' }, d.apartmentCode)) : null, kv(t('f.rooms'), S.fmt.rooms(d.rooms)), kv(t('f.area'), S.fmt.area(d.area)), kv(t('deal.price'), S.fmt.money(d.price, d.currency)), d.discount ? kv(t('deal.discount'), '− ' + S.fmt.money(d.discount, d.currency) + (d.discountReason ? ' (' + d.discountReason + ')' : '')) : null, kv(t('deal.manager'), d.managerName), kv(t('sch.paid'), S.fmt.money(d.paid, d.currency)), kv(t('sch.left'), S.fmt.money(d.remaining, d.currency)), kv(t('deal.since'), S.fmt.date(d.createdAt)))), canMove ? sf : null, sales() && !ro() && !['Completed', 'Cancelled'].includes(d.stage) ? aptChangeCard(d, reload) : null);
         },
         async schedule(c) {
           c.replaceChildren(S.skeleton(3, 50)); const s = await getSched();

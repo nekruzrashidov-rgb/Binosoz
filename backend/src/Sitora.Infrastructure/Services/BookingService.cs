@@ -38,6 +38,8 @@ public class BookingService(
 {
     private const string AlreadyBooked = "Квартира уже забронирована или недоступна";
     public const string OneActivePerBuyer = "У вас уже есть активная бронь. Чтобы забронировать другую квартиру, свяжитесь с менеджером";
+    // Оплаченная или проданная квартира закрыта (KLASS_REMONT_RAQAM, PR А): бронь, заявка на неё и смена на неё — 409.
+    public const string ApartmentClosed = "Квартира оплачена или продана и закрыта: забронировать или выбрать её нельзя";
     public const string StaffBookingLeadersOnly =
         "Бронь сотрудника снимает только руководитель дома (владелец или руководитель объекта) с указанием причины";
     public const string TooManyFromAddress =
@@ -71,6 +73,8 @@ public class BookingService(
             // под той же блокировкой квартиры и с той же записью в аудит, что и задача.
             if (apartment.Status == ApartmentStatus.Booked && await ExpireStaleBookingAsync(apartment, now, place.OrganizationId, ct))
                 await SaveAsync(ct);
+            if (apartment.IsClosed)
+                throw new ConflictException(ApartmentClosed);
             if (apartment.Status != ApartmentStatus.Free)
                 throw new ConflictException(AlreadyBooked);
 

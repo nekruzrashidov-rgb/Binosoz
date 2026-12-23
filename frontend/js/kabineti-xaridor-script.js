@@ -725,7 +725,8 @@
       })();
       return h('div', { class: 'card cab-apt' },
         h('div', { class: 'row between' }, h('h2', null, '🏠 ' + (d.blockCode ? S.unitName(d) : d.buildingName + ', ' + t('cab.aptNo', { n: d.apartmentNumber }))), S.stageChip(d.stage)),
-        h('div', { class: 'cab-meta' }, h('span', null, t('cab.area') + ': ' + S.fmt.area(d.area)), h('span', null, S.fmt.rooms(d.rooms)), h('span', null, t('cab.floor') + ': ' + d.floor)),
+        h('div', { class: 'cab-meta' }, h('span', null, t('cab.area') + ': ' + S.fmt.area(d.area)), h('span', null, S.fmt.rooms(d.rooms)), h('span', null, t('cab.floor') + ': ' + d.floor),
+          d.apartmentCode ? h('span', null, t('code.col') + ': ', h('b', { class: 'code-cell', translate: 'no' }, d.apartmentCode)) : null),
         h('dl', { class: 'cab-money' },
           h('div', null, h('dt', null, t('cab.price')), h('dd', null, S.fmt.money(d.finalPrice, d.currency))),
           h('div', null, h('dt', null, t('cab.paidSum')), h('dd', { class: 'good' }, S.fmt.money(d.paid, d.currency) + ' (' + d.paidPercent + '%)')),

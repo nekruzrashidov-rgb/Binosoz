@@ -358,10 +358,11 @@
     let stopLive = null;
     function liveStatus(e) {
       const a = (st.units || []).find((x) => String(x.id) === String(e.apartmentId));
-      if (!a || !alive || a.status === e.status) return;
-      a.status = e.status;
-      // A sold apartment is shown in its place, grey, without a price (the API does not send it either).
-      if (e.status === 'sold') { a.price = 0; a.pricePerSqm = 0; } else if (e.price > 0) a.price = e.price;
+      // A paid (closed) apartment is shown as sold: in its place, grey, without a price (the API does not send it either).
+      const status = e.closed ? 'sold' : e.status;
+      if (!a || !alive || (a.status === status && !!a.closed === !!e.closed)) return;
+      a.status = status; a.closed = !!e.closed;
+      if (status === 'sold') { a.price = 0; a.pricePerSqm = 0; } else if (e.price > 0) a.price = e.price;
       if (house()) house().refresh();
       renderPanel(); renderRail(); renderApartments(); renderTopStats();
     }
@@ -586,6 +587,7 @@
       return h('div', { class: 'nr-detail' + (plan ? '' : ' nr-detail--unit') }, plan ? h('div', { class: 'nr-detail-pic' }, pic) : null,
         h('div', { class: 'nr-detail-body' },
           h('div', { class: 'nr-detail-kicker' }, S.unitName(a) + ' · ' + S.floorName({ number: a.floor, parking: a.floor < 0 })),
+          a.code ? h('div', { class: 'nr-detail-code' }, t('unit.code'), ' ', h('b', { translate: 'no' }, a.code)) : null,
           h('h3', { class: 'nr-detail-type' }, S.unitType(a), a.kind === 'penthouse' ? h('span', { class: 'chip warn nr-badge-ph' }, t('kind.penthouseOne')) : null),
           h('dl', { class: 'nr-detail-facts' }, h('div', null, h('dt', null, t('nr.cat.area')), h('dd', null, S.fmt.area(a.area))), a.kind === 'parking' || a.status === 'sold' ? null : h('div', null, h('dt', null, t('nr.cat.sqm')), h('dd', null, S.fmt.money(sqmPrice(a), cur()))),
             a.terraceArea ? h('div', null, h('dt', null, t('unit.terrace')), h('dd', null, S.fmt.area(a.terraceArea))) : null,
@@ -713,6 +715,9 @@
     function filtered() {
       let l = (st.kind === 'commercial' ? st.units.filter((a) => a.kind === 'commercial') : st.kind === 'parking' ? st.units.filter((a) => a.kind === 'parking')
         : st.kind === 'penthouse' ? st.apts.filter((a) => a.kind === 'penthouse') : st.apts).slice();
+      // Sold and paid (closed) apartments are never in the list, the search or the selection — only in their place on the
+      // model and the floor plan (the API's list has none of them either).
+      l = l.filter((a) => a.status !== 'sold' && !a.closed);
       if (st.onlyFree) l = l.filter((a) => a.status === 'free');
       if (st.blockFilter) l = l.filter((a) => a.block === st.blockFilter);
       if (st.rooms !== 'all' && (!st.kind || st.kind === 'penthouse')) l = l.filter((a) => S.roomsKind.match(a, st.rooms));

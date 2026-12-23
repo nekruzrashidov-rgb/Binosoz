@@ -11,7 +11,10 @@ public record ApartmentStatusEvent(
     // Названия как в REST-ответах ("Booked", "TJS"): у хабов SignalR свой JSON без конвертера перечислений.
     string Status,
     decimal? Price,
-    string Currency);
+    string Currency,
+    // Закрыта (продана или оплачена): сайт показывает её «Продана», без цены и вне списков.
+    bool Closed = false,
+    string? Code = null);
 
 public interface IApartmentStatusBroadcaster
 {

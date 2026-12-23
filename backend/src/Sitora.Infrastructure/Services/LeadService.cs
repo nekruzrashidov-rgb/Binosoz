@@ -40,6 +40,9 @@ public class LeadService(
                 .Include(a => a.Floor).ThenInclude(f => f.Building)
                 .FirstOrDefaultAsync(a => a.Id == apartmentId, ct)
                 ?? throw new NotFoundException("Квартира не найдена");
+            // Заявка «на эту квартиру» — только на открытую: оплаченная или проданная закрыта (409 apartment_closed).
+            if (apartment.IsClosed)
+                throw new ConflictException(BookingService.ApartmentClosed);
         }
 
         var (organizationId, buildingId) = await ResolvePlaceAsync(apartment, request.BuildingId, knownOrganizationId, ct);

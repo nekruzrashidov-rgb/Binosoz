@@ -36,7 +36,9 @@ public record DealResponse(
     // Имя ответственного менеджера: карточка сделки в CRM показывает его, а не «—» (справочник сотрудников есть не у всех ролей).
     string? ManagerName = null,
     // Время приёмки, выбранное покупателем в кабинете (после уведомления о готовности), UTC.
-    DateTime? AcceptanceAt = null);
+    DateTime? AcceptanceAt = null,
+    // Постоянный код квартиры («RT-A-12-05»): поиск в CRM.
+    string? ApartmentCode = null);
 
 // «Сменить квартиру» (Owner, ObjectAdmin): сделка, платежи и график переходят на новую квартиру, старая освобождается.
 public record ChangeDealApartmentRequest(Guid NewApartmentId, string Reason);

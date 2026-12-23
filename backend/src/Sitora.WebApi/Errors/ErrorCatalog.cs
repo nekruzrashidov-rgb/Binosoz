@@ -343,6 +343,10 @@ public static class ErrorCatalog
         E("Бронировать на клиента может только менеджер", "manager_only", "Танҳо менеҷер метавонад барои мизоҷ брон кунад", "Only a manager can book for a customer");
 
         // ---------- блок проданных и смена квартиры (XONAI_MAN PR 1) ----------
+        E(Sitora.Infrastructure.Services.BookingService.ApartmentClosed, "apartment_closed", "Манзил пардохт ё фурӯхта шуда, баста аст: онро брон ё интихоб кардан мумкин нест", "The apartment is paid for or sold and closed: it cannot be booked or chosen");
+        E(Sitora.Infrastructure.Services.BrandService.UnitCodePrefixInvalid, "invalid_unit_code_prefix", "Префикси рамзҳои манзил — аз 2 то 4 ҳарфи лотинӣ, масалан RT", "The unit code prefix is 2–4 Latin letters, e.g. RT");
+        E("Код квартиры постоянный и не меняется", "unit_code_permanent", "Рамзи манзил доимӣ аст ва тағйир намеёбад", "The unit code is permanent and does not change");
+        E("Закрыть оплатой можно только забронированную или проданную квартиру", "apartment_not_held", "Танҳо манзили брон ё фурӯхташударо бо пардохт бастан мумкин аст", "Only a booked or sold apartment can be closed by a payment");
         E(Sitora.Infrastructure.Services.BookingService.StaffBookingLeadersOnly, "release_leaders_only", "Брони кормандро танҳо роҳбари бино (соҳиб ё роҳбари объект) бо нишон додани сабаб бекор мекунад", "A staff booking can be released only by the building's leader (owner or object admin) with a reason");
         E(Sitora.Infrastructure.Services.DealService.DealHoldLeadersOnly, "release_leaders_only", "Блокро аз аҳд (бекор кардан ё то брон баргардонидан) танҳо роҳбари бино (соҳиб ё роҳбари объект) гирифта метавонад", "Only the building's leader (owner or object admin) can release a deal's hold (cancel it or move it back before booking)");
         E(Sitora.Infrastructure.Services.DealService.ChangeLeadersOnly, "apartment_change_forbidden", "Манзилро танҳо роҳбари бино (соҳиб ё роҳбари объект) иваз карда метавонад", "Only the building's leader (owner or object admin) can change the apartment");

@@ -445,7 +445,8 @@ public partial class ContractService(
         IReadOnlyList<ContractScheduleRow> Schedule,
         int? Months,
         Organization Organization,
-        Building Building);
+        Building Building,
+        string? Code = null);
 
     private async Task<(ContractTemplate Template, DealSource Source)> LoadAsync(Guid dealId, Guid templateId, CancellationToken ct)
     {
@@ -463,7 +464,7 @@ public partial class ContractService(
                 d.Apartment.Floor.Building.BlockCode, d.Apartment.Kind, d.Apartment.Number, Floor = d.Apartment.Floor.Number,
                 d.Apartment.Rooms, d.Apartment.Area,
                 d.Apartment.Floor.Building.NameRu, d.Apartment.Floor.Building.NameTg, d.Apartment.Floor.Building.Address,
-                d.Price, d.Discount, d.Currency
+                d.Price, d.Discount, d.Currency, d.Apartment.Code
             })
             .FirstOrDefaultAsync(ct) ?? throw new NotFoundException("Сделка не найдена");
 
@@ -480,7 +481,7 @@ public partial class ContractService(
         return (template, new DealSource(deal.Id, deal.OrganizationId, deal.BuildingId, deal.FullName, deal.Phone, deal.Email, deal.CustomerId, deal.UserId,
             deal.BlockCode, deal.Kind, deal.Number, deal.Floor, deal.Rooms, deal.Area, deal.NameRu, deal.NameTg, deal.Address,
             deal.Price, deal.Discount, deal.Price - deal.Discount, deal.Currency, rows, plan?.Months, organization,
-            await db.Buildings.AsNoTracking().IgnoreQueryFilters().FirstAsync(b => b.Id == deal.BuildingId, ct)));
+            await db.Buildings.AsNoTracking().IgnoreQueryFilters().FirstAsync(b => b.Id == deal.BuildingId, ct), deal.Code));
     }
 
     private static readonly NumberFormatInfo Num = new() { NumberGroupSeparator = " ", NumberDecimalSeparator = "," };
@@ -511,7 +512,10 @@ public partial class ContractService(
             ["buyer.passport"] = "",
             ["apartment.block"] = s.Block ?? "",
             ["apartment.number"] = UnitNames.Short(s.Block, s.ApartmentKind, s.Number),
-            ["apartment.full"] = UnitNames.Full(s.Block, s.ApartmentKind, s.Number, lang),
+            // Полное имя помещения — с постоянным кодом (KLASS_REMONT_RAQAM, PR А): «Блок A, кв. 61 (код RT-A-12-05)».
+            ["apartment.full"] = UnitNames.Full(s.Block, s.ApartmentKind, s.Number, lang)
+                + (string.IsNullOrEmpty(s.Code) ? "" : $" ({(lang == "tg" ? "рамз" : "код")} {s.Code})"),
+            ["apartment.code"] = s.Code ?? "",
             ["apartment.floor"] = s.Floor.ToString(CultureInfo.InvariantCulture),
             ["apartment.rooms"] = s.Rooms == 0 ? "студия" : s.Rooms.ToString(CultureInfo.InvariantCulture),
             ["apartment.area"] = s.Area.ToString("0.##", Num),

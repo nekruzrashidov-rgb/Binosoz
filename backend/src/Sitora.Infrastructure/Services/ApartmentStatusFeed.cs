@@ -25,10 +25,11 @@ public class ApartmentStatusFeed(AppDbContext db, IApartmentStatusBroadcaster br
         {
             var rows = await db.Apartments.IgnoreQueryFilters().AsNoTracking()
                 .Where(a => ids.Contains(a.Id))
-                .Select(a => new { a.Id, a.Floor.BuildingId, a.Floor.Building.BlockCode, FloorNumber = a.Floor.Number, a.Number, a.Status, a.Price, a.Currency })
+                .Select(a => new { a.Id, a.Floor.BuildingId, a.Floor.Building.BlockCode, FloorNumber = a.Floor.Number, a.Number, a.Status, a.Price, a.Currency, a.PaidHold, a.Code })
                 .ToListAsync(ct);
             var events = rows.Select(a => new ApartmentStatusEvent(a.Id, a.BuildingId, a.BlockCode, a.FloorNumber, a.Number, a.Status.ToString(),
-                a.Status == ApartmentStatus.Sold ? null : a.Price, a.Currency.ToString())).ToList();
+                a.Status == ApartmentStatus.Sold || a.PaidHold ? null : a.Price, a.Currency.ToString(),
+                a.Status == ApartmentStatus.Sold || a.PaidHold, a.Code)).ToList();
             await broadcaster.PublishAsync(events, ct);
         }
         catch (Exception e) when (e is not OperationCanceledException)

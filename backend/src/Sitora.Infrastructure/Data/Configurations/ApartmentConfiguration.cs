@@ -29,6 +29,9 @@ public class ApartmentConfiguration : IEntityTypeConfiguration<Apartment>
         // Одна позиция на плане этажа — одна квартира.
         builder.HasIndex(a => new { a.FloorId, a.PlanSlot }).HasDatabaseName(PlanSlotIndex).IsUnique();
         builder.HasIndex(a => a.Status);
+        // Постоянный код (UnitCodes): поиск по коду в CRM и на /verify; уникальность — в реестре IssuedUnitCode по организации.
+        builder.Property(a => a.Code).HasMaxLength(Apartment.CodeMaxLength).IsRequired();
+        builder.HasIndex(a => a.Code);
         builder.HasOne(a => a.Floor)
             .WithMany(f => f.Apartments)
             .HasForeignKey(a => a.FloorId)

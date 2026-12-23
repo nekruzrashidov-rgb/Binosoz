@@ -836,3 +836,19 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 на каждую бронь, снятие брони, истечение, этап сделки, «под запрос» и смену квартиры, после коммита транзакции.
 Без персональных данных; цена проданной — `null`. Публичный каталог отдаёт проданную квартиру гостю и покупателю с
 `price = 0`, `pricePerM2 = 0` (квартира на месте, без цены).
+
+## Постоянный код квартиры и закрытые квартиры (KLASS_REMONT_RAQAM, PR А)
+
+- `ApartmentResponse`: + `code` («RT-A-12-05», постоянный), `isClosed` (продана или оплачена). `DealResponse`,
+  `CabinetDealResponse`: + `apartmentCode`. Событие `apartmentStatusChanged`: + `closed`, `code`.
+- `GET /buildings/{id}/apartments`, `GET /floors/{id}/apartments` — гостю и покупателю **без закрытых** квартир (фильтр на
+  сервере; `totalCount` — без них). Сотруднику — всё.
+- `GET /buildings/{id}/units` (все, кэш каталога) — «карта дома» для тура и плана этажа: все помещения; гостю закрытые —
+  `status: "Sold"`, цена 0. Сотруднику — как `/apartments`.
+- Бронь (`POST /apartments/{id}/bookings`), заявка (`POST /leads` с `apartmentId`), смена квартиры и заявка на смену — на
+  закрытую квартиру: 409 `apartment_closed`.
+- `PUT /owner/brand`: + `unitCodePrefix` (2–4 латинские буквы; null — не менять; иначе 422 `invalid_unit_code_prefix`).
+  `GET /owner/brand`: + `unitCodePrefix`.
+- `GET /public/{orgSlug}/apartments/verify?unit=` принимает и код (`RT-A-12-05`); ответ: + `code`.
+  `GET /public/documents/verify/{code}`: + `apartmentCode`.
+- Договор: плейсхолдер `{{apartment.code}}`; `{{apartment.full}}` — с кодом.

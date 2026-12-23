@@ -143,7 +143,7 @@ public class HoldRulesTests(SitoraApiFactory factory) : IClassFixture<SitoraApiF
     }
 
     [Fact]
-    public async Task ChangeApartment_ToBusyApartment_Returns409()
+    public async Task ChangeApartment_ToSoldApartment_Returns409Closed()
     {
         var owner = await factory.CreateAdminClientAsync();
         var first = await CreateDealAsync(factory);
@@ -151,7 +151,7 @@ public class HoldRulesTests(SitoraApiFactory factory) : IClassFixture<SitoraApiF
         var busy = (await owner.GetFromJsonAsync<DealResponse>($"/api/v1/deals/{second.DealId}", TestJson.Options))!.ApartmentId;
 
         await AssertCodeAsync(await owner.PostAsJsonAsync($"/api/v1/deals/{first.DealId}/change-apartment",
-            new ChangeDealApartmentRequest(busy, "Покупатель передумал")), HttpStatusCode.Conflict, "apartment_change_busy");
+            new ChangeDealApartmentRequest(busy, "Покупатель передумал")), HttpStatusCode.Conflict, "apartment_closed");
     }
 
     [Fact]
@@ -227,7 +227,7 @@ public class HoldRulesTests(SitoraApiFactory factory) : IClassFixture<SitoraApiF
         response.EnsureSuccessStatusCode();
         var json = await response.Content.ReadAsStringAsync();
         var props = JsonDocument.Parse(json).RootElement.EnumerateObject().Select(p => p.Name).ToHashSet();
-        Assert.Subset(new HashSet<string> { "unit", "status", "contractValid", "contractDate", "organization" }, props);
+        Assert.Subset(new HashSet<string> { "unit", "status", "contractValid", "contractDate", "organization", "code" }, props);
         var body = JsonSerializer.Deserialize<ApartmentVerifyResponse>(json, TestJson.Options)!;
         Assert.Equal(info.Number.ToString(), body.Unit);
 

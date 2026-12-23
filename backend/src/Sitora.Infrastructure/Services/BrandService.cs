@@ -145,6 +145,13 @@ public class BrandService(
         organization.Address = Clean(request.Address, 300, "Адрес");
         organization.AddressTg = Clean(request.AddressTg, 300, "Адрес");
         organization.AddressEn = Clean(request.AddressEn, 300, "Адрес");
+        if (request.UnitCodePrefix is not null)
+        {
+            var prefix = request.UnitCodePrefix.Trim().ToUpperInvariant();
+            if (!UnitCodes.IsPrefix(prefix))
+                throw new BusinessRuleException(UnitCodePrefixInvalid);
+            organization.UnitCodePrefix = prefix;
+        }
         organization.Email = string.IsNullOrWhiteSpace(request.Email)
             ? null
             : EmailAddress.Normalize(request.Email) ?? throw new BusinessRuleException("Неверный адрес почты для связи");
@@ -294,5 +301,7 @@ public class BrandService(
 
     private static BrandResponse ToResponse(Organization o) =>
         new(o.Id, o.Name, o.Slug, o.LogoUrl, o.PrimaryColor, o.Phone, o.Telegram, o.Address, o.CustomDomain, o.Email, o.Latitude, o.Longitude,
-            o.AddressTg, o.AddressEn);
+            o.AddressTg, o.AddressEn, o.UnitCodePrefix);
+
+    public const string UnitCodePrefixInvalid = "Префикс кодов квартир — от 2 до 4 латинских букв, например RT";
 }

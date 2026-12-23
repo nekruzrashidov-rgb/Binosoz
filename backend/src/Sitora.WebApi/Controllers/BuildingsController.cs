@@ -62,6 +62,16 @@ public class BuildingsController(ICatalogService catalog) : ControllerBase
     public Task<PagedResult<ApartmentResponse>> Apartments(Guid id, int page = 1, int pageSize = 0, CancellationToken ct = default) =>
         catalog.GetBuildingApartmentsAsync(id, page, pageSize, ct);
 
+    /// <summary>«Карта дома» для 3D-тура и плана этажа: все помещения на своих местах. Гостю проданные и оплаченные — «Продана»,
+    /// без цены (в списке /apartments их нет совсем). Сотруднику — полный список, как /apartments.</summary>
+    [HttpGet("{id:guid}/units")]
+    [OutputCache(PolicyName = CachingSetup.Catalog)]
+    [AllowAnonymous]
+    [ProducesResponseType<PagedResult<ApartmentResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<PagedResult<ApartmentResponse>> Units(Guid id, CancellationToken ct = default) =>
+        catalog.GetBuildingUnitsAsync(id, ct);
+
     /// <summary>Новый дом в организации владельца; админ объекта и контент-менеджер дома не создают.</summary>
     [HttpPost]
     [Authorize(Roles = Roles.OrganizationLeaders)]
