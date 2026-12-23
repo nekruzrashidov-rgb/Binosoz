@@ -130,7 +130,10 @@ export const within = (poly, x, z) => { let c = false; for (let i = 0, j = poly.
 export function overlap(a, b) { let best = 1e9; for (const q of [a, b]) for (let i = 0; i < 2; i++) { const ex = q[i + 1][0] - q[i][0], ez = q[i + 1][1] - q[i][1], L = Math.hypot(ex, ez) || 1, nx = -ez / L, nz = ex / L; const pr = (r) => { const v = r.map(([x, z]) => x * nx + z * nz); return [Math.min(...v), Math.max(...v)]; }; const [a0, a1] = pr(a), [b0, b1] = pr(b); best = Math.min(best, Math.min(a1, b1) - Math.max(a0, b0)); if (best <= 0) return best; } return best; }
 const crosses = (r, x1, z1, x2, z2) => { const [o, p, , q] = r, ux = p[0] - o[0], uz = p[1] - o[1], vx = q[0] - o[0], vz = q[1] - o[1], uu = ux * ux + uz * uz, vv = vx * vx + vz * vz; let t0 = 0, t1 = 1; for (const [wx, wz, ww] of [[ux, uz, uu], [vx, vz, vv]]) { const a = ((x1 - o[0]) * wx + (z1 - o[1]) * wz) / ww, d = ((x2 - x1) * wx + (z2 - z1) * wz) / ww; if (Math.abs(d) < 1e-9) { if (a <= 0 || a >= 1) return false; continue; } const m = (0 - a) / d, n = (1 - a) / d; t0 = Math.max(t0, Math.min(m, n)); t1 = Math.min(t1, Math.max(m, n)); } return t1 - t0 > 1e-6; };
 
-export function buildHome(S, lay) {
+// given — the furniture of the drawing (tools/blender/lib/plan-record.mjs → furniture.mjs) in the plan's coordinates:
+// [{ type, room, c: {x, y}, n: {x, y} (from its back into the room), w, d, fridgeX }]; the tour's own models stand where the
+// drawing puts them (PROMPT_FORMA_CHATGPT). No list — the tour's own arrangement below.
+export function buildHome(S, lay, given) {
   const { mats, geos } = kit(), group = new T.Group(), inner = new T.Group(), sheets = new Sheets(); group.add(inner);
   const V = (x, y, z) => new T.Vector3(x, y, z), segs = S.plans.walls(lay), collision = [], zones = []; let balcony = lay.balcony;
   const on = (x1, z1, x2, z2, p) => { const L = Math.hypot(x2 - x1, z2 - z1); return Math.abs((p.x - x1) * (z2 - z1) - (p.y - z1) * (x2 - x1)) / L < 0.02; };
@@ -141,11 +144,23 @@ export function buildHome(S, lay) {
     for (const w of walls) {
       for (const [x1, z1, x2, z2, , kind] of segs) if (on(w.x, w.z, w.ex, w.ez, { x: x1, y: z1 }) && on(w.x, w.z, w.ex, w.ez, { x: x2, y: z2 })) { const a = t(w, { x: x1, y: z1 }), b = t(w, { x: x2, y: z2 }); if (Math.min(w.L, Math.max(a, b)) - Math.max(0, Math.min(a, b)) > 0.05) w.h = Math.max(w.h, half(S, kind)); }
       for (const d of lay.doors) if (on(w.x, w.z, w.ex, w.ez, d.a) && on(w.x, w.z, w.ex, w.ez, d.b)) { const a = t(w, d.a), b = t(w, d.b), lo = Math.max(0, Math.min(a, b)), hi = Math.min(w.L, Math.max(a, b)); if (hi - lo > 0.2) w.doors.push({ a: lo, b: hi, open: !!d.open, entrance: !!d.entrance, d }); }
-      for (const v of lay.windows) if (v.room === r.i && on(w.x, w.z, w.ex, w.ez, v.a) && on(w.x, w.z, w.ex, w.ez, v.b)) { const a = t(w, v.a), b = t(w, v.b); w.wins.push({ a: Math.max(0, Math.min(a, b)), b: Math.min(w.L, Math.max(a, b)), door: v.door }); }
+      // a window on this piece of the wall: its part within the piece, when the piece runs along the window (≤ 0.3 m from it) —
+      // a window over two pieces on one line, or a chord over the facets of a rounded corner, is drawn on each of them
+      for (const v of lay.windows) {
+        // (a window crossing a partition's end goes on to the next room's piece of the facade, as the drawing shows it)
+        const a = t(w, v.a), b = t(w, v.b), lo = Math.max(0, Math.min(a, b)), hi = Math.min(w.L, Math.max(a, b)); if (hi - lo < 0.05) continue;
+        const off = (p) => Math.abs((p.x - w.x) * w.uz - (p.y - w.z) * w.ux), mid = { x: w.x + w.ux * (lo + hi) / 2, y: w.z + w.uz * (lo + hi) / 2 }, vx = v.b.x - v.a.x, vy = v.b.y - v.a.y, k = Math.max(0, Math.min(1, ((mid.x - v.a.x) * vx + (mid.y - v.a.y) * vy) / (vx * vx + vy * vy || 1)));
+        if (!(Math.hypot(mid.x - v.a.x - vx * k, mid.y - v.a.y - vy * k) <= 0.3 && Math.max(off(v.a), off(v.b)) <= 0.6)) continue;
+        // a facet of a rounded corner under a chord: only the part between the chord's ends (along the chord)
+        const VL = Math.hypot(vx, vy) || 1, cu = (w.ux * vx + w.uz * vy) / VL, ch = (q) => ((w.x + w.ux * q - v.a.x) * vx + (w.z + w.uz * q - v.a.y) * vy) / VL;
+        let l2 = lo, h2 = hi; if (Math.abs(cu) > 1e-3) { const q0 = lo + (0 - ch(lo)) / cu, q1 = lo + (VL - ch(lo)) / cu; l2 = Math.max(lo, Math.min(q0, q1)); h2 = Math.min(hi, Math.max(q0, q1)); }
+        if (h2 - l2 > 0.05) w.wins.push({ a: l2, b: h2, door: v.door, lay: v });
+      }
     }
-    // The glazing of the facade: from corner to corner of the room, a post between two windows; a bathroom keeps a small frosted one.
+    // The glazing: the plan's own openings — the same width and place as on the drawing (PROMPT_FORMA_CHATGPT), with the wall
+    // between two windows; a bathroom keeps a small frosted one.
     const wet = /^(bath|wc)$/.test(r.key);
-    walls.forEach((w, k) => { w.wins.sort((p, q) => p.a - q.a); const prev = walls[(k + walls.length - 1) % walls.length], next = walls[(k + 1) % walls.length], own = w.wins.map((v) => ({ ...v })); w.wins.forEach((v, j) => { v.leaf = v.door ? [own[j].a, own[j].b] : null; v.frost = wet; v.y0 = wet ? 1.1 : v.door ? 0.03 : LOW; v.y1 = wet ? 2.1 : TOP; if (wet) return; v.a = j ? (own[j - 1].b + own[j].a) / 2 + 0.09 : Math.min(v.a, prev.h + 0.14); v.b = j < own.length - 1 ? (own[j].b + own[j + 1].a) / 2 - 0.09 : Math.max(v.b, w.L - next.h - 0.14); }); });
+    walls.forEach((w, k) => { w.wins.sort((p, q) => p.a - q.a); const own = w.wins.map((v) => ({ ...v })); w.wins.forEach((v, j) => { v.leaf = v.door ? [own[j].a, own[j].b] : null; v.frost = wet; v.y0 = wet ? 1.1 : v.door ? 0.03 : LOW; v.y1 = wet ? 2.1 : TOP; }); });
     return { r, key: r.key, poly: r.poly, walls, wet, tiled: wet || r.key === 'kitchen', items: [] };
   });
 
@@ -155,10 +170,15 @@ export function buildHome(S, lay) {
   const ceiling = flat(lay.outline, WALL_H, 'ceiling', false); ceiling.name = 'ceiling';
   // the solid body of the walls: it keeps the light out and is seen from above on the 3D plan
   const unit = new T.BoxGeometry(1, 1, 1), solid = [], body = (x1, z1, x2, z2, h, y0, y1, grow = 0) => { const L = Math.hypot(x2 - x1, z2 - z1); if (L > 0.01 && y1 - y0 > 0.005) solid.push([(x1 + x2) / 2, (y0 + y1) / 2, (z1 + z2) / 2, L + grow, y1 - y0, h * 2, -Math.atan2(z2 - z1, x2 - x1)]); };
-  const outerWins = rooms.flatMap((q) => q.walls.flatMap((w) => w.wins.map((v) => ({ w, v }))));
+  const outerWins = rooms.flatMap((q) => q.walls.flatMap((w) => w.wins.map((v) => ({ w, v })))), openings = []; // openings — the facade's openings, for the tests
   for (const [x1, z1, x2, z2, , kind] of segs) {
     const h = half(S, kind) - 0.004, L = Math.hypot(x2 - x1, z2 - z1), ux = (x2 - x1) / L, uz = (z2 - z1) / L, P = (t) => [x1 + ux * t, z1 + uz * t];
-    const open = kind !== 'outer' ? [] : outerWins.filter(({ w }) => on(x1, z1, x2, z2, { x: w.x, y: w.z }) && on(x1, z1, x2, z2, { x: w.ex, y: w.ez })).map(({ w, v }) => { const t = (q) => (w.x + w.ux * q - x1) * ux + (w.z + w.uz * q - z1) * uz, a = t(v.a), b = t(v.b); return { a: Math.max(0, Math.min(a, b)), b: Math.min(L, Math.max(a, b)), v }; }).filter((q) => q.b - q.a > 0.05).sort((p, q) => p.a - q.a);
+    const byLay = kind !== 'outer' ? [] : lay.windows.filter((v) => on(x1, z1, x2, z2, v.a) && on(x1, z1, x2, z2, v.b)).map((v) => {
+      const t = (q) => (q.x - x1) * ux + (q.y - z1) * uz, a = t(v.a), b = t(v.b), own = outerWins.find((o) => o.v.lay === v), wet = own ? own.v.frost : false;
+      return { a: Math.max(0, Math.min(a, b)), b: Math.min(L, Math.max(a, b)), v: own ? own.v : { y0: v.door ? 0.03 : LOW, y1: TOP, leaf: v.door ? [0, 0] : null, a: 0, b: 0 }, lay: v, wet };
+    }).filter((q) => q.b - q.a > 0.01); // (a window may reach 3–4 cm onto the next piece of the same wall)
+    const open = kind !== 'outer' ? [] : outerWins.filter(({ v }) => !byLay.some((q) => q.lay === v.lay)).filter(({ w }) => on(x1, z1, x2, z2, { x: w.x, y: w.z }) && on(x1, z1, x2, z2, { x: w.ex, y: w.ez })).map(({ w, v }) => { const t = (q) => (w.x + w.ux * q - x1) * ux + (w.z + w.uz * q - z1) * uz, a = t(v.a), b = t(v.b); return { a: Math.max(0, Math.min(a, b)), b: Math.min(L, Math.max(a, b)), v }; }).filter((q) => q.b - q.a > 0.05).concat(byLay).sort((p, q) => p.a - q.a);
+    for (const o of open) { const lw = o.lay || o.v.lay; openings.push({ i: lw ? lay.windows.indexOf(lw) : -1, room: lw ? lw.room : -1, ends: [P(o.a), P(o.b)] }); }
     let cur = 0; const full = (a, b) => { if (b - a < 0.01) return; const p = P(a), q = P(b), end = (a < 0.01 ? h : 0) + (b > L - 0.01 ? h : 0), sh = ((b > L - 0.01 ? h : 0) - (a < 0.01 ? h : 0)) / 2; body(p[0] + ux * sh, p[1] + uz * sh, q[0] + ux * sh, q[1] + uz * sh, h, 0, WALL_H, end); collision.push([...p, ...q]); };
     for (const { a, b, v } of open) { full(cur, a); const p = P(a), q = P(b); body(...p, ...q, h, -0.02, v.y0); body(...p, ...q, h, v.y1, WALL_H); if (v.leaf) { const s0 = a + Math.abs(v.leaf[0] - v.a), s1 = b - Math.abs(v.b - v.leaf[1]); const A = P(Math.min(s0, s1)), B = P(Math.max(s0, s1)); collision.push([...p, ...A], [...B, ...q]); } else collision.push([...p, ...q]); cur = b; } full(cur, L);
   }
@@ -267,7 +287,31 @@ export function buildHome(S, lay) {
   function hall(q) {
     const c = along(q, (w) => ITEMS.wardrobe(w, true), steps(2.1, 0.9, 0.3), { front: 0.7, score: (w, t, it) => corner(w, t, it) + w.L * 0.05 }) || along(q, (w) => ITEMS.wardrobe(w, true), [1.2, 0.9], { front: 0.5, score: corner }); const b = along(q, ITEMS.bench, [1, 0.8], { gap: 0.05, front: 0.55, score: (w, t) => (c ? -0.2 * Math.hypot(w.x + w.ux * t - c.x, w.z + w.uz * t - c.z) : 0) }) || along(q, ITEMS.hooks, [0.8, 0.5, 0.36], { gap: 0.03, score: mid }); along(q, ITEMS.hallmirror, [0.55, 0.4, 0.3], { gap: 0.04, score: (w, t) => (b ? -Math.hypot(w.x + w.ux * t - b.x, w.z + w.uz * t - b.z) : mid(w, t)) });
   }
+  // The drawing's furniture: each item is the tour's model of its type, its back where the drawing puts it.
+  function placeGiven() {
+    const mk = {
+      kitchen: (f) => ITEMS.kitchen([f.w, f.fridgeX > 0]), dining: (f) => ITEMS.table(Math.max(f.w, f.d) > 1 ? 4 : 2, Math.max(f.w, f.d) > 1 ? Math.max(0.85, Math.min(f.w, 1.6)) : 0.85),
+      bed: (f) => ITEMS.bed(f.w, f.w), wardrobe: (f) => ITEMS.wardrobe(f.w), tub: (f) => ITEMS.tub(f.w), shower: (f) => ITEMS.shower(Math.min(1, Math.max(0.8, f.w))),
+      toilet: () => ITEMS.toilet(), sink: (f) => ITEMS.sink(Math.max(0.5, f.w)), washer: () => ITEMS.washer(), sofa: (f) => ITEMS.sofa(f.w),
+      // the drawing's coffee table alone (its rug is an item of its own)
+      coffee: (f) => { const it = new Item('coffee', f.w, f.d); it.low = true; return it.box('wood', C.oak, f.w, 0.04, f.d, 0, 0.38, f.d / 2).box('matte', C.dark, f.w - 0.1, 0.36, f.d - 0.1, 0, 0.02, f.d / 2); },
+      tv: (f) => ITEMS.tv(f.w), shelves: (f) => ITEMS.shelf(f.w),
+      nightstand: (f) => new Item('nightstand', f.w, f.d).box('wood', C.walnut, f.w, 0.5, f.d - 0.02, 0, 0, f.d / 2),
+      bench: (f) => new Item('bench', f.w, f.d).box('wood', C.oak, f.w, 0.45, f.d - 0.02, 0, 0, f.d / 2),
+      rug: (f) => { const it = new Item('rug', f.w, f.d); it.low = true; return it.box('rug', '#d9c3a4', f.w, 0.012, f.d, 0, 0, f.d / 2); },
+    };
+    for (const f of given) {
+      const q = rooms.find((r) => r.r.i === f.room), make = mk[f.type]; if (!q || !make) continue;
+      // against a wall — the back where the drawing's back is; standing free (a table, a rug) — the middle where its middle is
+      const it = make(f), back = /^(dining|coffee|rug)$/.test(f.type) ? it.d / 2 : f.d / 2, bx = f.c.x - f.n.x * back, bz = f.c.y - f.n.y * back;
+      // a wall of one item: its back line, the room on its normal's side (the model's local x is (nz, −nx) in put())
+      set(q, { x: bx, z: bz, nx: f.n.x, nz: f.n.y, ux: f.n.y, uz: -f.n.x, h: 0, L: it.w, wins: [], doors: [] }, 0, 0, it);
+    }
+  }
+  if (given && given.length) placeGiven();
+  else {
   let main = true; for (const q of rooms) { if (q.key === 'living') living(q); else if (/^bedroom/.test(q.key)) { bedroom(q, main); main = false; } else if (q.key === 'kitchen') kitchen(q); else if (q.wet) bath(q); else if (q.key === 'hall') hall(q); else if (q.key === 'dressing') { for (let i = 0; i < 2; i++) along(q, (w) => ITEMS.wardrobe(w), steps(2.4, 0.9, 0.3), { gap: 0.04, score: (w) => w.L }); along(q, ITEMS.pouf, [0], { gap: 0.1, score: mid }); if (!placed.some((p) => p.q === q)) along(q, ITEMS.shelf, [0.9, 0.7], { score: mid }) || along(q, ITEMS.hooks, [0.8, 0.5], { score: mid }); } }
+  }
   if (balcony) { const b = balcony, ok = b.w > 1.6 && b.h > 0.9; if (ok || b.h > 1.6) { const it = ITEMS.outdoor(), turn = b.w >= b.h ? 0 : Math.PI / 2, x = b.x + b.w / 2, z = b.y + b.h / 2, c = Math.cos(turn), n = Math.sin(turn), ox = x - 0.31 * n, oz = z - 0.31 * c; put(it, ox, oz, turn); const P = (a, d) => [ox + a * c + d * n, oz - a * n + d * c]; placed.push({ o: it.o, q: null, rect: [P(-0.75, 0), P(0.75, 0), P(0.75, 0.62), P(-0.75, 0.62)], it, x: ox, z: oz, ry: turn }); } }
   // ---------- the lamps on the ceiling ----------
   const spots = rooms.map((q) => { let best = [q.r.label.x, q.r.label.y, -1]; const xs = q.poly.map((p) => p.x), zs = q.poly.map((p) => p.y); for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) { const x = Math.min(...xs) + ((Math.max(...xs) - Math.min(...xs)) * i) / 10, z = Math.min(...zs) + ((Math.max(...zs) - Math.min(...zs)) * j) / 10; if (!within(q.poly, x, z)) continue; const d = Math.min(...q.walls.map((w) => dist(x, z, w.x, w.z, w.ex, w.ez))); if (d > best[2] + 0.02) best = [x, z, d]; } return { key: q.key, i: q.r.i, x: best[0], z: best[1], free: best[2] }; });
@@ -281,6 +325,6 @@ export function buildHome(S, lay) {
   // the footprint of an item by its real parts, for the checks
   const real = placed.map((e) => { let a0 = 1e9, a1 = -1e9, d0 = 1e9, d1 = -1e9, y0 = 1e9, y1 = -1e9; const v = V(0, 0, 0), q = new T.Quaternion(), eu = new T.Euler(); for (const p of e.it.parts) { q.setFromEuler(eu.set(p.rx, p.ry, p.rz)); for (let i = 0; i < 8; i++) { const k = p.geo === 'ball' ? 0.62 : 1; v.set((i & 1 ? 0.5 : -0.5) * p.w * k, (i & 2 ? 0.5 : -0.5) * p.h * k, (i & 4 ? 0.5 : -0.5) * p.d * k).applyQuaternion(q); a0 = Math.min(a0, p.x + v.x); a1 = Math.max(a1, p.x + v.x); d0 = Math.min(d0, p.z + v.z); d1 = Math.max(d1, p.z + v.z); y0 = Math.min(y0, p.y + v.y); y1 = Math.max(y1, p.y + v.y); } } const ry = e.ry == null ? Math.atan2(e.w.nx, e.w.nz) : e.ry, ox = e.over ? e.w.x + e.w.ux * e.t + e.w.nx * e.off : e.x, oz = e.over ? e.w.z + e.w.uz * e.t + e.w.nz * e.off : e.z, c = Math.cos(ry), n = Math.sin(ry), P = (a, d) => [ox + a * c + d * n, oz - a * n + d * c]; return { o: e.o, room: e.q ? e.q.r.i : -1, key: e.q ? e.q.key : 'balcony', rect: [P(a0, d0), P(a1, d0), P(a1, d1), P(a0, d1)], y0, y1, back: d0, hung: e.hung, low: e.low, tall: !!e.it.tall }; });
   const out = lay.rooms.map((r) => ({ i: r.i, key: r.key, area: r.area, cx: r.label.x, cy: r.label.y })); if (balcony) out.push({ i: lay.rooms.length, key: balcony.kind === 'terrace' ? 'terrace' : balcony.kind === 'loggia' ? 'loggia' : 'balcony', area: balcony.area, cx: balcony.x + balcony.w / 2, cy: balcony.y + balcony.h / 2 });
-  return { group, inner, rooms: out, geo: rooms, walls: collision, items: real, spots, parts: n0, windows: rooms.flatMap((q) => q.walls.flatMap((w) => w.wins.map((v) => ({ room: q.r.i, key: q.key, wall: +w.L.toFixed(2), width: +(v.b - v.a).toFixed(2), y0: v.y0, y1: v.y1, frosted: !!v.frost, x: w.x + (w.ux * (v.a + v.b)) / 2, z: w.z + (w.uz * (v.a + v.b)) / 2, nx: -w.nx, nz: -w.nz })))),
+  return { openings, group, inner, rooms: out, geo: rooms, walls: collision, items: real, spots, parts: n0, windows: rooms.flatMap((q) => q.walls.flatMap((w) => w.wins.map((v) => ({ room: q.r.i, key: q.key, wall: +w.L.toFixed(2), width: +(v.b - v.a).toFixed(2), y0: v.y0, y1: v.y1, frosted: !!v.frost, x: w.x + (w.ux * (v.a + v.b)) / 2, z: w.z + (w.uz * (v.a + v.b)) / 2, nx: -w.nx, nz: -w.nz, ends: [[w.x + w.ux * v.a, w.z + w.uz * v.a], [w.x + w.ux * v.b, w.z + w.uz * v.b]] })))),
     setCeiling(v) { ceiling.visible = overhead.visible = v; }, dispose() { group.traverse((o) => { if (o.isInstancedMesh) { o.dispose(); if (o.geometry === unit) unit.dispose(); } else if (o.geometry) o.geometry.dispose(); }); } };
 }

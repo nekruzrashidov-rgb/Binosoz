@@ -1,19 +1,21 @@
 // Where people can walk: a 1 m grid of the plaza and the far pavements. Buildings, trees, the fountain, ramps and fences are
 // closed, the roadway is open only on the zebras, lawns are dear. A*, then the path is straightened.
-import { BLOCKS, HALF, FOUNTAIN, FIELD, PLAY, PLAZA, RAMP_W, STOP, inRect } from './layout.js';
-const W = 170, H = 130, OX = -85, OZ = -65;
+import { BLOCKS, HALF, FOUNTAIN, FIELD, PLAY, PLAZA, ROAD, RAMP_W, STOP, OUTLINES, inOutline, inRect } from './layout.js';
+// the grid covers the plaza, the streets and the far pavements (ChatGPT's plaza: 170 × 130 m)
+const W = 2 * Math.ceil(ROAD.x + 10), H = 2 * Math.ceil(ROAD.z + 14), OX = -W / 2, OZ = -H / 2;
+const near = (ring, x, z, d) => { for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], ux = b.x - a.x, uz = b.z - a.z, q = Math.max(0, Math.min(1, ((x - a.x) * ux + (z - a.z) * uz) / (ux * ux + uz * uz || 1))); if (Math.hypot(x - a.x - ux * q, z - a.z - uz * q) < d) return true; } return false; };
 export class Nav {
   constructor(o) {
     this.c = new Float32Array(W * H).fill(1); const c = this.c;
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const x = OX + i + 0.5, z = OZ + j + 0.5, ax = Math.abs(x), az = Math.abs(z); let v = 1;
-      const plaza = ax < PLAZA.x - 0.4 && az < PLAZA.z - 0.4, far = az > 57.6 && az < 63 && ax < 69;
-      if (!plaza && !far) v = ax < 3 && az < 58 ? 1.2 : 0;
+      const plaza = ax < PLAZA.x - 0.4 && az < PLAZA.z - 0.4, far = az > ROAD.z + 6.6 && az < ROAD.z + 12 && ax < PLAZA.x;
+      if (!plaza && !far) v = ax < 3 && az < ROAD.z + 7 ? 1.2 : 0;
       if (v && o.lawns.some((r) => inRect(x, z, r, 0.2))) v = 9;
-      if (BLOCKS.some((b) => ax >= 0 && Math.abs(x - b.x) < HALF.x + 0.7 && Math.abs(z - b.z) < HALF.z + 0.6)) v = 0;
-      if (Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r + 0.7) v = 0;
-      if (o.field && inRect(x, z, FIELD, 0.8)) v = 0;
-      if (o.play && inRect(x, z, PLAY, 0.6)) v = v && 5;
+      if (OUTLINES ? OUTLINES.some((r) => inOutline(r, x, z) || near(r, x, z, 0.7)) : BLOCKS.some((b) => ax >= 0 && Math.abs(x - b.x) < HALF.x + 0.7 && Math.abs(z - b.z) < HALF.z + 0.6)) v = 0;
+      if (FOUNTAIN && Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r + 0.7) v = 0;
+      if (o.field && FIELD && inRect(x, z, FIELD, 0.8)) v = 0;
+      if (o.play && PLAY && inRect(x, z, PLAY, 0.6)) v = v && 5;
       if (Math.abs(x - STOP.x) < 2.4 && Math.abs(z - STOP.z) < 0.9) v = 0;
       for (const r of o.ramps) { const u = (x - r.x) * r.dx + (z - r.z) * r.dz, w = Math.abs((x - r.x) * r.dz + (z - r.z) * r.dx); if (u > -1 && u < r.len + 1 && w < RAMP_W / 2 + 0.8) v = 0; }
       if (o.solid.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + 0.45)) v = 0;

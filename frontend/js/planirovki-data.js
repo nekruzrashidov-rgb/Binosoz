@@ -438,7 +438,9 @@
       const top = lv[1].filter((p) => p[1] < 0.05);
       if (top.length >= 2) { const xa = Math.min(...top.map((p) => p[0])), xb = Math.max(...top.map((p) => p[0])); balcony = { kind: 'terrace', room: idx('living'), poly: rect(xa, -2.5, xb - xa, 2.5) }; }
     }
-    return { code: opts.code || null, generated: true, outline, facade, rooms: rr, doors, entrance: hallI, balcony };
+    // frame: the plan's own axes in the block's outline — a point of the plan (x, y) is rot⁻¹(x + x0, y + y0) of the block
+    // (the 3D tour stands the apartment exactly where it is in its block: js/rich-site.js)
+    return { code: opts.code || null, generated: true, outline, facade, rooms: rr, doors, entrance: hallI, balcony, frame: { ang, x0, y0 } };
   }
 
   // The unit's stations refined: between two stations the facade piece AB and the corridor piece ab are parallel; the feet

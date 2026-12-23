@@ -3,7 +3,8 @@
 import { AdditiveBlending, Box3, Color, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, SphereGeometry, TextureLoader, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './meshopt-decoder.js';
-import { BLOCKS, FIELD, PLAY, PLAZA, RAMP_W, STOP, rampSpot } from './layout.js';
+import { BLOCKS, FIELD, PLAY, PLAZA, ROAD, RAMP_W, STOP, rampSpot, busy, toWorld } from './layout.js';
+const SITE = (window.RT && window.RT.site) || null;
 import { Kit, canvasTexture, plane } from './kit.js';
 import { Lights, Traffic } from './traffic.js';
 import { football, playground, street, glowTexture, bench } from './yard.js';
@@ -22,8 +23,8 @@ async function start(env) {
   // textures through <img> (CSP img-src blob:), not fetch(blob:) — connect-src does not allow it and stays as it is
   loader.register((p) => { p.textureLoader = new TextureLoader(p.options.manager); return { name: 'img-textures' }; }); let dead = false; const bytes = { n: 0 };
   const load = async (f) => { const r = await fetch(DIR + f); if (!r.ok) throw new Error(f + ' ' + r.status); const b = await r.arrayBuffer(); bytes.n += b.byteLength; return loader.parseAsync(b, DIR); };
-  const tours = BLOCKS.map((b, i) => env.tour(i)), am = env.amenities(), has = { field: am.includes('football_field'), play: am.includes('playground') };
-  const ramps = tours.map((r, i) => (r && r.parkingUnderground === true && r.parkingEntranceSide ? Object.assign({ i, side: r.parkingEntranceSide }, rampSpot(i, r.parkingEntranceSide)) : null)).filter(Boolean);
+  const tours = BLOCKS.map((b, i) => env.tour(i)), am = env.amenities(), has = { field: am.includes('football_field') && !!FIELD, play: am.includes('playground') && !!PLAY };
+  const ramps = tours.map((r, i) => (r && r.parkingUnderground === true && r.parkingEntranceSide ? Object.assign({ i, side: r.parkingEntranceSide }, rampSpot(i, r.parkingEntranceSide)) : null)).filter((r) => r && r.len).filter((r, k) => !SITE || k === 0); // the site plan has one ramp
   const shopBlocks = BLOCKS.filter((b, i) => tours[i] && tours[i].groundFloorCommercial === true);
   // places taken by the yard and the ramps are freed from lawns, trees and lamps
   const free = ramps.map((r) => { const l = r.len + 3; return { x: r.x + (r.dx * l) / 2 - r.dx, z: r.z + (r.dz * l) / 2 - r.dz, hx: r.dx ? l / 2 : RAMP_W / 2 + 1, hz: r.dz ? l / 2 : RAMP_W / 2 + 1 }; });
@@ -71,9 +72,10 @@ async function start(env) {
   });
   // ---------- people ----------
   const solid = env.trees.filter(([x, z]) => !free.some((r) => Math.abs(x - r.x) < r.hx && Math.abs(z - r.z) < r.hz)).map(([x, z]) => ({ x, z, r: 0.28 }));
-  for (const s of [-1, 1]) for (let v = 0; v < 3; v++) solid.push({ x: s * (19 + v * 6), z: 26.05, r: 1.6 }); for (const l of st.lamps) solid.push({ x: l.x, z: l.z, r: 0.12 });
-  for (const s of [-1, 1]) for (const z of [16.3, 24.3, 32.3]) solid.push({ x: s * 12.2, z, r: 0.5 }, { x: s * 13.8, z, r: 0.5 });
-  const lawns = []; for (const k of [-1, 1]) lawns.push({ x: k * 60, z: 2, hx: 4.5, hz: 34.5 }, { x: k * 20, z: -9, hx: 4.5, hz: 22 }, { x: k * 41, z: -29, hx: 14.5, hz: 4.5 }, { x: k * 26, z: 20, hx: 9, hz: 4 }, { x: k * 26, z: 32, hx: 9, hz: 4 }, { x: k * 49, z: 20, hx: 5.5, hz: 4 }, { x: k * 49, z: 32, hx: 5.5, hz: 4 }, { x: k * 6, z: 1, hx: 4, hz: 5 });
+  for (const l of st.lamps) solid.push({ x: l.x, z: l.z, r: 0.12 });
+  // ChatGPT's plaza: its pergolas, benches and lawns; the database's yard: the lawns of the site plan (the lamps and trees are in env.trees)
+  if (!SITE) { for (const s of [-1, 1]) for (let v = 0; v < 3; v++) solid.push({ x: s * (19 + v * 6), z: 26.05, r: 1.6 }); for (const s of [-1, 1]) for (const z of [16.3, 24.3, 32.3]) solid.push({ x: s * 12.2, z, r: 0.5 }, { x: s * 13.8, z, r: 0.5 }); }
+  const lawns = SITE ? SITE.lawns.map((q) => { const b = SITE.bbox(q.ring); return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, hx: (b.x1 - b.x0) / 2, hz: (b.z1 - b.z0) / 2 }; }) : []; if (!SITE) for (const k of [-1, 1]) lawns.push({ x: k * 60, z: 2, hx: 4.5, hz: 34.5 }, { x: k * 20, z: -9, hx: 4.5, hz: 22 }, { x: k * 41, z: -29, hx: 14.5, hz: 4.5 }, { x: k * 26, z: 20, hx: 9, hz: 4 }, { x: k * 26, z: 32, hx: 9, hz: 4 }, { x: k * 49, z: 20, hx: 5.5, hz: 4 }, { x: k * 49, z: 32, hx: 5.5, hz: 4 }, { x: k * 6, z: 1, hx: 4, hz: 5 });
   const nav = new Nav({ lawns, field: has.field, play: has.play, ramps, solid });
   const boxes = [{ x: STOP.x, z: STOP.z - 0.55, hx: 2.1, hz: 0.1 }]; if (has.field) { boxes.push({ x: FIELD.x, z: FIELD.z - FIELD.hz - 0.2, hx: FIELD.hx, hz: 0.08 }); for (const s of [-1, 1]) boxes.push({ x: FIELD.x + s * FIELD.hx * 0.6, z: FIELD.z + FIELD.hz + 0.2, hx: FIELD.hx * 0.4, hz: 0.08 }, { x: FIELD.x + s * FIELD.hx, z: FIELD.z, hx: 0.08, hz: FIELD.hz }); }
   if (has.play) boxes.push({ x: PLAY.x - 6.5, z: PLAY.z - 2.5, hx: 0.95, hz: 0.95 }); for (const r of ramps) for (const s of [-1, 1]) boxes.push({ x: r.x + (r.dx * r.len) / 2 + Math.abs(r.dz) * s * (RAMP_W / 2 + 0.15), z: r.z + (r.dz * r.len) / 2 + Math.abs(r.dx) * s * (RAMP_W / 2 + 0.15), hx: r.dx ? r.len / 2 : 0.2, hz: r.dz ? r.len / 2 : 0.2 });
@@ -90,7 +92,7 @@ async function start(env) {
     walkers = new Walkers({ rooms, nav, lights, shops: shopBlocks.length > 0, visitor: () => (walk.on ? walk : null), busy: (s) => traffic.onZebra(s), bus: () => { const c = traffic.atStop(); if (!c) return null; const p = c.obj.position; return { x: p.x - (c.length > 8 ? 0.35 : 0.4), z: p.z - c.half - 0.15, left: c.stand }; } });
     const N = mobile ? { walk: 6, ball: 4, play: 2, sit: 1, pram: 1 } : { walk: 17, ball: 8, play: 5, sit: 4, pram: 2 };
     for (let i = 0; i < N.walk; i++) { const p = walkers.add(adult()); if (i < (mobile ? 1 : 3)) { p.at = p.to = walkers.places.find((q) => q.kind === 'stop'); p.x = p.at.x - 1.1 + i * 0.9; p.z = p.at.z + (i % 2) * 0.5; p.yaw = 0; p.waits = 60 + i * 20; } } for (let i = 0; i < N.pram; i++) { const p = walkers.add(adult(), { push: true }); p.obj.add(stroller()); }
-    const seats = has.play ? [[PLAY.x - 8.5, PLAY.z + 7.1, Math.PI], [PLAY.x + 1.5, PLAY.z + 7.1, Math.PI], [-18, 42.9, Math.PI], [STOP.x, STOP.z, 0]] : [[-18, 42.9, Math.PI], [STOP.x, STOP.z, 0], [18, 42.9, Math.PI], [-52, 42.9, Math.PI]];
+    const E = PLAZA.z - 2.1, seats = has.play && !SITE ? [[PLAY.x - 8.5, PLAY.z + 7.1, Math.PI], [PLAY.x + 1.5, PLAY.z + 7.1, Math.PI], [-18, E, Math.PI], [STOP.x, STOP.z, 0]] : [[-18, E, Math.PI], [STOP.x, STOP.z, 0], [18, E, Math.PI], [-52, E, Math.PI]];
     for (let i = 0; i < N.sit; i++) { const p = adult(), [x, z, r] = seats[i]; p.sit = true; p.x = x + 0.35; p.z = z + Math.cos(r) * 0.02; p.y = i < 2 && has.play ? 0.1 : 0.06; p.yaw = r; p.play(i % 2 ? 'Sitting_Talking_Loop' : 'Sitting_Idle_Loop'); p.obj.children[p.obj.children.length - 1].visible = false; }
     if (has.field) { const b = new Mesh(new SphereGeometry(0.11, 18, 12), new MeshStandardMaterial({ map: canvasTexture(128, 64, (c) => { c.fillStyle = '#fafafa'; c.fillRect(0, 0, 128, 64); c.fillStyle = '#1b1b1b'; for (let i = 0; i < 12; i++) { c.beginPath(); c.arc((i * 37) % 128, (i * 23) % 64, 6, 0, 7); c.fill(); } }), roughness: 0.6 })); root.add(b); groups.ball = b; const pl = []; for (let i = 0; i < N.ball; i++) pl.push(kid()); game = new Football(pl, b); }
     if (has.play) { const sw = [-1.1, 1.1].map((x) => { const g = new Group(), k = new Kit(); g.position.set(5.5 + x, 2.5, -4.2); for (const s of [-0.24, 0.24]) k.cyl(0x59605f, s, -0.98, 0, 0.025, 1.95, 0.025); k.box(0x2f3a3a, 0, -1.95, 0, 0.56, 0.05, 0.26); g.add(k.build(false)); const h = new Group(); h.position.set(PLAY.x, 0, PLAY.z); h.add(g); root.add(h); return g; }); const pk = []; for (let i = 0; i < N.play; i++) pk.push(kid()); play = new Play(pk, sw); play.still = reduced; }
@@ -101,7 +103,7 @@ async function start(env) {
   const ui = env.ui; const walk = new Walk({ rooms, camera, canvas: env.canvas, circles: solid, boxes, cars: () => traffic.cars, pad: ui.pad, still: reduced, onchange: (on) => { env.walking(on); ui.change(on); }, ondoor: (b) => ui.door(b), enter: (b) => { const e = walk.exit; walk.stop(); if (e) env.enterFrom(e.block, e.kind); } });
   boxes.push(...rooms.boxes);
   // ---------- every frame ----------
-  let time = 0; const bodies = []; const zebra = (s) => (walkers ? walkers.onZebra(s) : false) || (walk.on && Math.abs(walk.x) < 3 && Math.abs(walk.z * s - 51) < 7), winMats = []; root.traverse((o) => { if (o.userData.window) winMats.push(o.material); });
+  let time = 0; const bodies = []; const zebra = (s) => (walkers ? walkers.onZebra(s) : false) || (walk.on && Math.abs(walk.x) < 3 && Math.abs(walk.z * s - ROAD.z) < 7), winMats = []; root.traverse((o) => { if (o.userData.window) winMats.push(o.material); });
   function tick(dt, force) {
     const n = env.night(); for (const m of lamps) { const u = m.userData, on = u.car ? u.car === lights.cars : u.walk === lights.walk; m.material.color.copy(u.c).multiplyScalar(on ? 1 : 0.13); }
     beamMat.opacity = 0.75 * n; for (const c of traffic.cars) { c.head.forEach((m) => { m.material.opacity = Math.max(0, n * 1.2 - 0.1); }); c.tail.forEach((m) => { m.material.opacity = Math.max(n * 0.5, c.brake ? 0.95 : 0); }); if (c.mats.rear) c.mats.rear.emissive.setRGB(n * 0.35 + c.brake * 0.9, 0.01, 0.01); if (c.mats.front) c.mats.front.emissive.setScalar(0.1 + n * 1.4); }
@@ -127,7 +129,7 @@ async function start(env) {
     // the parking inside (null — the models are not here: the tour keeps its own simple cars)
     garage: (o) => (models.sonata && models.hiace && !dead ? garage({ makeCar, paints, t, kinds: Object.keys(models).filter((n) => n !== 'bus' && n !== 'hiace') }, Object.assign({ phone: mobile, still: reduced }, o)) : null),
     rooms,
-    startWalk(i) { const b = BLOCKS[i] || BLOCKS[1]; walk.start(b.x, b.z + 18.6, 0); },
+    startWalk(i) { const b = BLOCKS[i] || BLOCKS[1], [x, z] = toWorld(b, 0, 18.6); walk.start(x, z, b.rot); },
     state: () => ({ cars: traffic.cars.length, people: persons.length, placed: { cars: Math.max(full.cars, traffic.cars.length), people: Math.max(full.people, persons.length) }, level, shown: persons.filter((p) => p.obj.visible).length, football: !!root.getObjectByName('football'), playground: !!root.getObjectByName('playground'), shops: shopBlocks.map((b) => b.code), ramps: ramps.map((r) => ({ block: BLOCKS[r.i].code, side: r.side, x: r.x, z: r.z })), goals: game ? game.goals || 0 : 0, visits: traffic.cars.reduce((a, c) => a + c.visits, 0), transit: traffic.cars.filter((c) => c.transit).length, riding: walkers ? walkers.list.filter((p) => p.riding).length : 0, modelBytes: bytes.n, walking: walk.on, at: walk.on ? { x: walk.x, z: walk.z, y: camera.position.y, yaw: walk.yaw } : null, lights: lights.cars, error: groups.error || null }),
     dispose() { dead = true; walk.dispose(); scene.remove(root); root.traverse((o) => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach((x) => { if (x.map) x.map.dispose(); x.dispose(); }); if (o.skeleton) o.skeleton.dispose(); }); },
   };

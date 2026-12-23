@@ -311,7 +311,7 @@
     // 2. The model and the floor panel.
     const tour = tourStage({
       id: 'house3d', poster: 'tour-evening-tall', sizes: '(max-width: 900px) 100vw, 60vw',
-      data: () => ({ blocks: st.blocks, units: st.units, rate: st.rate }),
+      data: () => ({ blocks: st.blocks, units: st.units, rate: st.rate, sitePlan: st.site }),
       onSelect: modelSelect, onFail: () => { open3d.hidden = timeSeg.hidden = tools.hidden = true; },
       onReady: (x) => { x.setTime(st.time); showInTour(); },
       onLink: () => scrollTo('home'), // the apartment of the card is already chosen in the catalog

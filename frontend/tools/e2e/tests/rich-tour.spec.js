@@ -219,7 +219,8 @@ test.describe('answers for buyers', () => {
     await expect(page.locator('#winView')).toBeVisible();
     await expect(page.locator('#compass')).toBeVisible();
     expect(s.sides).toEqual(['N', 'E', 'S', 'W']);
-    expect(s.ramps).toEqual(['A', 'B', 'C'].map((block) => ({ block, side: 'S', spaces: TOUR.parkingSpaces })));
+    // the site plan has one ramp (its «parking_ramp» zone, PROMPT_FORMA_CHATGPT): the first block with the underground parking
+    expect(s.ramps).toEqual([{ block: 'A', side: 'S', spaces: TOUR.parkingSpaces }]);
     expect(errors).toEqual([]);
   });
 
@@ -227,7 +228,7 @@ test.describe('answers for buyers', () => {
     await mockComplex(page, { tour: { liftsPerEntrance: 3, freightLiftsPerEntrance: 0, parkingEntranceSide: 'E', parkingSpaces: null, ceilingHeightM: null, stairType: null, corridorHasWindow: null } });
     await page.goto('/tour.html');
     await ready(page);
-    expect((await state(page)).ramps).toEqual(['A', 'B', 'C'].map((block) => ({ block, side: 'E', spaces: null })));
+    expect((await state(page)).ramps).toEqual([{ block: 'A', side: 'E', spaces: null }]);
     await page.evaluate(() => window.RT.select(1, 6, 1));
     await expect(page.locator('#bfacts li')).toHaveText(['Лифтов: 3', 'Коридор ≈ 96 м (оценка)', 'Подземный паркинг · въезд с востока', 'Магазины на 1-м этаже']);
     await page.locator('#lobbyAlt').evaluate((b) => b.click());

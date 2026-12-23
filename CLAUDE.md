@@ -138,6 +138,7 @@ Binosoz/
         ├── offline-lang.js            ← язык offline.html без API (в прекэше Service Worker)
         ├── rich.js                    ← главная: знак комплекса, переключатель «День / Вечер / Ночь» (кадры тура), ссылки в 3D-тур
         ├── rich-tour-boot.js          ← tour.html: тексты tour.*, проверка WebGL, данные S.api, прогресс, ленивый бандл; хук window.RT
+        ├── rich-site.js               ← участок 3D-тура из базы (RT.site): блоки по sitePosition и контурам с уступами, двор из sitePlan, квартиры этажа
         └── rich-tour.js               ← бандл тура ChatGPT (Three.js r180 внутри, без исходника; отформатирован prettier) —
                                           только tour.html; docs/DECISIONS.md «Rich Tower: дизайн ChatGPT…»
     └── tools/                  ← только разработка, НЕ публикуется (.vercelignore, .dockerignore):
@@ -146,6 +147,7 @@ Binosoz/
         ├── check-contrast.js      проверка контраста WCAG AA
         ├── qr/                    QR-код сайта в SVG: cd frontend/tools/qr && npm ci && npm run build
         ├── renders/               кадры 3D-модели для сайта: serve-web на 5500, затем node frontend/tools/renders/render.mjs
+        ├── blender/               чертежи и сцены квартир; lib/plan-record.mjs — запись плана и мебель (один источник с 3D-туром)
         ├── context/build.mjs      окружение дома из OSM: node frontend/tools/context/build.mjs --id <id> --lat .. --lon ..
         └── e2e/                   Playwright: cd frontend/tools/e2e && npm ci && npm test
 ```

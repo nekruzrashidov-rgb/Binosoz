@@ -2,7 +2,7 @@
 // and the walking visitor, wait for the green light. Steps match the speed: timeScale = speed / the clip's own speed.
 import { AnimationMixer, Color, Group, LoopRepeat, LoopOnce, Vector3 } from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { BLOCKS, FIELD, PLAY, ROAD, STOP } from './layout.js';
+import { BLOCKS, FIELD, PLAY, PLAZA, ROAD, STOP, busy, toLocal, toWorld } from './layout.js';
 const R = Math.random, pick = (a) => a[Math.floor(R() * a.length)];
 export class Person {
   constructor(model, info) { // info: { speed: {walk, run}, child }
@@ -32,8 +32,13 @@ export class Person {
 export class Walkers {
   constructor(o) { Object.assign(this, o); this.list = []; this.places = this.makePlaces(); } // nav, lights, shops, visitor()
   makePlaces() {
-    const p = []; for (const b of BLOCKS) { p.push({ x: b.x, z: b.z + 14.3, in: b.z - 2.1, w: 3, kind: 'door' }); if (this.shops) for (const s of [-1, 1]) p.push({ x: b.x + s * 9, z: b.z + 12.9, in: b.z + 7.1, w: 1.8, kind: 'shop' }); }
-    p.push({ x: STOP.x - 3.4, z: STOP.z + 0.2, w: 9, kind: 'stop' }, { x: 66, z: 60, w: 1.2 }, { x: -66, z: 60, w: 1.2 }, { x: 66, z: -60, w: 1 }, { x: -66, z: -60, w: 1 }, { x: 0, z: 32, w: 1.5, kind: 'stand' }, { x: 11, z: 24, w: 1, kind: 'stand' }, { x: -11, z: 18, w: 1, kind: 'stand' }, { x: 66.5, z: 0, w: 1 }, { x: -66.5, z: 4, w: 1 }, { x: 22, z: 12, w: 1 }, { x: -22, z: 12, w: 1 });
+    // a door or a shop: in the block's frame (lx — along the facade, lz — out of the door; lin — where one is inside)
+    const door = (b, lx, lz, lin, w, kind) => { const [x, z] = toWorld(b, lx, lz); return { x, z, b, lx, lz, lin, w, kind }; };
+    const p = []; for (const b of BLOCKS) { p.push(door(b, 0, 14.3, -2.1, 3, 'door')); if (this.shops) for (const s of [-1, 1]) p.push(door(b, s * 9, 12.9, 7.1, 1.8, 'shop')); }
+    // the far pavements beyond the streets, the plaza's sides and a few places to stand in the yard (only on free ground)
+    const fx = PLAZA.x - 3, fz = ROAD.z + 9, sx = PLAZA.x - 2.5;
+    p.push({ x: STOP.x - 3.4, z: STOP.z + 0.2, w: 9, kind: 'stop' }, { x: fx, z: fz, w: 1.2 }, { x: -fx, z: fz, w: 1.2 }, { x: fx, z: -fz, w: 1 }, { x: -fx, z: -fz, w: 1 }, { x: sx, z: 0, w: 1 }, { x: -sx, z: 4, w: 1 });
+    for (const q of [{ x: 0, z: 32, w: 1.5, kind: 'stand' }, { x: 11, z: 24, w: 1, kind: 'stand' }, { x: -11, z: 18, w: 1, kind: 'stand' }, { x: 22, z: 12, w: 1 }, { x: -22, z: 12, w: 1 }]) if (!busy(q.x, q.z, 1)) p.push(q);
     return p;
   }
   add(p, o = {}) { // dropped somewhere on a random route so that the town is already walking
@@ -48,13 +53,14 @@ export class Walkers {
     const L = this.list, me = this.visitor(); this.alight = Math.max(0, (this.alight || 0) - dt);
     for (const p of L) {
       if (p.riding) { const b = this.bus(); p.wait -= dt; if (p.wait < 0 && b && !this.alight) { this.alight = 0.9; p.riding = p.hidden = false; p.obj.visible = true; p.x = b.x; p.z = b.z; p.out = { x: p.x + 0.4 - R(), z: STOP.z + 0.6 }; p.phase = 'off'; } continue; }
-      if (p.hidden) { p.wait -= dt; if (p.wait < 0) { p.hidden = false; p.obj.visible = true; p.phase = 'out'; p.z = p.at.in; p.x = p.at.x - 0.36; } continue; }
-      if (p.phase === 'shop') { p.wait -= dt; p.v *= 0.8; p.gait(p.v, p.o.push); p.turn(Math.PI, dt, 3); if (p.wait < 0) p.phase = 'out'; continue; } // at the counter
+      if (p.hidden) { p.wait -= dt; if (p.wait < 0) { p.hidden = false; p.obj.visible = true; p.phase = 'out'; [p.x, p.z] = toWorld(p.at.b, p.at.lx - 0.36, p.at.lin); } continue; }
+      if (p.phase === 'shop') { p.wait -= dt; p.v *= 0.8; p.gait(p.v, p.o.push); p.turn(Math.PI + (p.at.b ? p.at.b.rot : 0), dt, 3); if (p.wait < 0) p.phase = 'out'; continue; } // at the counter
       if (p.phase === 'out' || p.phase === 'in') { // through the doors: straight on, each to the right, waiting for the leaves and for whoever stands in the way
-        const at = p.phase === 'out' ? p.at : p.to, z = p.phase === 'out' ? p.at.z : p.to.in, d = z - p.z, s = Math.sign(d), lane = at.x + (p.phase === 'out' ? -0.36 : 0.36);
-        const shut = this.rooms.doors.some((q) => !q.pass && Math.abs(q.x - p.x) < 1.2 && (q.z - p.z) * s > 0 && (q.z - p.z) * s < 0.6), man = (o) => o && Math.abs(o.x - p.x) < 0.6 && (o.z - p.z) * s > 0 && (o.z - p.z) * s < 1;
+        // straight through the doors in the block's frame: along its local z, each keeping to the right
+        const at = p.phase === 'out' ? p.at : p.to, F = at.b, loc = (o) => toLocal(F, o.x, o.z), [px, pz] = loc(p), z = p.phase === 'out' ? at.lz : at.lin, d = z - pz, s = Math.sign(d), lane = at.lx + (p.phase === 'out' ? -0.36 : 0.36);
+        const shut = this.rooms.doors.some((q) => { if (q.pass || q.frame !== F) return false; return Math.abs(q.lx - px) < 1.2 && (q.lz - pz) * s > 0 && (q.lz - pz) * s < 0.6; }), man = (o) => { if (!o) return false; const [ox, oz] = loc(o); return Math.abs(ox - px) < 0.6 && (oz - pz) * s > 0 && (oz - pz) * s < 1; };
         if (shut || man(me) || L.some((o) => o !== p && !o.hidden && o.phase === p.phase && man(o))) { p.v *= Math.exp(-dt * 9); p.gait(p.v, p.o.push); p.y = this.rooms.y(p.x, p.z); continue; }
-        p.v = Math.min(p.vmax, p.v + dt * 2); p.x += Math.max(-0.6 * dt, Math.min(0.6 * dt, lane - p.x)); p.y = this.rooms.y(p.x, p.z); p.z += s * Math.min(Math.abs(d), p.v * dt); p.turn(s > 0 ? 0 : Math.PI, dt, 9);
+        p.v = Math.min(p.vmax, p.v + dt * 2); const nx = px + Math.max(-0.6 * dt, Math.min(0.6 * dt, lane - px)), nz = pz + s * Math.min(Math.abs(d), p.v * dt); [p.x, p.z] = toWorld(F, nx, nz); p.y = this.rooms.y(p.x, p.z); p.turn((s > 0 ? 0 : Math.PI) + F.rot, dt, 9);
         p.gait(p.v, p.o.push); if (Math.abs(d) < 0.05) { if (p.phase === 'out') { p.phase = null; this.route(p, this.next(p.at)); } else if (p.to.kind === 'shop') { p.at = p.to; p.phase = 'shop'; p.wait = 4 + R() * 9; } else { p.phase = null; p.at = p.to; p.hidden = true; p.obj.visible = false; p.wait = 4 + R() * 14; } } continue;
       }
       if (p.phase === 'on' || p.phase === 'off') { // through the door of the bus

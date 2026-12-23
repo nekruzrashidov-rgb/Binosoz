@@ -127,20 +127,26 @@
         floorHeight: b.floorHeight == null ? null : b.floorHeight, amenities: b.amenities || [],
         // parking spaces on sale: how many of them are free (the board over the ramp); none in the API — null
         parkingFree: parking.length ? parking.filter((a) => a.status === 'free').length : null,
-        shape: b.footprint ? { footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount || b.floors } : null };
+        shape: b.footprint ? { footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount || b.floors, sitePosition: b.sitePosition || null } : null };
       units.forEach((a) => {
         if (a.kind === 'parking' || a.floor < 1) return;
         out.units[b.blockCode + '|' + a.floor + '|' + String(a.number)] = { id: a.id, number: a.number, status: a.status, price: a.price > 0 ? a.price : null,
           currency: a.currency, area: a.area > 0 ? a.area : null, rooms: a.rooms, pricePerSqm: a.pricePerSqm > 0 ? a.pricePerSqm : null, kind: a.kind, buildingId: b.id,
-          windows: a.windows, windowSides: a.windowSides, slot: a.planSlot };
+          windows: a.windows, windowSides: a.windowSides, slot: a.planSlot, terraceArea: a.terraceArea > 0 ? a.terraceArea : null };
       });
       progress('data', ++step, blocks.length + 1);
     }));
     out.ok = Object.keys(out.units).length > 0;
+    // the site plan (boundary and the yard's zones) for the places of the blocks and the yard — RT.site (rich-site.js)
+    if (given && given.sitePlan !== undefined) out.sitePlan = given.sitePlan || null;
+    else try { const brand = S.api.publicBrand ? await S.api.publicBrand() : null; out.sitePlan = brand && brand.sitePlan ? brand.sitePlan : null; } catch (e) { out.sitePlan = null; }
     if (given) out.rate = given.rate || null;
     else try { out.rate = await S.api.rate(); } catch (e) { out.rate = null; }
     return out;
   }
+
+  // a plain script of the site (no module): resolves when it has run
+  const load = (src) => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.body.append(e); });
 
   // ---------- start ----------
   async function start() {
@@ -157,6 +163,8 @@
       return d;
     });
     const skyUrl = '/img/rich/sky-' + (RT.mobile ? 2048 : 4096) + '.webp';
+    // the block geometry (the same as the catalog's) and the site model — before the bundle, which builds the towers from them
+    const site = load('/js/geometriya-blok-script.js').then(() => load('/js/rich-site.js')).catch(() => null);
     try {
       const [sky] = await Promise.all([
         fetchWithProgress(skyUrl, 'sky'),
@@ -167,6 +175,8 @@
     } catch (e) {
       window.RT_SKY_URL = skyUrl;
     }
+    // The site from the database (rich-site.js): the blocks' places and outlines, the yard; no data in time — ChatGPT's towers.
+    try { await site; RT.site = RT.data && RT.data.ok && S.richSite ? S.richSite.build(RT.data) : null; } catch (e) { RT.site = null; }
     const s = document.createElement('script');
     s.src = '/js/rich-tour.js';
     s.onerror = RT.fail;
@@ -221,12 +231,19 @@
     if (code) RT.pick(code, query.get('floor'), query.get('unit'));
   }
   // The unit of the tour's model → the apartment of the generator (null: no outline or no data — the tour's typical one stays).
+  // For the tests (PROMPT_FORMA_CHATGPT, the drawing = the tour): the generated apartment of a block, floor and plan slot.
+  RT.flatAt = (letter, floor, slot) => {
+    const api = Object.keys((RT.data && RT.data.units) || {}).filter((k) => k.startsWith(letter + '|' + floor + '|')).map((k) => RT.data.units[k]).find((x) => x.slot === slot);
+    return api ? flat(letter, floor, { api }, { x: 0, z: 0, bx: 0, bz: 0, front: true }) : null;
+  };
   function flat(letter, floor, unit, model) {
     const b = RT.data && RT.data.blocks[letter], a = unit && unit.api;
     if (!b || !b.shape || !a || a.slot == null || !a.area || !/^(residential|penthouse)$/i.test(a.kind || '')) return null;
     const all = Object.keys(RT.data.units).filter((k) => k.startsWith(letter + '|' + floor + '|')).map((k) => RT.data.units[k]).sort((x, y) => x.slot - y.slot);
     const slot = all.indexOf(a), areas = all.map((x) => x.area);
-    try { return window.RichCity.makeFlat(S, { block: b.shape, floor, areas, slot, rooms: a.rooms, area: a.area, kind: String(a.kind).toLowerCase(), sides: a.windowSides, model }, t); } catch (e) { return null; }
+    // with the database's site the apartment stands where it is in its block (rich-site.js; flat.js «exact»)
+    const site = RT.site ? { pos: b.shape.sitePosition, cx: RT.site.cx, cz: RT.site.cz } : null;
+    try { return window.RichCity.makeFlat(S, { block: b.shape, floor, areas, slot, rooms: a.rooms, area: a.area, kind: String(a.kind).toLowerCase(), sides: a.windowSides, model, site }, t); } catch (e) { return null; }
   }
   // ---------- the living city ----------
   // People, cars, the street, the yard and the walk (js/rich-city.js, source in tools/tour-city) come after the first picture:
@@ -239,7 +256,7 @@
     if (failed || RT.disposed || !RT.env) return;
     // The apartment inside comes from the plan generator of the catalog: the same files, loaded here only.
     const add = (src) => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.body.append(e); });
-    const plans = add('/js/geometriya-blok-script.js').then(() => add('/js/planirovki-data.js')).then(() => true, () => false);
+    const plans = (S.geom ? Promise.resolve() : add('/js/geometriya-blok-script.js')).then(() => add('/js/planirovki-data.js')).then(() => true, () => false);
     const s = document.createElement('script');
     s.src = '/js/rich-city.js';
     s.onload = async () => {
