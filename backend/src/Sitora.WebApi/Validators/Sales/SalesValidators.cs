@@ -88,3 +88,11 @@ public class RejectApartmentChangeRequestValidator : AbstractValidator<RejectApa
         RuleFor(x => x.Reason).NotEmpty().WithMessage("Укажите причину отказа").MaximumLength(500);
     }
 }
+
+public class SetDealFinishRequestValidator : AbstractValidator<SetDealFinishRequest>
+{
+    public SetDealFinishRequestValidator()
+    {
+        RuleFor(x => x.Reason).MaximumLength(500);
+    }
+}

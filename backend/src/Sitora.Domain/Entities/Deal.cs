@@ -23,6 +23,31 @@ public class Deal : BaseEntity
     public string? DiscountReason { get; private set; }
     public Currency Currency { get; private set; } = Currency.TJS;
 
+    // Отделка (XONAI_MAN PR 3): выбранный уровень и его цена в валюте сделки. Цена сделки Price уже включает отделку
+    // (Price = цена квартиры + FinishPrice), поэтому график, договор, долг и отчёты считают её без изменений; отдельной
+    // строкой показывается FinishPrice. FinishName — название на момент выбора (уровень могут переименовать).
+    public Guid? FinishLevelId { get; private set; }
+    public FinishLevel? FinishLevel { get; set; }
+    public decimal FinishPrice { get; private set; }
+    public string? FinishName { get; private set; }
+
+    public decimal ApartmentPrice => Price - FinishPrice;
+
+    public void SetFinish(Guid? levelId, string? name, decimal finishPrice)
+    {
+        if (finishPrice < 0)
+            throw new BusinessRuleException("Цена отделки не может быть отрицательной");
+        if (levelId is null && finishPrice != 0)
+            throw new BusinessRuleException("Без уровня отделки цена отделки — ноль");
+        var apartmentPrice = ApartmentPrice;
+        if (Discount >= apartmentPrice + finishPrice)
+            throw new BusinessRuleException("Скидка должна быть не меньше нуля и меньше цены");
+        Price = apartmentPrice + finishPrice;
+        FinishPrice = finishPrice;
+        FinishLevelId = levelId;
+        FinishName = levelId is null ? null : name;
+    }
+
     public decimal FinalPrice => Price - Discount;
     public bool IsClosed => Stage is DealStage.Completed or DealStage.Cancelled;
 
@@ -31,12 +56,13 @@ public class Deal : BaseEntity
 
     public void SetPrice(decimal price, Currency currency, decimal discount, string? discountReason)
     {
-        if (discount < 0 || discount >= price)
+        if (discount < 0 || discount >= price + FinishPrice)
             throw new BusinessRuleException("Скидка должна быть не меньше нуля и меньше цены");
         if (discount > 0 && string.IsNullOrWhiteSpace(discountReason))
             throw new BusinessRuleException("Укажите причину скидки");
 
-        Price = price;
+        // price — цена квартиры; выбранная отделка остаётся сверху.
+        Price = price + FinishPrice;
         Currency = currency;
         Discount = discount;
         DiscountReason = discount > 0 ? discountReason!.Trim() : null;

@@ -342,6 +342,17 @@ public static class ErrorCatalog
         E("С этого адреса уже есть несколько активных броней. Чтобы забронировать ещё, свяжитесь с менеджером", "booking_ip_limit", "Аз ин суроға аллакай якчанд брони фаъол ҳаст. Барои боз брон кардан бо менеҷер тамос гиред", "There are already several active bookings from this address. To book more, contact a manager");
         E("Бронировать на клиента может только менеджер", "manager_only", "Танҳо менеҷер метавонад барои мизоҷ брон кунад", "Only a manager can book for a customer");
 
+        // ---------- отделка (XONAI_MAN PR 3) ----------
+        E(Sitora.Infrastructure.Services.FinishLevelService.NotFound, "finish_level_not_found", "Сатҳи ороиш ёфт нашуд", "Finish level not found");
+        E(Sitora.Infrastructure.Services.FinishLevelService.CodeTaken, "finish_level_code_taken", "Сатҳ бо чунин рамз дар ин бино аллакай ҳаст", "A level with this code already exists in this building");
+        E(Sitora.Infrastructure.Services.FinishLevelService.InvalidCode, "invalid_finish_level_code", "Рамзи сатҳ — ҳарфҳои лотинӣ, рақамҳо, тире, то 32 аломат", "The level code is Latin letters, digits and hyphens, up to 32 characters");
+        E(Sitora.Infrastructure.Services.DealService.FinishNotOfBuilding, "finish_level_not_available", "Ин сатҳи ороиш ба бинои манзил тааллуқ надорад ё аз фурӯш гирифта шудааст", "This finish level does not belong to the apartment's building or is withdrawn");
+        E("Цена отделки не может быть отрицательной", "invalid_finish_price", "Нархи ороиш манфӣ буда наметавонад", "The finish price cannot be negative");
+        E("Без уровня отделки цена отделки — ноль", "invalid_finish_price", "Бе сатҳи ороиш нархи ороиш — сифр", "Without a finish level the finish price is zero");
+        E("Сделка закрыта, отделку менять нельзя", "deal_closed", "Аҳд баста шудааст, ороишро иваз кардан мумкин нест", "The deal is closed, the finish cannot be changed");
+        E("Срок готовности — от 0 до 120 месяцев", "invalid_ready_months", "Мӯҳлати омодагӣ — аз 0 то 120 моҳ", "The ready time is 0 to 120 months");
+        P("Название уровня — от 1 до ", "invalid_finish_level_name", "Номи сатҳ — аз 1 то ", "The level name is 1 to ");
+
         // ---------- блок проданных и смена квартиры (XONAI_MAN PR 1) ----------
         E(Sitora.Infrastructure.Services.BookingService.ApartmentClosed, "apartment_closed", "Манзил пардохт ё фурӯхта шуда, баста аст: онро брон ё интихоб кардан мумкин нест", "The apartment is paid for or sold and closed: it cannot be booked or chosen");
         E(Sitora.Infrastructure.Services.BrandService.UnitCodePrefixInvalid, "invalid_unit_code_prefix", "Префикси рамзҳои манзил — аз 2 то 4 ҳарфи лотинӣ, масалан RT", "The unit code prefix is 2–4 Latin letters, e.g. RT");

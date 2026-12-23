@@ -76,6 +76,8 @@ async function mockComplex(page, opts) {
     // /units — the map of the house (KLASS_REMONT_RAQAM, PR А): every unit in its place; here the same as the list. A legacy API has neither.
     const ba = !o.legacy && BLOCKS.find((b) => p === '/buildings/' + bid(b.code) + '/apartments' || p === '/buildings/' + bid(b.code) + '/units');
     if (ba) { const items = floorsOf(ba).flatMap((n) => units(ba, n).map((u) => win(Object.assign({ floorId: floorId(ba.code, n), floorNumber: n, buildingId: bid(ba.code) }, u)))); return json({ items, totalCount: items.length, page: 1, pageSize: 1000 }); }
+    // finish levels (XONAI_MAN PR 3): the seed's blocks have none — the API answers an empty list
+    if (/^\/buildings\/[^/]+\/finish-levels$/.test(p)) return json(o.finishLevels || []);
     const one = BLOCKS.find((b) => p === '/buildings/' + bid(b.code));
     if (one) return json(bld(one));
     const fl = BLOCKS.find((b) => p === '/buildings/' + bid(b.code) + '/floors');

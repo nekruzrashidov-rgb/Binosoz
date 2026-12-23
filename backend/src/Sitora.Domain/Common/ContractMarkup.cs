@@ -139,6 +139,10 @@ public static class ContractFields
         new("building.name", "Дом / ЖК", "Бино / маҷмаа", "Building / complex"),
         new("building.address", "Адрес дома", "Суроғаи бино", "Building address"),
         new("deal.price", "Цена по договору", "Нархи шартнома", "Contract price"),
+        new("finish.line", "Отделка в цене (строка; без отделки — пусто)", "Ороиш дар нарх (сатр; бе ороиш — холӣ)", "Finish in the price (a line; empty without finish)"),
+        new("finish.name", "Уровень отделки", "Сатҳи ороиш", "Finish level"),
+        new("finish.price", "Цена отделки", "Нархи ороиш", "Finish price"),
+        new("finish.includes", "Что входит в отделку", "Ба ороиш чӣ дохил аст", "What the finish includes"),
         new("deal.priceInWords", "Цена прописью", "Нарх бо ҳарф", "Price in words"),
         new("deal.basePrice", "Цена без скидки", "Нарх бе тахфиф", "Price before discount"),
         new("deal.discount", "Скидка", "Тахфиф", "Discount"),
@@ -182,7 +186,9 @@ public static class ContractFields
     // Поля, которые могут быть пустыми и не мешают сформировать договор.
     public static readonly IReadOnlySet<string> Optional = new HashSet<string>(StringComparer.Ordinal)
     {
-        "buyer.email", "apartment.block", "deal.discount", "deal.basePrice", "org.phone", "building.address"
+        "buyer.email", "apartment.block", "deal.discount", "deal.basePrice", "org.phone", "building.address",
+        // отделка (XONAI_MAN PR 3) и код квартиры (KLASS_REMONT_RAQAM PR А): без выбора или без кода — пусто
+        "finish.line", "finish.name", "finish.price", "finish.includes", "apartment.code"
     };
 
     public static Field? Find(string key) => All.FirstOrDefault(f => f.Key == key);

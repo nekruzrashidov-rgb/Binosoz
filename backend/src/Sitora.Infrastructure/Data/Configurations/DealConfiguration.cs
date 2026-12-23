@@ -28,5 +28,8 @@ public class DealConfiguration : IEntityTypeConfiguration<Deal>
         builder.HasOne(d => d.Customer).WithMany(c => c.Deals).HasForeignKey(d => d.CustomerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(d => d.Manager).WithMany().HasForeignKey(d => d.ManagerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(d => d.Booking).WithMany().HasForeignKey(d => d.BookingId).OnDelete(DeleteBehavior.SetNull);
+        builder.Property(d => d.FinishPrice).HasPrecision(18, 2);
+        builder.Property(d => d.FinishName).HasMaxLength(FinishLevel.NameMaxLength);
+        builder.HasOne(d => d.FinishLevel).WithMany().HasForeignKey(d => d.FinishLevelId).OnDelete(DeleteBehavior.Restrict);
     }
 }

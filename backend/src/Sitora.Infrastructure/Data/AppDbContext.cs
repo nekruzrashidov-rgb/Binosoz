@@ -47,6 +47,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
     public DbSet<Deal> Deals => Set<Deal>();
     public DbSet<ApartmentChangeRequest> ApartmentChangeRequests => Set<ApartmentChangeRequest>();
     public DbSet<IssuedUnitCode> IssuedUnitCodes => Set<IssuedUnitCode>();
+    public DbSet<FinishLevel> FinishLevels => Set<FinishLevel>();
     public DbSet<PaymentPlan> PaymentPlans => Set<PaymentPlan>();
     public DbSet<PaymentScheduleItem> PaymentScheduleItems => Set<PaymentScheduleItem>();
     public DbSet<Payment> Payments => Set<Payment>();
@@ -103,6 +104,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
         ByBuilding<CashTransaction>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
         ByBuilding<WeeklyReport>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
         ByBuilding<FloorPlan>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
+        // Уровни отделки: сотрудник — своих домов; гость и покупатель (без организации) видят все, сервис отдаёт им только опубликованные дома.
+        ByBuilding<FinishLevel>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
         ByBuilding<Review>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
         // Документ хранит свою организацию и дом (документ брони — до сделки, документ организации — без дома).
         builder.Entity<Document>().HasQueryFilter(x => ScopeAll || (x.OrganizationId == ScopeOrganizationId

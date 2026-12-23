@@ -446,7 +446,10 @@ public partial class ContractService(
         int? Months,
         Organization Organization,
         Building Building,
-        string? Code = null);
+        string? Code = null,
+        string? FinishName = null,
+        decimal FinishPrice = 0,
+        string? FinishIncludes = null);
 
     private async Task<(ContractTemplate Template, DealSource Source)> LoadAsync(Guid dealId, Guid templateId, CancellationToken ct)
     {
@@ -464,7 +467,8 @@ public partial class ContractService(
                 d.Apartment.Floor.Building.BlockCode, d.Apartment.Kind, d.Apartment.Number, Floor = d.Apartment.Floor.Number,
                 d.Apartment.Rooms, d.Apartment.Area,
                 d.Apartment.Floor.Building.NameRu, d.Apartment.Floor.Building.NameTg, d.Apartment.Floor.Building.Address,
-                d.Price, d.Discount, d.Currency, d.Apartment.Code
+                d.Price, d.Discount, d.Currency, d.Apartment.Code, d.FinishName, d.FinishPrice,
+                FinishIncludesRu = d.FinishLevel != null ? d.FinishLevel.IncludesRu : null, FinishIncludesTg = d.FinishLevel != null ? d.FinishLevel.IncludesTg : null
             })
             .FirstOrDefaultAsync(ct) ?? throw new NotFoundException("Сделка не найдена");
 
@@ -481,7 +485,8 @@ public partial class ContractService(
         return (template, new DealSource(deal.Id, deal.OrganizationId, deal.BuildingId, deal.FullName, deal.Phone, deal.Email, deal.CustomerId, deal.UserId,
             deal.BlockCode, deal.Kind, deal.Number, deal.Floor, deal.Rooms, deal.Area, deal.NameRu, deal.NameTg, deal.Address,
             deal.Price, deal.Discount, deal.Price - deal.Discount, deal.Currency, rows, plan?.Months, organization,
-            await db.Buildings.AsNoTracking().IgnoreQueryFilters().FirstAsync(b => b.Id == deal.BuildingId, ct), deal.Code));
+            await db.Buildings.AsNoTracking().IgnoreQueryFilters().FirstAsync(b => b.Id == deal.BuildingId, ct), deal.Code,
+            deal.FinishName, deal.FinishPrice, template.Lang == "tg" ? deal.FinishIncludesTg ?? deal.FinishIncludesRu : deal.FinishIncludesRu));
     }
 
     private static readonly NumberFormatInfo Num = new() { NumberGroupSeparator = " ", NumberDecimalSeparator = "," };
@@ -522,6 +527,13 @@ public partial class ContractService(
             ["building.name"] = lang == "tg" && !string.IsNullOrWhiteSpace(s.BuildingTg) ? s.BuildingTg : s.BuildingRu,
             ["building.address"] = s.BuildingAddress,
             ["deal.price"] = Money(s.FinalPrice, s.Currency, lang),
+            // Отделка (XONAI_MAN PR 3): в цене договора, отдельной строкой; без выбранного уровня — пусто.
+            ["finish.name"] = s.FinishName ?? "",
+            ["finish.price"] = s.FinishName is null ? "" : Money(s.FinishPrice, s.Currency, lang),
+            ["finish.includes"] = string.Join("; ", FinishLevelService.Lines(s.FinishIncludes)),
+            ["finish.line"] = s.FinishName is null ? ""
+                : lang == "tg" ? $"Ба нарх ороиши «{s.FinishName}» — {Money(s.FinishPrice, s.Currency, lang)} дохил аст."
+                : $"В цену входит отделка «{s.FinishName}» — {Money(s.FinishPrice, s.Currency, lang)}.",
             ["deal.priceInWords"] = MoneyInWords.Format(s.FinalPrice, s.Currency, lang),
             ["deal.basePrice"] = Money(s.Price, s.Currency, lang),
             ["deal.discount"] = s.Discount > 0 ? Money(s.Discount, s.Currency, lang) : "",

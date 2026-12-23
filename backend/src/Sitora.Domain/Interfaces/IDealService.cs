@@ -20,4 +20,8 @@ public interface IDealService
     Task<IReadOnlyList<ApartmentChangeRequestResponse>> GetApartmentChangeRequestsAsync(bool pendingOnly, CancellationToken ct = default);
     Task<ApartmentChangeRequestResponse> ApproveApartmentChangeAsync(Guid requestId, CancellationToken ct = default);
     Task<ApartmentChangeRequestResponse> RejectApartmentChangeAsync(Guid requestId, RejectApartmentChangeRequest request, CancellationToken ct = default);
+
+    // Отделка (XONAI_MAN PR 3): уровень в сделке и отчёт «сколько продано с каким уровнем».
+    Task<DealResponse> SetFinishAsync(Guid id, SetDealFinishRequest request, CancellationToken ct = default);
+    Task<IReadOnlyList<FinishSalesRow>> FinishSalesAsync(Guid? buildingId, CancellationToken ct = default);
 }

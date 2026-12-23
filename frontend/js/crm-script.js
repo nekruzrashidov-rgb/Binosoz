@@ -1074,7 +1074,7 @@
         };
         const detail = (b) => {
           const pane = h('div', { class: 'stack' });
-          const seg = h('div', { class: 'seg obj-tabs', role: 'tablist' }, [['apts', 'obj.tab.apts'], ['staff', 'obj.tab.staff'], ['stats', 'obj.tab.stats']].filter(([k]) => k !== 'staff' || S.api.isLeader()).map(([k, key]) =>
+          const seg = h('div', { class: 'seg obj-tabs', role: 'tablist' }, [['apts', 'obj.tab.apts'], ['finish', 'fin.tab'], ['staff', 'obj.tab.staff'], ['stats', 'obj.tab.stats']].filter(([k]) => (k !== 'staff' || S.api.isLeader()) && (k !== 'finish' || has('Content') || has('Accountant'))).map(([k, key]) =>
             h('button', { class: tab === k ? 'on' : '', role: 'tab', 'aria-selected': String(tab === k), 'data-k': k, onclick: () => { tab = k; S.$$('button', seg).forEach((x) => { x.classList.toggle('on', x.dataset.k === k); x.setAttribute('aria-selected', String(x.dataset.k === k)); }); show(); } }, t(key))));
           const show = () => panes[tab](pane, b, () => detail(b)).catch((e) => pane.replaceChildren(h('div', { class: 'form-err' }, e.message)));
           body.replaceChildren(h('button', { class: 'btn ghost sm', style: { alignSelf: 'flex-start' }, onclick: () => list() }, '← ' + t('obj.all')),
@@ -1090,6 +1090,10 @@
             const apts = await S.api.allApartments(floors);
             const fsel = S.select('floor', [['', t('obj.allFloors')]].concat(floors.map((f) => [String(f.number), f.commercial ? t('floor.commercial') : t('floor.n', { n: f.number })])), '');
             const ssel = S.select('status', [['', t('filter.all')]].concat(['free', 'booked', 'sold', 'onrequest'].map((s) => [s, t('status.' + s)])), '');
+            // Finish of the open deal on each apartment (XONAI_MAN PR 3): a filter and the colour of the row's edge.
+            const finNames = [...new Set(apts.map((a) => a.finishName).filter(Boolean))].sort();
+            const finsel = finNames.length ? S.select('finishFilter', [['', t('filter.all')], ['-', t('fin.noneChosen')]].concat(finNames.map((n) => [n, n])), '') : null;
+            const finClass = (a) => (a.finishName ? ' fin-' + (finNames.indexOf(a.finishName) % 4) : '');
             const holder = h('div');
             const edit = has('Content');
             // Search by the permanent code (RT-A-12-05) or the number (KLASS_REMONT_RAQAM, PR А).
@@ -1097,7 +1101,8 @@
             const draw = () => {
               const q = qsel.value.trim().toUpperCase();
               const l = apts.filter((a) => (!fsel.value || String(a.floor) === fsel.value) && (!ssel.value || a.status === ssel.value)
-                && (!q || String(a.code || '').toUpperCase().includes(q) || String(a.number) === q)).sort((x, y) => x.floor - y.floor || x.number - y.number);
+                && (!q || String(a.code || '').toUpperCase().includes(q) || String(a.number) === q)
+                && (!finsel || !finsel.value || (finsel.value === '-' ? !a.finishName : a.finishName === finsel.value))).sort((x, y) => x.floor - y.floor || x.number - y.number);
               holder.replaceChildren(S.tbl([
                 { label: t('cat.floor'), render: (a) => (a.floor === 0 ? t('floor.commercial') : a.floor) },
                 { label: '№', render: (a) => h('b', null, a.number) },
@@ -1106,10 +1111,11 @@
                 { label: t('f.area'), r: true, num: true, render: (a) => S.fmt.area(a.area) },
                 { label: t('deal.price'), r: true, num: true, render: (a) => S.fmt.money(a.price, a.currency) },
                 { label: t('deal.stage'), render: (a) => S.statusChip(a.status) },
+                finNames.length ? { label: t('fin.title'), render: (a) => a.finishName || '—' } : null,
                 edit ? { label: '', r: true, render: (a) => h('button', { class: 'btn ghost sm', onclick: (e) => { e.stopPropagation(); aptForm(a, floors.find((f) => f.number === a.floor), again); } }, t('common.edit')) } : null,
-              ].filter(Boolean), l, { empty: t(apts.length ? 'obj.noMatch' : 'cat.noApts'), onRow: (a) => aptPanel(a, again), rowClass: (a) => 'apt-st st-' + a.status }));
+              ].filter(Boolean), l, { empty: t(apts.length ? 'obj.noMatch' : 'cat.noApts'), onRow: (a) => aptPanel(a, again), rowClass: (a) => 'apt-st st-' + a.status + finClass(a) }));
             };
-            [fsel, ssel].forEach((s) => s.addEventListener('change', draw));
+            [fsel, ssel, finsel].filter(Boolean).forEach((s) => s.addEventListener('change', draw));
             qsel.addEventListener('input', S.debounce(draw, 150));
             // Live statuses: a booking on the site or by a colleague repaints the row while the list is open (S.live).
             if (S.live) {
@@ -1122,12 +1128,34 @@
             const imp = h('input', { type: 'file', id: 'obj-imp', accept: '.xlsx', hidden: true });
             imp.addEventListener('change', async () => { const f = imp.files[0]; imp.value = ''; if (!f) return; try { const r = await S.api.importApartments(b.id, f); S.toast(r && r.message ? r.message : t('cat.imported'), 'ok'); again(); } catch (er) { S.modal({ title: t('cat.importErr'), body: h('div', { class: 'stack' }, h('p', null, er.message), er.errors ? h('pre', { class: 'paper', style: { whiteSpace: 'pre-wrap' } }, JSON.stringify(er.errors, null, 1)) : null) }); } });
             const floorFor = () => floors.find((f) => String(f.number) === fsel.value) || floors.find((f) => !f.commercial) || floors[0];
-            pane.replaceChildren(h('div', { class: 'toolbar' }, h('div', { style: { minWidth: '200px' } }, S.field(t('code.search'), qsel)), h('div', { style: { minWidth: '160px' } }, S.field(t('cat.floor'), fsel)), h('div', { style: { minWidth: '160px' } }, S.field(t('deal.stage'), ssel)), h('span', { class: 'spacer' }),
+            pane.replaceChildren(h('div', { class: 'toolbar' }, h('div', { style: { minWidth: '200px' } }, S.field(t('code.search'), qsel)), h('div', { style: { minWidth: '160px' } }, S.field(t('cat.floor'), fsel)), finsel ? h('div', { style: { minWidth: '160px' } }, S.field(t('fin.title'), finsel)) : null, h('div', { style: { minWidth: '160px' } }, S.field(t('deal.stage'), ssel)), h('span', { class: 'spacer' }),
               edit && !S.isDemo() ? h('button', { class: 'btn ghost', type: 'button', title: t('cat.templateHint'), onclick: (e) => S.busy(e.currentTarget, () => S.api.openDoc('/apartments/import/template', null, t('cat.template')).catch(S.err)) }, t('cat.template')) : null, edit ? imp : null, edit ? h('label', { class: 'btn ghost', for: 'obj-imp' }, t('cat.import')) : null, edit ? h('button', { class: 'btn', onclick: () => aptForm(null, floorFor(), again) }, t('cat.addApt')) : null), holder);
             draw();
           },
 
           // Everyone who works in this building: people with access to it (or to all buildings) and invitations not yet accepted.
+          /* «Дом → Отделка» (XONAI_MAN PR 3): the developer's finish levels — name (ru/tg/en), what is included, the price per m²
+             or fixed, the currency, the ready time, how it looks in 3D, a photo or render; sales by level below. */
+          async finish(pane, b, again) {
+            pane.replaceChildren(S.skeleton(3, 40));
+            const [levels, sales] = await Promise.all([S.api.finishLevels(b.id), S.api.finishSales(b.id).catch(() => [])]);
+            const edit = has('Content') && !ro();
+            const add = edit ? h('button', { class: 'btn', type: 'button', onclick: () => finishForm(b, null, again) }, t('fin.add')) : null;
+            const price = (l) => S.fmt.money(l.price, l.currency) + (l.pricing === 'PerM2' ? ' / ' + t('u.m2') : '');
+            const table = levels.length ? S.tbl([
+              { label: t('fin.col.name'), render: (l) => h('span', null, h('b', null, l.nameRu), l.isActive ? null : h('span', { class: 'muted' }, ' · ' + t('fin.inactive'))) },
+              { label: t('fin.col.code'), render: (l) => h('span', { class: 'code-cell', translate: 'no' }, l.code) },
+              { label: t('fin.col.price'), r: true, num: true, render: price },
+              { label: t('fin.col.visual'), render: (l) => t('fin.visual.' + String(l.visual).toLowerCase()) },
+              { label: t('fin.col.image'), render: (l) => (l.imageUrl ? t('fin.hasImage') : '—') },
+              edit ? { label: '', r: true, render: (l) => h('button', { class: 'btn ghost sm', type: 'button', onclick: (e) => { e.stopPropagation(); finishForm(b, l, again); } }, t('common.edit')) } : null,
+            ].filter(Boolean), levels) : S.empty(t('fin.none'), 'building');
+            const report = sales.length ? h('div', { class: 'card flat stack' }, h('h3', null, t('fin.sales')),
+              S.tbl([{ label: t('fin.col.name'), render: (r) => r.finishName || t('fin.noneChosen') }, { label: t('fin.col.deals'), r: true, num: true, render: (r) => r.deals },
+                { label: t('fin.col.sum'), r: true, num: true, render: (r) => S.fmt.money(r.finishSum, r.currency) }], sales)) : null;
+            pane.replaceChildren(h('div', { class: 'toolbar' }, h('p', { class: 'hint' }, t('fin.hint')), h('span', { class: 'spacer' }), add), table, report);
+          },
+
           async staff(pane, b, again) {
             pane.replaceChildren(S.skeleton(4, 38));
             const [users, inv] = await Promise.all([S.api.users(), S.api.invitations().catch(() => [])]);
@@ -1330,6 +1358,72 @@
           } catch (er) { S.showErrors(form, er); }
         });
       });
+    }
+
+    function finishForm(b, l, done) {
+      const v = l || { code: '', nameRu: '', pricing: 'PerM2', price: 0, currency: (b.priceRule && b.priceRule.currency) || 'TJS', visual: 'Rough', sortOrder: 0, isActive: true };
+      const inp = (n, val, o) => S.input(n, Object.assign({ value: val == null ? '' : val }, o || {}));
+      const area = (n, val) => { const x = h('textarea', { class: 'inp', name: n, id: 'fin-' + n, rows: 3, maxlength: 2000 }); x.value = val || ''; return x; };
+      const code = inp('code', v.code, { maxlength: 32, spellcheck: 'false', placeholder: 'rough' });
+      const nameRu = inp('nameRu', v.nameRu, { maxlength: 100 }), nameTg = inp('nameTg', v.nameTg, { maxlength: 100 }), nameEn = inp('nameEn', v.nameEn, { maxlength: 100 });
+      const incRu = area('includesRu', v.includesRu), incTg = area('includesTg', v.includesTg), incEn = area('includesEn', v.includesEn);
+      const pricing = S.select('pricing', [['PerM2', t('fin.perM2')], ['Fixed', t('fin.fixed')]], v.pricing);
+      const price = inp('price', v.price, { type: 'number', min: 0, step: '0.01', inputmode: 'decimal' });
+      const currency = S.select('currency', [['TJS', 'TJS'], ['USD', 'USD']], v.currency);
+      const ready = inp('readyMonths', v.readyMonths, { type: 'number', min: 0, max: 120, inputmode: 'numeric' });
+      const visual = S.select('visual', ['Shell', 'Rough', 'WhiteBox', 'Turnkey'].map((x) => [x, t('fin.visual.' + x.toLowerCase())]), v.visual);
+      const order = inp('sortOrder', v.sortOrder, { type: 'number', inputmode: 'numeric' });
+      const active = h('input', { type: 'checkbox', id: 'fin-active', checked: v.isActive !== false });
+      const file = h('input', { type: 'file', id: 'fin-img', accept: 'image/png,image/jpeg' });
+      const form = h('form', { class: 'stack', id: 'finform', novalidate: true },
+        h('div', { class: 'grid g2' }, S.field(t('fin.col.code'), code, t('fin.codeHint')), S.field(t('fin.order'), order)),
+        h('div', { class: 'grid g2' }, S.field(t('fin.nameRu'), nameRu), S.field(t('fin.nameTg'), nameTg)), S.field(t('fin.nameEn'), nameEn),
+        S.field(t('fin.includesRu'), incRu, t('fin.includesHint')), h('div', { class: 'grid g2' }, S.field(t('fin.includesTg'), incTg), S.field(t('fin.includesEn'), incEn)),
+        h('div', { class: 'grid g2' }, S.field(t('fin.pricing'), pricing), S.field(t('fin.col.price'), price)),
+        h('div', { class: 'grid g2' }, S.field(t('fin.currency'), currency), S.field(t('fin.readyMonths'), ready, t('fin.readyHint'))),
+        S.field(t('fin.col.visual'), visual, t('fin.visualHint')),
+        h('label', { class: 'row', style: { gap: '8px', fontWeight: 600 }, for: 'fin-active' }, active, t('fin.active')),
+        l ? S.field(t('fin.col.image'), file, l.imageUrl ? t('fin.imageReplace') : t('fin.imageHint')) : h('p', { class: 'hint' }, t('fin.imageAfter')));
+      const btn = h('button', { class: 'btn', type: 'submit', form: 'finform' }, t('common.save'));
+      const del = l && l.imageUrl ? h('button', { class: 'btn ghost', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.deleteFinishImage(l.id); md.close(); done && done(); } catch (er) { S.err(er); } }) }, t('fin.imageDelete')) : null;
+      const md = S.modal({ title: t(l ? 'fin.edit' : 'fin.add'), body: form, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), del, btn] });
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault(); S.showErrors(form, null);
+        await S.busy(btn, async () => {
+          try {
+            const saved = await S.api.saveFinishLevel(b.id, l && l.id, { code: code.value.trim(), nameRu: nameRu.value.trim(), nameTg: nameTg.value.trim() || null, nameEn: nameEn.value.trim() || null,
+              includesRu: incRu.value.trim() || null, includesTg: incTg.value.trim() || null, includesEn: incEn.value.trim() || null, pricing: pricing.value, price: Number(price.value || 0),
+              currency: currency.value, readyMonths: ready.value === '' ? null : Number(ready.value), visual: visual.value, sortOrder: Number(order.value || 0), isActive: active.checked });
+            if (file.files && file.files[0]) await S.api.uploadFinishImage(saved.id, file.files[0]);
+            md.close(); S.toast(t('common.saved'), 'ok'); done && done();
+          } catch (er) { S.showErrors(form, er); }
+        });
+      });
+    }
+
+    // The finish level of a deal (XONAI_MAN PR 3): the developer's levels of the apartment's building; the price is the
+    // apartment's + the finish, the schedule is recounted; after the contract the server forms an addendum ДС-.
+    function finishCard(d, reload) {
+      const card = h('div', { class: 'card flat stack deal-finish' }, h('h3', null, t('fin.title')));
+      (async () => {
+        try {
+          const buildingId = d.buildingId || (await S.api.apartment(d.apartmentId)).buildingId;
+          const levels = (await S.api.finishLevels(buildingId)).filter((l) => l.isActive || l.id === d.finishLevelId);
+          if (!levels.length) { card.append(h('p', { class: 'hint' }, t('fin.noneForDeal'))); return; }
+          const sel = S.select('finish', [['', t('fin.noneChosen')]].concat(levels.map((l) => [l.id, l.nameRu + ' · ' + S.fmt.money(l.price, l.currency) + (l.pricing === 'PerM2' ? ' / ' + t('u.m2') : '')])), d.finishLevelId || '');
+          const reason = S.input('reason', { placeholder: t('fin.reasonPh'), maxlength: 500 });
+          const btn = h('button', { class: 'btn ghost', type: 'submit' }, t('fin.apply'));
+          const form = h('form', { class: 'stack', novalidate: true }, h('div', { class: 'grid g2' }, S.field(t('fin.level'), sel), S.field(t('deal.reason'), reason)),
+            h('p', { class: 'hint' }, t('fin.dealHint')), h('div', { class: 'row' }, btn));
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault(); S.showErrors(form, null);
+            if ((sel.value || null) === (d.finishLevelId || null)) { S.toast(t('fin.same')); return; }
+            await S.busy(btn, async () => { try { await S.api.setDealFinish(d.id, sel.value || null, reason.value.trim()); S.toast(t('common.saved'), 'ok'); await reload(); } catch (er) { S.showErrors(form, er); } });
+          });
+          card.append(form);
+        } catch (er) { card.append(h('p', { class: 'hint' }, er.message)); }
+      })();
+      return card;
     }
 
     function bookingModal(it, done) {
@@ -1942,7 +2036,7 @@
             if (idx && !reason.value.trim()) { S.showErrors(sf, { message: t('val.reason'), errors: { reason: [t('val.reason')] } }); return; }
             if (stageSel.value === 'Cancelled' && !(await S.confirm(t('deal.cancelConfirm'), t('deal.cancelDo'), true))) return;
             await S.busy(btn, async () => { try { await S.api.setStage(d.id, stageSel.value, reason.value.trim()); S.toast(t('common.saved'), 'ok'); await reload(); } catch (er) { S.showErrors(sf, er); } }); });
-          c.append(h('div', { class: 'card flat' }, h('dl', { class: 'kv' }, kv(t('deal.customer'), d.customerName), kv(t('f.phone'), d.customerPhone), kv(t('deal.apt'), S.aptShort(d) + ' · ' + t('floor.n', { n: d.floor })), d.apartmentCode ? kv(t('code.col'), h('span', { class: 'code-cell', translate: 'no' }, d.apartmentCode)) : null, kv(t('f.rooms'), S.fmt.rooms(d.rooms)), kv(t('f.area'), S.fmt.area(d.area)), kv(t('deal.price'), S.fmt.money(d.price, d.currency)), d.discount ? kv(t('deal.discount'), '− ' + S.fmt.money(d.discount, d.currency) + (d.discountReason ? ' (' + d.discountReason + ')' : '')) : null, kv(t('deal.manager'), d.managerName), kv(t('sch.paid'), S.fmt.money(d.paid, d.currency)), kv(t('sch.left'), S.fmt.money(d.remaining, d.currency)), kv(t('deal.since'), S.fmt.date(d.createdAt)))), canMove ? sf : null, sales() && !ro() && !['Completed', 'Cancelled'].includes(d.stage) ? aptChangeCard(d, reload) : null);
+          c.append(h('div', { class: 'card flat' }, h('dl', { class: 'kv' }, kv(t('deal.customer'), d.customerName), kv(t('f.phone'), d.customerPhone), kv(t('deal.apt'), S.aptShort(d) + ' · ' + t('floor.n', { n: d.floor })), d.apartmentCode ? kv(t('code.col'), h('span', { class: 'code-cell', translate: 'no' }, d.apartmentCode)) : null, kv(t('f.rooms'), S.fmt.rooms(d.rooms)), kv(t('f.area'), S.fmt.area(d.area)), kv(t('deal.price'), S.fmt.money(d.price, d.currency)), d.finishName ? kv(t('fin.title'), d.finishName + ' — ' + S.fmt.money(d.finishPrice, d.currency)) : null, d.discount ? kv(t('deal.discount'), '− ' + S.fmt.money(d.discount, d.currency) + (d.discountReason ? ' (' + d.discountReason + ')' : '')) : null, kv(t('deal.manager'), d.managerName), kv(t('sch.paid'), S.fmt.money(d.paid, d.currency)), kv(t('sch.left'), S.fmt.money(d.remaining, d.currency)), kv(t('deal.since'), S.fmt.date(d.createdAt)))), canMove ? sf : null, sales() && !ro() && !['Completed', 'Cancelled'].includes(d.stage) ? finishCard(d, reload) : null, sales() && !ro() && !['Completed', 'Cancelled'].includes(d.stage) ? aptChangeCard(d, reload) : null);
         },
         async schedule(c) {
           c.replaceChildren(S.skeleton(3, 50)); const s = await getSched();
