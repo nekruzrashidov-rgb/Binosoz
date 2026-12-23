@@ -342,6 +342,26 @@ public static class ErrorCatalog
         E("С этого адреса уже есть несколько активных броней. Чтобы забронировать ещё, свяжитесь с менеджером", "booking_ip_limit", "Аз ин суроға аллакай якчанд брони фаъол ҳаст. Барои боз брон кардан бо менеҷер тамос гиред", "There are already several active bookings from this address. To book more, contact a manager");
         E("Бронировать на клиента может только менеджер", "manager_only", "Танҳо менеҷер метавонад барои мизоҷ брон кунад", "Only a manager can book for a customer");
 
+        // ---------- ремонт на выбор (XONAI_MAN PR 4) ----------
+        E(Sitora.Infrastructure.Services.RenovationService.MaterialNotFound, "material_not_found", "Масолеҳ ёфт нашуд", "Material not found");
+        E(Sitora.Infrastructure.Services.RenovationService.VariantNotFound, "renovation_variant_not_found", "Варианти таъмир ёфт нашуд", "Renovation variant not found");
+        E(Sitora.Infrastructure.Services.RenovationService.NoAreas, "renovation_no_areas", "Масоҳати ҳуҷраҳои ин манзилро ҳисоб кардан мумкин нест: бино контур надорад ё нақшаро сохтмончӣ додааст", "The room areas of this apartment cannot be counted: the building has no outline or the layout is the developer's");
+        E(Sitora.Infrastructure.Services.RenovationService.NotYourApartment, "renovation_not_your_apartment", "Таъмир барои манзили аҳди шумо интихоб мешавад", "Renovation is chosen for the apartment of your deal");
+        E(Sitora.Infrastructure.Services.RenovationService.NotSent, "renovation_not_sent", "Вариант ба сохтмончӣ фиристода нашудааст ё аллакай баррасӣ шудааст", "The variant was not sent to the developer or is already decided");
+        E(Sitora.Infrastructure.Services.RenovationService.OnRequestLeft, "renovation_price_on_request", "Дар смета мавқеъҳои «нарх бо дархост» ҳастанд: пеш аз тасдиқ нархи масолеҳро нишон диҳед", "The estimate has «price on request» items: set the material prices before approving");
+        E(Sitora.Infrastructure.Services.RenovationService.InvalidColor, "invalid_color", "Ранг — дар шакли #RRGGBB", "Colour — in the #RRGGBB format");
+        E("Такой комнаты в этой квартире нет", "room_not_found", "Дар ин манзил чунин ҳуҷра нест", "There is no such room in this apartment");
+        E("Отправленный или согласованный вариант не меняется — сохраните новый", "renovation_variant_locked", "Варианти фиристода ё тасдиқшуда тағйир намеёбад — варианти нав нигоҳ доред", "A sent or approved variant does not change — save a new one");
+        E("Отправленный или согласованный вариант удалить нельзя", "renovation_variant_locked", "Варианти фиристода ё тасдиқшударо нест кардан мумкин нест", "A sent or approved variant cannot be deleted");
+        E("Вариант уже отправлен", "renovation_variant_sent", "Вариант аллакай фиристода шудааст", "The variant is already sent");
+        E("Другой вариант уже ждёт решения застройщика", "renovation_pending", "Варианти дигар аллакай қарори сохтмончиро интизор аст", "Another variant is already waiting for the developer's decision");
+        E("Сделка закрыта, ремонт добавить нельзя", "deal_closed", "Аҳд баста шудааст, таъмир илова кардан мумкин нест", "The deal is closed, renovation cannot be added");
+        E("Сумма ремонта не может быть отрицательной", "invalid_renovation_price", "Маблағи таъмир манфӣ буда наметавонад", "The renovation sum cannot be negative");
+        E("Цена материала не может быть отрицательной", "invalid_material_price", "Нархи масолеҳ манфӣ буда наметавонад", "The material price cannot be negative");
+        E("Размер рисунка — от 0,01 до 10 м", "invalid_tile_size", "Андозаи нақш — аз 0,01 то 10 м", "The pattern size is 0.01 to 10 m");
+        P("Название материала — от 1 до ", "invalid_material_name", "Номи масолеҳ — аз 1 то ", "The material name is 1 to ");
+        E("Не больше 200 позиций в смете", "too_many_items", "На зиёда аз 200 мавқеъ дар смета", "No more than 200 items in the estimate");
+
         // ---------- классы квартир (KLASS_REMONT_RAQAM PR Б) ----------
         E(Sitora.Infrastructure.Services.ApartmentClassService.FloorsRequired, "floors_required", "Ошёнаҳои ҳамин биноро интихоб кунед", "Choose floors of this building");
 

@@ -734,6 +734,10 @@
         progress(d.paidPercent),
         h('div', { class: 'cab-status' }, h('span', { class: 'muted' }, t('cab.status') + ':'), steps),
         d.managerName ? h('p', { class: 'muted' }, t('deal.manager') + ': ' + d.managerName) : null,
+        // «Ремонт на выбор» (XONAI_MAN PR 4): the configurator on the site's card of this apartment; saved variants below
+        d.buildingId && !['Cancelled', 'Completed'].includes(d.stage) ? h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
+          h('a', { class: 'btn ghost', href: '/apartments?' + new URLSearchParams({ building: d.buildingId, floor: d.floor, unit: d.apartmentNumber, remont: '1' }) }, t('rr.openCabinet'))) : null,
+        renovationVariants(d),
         expl,
         h('div', { class: 'row' }, contract, h('a', { class: 'btn ghost', href: '/apartments' }, '🗺️ ' + t('cab.plan'))));
     }
@@ -1043,6 +1047,24 @@
       const x = new Date(d); if (Number.isNaN(x.getTime())) return d || '';
       return x.getDate() + ' ' + t('cab.month.' + x.getMonth()) + ' ' + x.getFullYear();
     }
+    // The buyer's saved renovation variants of this apartment: total, status, share link, PDF, send; compare two.
+    function renovationVariants(d) {
+      const box = h('div', { class: 'stack rr-cab' });
+      S.api.myRenovationVariants().then((all) => {
+        const list = (all || []).filter((v) => String(v.apartmentId) === String(d.apartmentId));
+        if (!list.length) return;
+        const picked = new Set();
+        const cmp = h('button', { class: 'btn ghost sm', type: 'button', disabled: true, onclick: () => { const [x, y] = list.filter((v) => picked.has(v.id)); if (x && y && S.renovation) S.renovation.compare(x, y); } }, t('rr.compare'));
+        const load = () => (S.renovation ? Promise.resolve() : new Promise((ok, no) => { const el = document.createElement('script'); el.src = '/js/remont-konfigurator-script.js'; el.onload = ok; el.onerror = no; document.head.append(el); }));
+        box.append(h('h3', null, t('rr.myVariants')), h('ul', { class: 'rr-cab-list' }, list.map((v) => h('li', { class: 'row between', style: { gap: '8px', flexWrap: 'wrap' } },
+          h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e) => { if (e.target.checked) picked.add(v.id); else picked.delete(v.id); cmp.disabled = picked.size !== 2; load(); } }), h('b', null, v.name)),
+          h('span', null, v.estimate.totals.map((x) => S.fmt.money(x.sum, x.currency)).join(' + ') || t('rr.onRequest')),
+          h('span', { class: 'chip' }, t('rr.status.' + v.status)),
+          h('a', { class: 'nr-link', href: '/apartments?' + new URLSearchParams({ building: d.buildingId, floor: d.floor, unit: d.apartmentNumber, remont: '1', variant: v.id }) }, t('rr.openVariant'))))), cmp);
+      }).catch(() => { /* no variants */ });
+      return box;
+    }
+
     function aptTitle(d) { return (d.blockCode ? S.unitName(d) : d.buildingName + ' — ' + t('cab.aptNo', { n: d.apartmentNumber })) + ', ' + S.fmt.rooms(d.rooms); }
     // In the CRM the name is often written surname first, so the whole name is safer than a guessed "first name".
     function firstName(n) { return n || (S.api.user && S.api.user.name) || ''; }

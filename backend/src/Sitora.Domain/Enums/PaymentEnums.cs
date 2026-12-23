@@ -11,7 +11,9 @@ public enum PaymentMethod
 public enum ScheduleItemKind
 {
     DownPayment,
-    Monthly
+    Monthly,
+    // Согласованный ремонт на выбор (XONAI_MAN PR 4) — отдельная строка графика.
+    Renovation
 }
 
 public enum ScheduleItemStatus

@@ -143,6 +143,25 @@ public class HoldRulesTests(SitoraApiFactory factory) : IClassFixture<SitoraApiF
     }
 
     [Fact]
+    public async Task ChangeApartment_ToDearer_WithNoFuturePayments_AddsAScheduleLine()
+    {
+        var owner = await factory.CreateAdminClientAsync();
+        var deal = await CreateDealAsync(factory);
+        var dealBefore = (await owner.GetFromJsonAsync<DealResponse>($"/api/v1/deals/{deal.DealId}", TestJson.Options))!;
+        // График целиком в прошлом: будущих платежей нет — разница цены ляжет новой строкой.
+        var plan = await CreatePlanAsync(factory, deal.DealId, downPct: 50, months: 1, start: Today.AddMonths(-6));
+        var dearer = await factory.WithDbAsync(db => db.Apartments
+            .Where(a => a.Status == ApartmentStatus.Free && a.Floor.Building.BlockCode == null && a.Price > dealBefore.Price && a.Currency == dealBefore.Currency
+                        && !db.Deals.Any(d => d.ApartmentId == a.Id && d.Stage != DealStage.Cancelled))
+            .OrderBy(a => a.Price).Select(a => a.Id).FirstAsync());
+        var moved = await ReadAsync<DealResponse>(await owner.PostAsJsonAsync($"/api/v1/deals/{deal.DealId}/change-apartment",
+            new ChangeDealApartmentRequest(dearer, "Покупатель выбрал больше"), TestJson.Options));
+        var schedule = await ReadAsync<ScheduleResponse>(await owner.GetAsync($"/api/v1/deals/{deal.DealId}/schedule"));
+        Assert.Equal(moved.FinalPrice, schedule.Total);
+        Assert.Equal(plan.Items.Count + 1, schedule.Items.Count);
+    }
+
+    [Fact]
     public async Task ChangeApartment_ToSoldApartment_Returns409Closed()
     {
         var owner = await factory.CreateAdminClientAsync();
