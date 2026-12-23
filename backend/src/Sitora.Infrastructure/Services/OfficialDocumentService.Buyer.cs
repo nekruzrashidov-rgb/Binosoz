@@ -23,14 +23,14 @@ public partial class OfficialDocumentService
     // Unit — квартира сделки («A-61»): смена квартиры попадает в ДС- строкой «Квартира: было / стало». В снимках до этого поля
     // его нет (null) — тогда квартира не сравнивается.
     public record DealTerms(decimal FinalPrice, Currency Currency, decimal Area, int? CompletionYear, IReadOnlyList<TermsRow> Schedule,
-        string? Unit = null);
+        string? Unit = null, string? Finish = null, decimal FinishPrice = 0);
 
     // Условия сделки сейчас: цена, площадь (по последнему акту приёма-передачи, если он есть), год сдачи дома, график.
     public static async Task<DealTerms> TermsAsync(AppDbContext db, Guid dealId, CancellationToken ct)
     {
         var d = await db.Deals.IgnoreQueryFilters().AsNoTracking().Where(x => x.Id == dealId)
             .Select(x => new { FinalPrice = x.Price - x.Discount, x.Currency, x.Apartment.Area, x.Apartment.Floor.Building.CompletionYear,
-                x.Apartment.Floor.Building.BlockCode, x.Apartment.Kind, x.Apartment.Number, x.ApartmentId })
+                x.Apartment.Floor.Building.BlockCode, x.Apartment.Kind, x.Apartment.Number, x.ApartmentId, x.FinishName, x.FinishPrice })
             .SingleAsync(ct);
         var schedule = await db.PaymentScheduleItems.IgnoreQueryFilters().AsNoTracking().Where(i => i.Plan.DealId == dealId)
             .OrderBy(i => i.DueDate).ThenBy(i => i.Kind).Select(i => new TermsRow(i.DueDate, i.Kind, i.AmountDue)).ToListAsync(ct);
@@ -38,7 +38,8 @@ public partial class OfficialDocumentService
             .Where(x => x.DealId == dealId && x.Type == DocumentType.AcceptanceAct && x.Status == DocumentStatus.Valid && x.Snapshot != null)
             .OrderByDescending(x => x.CreatedAt).Select(x => x.Snapshot).FirstOrDefaultAsync(ct);
         var area = actSnapshot is null ? d.Area : Parse(actSnapshot)?.Area ?? d.Area;
-        return new DealTerms(d.FinalPrice, d.Currency, area, d.CompletionYear, schedule, UnitNames.Short(d.BlockCode, d.Kind, d.Number));
+        return new DealTerms(d.FinalPrice, d.Currency, area, d.CompletionYear, schedule, UnitNames.Short(d.BlockCode, d.Kind, d.Number),
+            d.FinishName, d.FinishPrice);
     }
 
     public static string Serialize(DealTerms terms) => JsonSerializer.Serialize(terms);
@@ -133,10 +134,12 @@ public partial class OfficialDocumentService
         var termChanged = was.CompletionYear != now.CompletionYear;
         var scheduleChanged = !was.Schedule.SequenceEqual(now.Schedule);
         var unitChanged = was.Unit is not null && now.Unit is not null && was.Unit != now.Unit;
+        // Отделка (XONAI_MAN PR 3): уровень или его цена; в снимках до отделки поля нет — это «без отделки».
+        var finishChanged = was.Finish != now.Finish || was.FinishPrice != now.FinishPrice;
         // Новая квартира — своя площадь: строка «Площадь» тогда о квартире, а не об обмере БТИ (расчёт по обмеру не нужен).
         if (unitChanged)
             areaChanged = false;
-        if (!priceChanged && !areaChanged && !termChanged && !scheduleChanged && !unitChanged)
+        if (!priceChanged && !areaChanged && !termChanged && !scheduleChanged && !unitChanged && !finishChanged)
             return null;
         var count = await db.Documents.IgnoreQueryFilters().CountAsync(x => x.DealId == deal.DealId && x.Type == DocumentType.Annex && x.Version == 1, ct);
         var series = trigger ?? $"annex:{deal.DealId:N}:{count + 1}";
@@ -155,6 +158,11 @@ public partial class OfficialDocumentService
                     rows.Add([ctx.T("Квартира", "Манзил"), was.Unit!, now.Unit!]);
                     if (was.Area != now.Area)
                         rows.Add([ctx.T("Площадь квартиры", "Масоҳати манзил"), Area(was.Area), Area(now.Area)]);
+                }
+                if (finishChanged)
+                {
+                    string Fin(DealTerms t) => t.Finish is null ? ctx.T("без отделки", "бе ороиш") : $"{t.Finish} — {Money(t.FinishPrice, t.Currency, ctx)}";
+                    rows.Add([ctx.T("Отделка", "Ороиш"), Fin(was), Fin(now)]);
                 }
                 if (priceChanged) rows.Add([ctx.T("Цена", "Нарх"), Money(was.FinalPrice, was.Currency, ctx), Money(now.FinalPrice, now.Currency, ctx)]);
                 if (areaChanged) rows.Add([ctx.T("Площадь", "Масоҳат"), Area(was.Area), Area(now.Area)]);

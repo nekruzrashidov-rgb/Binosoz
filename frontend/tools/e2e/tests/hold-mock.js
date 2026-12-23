@@ -3,8 +3,8 @@
 // role — 'Manager' or 'Owner'; lang — the site's language. Returns the state: the deal's apartment, the requests, what was sent.
 const BLD = { id: 'bA', name: 'Блок A', nameRu: 'Блок A', blockCode: 'A', floorsCount: 2, totalApartments: 4, freeApartments: 2, isPublished: true };
 const APTS = [
-  { id: 'a1', floorId: 'fA1', floorNumber: 3, number: 1, rooms: 2, area: 64.5, pricePerM2: 7000, price: 451500, currency: 'TJS', status: 'Sold', planSlot: 0, kind: 'Residential', blockCode: 'A', code: 'RT-A-03-01', isClosed: true },
-  { id: 'a2', floorId: 'fA1', floorNumber: 3, number: 2, rooms: 3, area: 82.1, pricePerM2: 7000, price: 574700, currency: 'TJS', status: 'Free', planSlot: 1, kind: 'Residential', blockCode: 'A', code: 'RT-A-03-02' },
+  { id: 'a1', buildingId: 'bA', floorId: 'fA1', floorNumber: 3, number: 1, rooms: 2, area: 64.5, pricePerM2: 7000, price: 451500, currency: 'TJS', status: 'Sold', planSlot: 0, kind: 'Residential', blockCode: 'A', code: 'RT-A-03-01', isClosed: true },
+  { id: 'a2', buildingId: 'bA', floorId: 'fA1', floorNumber: 3, number: 2, rooms: 3, area: 82.1, pricePerM2: 7000, price: 574700, currency: 'TJS', status: 'Free', planSlot: 1, kind: 'Residential', blockCode: 'A', code: 'RT-A-03-02' },
 ];
 function deal(apartmentId) {
   const a = APTS.find((x) => x.id === apartmentId);
@@ -14,7 +14,7 @@ function deal(apartmentId) {
 const PAYMENT = { id: 'p1', dealId: 'd1', amount: 50000, currency: 'TJS', amountInDealCurrency: 50000, amountTjs: 50000, paidAt: '2026-12-05', method: 'BankTransfer', isReversed: false, createdAt: '2026-12-05T08:00:00Z' };
 
 async function crm(page, role, lang) {
-  const state = { apartmentId: 'a1', requests: [], posted: [] };
+  const state = { apartmentId: 'a1', requests: [], posted: [], levels: [], finish: null };
   const user = { id: 'u9', email: 'staff@example.test', fullName: role === 'Owner' ? 'Владелец Тестов' : 'Менеджер Тестов', roles: [role], role, organizationId: 'o1', organizationName: 'Rich Tower', buildingIds: [] };
   await page.route('**/api/v1/**', async (route) => {
     const req = route.request();
@@ -41,6 +41,11 @@ async function crm(page, role, lang) {
       return json(201, r);
     }
     if (p === '/apartment-change-requests') return json(200, state.requests);
+    // finish levels (XONAI_MAN PR 3)
+    if (p === '/buildings/bA/finish-levels' && req.method() === 'GET') return json(200, state.levels);
+    if (p === '/buildings/bA/finish-levels' && req.method() === 'POST') { const b = JSON.parse(req.postData()); const l = Object.assign({ id: 'l' + (state.levels.length + 1), buildingId: 'bA', name: b.nameRu, includes: [], imageUrl: null }, b); state.levels.push(l); return json(201, l); }
+    if (p === '/deals/finish-sales') return json(200, state.levels.length ? [{ finishLevelId: state.levels[0].id, finishName: state.levels[0].nameRu, deals: 2, finishSum: 80000, currency: 'TJS' }] : []);
+    if (p === '/deals/d1/finish') { const b = JSON.parse(req.postData()); const l = state.levels.find((x) => x.id === b.finishLevelId); state.finish = l || null; return json(200, deal(state.apartmentId)); }
     if (p === '/customers/c1') return json(200, { id: 'c1', fullName: 'Покупатель Тестов', phone: '+992900000001' });
     if (p.startsWith('/notifications')) return json(200, { unreadCount: 0, items: [] });
     if (/count|summary|stats|dashboard|overview|status|tariff|brand|settings|requisites|rates|pipeline/.test(p)) return json(200, {});

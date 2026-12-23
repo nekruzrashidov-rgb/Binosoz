@@ -53,6 +53,18 @@ public class DealsController(IDealService deals) : ControllerBase
     public Task<DealResponse> ChangeApartment(Guid id, ChangeDealApartmentRequest request, CancellationToken ct) =>
         deals.ChangeApartmentAsync(id, request, ct);
 
+    /// <summary>Уровень отделки в сделке (null — без отделки): цена сделки = квартира + отделка, разница — на будущие платежи
+    /// графика; после договора — ДС- «было / стало». Уровень — только дома квартиры и активный.</summary>
+    [HttpPut("{id:guid}/finish")]
+    [Authorize(Roles = Roles.Sales)]
+    [ProducesResponseType<DealResponse>(StatusCodes.Status200OK)]
+    public Task<DealResponse> SetFinish(Guid id, SetDealFinishRequest request, CancellationToken ct) => deals.SetFinishAsync(id, request, ct);
+
+    /// <summary>Отчёт «сколько продано с каким уровнем отделки» (сделки с договором и дальше).</summary>
+    [HttpGet("finish-sales")]
+    [Authorize(Roles = Roles.DealStaff)]
+    public Task<IReadOnlyList<FinishSalesRow>> FinishSales(Guid? buildingId, CancellationToken ct) => deals.FinishSalesAsync(buildingId, ct);
+
     /// <summary>«Запросить смену квартиры» (менеджер): заявку одобряет или отклоняет Owner или ObjectAdmin.</summary>
     [HttpPost("{id:guid}/apartment-change-requests")]
     [Authorize(Roles = Roles.Sales)]

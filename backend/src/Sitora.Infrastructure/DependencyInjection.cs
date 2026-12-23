@@ -77,6 +77,7 @@ public static class DependencyInjection
         // Живое обновление статусов квартир: веб-приложение подменяет рассыльщик на SignalR (хаб /hubs/catalog).
         services.TryAddSingleton<IApartmentStatusBroadcaster, NullApartmentStatusBroadcaster>();
         services.AddScoped<ApartmentStatusFeed>();
+        services.AddScoped<FinishLevelService>();
         services.AddSingleton<StatsCache>();
         services.AddScoped<IStatsService, StatsService>();
         services.AddScoped<OwnerDashboardService>();

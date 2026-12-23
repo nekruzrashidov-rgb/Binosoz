@@ -178,7 +178,23 @@ public class CatalogService(
             .Skip(p.Skip).Take(p.PageSize)
             .Select(ToApartmentResponse)
             .ToListAsync(ct);
+        if (!publicOnly)
+            items = await WithFinishAsync(items, ct);
         return new PagedResult<ApartmentResponse>(await WithWindowsAsync(await ReleaseExpiredAsync(items, ct), ct), p.Page, p.PageSize, total);
+    }
+
+    // Сотруднику — уровень отделки открытой сделки на каждой квартире (CRM: фильтр и цвет по отделке).
+    private async Task<List<ApartmentResponse>> WithFinishAsync(List<ApartmentResponse> items, CancellationToken ct)
+    {
+        var ids = items.Select(a => a.Id).ToList();
+        var finishes = await db.Deals.AsNoTracking()
+            .Where(d => ids.Contains(d.ApartmentId) && d.Stage != DealStage.Cancelled && d.FinishName != null)
+            .Select(d => new { d.ApartmentId, d.FinishName })
+            .ToListAsync(ct);
+        if (finishes.Count == 0)
+            return items;
+        var byApartment = finishes.GroupBy(f => f.ApartmentId).ToDictionary(g => g.Key, g => g.First().FinishName);
+        return items.Select(a => byApartment.TryGetValue(a.Id, out var f) ? a with { FinishName = f } : a).ToList();
     }
 
     public async Task<ApartmentResponse> GetApartmentAsync(Guid id, CancellationToken ct = default) =>

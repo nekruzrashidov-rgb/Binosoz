@@ -119,6 +119,11 @@ public class DealService(
                     ? Math.Round(apartment.Price * rate, 0, MidpointRounding.AwayFromZero)
                     : Math.Round(apartment.Price / rate, 0, MidpointRounding.AwayFromZero);
             deal.SetPrice(price, currency, request.Discount ?? 0, request.DiscountReason);
+            if (request.FinishLevelId is { } finishId)
+            {
+                var (level, finishPrice) = await FinishForAsync(finishId, apartment, currency, organizationId, ct);
+                deal.SetFinish(level.Id, level.NameRu, finishPrice);
+            }
             db.Deals.Add(deal);
 
             // Бронь клиента на эту квартиру переходит в сделку, и сделка начинается не раньше этапа «Бронь».
@@ -251,9 +256,16 @@ public class DealService(
             }
 
             var price = await PriceInCurrencyAsync(to, deal.Currency, current.OrganizationId, ct);
+            // Отделка: тот же уровень в доме новой квартиры — по её площади; уровень другого дома или снятый — отделка снимается.
+            var keptFinish = deal.FinishLevelId is { } levelId
+                ? await db.FinishLevels.FirstOrDefaultAsync(f => f.Id == levelId && f.BuildingId == to.BuildingId && f.IsActive, ct)
+                : null;
+            deal.SetFinish(null, null, 0);
             if (deal.Discount >= price)
                 throw new BusinessRuleException("Скидка сделки больше цены новой квартиры: сначала измените скидку");
             deal.SetPrice(price, deal.Currency, deal.Discount, deal.DiscountReason);
+            if (keptFinish is not null)
+                deal.SetFinish(keptFinish.Id, keptFinish.NameRu, await ConvertAsync(keptFinish.PriceFor(to.Area), keptFinish.Currency, deal.Currency, current.OrganizationId, ct));
             deal.ApartmentId = to.Id;
 
             var plan = await db.PaymentPlans.Include(p => p.Items).FirstOrDefaultAsync(p => p.DealId == id, ct);
@@ -387,15 +399,88 @@ public class DealService(
     }
 
     // Цена квартиры в валюте сделки: та же валюта — как в каталоге, другая — по курсу на сегодня до целой единицы (как CreateAsync).
-    private async Task<decimal> PriceInCurrencyAsync(Apartment apartment, Currency currency, Guid organizationId, CancellationToken ct)
+    private Task<decimal> PriceInCurrencyAsync(Apartment apartment, Currency currency, Guid organizationId, CancellationToken ct) =>
+        ConvertAsync(apartment.Price, apartment.Currency, currency, organizationId, ct);
+
+    private async Task<decimal> ConvertAsync(decimal amount, Currency from, Currency to, Guid organizationId, CancellationToken ct)
     {
-        if (apartment.Currency == currency)
-            return apartment.Price;
+        if (from == to)
+            return amount;
         var rate = await rates.GetRateOnAsync(Currency.USD, DushanbeTime.Today(timeProvider.GetUtcNow().UtcDateTime), organizationId, ct)
                    ?? throw new BusinessRuleException("Нет курса USD. Бухгалтер должен ввести курс, прежде чем оформлять сделку в долларах");
-        return apartment.Currency == Currency.USD
-            ? Math.Round(apartment.Price * rate, 0, MidpointRounding.AwayFromZero)
-            : Math.Round(apartment.Price / rate, 0, MidpointRounding.AwayFromZero);
+        return from == Currency.USD
+            ? Math.Round(amount * rate, 0, MidpointRounding.AwayFromZero)
+            : Math.Round(amount / rate, 0, MidpointRounding.AwayFromZero);
+    }
+
+    // ---------- отделка (XONAI_MAN PR 3) ----------
+
+    public const string FinishNotOfBuilding = "Этот уровень отделки не относится к дому квартиры или снят с продажи";
+
+    // Уровень дома квартиры (активный) и его цена для площади квартиры в валюте сделки.
+    private async Task<(FinishLevel Level, decimal Price)> FinishForAsync(Guid levelId, Apartment apartment, Currency currency, Guid organizationId, CancellationToken ct)
+    {
+        var buildingId = apartment.BuildingId != Guid.Empty ? apartment.BuildingId
+            : await db.Floors.IgnoreQueryFilters().Where(f => f.Id == apartment.FloorId).Select(f => f.BuildingId).FirstAsync(ct);
+        var level = await db.FinishLevels.FirstOrDefaultAsync(f => f.Id == levelId && f.BuildingId == buildingId && f.IsActive, ct)
+                    ?? throw new BusinessRuleException(FinishNotOfBuilding);
+        return (level, await ConvertAsync(level.PriceFor(apartment.Area), level.Currency, currency, organizationId, ct));
+    }
+
+    // Выбор или смена уровня: цена сделки = цена квартиры + отделка; разница — на будущие платежи графика (оплаченное
+    // остаётся); после договора — доп. соглашение ДС- «было / стало» (AutoAnnex); каждое изменение — в AuditLog.
+    public async Task<DealResponse> SetFinishAsync(Guid id, SetDealFinishRequest request, CancellationToken ct = default)
+    {
+        var apartmentId = await db.Deals.Where(d => d.Id == id).Select(d => (Guid?)d.ApartmentId).FirstOrDefaultAsync(ct)
+            ?? throw new NotFoundException(DealNotFound);
+        await using (var transaction = await db.Database.BeginTransactionAsync(ct))
+        {
+            var apartment = await db.LockApartmentAsync(apartmentId, ct);
+            var deal = await db.LockDealAsync(id, ct);
+            if (deal.IsClosed)
+                throw new BusinessRuleException("Сделка закрыта, отделку менять нельзя");
+            if (deal.FinishLevelId == request.FinishLevelId)
+                return await GetByIdAsync(id, ct);
+            var organizationId = await db.OrganizationOfDealAsync(id, ct);
+            var before = new { deal.FinishLevelId, deal.FinishName, deal.FinishPrice, deal.Price };
+            var oldFinal = deal.FinalPrice;
+            if (request.FinishLevelId is { } levelId)
+            {
+                var (level, price) = await FinishForAsync(levelId, apartment, deal.Currency, organizationId, ct);
+                deal.SetFinish(level.Id, level.NameRu, price);
+            }
+            else
+                deal.SetFinish(null, null, 0);
+
+            var plan = await db.PaymentPlans.Include(p => p.Items).FirstOrDefaultAsync(p => p.DealId == id, ct);
+            if (plan is not null)
+            {
+                var planBefore = new { plan.Total, Items = plan.Items.Count };
+                var paid = await db.Payments.Where(p => p.DealId == id).SumAsync(p => p.AmountInDealCurrency, ct);
+                PaymentScheduleCalculator.ApplyPriceChange(plan, deal.FinalPrice - oldFinal, paid, DushanbeTime.Today(timeProvider.GetUtcNow().UtcDateTime));
+                audit.Record(nameof(PaymentPlan), plan.Id, "Recalculated", planBefore, new { plan.Total, Items = plan.Items.Count, Paid = paid });
+            }
+            var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
+            audit.Record(nameof(Deal), deal.Id, "FinishChanged", before, new { deal.FinishLevelId, deal.FinishName, deal.FinishPrice, deal.Price, Reason = reason });
+            await SaveAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+        await stats.InvalidateAsync(ct);
+        await documents.AutoAnnexAsync(id, ct);
+        return await GetByIdAsync(id, ct);
+    }
+
+    // «Сколько продано с каким уровнем»: сделки с договором и дальше, по уровню (без выбора — отдельной строкой), по валюте.
+    public async Task<IReadOnlyList<FinishSalesRow>> FinishSalesAsync(Guid? buildingId, CancellationToken ct = default)
+    {
+        // Этапы хранятся строками: «договор и дальше» — явным списком, а не сравнением.
+        var sold = new[] { DealStage.Contract, DealStage.Payment, DealStage.Completed };
+        var rows = await db.Deals.AsNoTracking()
+            .Where(d => sold.Contains(d.Stage) && (buildingId == null || d.Apartment.Floor.BuildingId == buildingId))
+            .GroupBy(d => new { d.FinishLevelId, d.FinishName, d.Currency })
+            .Select(g => new { g.Key.FinishLevelId, g.Key.FinishName, g.Key.Currency, Deals = g.Count(), Sum = g.Sum(d => d.FinishPrice) })
+            .ToListAsync(ct);
+        return rows.Select(r => new FinishSalesRow(r.FinishLevelId, r.FinishName, r.Deals, r.Sum, r.Currency)).OrderByDescending(r => r.Deals).ToList();
     }
 
     // Если на квартире есть активная бронь этого покупателя, сделка забирает её себе.
@@ -467,5 +552,8 @@ public class DealService(
         d.Apartment.Kind,
         d.Manager.FullName,
         d.AcceptanceAt,
-        d.Apartment.Code);
+        d.Apartment.Code,
+        d.FinishLevelId,
+        d.FinishName,
+        d.FinishPrice);
 }

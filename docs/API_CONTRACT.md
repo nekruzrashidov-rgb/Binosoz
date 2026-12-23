@@ -852,3 +852,19 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 - `GET /public/{orgSlug}/apartments/verify?unit=` принимает и код (`RT-A-12-05`); ответ: + `code`.
   `GET /public/documents/verify/{code}`: + `apartmentCode`.
 - Договор: плейсхолдер `{{apartment.code}}`; `{{apartment.full}}` — с кодом.
+
+## Отделка (XONAI_MAN PR 3)
+
+| Метод | Путь | Кто | Что |
+|---|---|---|---|
+| GET | `/buildings/{id}/finish-levels` | все (кэш каталога) | Уровни отделки: гостю и покупателю — активные уровни опубликованного дома; сотруднику — все своего дома. `{ id, code, name, includes[], pricing: PerM2|Fixed, price, currency, readyMonths, visual: Shell|Rough|WhiteBox|Turnkey, imageUrl, sortOrder, isActive, nameRu/Tg/En, includesRu/Tg/En }` |
+| POST | `/buildings/{id}/finish-levels` | Content, руководители | Новый уровень; код занят — 409 `finish_level_code_taken` |
+| PUT | `/finish-levels/{id}` | Content, руководители | Изменить уровень |
+| POST/DELETE | `/finish-levels/{id}/image` | Content, руководители | Фото или рендер (PNG/JPG до 5 МБ) |
+| GET | `/finish-levels/{id}/image` | все | Фото уровня (активного, опубликованного дома) |
+| PUT | `/deals/{id}/finish` | Manager, руководители | `{ finishLevelId, reason }` — уровень сделки (null — без отделки); разница — на будущие платежи; после договора — ДС-. Уровень чужого дома или снятый — 422 `finish_level_not_available` |
+| GET | `/deals/finish-sales?buildingId=` | сотрудники сделок | «Продано по уровням»: `[{ finishLevelId, finishName, deals, finishSum, currency }]` (договор и дальше) |
+
+`POST /deals`: + `finishLevelId`. `DealResponse`: + `finishLevelId`, `finishName`, `finishPrice` (входит в `price`).
+`ApartmentResponse` сотруднику: + `finishName` (уровень открытой сделки). Договор: `{{finish.line}}`, `{{finish.name}}`,
+`{{finish.price}}`, `{{finish.includes}}`.

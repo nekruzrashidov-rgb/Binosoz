@@ -211,7 +211,9 @@ public record ApartmentResponse(
     // Постоянный код квартиры (UnitCodes, «RT-A-12-05»).
     string? Code = null,
     // Закрыта: продана или оплачена (KLASS_REMONT_RAQAM, PR А). Гостю такая квартира приходит только в «карте дома» — серой «Продана».
-    bool IsClosed = false);
+    bool IsClosed = false,
+    // Уровень отделки открытой сделки на квартире — только сотруднику (фильтр и цвет в CRM, XONAI_MAN PR 3).
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FinishName = null);
 
 // Планировка застройщика: код, название, JSON в формате сайта (frontend/js/planirovki-data.js), когда изменена.
 public record LayoutResponse(string Code, string Name, System.Text.Json.JsonElement Layout, DateTime UpdatedAt,

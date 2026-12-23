@@ -54,8 +54,14 @@
     o = o || {};
     const lin = o.lin || ((h) => new T.Color(h).convertSRGBToLinear());
     const mat = (c, extra) => new T.MeshStandardMaterial(Object.assign({ color: lin(c), roughness: 0.8 }, extra || {}));
+    // The finish level the buyer picked (XONAI_MAN PR 3): shell — grey concrete, rough — plaster and screed, whitebox — white
+    // walls and screed, all three without furniture; turnkey (or nothing picked) — the finished example with furniture.
+    const finish = String(o.finish || S.finishVisual || 'turnkey').toLowerCase();
+    const bare = finish === 'shell' || finish === 'rough' || finish === 'whitebox';
+    const WALL = { shell: 0xa6a39c, rough: 0xd6cfc1, whitebox: 0xf2f0eb }[finish] || 0xf1ece3;
+    const FLOOR = { shell: 0x99948b, rough: 0xb1ab9f, whitebox: 0xbcb6aa }[finish] || null;
     const M = {
-      wall: mat(0xf1ece3, { roughness: 0.92 }), outer: mat(0xe2dccf, { roughness: 0.9 }), slab: mat(0xbfb7a8),
+      wall: mat(WALL, { roughness: bare ? 1 : 0.92 }), outer: mat(finish === 'shell' ? 0x9e9b94 : 0xe2dccf, { roughness: 0.9 }), slab: mat(0xbfb7a8),
       glass: new T.MeshStandardMaterial({ color: lin(0x9cc4e4), roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.28, depthWrite: false }),
       frame: mat(0x34383f, { roughness: 0.4, metalness: 0.6 }), rail: new T.MeshStandardMaterial({ color: lin(0x7fa6c8), roughness: 0.05, transparent: true, opacity: 0.3, depthWrite: false }),
       fabric: mat(0x8d877c, { roughness: 1 }), fabric2: mat(0x5d6f80, { roughness: 1 }), cushion: mat(0xd8cfc0, { roughness: 1 }),
@@ -80,8 +86,9 @@
     const floors = [];
     const floorOf = (poly, tex, k) => {
       const bb = poly.reduce((a, p) => ({ x0: Math.min(a.x0, p.x), y0: Math.min(a.y0, p.y), x1: Math.max(a.x1, p.x), y1: Math.max(a.y1, p.y) }), { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 });
-      const t = tex.clone(); t.needsUpdate = true; t.repeat.set(1 / 1.4, 1 / 1.4); textures.push(t);
-      const m = new T.Mesh(flat(poly, 0.01), new T.MeshStandardMaterial({ map: t, roughness: tex === wood ? 0.55 : 0.3 }));
+      // a bare level has a concrete or screed floor, no parquet or tiles yet
+      const m = FLOOR !== null ? new T.Mesh(flat(poly, 0.01), mat(FLOOR, { roughness: 1 }))
+        : (() => { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(1 / 1.4, 1 / 1.4); textures.push(t); return new T.Mesh(flat(poly, 0.01), new T.MeshStandardMaterial({ map: t, roughness: tex === wood ? 0.55 : 0.3 })); })();
       m.receiveShadow = true; m.userData.room = k; void bb;
       inner.add(m); floors.push(m);
     };
@@ -292,6 +299,8 @@
     // Labels: one per room (parts of one space together) and the balcony, with the area of the scaled layout.
     const rooms = lay.rooms.map((r) => ({ i: r.i, key: r.key, area: r.area, cx: r.label.x, cy: r.label.y }));
     if (b) rooms.push({ i: lay.rooms.length, key: b.kind === 'terrace' ? 'terrace' : b.kind === 'loggia' ? 'loggia' : 'balcony', area: b.area, cx: b.x + b.w / 2, cy: b.y + b.h / 2 });
+    // A bare finish level has no furniture yet (the example furniture is for «под ключ» only).
+    if (bare) furn.visible = false;
     // A floor tells which label (index in «rooms») it belongs to.
     floors.forEach((f) => { f.userData.room = rooms.findIndex((r) => r.i === f.userData.room); });
     return {

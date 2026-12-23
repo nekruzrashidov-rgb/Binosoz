@@ -244,6 +244,8 @@
     if (!b || !b.shape || !a || a.slot == null || !a.area || !/^(residential|penthouse)$/i.test(a.kind || '')) return null;
     const all = Object.keys(RT.data.units).filter((k) => k.startsWith(letter + '|' + floor + '|')).map((k) => RT.data.units[k]).sort((x, y) => x.slot - y.slot);
     const slot = all.indexOf(a), areas = all.map((x) => x.area);
+    // the finish level picked in the catalog around the frame (XONAI_MAN PR 3): the apartment inside shows its look
+    try { S.finishVisual = window.parent && window.parent !== window && window.parent.S ? window.parent.S.finishVisual || null : S.finishVisual || null; } catch (e) { /* another origin */ }
     try { return window.RichCity.makeFlat(S, { block: b.shape, floor, areas, slot, rooms: a.rooms, area: a.area, kind: String(a.kind).toLowerCase(), sides: a.windowSides, model }, t); } catch (e) { return null; }
   }
   // ---------- the living city ----------

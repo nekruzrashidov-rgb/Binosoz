@@ -399,6 +399,7 @@
         if (!st.apts.length && !apts.length) { showEmpty('empty'); return; }
         // Live statuses: a booking or a sale anywhere repaints the model, the floor, the list and the counters at once.
         stopLive = S.live ? S.live.watch(st.blocks.map((b) => b.id), liveStatus) : null;
+        await loadFinishes();
         // The slider's ends are multiples of its step: max rounded up, min down — the right end keeps the dearest apartments.
         st.maxPrice = Math.ceil(Math.max(...apts.map((a) => a.price), 0) / PRICE_STEP) * PRICE_STEP;
         st.priceCap = st.maxPrice;
@@ -532,6 +533,46 @@
       return { monthly: Math.round((price - down) / x.months), down: x.down || 0, months: x.months };
     }
 
+    /* ---------- finish levels (XONAI_MAN PR 3) ----------
+       The developer's levels of the apartment's building (names, contents, prices — from the API; none — no switcher). The buyer
+       picks one: the price is the apartment's + the finish (per m² × the area, or a fixed sum); a finish in another currency
+       is shown on its own, not added. The pick is kept per building; the 3D apartment shows the level's look (S.finishVisual). */
+    st.finishes = {}; st.finishPick = {};
+    // the building of an apartment: its own field, or its floor's (an older API answers floor by floor without it)
+    const bidOf = (a) => a.buildingId || ((st.floorsAll || []).find((f) => String(f.id) === String(a.floorId)) || {}).buildingId || (st.building && st.building.id);
+    const levelsOf = (a) => (a && st.finishes[bidOf(a)]) || [];
+    const levelOf = (a) => { const all = levelsOf(a); return all.find((l) => l.id === st.finishPick[bidOf(a)]) || all[0] || null; };
+    const finishCost = (l, a) => (!l ? 0 : l.pricing === 'PerM2' ? Math.round(a.area * l.price) : l.price);
+    function withFinish(a) {
+      const l = S.isHome(a) && a.status === 'free' ? levelOf(a) : null;
+      const cost = finishCost(l, a), same = !l || l.currency === a.currency;
+      return { level: l, cost, same, total: a.price + (same ? cost : 0) };
+    }
+    async function loadFinishes() {
+      await Promise.all((st.blocks || []).map(async (b) => {
+        try { st.finishes[b.id] = (await S.api.finishLevels(b.id)) || []; } catch (e) { st.finishes[b.id] = []; }
+      }));
+    }
+    function finishPicker(a) {
+      const all = levelsOf(a); if (!all.length || !S.isHome(a) || a.status !== 'free') return null;
+      const cur = levelOf(a);
+      S.finishVisual = cur ? String(cur.visual || '').toLowerCase() : null;
+      const name = 'finish-' + a.id;
+      const opts = all.map((l) => h('label', { class: 'nr-finish-opt' + (cur && cur.id === l.id ? ' on' : '') },
+        h('input', { type: 'radio', name, value: l.id, checked: !!(cur && cur.id === l.id), onchange: () => { st.finishPick[bidOf(a)] = l.id; renderPanel(); if (!st.calcApt || st.calcApt === a) renderCalc(); } }),
+        h('span', { class: 'nr-finish-name' }, l.name),
+        h('span', { class: 'nr-finish-price' }, finishCost(l, a) ? '+ ' + S.fmt.money(finishCost(l, a), l.currency) : t('fin.included'))));
+      const img = cur && cur.imageUrl
+        ? h('img', { class: 'nr-finish-img', src: S.fileSrc ? S.fileSrc(cur.imageUrl) : cur.imageUrl, alt: t('fin.imageAlt', { name: cur.name }), width: 320, height: 200, loading: 'lazy' })
+        : h('p', { class: 'nr-finish-noimg' }, t('fin.noImage'));
+      return h('fieldset', { class: 'nr-finish' }, h('legend', { class: 'nr-detail-label' }, t('fin.title')),
+        h('div', { class: 'nr-finish-opts' }, opts),
+        cur ? h('div', { class: 'nr-finish-info' },
+          cur.includes && cur.includes.length ? h('ul', { class: 'nr-finish-list' }, cur.includes.map((x) => h('li', null, x))) : null,
+          cur.readyMonths != null ? h('p', { class: 'nr-finish-note' }, t('fin.ready', { n: cur.readyMonths })) : null,
+          img, h('p', { class: 'nr-finish-note' }, t('fin.example'))) : null);
+    }
+
     function renderPanel() {
       const f = st.floor, fl = st.floors.find((x) => x.number === f);
       if (f === null || !fl) { panel.replaceChildren(h('p', { class: 'nr-panel-hint' }, t('nr.cat.pickHint'))); return; }
@@ -578,8 +619,9 @@
       const plan = S.isHome(a) ? h('canvas', { class: 'nr-detail-plan', width: 300, height: 200, role: 'img', 'aria-label': S.roomsKind.label(a.rooms) }) : null;
       const lay = plan ? drawFloorPlan(plan, S.roomsKind.group(a.rooms), a.area, a.layoutCode, { areas: true, gen: ownLayout(a) }) : null;
       const planNote = lay ? h('p', { class: 'nr-plan-note' }, (lay.exact ? '' : t('plans.inexact') + ' · ') + (lay.real ? t('plans.real') : t('viz.concept'))) : null;
-      const eq = S.priceEq(a.price, a.currency, st.rate);
-      const m = cheapestMonthly(a.price);
+      const wf = withFinish(a);
+      const eq = S.priceEq(wf.total, a.currency, st.rate);
+      const m = cheapestMonthly(wf.total);
       const badge = S.eco && S.eco.badge(st.building.eco);
       // The drawings of the apartment (chertezhi-script.js): «План / Чертёж / 3D» when it has them, the live 2D plan otherwise.
       const live = plan ? h('div', null, plan, planNote) : null;
@@ -594,8 +636,12 @@
             a.kind === 'penthouse' ? h('div', null, h('dt', null, t('unit.ceiling')), h('dd', null, t('unit.ceilingEst', { h: String(S.PENTHOUSE_CEILING).replace('.', ',') }))) : null),
           a.terraceArea ? h('p', { class: 'nr-detail-note' }, t('unit.terraceNote')) : null,
           S.isHome(a) && a.layoutCode ? S.explicationView(S.explications[a.layoutCode], a.area) : null,
-          a.status === 'sold' ? null : h('div', { class: 'nr-detail-label' }, t('nr.cat.price')),
-          a.status === 'sold' ? null : h('div', { class: 'nr-detail-price' }, S.fmt.money(a.price, cur())),
+          finishPicker(a),
+          a.status === 'sold' ? null : h('div', { class: 'nr-detail-label' }, t(wf.level && wf.cost ? 'fin.totalLabel' : 'nr.cat.price')),
+          a.status === 'sold' ? null : h('div', { class: 'nr-detail-price' }, S.fmt.money(wf.total, cur())),
+          wf.level && wf.cost ? h('div', { class: 'nr-detail-note' }, wf.same
+            ? t('fin.split', { apt: S.fmt.money(a.price, cur()), fin: S.fmt.money(wf.cost, a.currency) })
+            : t('fin.otherCurrency', { fin: S.fmt.money(wf.cost, wf.level.currency) })) : null,
           eq && a.status !== 'sold' ? h('div', { class: 'nr-detail-note' }, eq + ' · ' + t('price.estimate')) : null,
           m && a.status === 'free' ? h('div', { class: 'nr-detail-month' }, t('nr.cat.perMonth', { s: S.fmt.money(m.monthly, cur()) }), h('small', null, t('nr.cat.perMonthNote', { d: S.fmt.n(m.down), t: termText(m.months) }))) : null,
           badge ? h('a', { href: '#eco', class: 'eco-badge-link', onclick: (e) => { e.preventDefault(); scrollTo('eco'); } }, badge) : null,
@@ -620,7 +666,8 @@
         if (!namePhoneOk(form, name, phone)) return;
         await S.busy(btn, async () => {
           try {
-            const r = await S.api.book(a.id, { name: name.value.trim(), phone: phone.value.replace(/[\s()-]/g, '') });
+            const fin = withFinish(a).level;
+            const r = await S.api.book(a.id, { name: name.value.trim(), phone: phone.value.replace(/[\s()-]/g, ''), comment: fin ? t('fin.bookComment', { name: fin.name }) : null });
             md.close(); a.status = 'booked'; if (house()) house().refresh(); renderPanel(); renderRail(); renderApartments(); renderTopStats();
             S.modal({ title: t('book.doneTitle'), body: h('div', { class: 'stack' }, h('p', null, t('book.doneText', { n: a.number })), r && r.expiresAt ? h('div', { class: 'next' }, h('span', null, t('book.until')), h('b', null, S.fmt.dt(r.expiresAt))) : null, h('p', { class: 'muted' }, t('book.doneNote'))), actions: [h('button', { class: 'btn', onclick: (ev) => ev.target.closest('.overlay').querySelector('.x').click() }, t('common.ok'))] });
           } catch (er) { S.showErrors(form, er); if (er.status === 409) { refreshApts(); } }
@@ -649,7 +696,8 @@
       const x = terms();
       const a = st.calcApt || st.sel;
       const free = st.apts.filter((z) => z.status === 'free');
-      const price = a ? a.price : free.length ? Math.round(free.reduce((s, z) => s + z.price, 0) / free.length / 10000) * 10000 : 0;
+      // the chosen apartment with the chosen finish (XONAI_MAN PR 3)
+      const price = a ? withFinish(a).total : free.length ? Math.round(free.reduce((s, z) => s + z.price, 0) / free.length / 10000) * 10000 : 0;
       if (!price) { calcSection.hidden = true; return; }
       calcSection.hidden = false;
       const minDown = Math.max(0, Math.ceil(x && x.down != null ? x.down : 0));

@@ -8,7 +8,9 @@ public record CreateDealRequest(
     DealStage? Stage,
     Currency? Currency,
     decimal? Discount,
-    string? DiscountReason);
+    string? DiscountReason,
+    // Уровень отделки дома квартиры (XONAI_MAN PR 3); нет — без отделки.
+    Guid? FinishLevelId = null);
 
 public record ChangeDealStageRequest(DealStage Stage, string? Reason);
 
@@ -38,7 +40,17 @@ public record DealResponse(
     // Время приёмки, выбранное покупателем в кабинете (после уведомления о готовности), UTC.
     DateTime? AcceptanceAt = null,
     // Постоянный код квартиры («RT-A-12-05»): поиск в CRM.
-    string? ApartmentCode = null);
+    string? ApartmentCode = null,
+    // Отделка (XONAI_MAN PR 3): уровень, название на момент выбора и цена отдельной строкой (входит в Price).
+    Guid? FinishLevelId = null,
+    string? FinishName = null,
+    decimal FinishPrice = 0);
+
+// Выбор или смена уровня отделки в сделке (null — без отделки); после договора — доп. соглашение ДС-.
+public record SetDealFinishRequest(Guid? FinishLevelId, string? Reason);
+
+// Отчёт «сколько продано с каким уровнем»: сделки с договором и дальше (не отменённые).
+public record FinishSalesRow(Guid? FinishLevelId, string? FinishName, int Deals, decimal FinishSum, Sitora.Domain.Enums.Currency Currency);
 
 // «Сменить квартиру» (Owner, ObjectAdmin): сделка, платежи и график переходят на новую квартиру, старая освобождается.
 public record ChangeDealApartmentRequest(Guid NewApartmentId, string Reason);
