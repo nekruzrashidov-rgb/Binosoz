@@ -132,7 +132,7 @@
         if (a.kind === 'parking' || a.floor < 1) return;
         out.units[b.blockCode + '|' + a.floor + '|' + String(a.number)] = { id: a.id, number: a.number, status: a.status, price: a.price > 0 ? a.price : null,
           currency: a.currency, area: a.area > 0 ? a.area : null, rooms: a.rooms, pricePerSqm: a.pricePerSqm > 0 ? a.pricePerSqm : null, kind: a.kind, buildingId: b.id,
-          windows: a.windows, windowSides: a.windowSides, slot: a.planSlot, code: a.code || null };
+          windows: a.windows, windowSides: a.windowSides, slot: a.planSlot, code: a.code || null, cls: a.cls || null };
       });
       progress('data', ++step, blocks.length + 1);
     }));

@@ -1,3 +1,4 @@
+using Sitora.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OutputCaching;
@@ -59,8 +60,8 @@ public class BuildingsController(ICatalogService catalog) : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType<PagedResult<ApartmentResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public Task<PagedResult<ApartmentResponse>> Apartments(Guid id, int page = 1, int pageSize = 0, CancellationToken ct = default) =>
-        catalog.GetBuildingApartmentsAsync(id, page, pageSize, ct);
+    public Task<PagedResult<ApartmentResponse>> Apartments(Guid id, int page = 1, int pageSize = 0, [FromQuery(Name = "class")] ApartmentClass? cls = null, CancellationToken ct = default) =>
+        catalog.GetBuildingApartmentsAsync(id, page, pageSize, ct, cls);
 
     /// <summary>«Карта дома» для 3D-тура и плана этажа: все помещения на своих местах. Гостю проданные и оплаченные — «Продана»,
     /// без цены (в списке /apartments их нет совсем). Сотруднику — полный список, как /apartments.</summary>

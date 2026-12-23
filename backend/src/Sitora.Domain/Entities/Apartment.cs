@@ -53,6 +53,9 @@ public class Apartment : BaseEntity
     // Принят платёж по сделке, которая держит квартиру: квартира закрыта (KLASS_REMONT_RAQAM, PR А) — её нет в поиске сайта,
     // забронировать или выбрать её нельзя (409 apartment_closed). Проданная (договор) закрыта всегда. Снимается только вместе
     // с бронью (ReleaseBooking), а отпустить сделку с квартирой может только Owner или ObjectAdmin.
+    // Свой класс квартиры (верхние этажи, пентхаусы — VIP); null — класс дома по умолчанию (Building.DefaultClass).
+    public ApartmentClass? Class { get; set; }
+
     public bool PaidHold { get; private set; }
 
     public bool IsClosed => Status == ApartmentStatus.Sold || PaidHold;

@@ -78,6 +78,8 @@ async function mockComplex(page, opts) {
     if (ba) { const items = floorsOf(ba).flatMap((n) => units(ba, n).map((u) => win(Object.assign({ floorId: floorId(ba.code, n), floorNumber: n, buildingId: bid(ba.code) }, u)))); return json({ items, totalCount: items.length, page: 1, pageSize: 1000 }); }
     // finish levels (XONAI_MAN PR 3): the seed's blocks have none — the API answers an empty list
     if (/^\/buildings\/[^/]+\/finish-levels$/.test(p)) return json(o.finishLevels || []);
+    // the developer's class descriptions (KLASS_REMONT_RAQAM PR Б): none in the seed
+    if (/^\/public\/[^/]+\/apartment-classes$/.test(p)) return json(o.classes || []);
     const one = BLOCKS.find((b) => p === '/buildings/' + bid(b.code));
     if (one) return json(bld(one));
     const fl = BLOCKS.find((b) => p === '/buildings/' + bid(b.code) + '/floors');

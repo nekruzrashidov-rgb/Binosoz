@@ -1065,8 +1065,9 @@
           body.replaceChildren(S.skeleton(3, 80));
           const bs = await S.api.buildings(); S.crmBuildings = bs;
           const add = S.api.isOwner() ? h('button', { class: 'btn', onclick: () => buildingForm(() => S.crmGo('objects')) }, t('cat.newBuilding')) : null;
+          const clsInfo = has('Content') && !ro() ? h('button', { class: 'btn ghost', type: 'button', onclick: () => classInfoModal() }, t('cls.describe')) : null;
           if (!bs.length) { body.replaceChildren(S.empty(t('cat.noBuildings'), 'building'), add ? h('div', { class: 'row' }, add) : null); return; }
-          body.replaceChildren(h('div', { class: 'toolbar' }, h('p', { class: 'hint' }, t('obj.hint')), h('span', { class: 'spacer' }), add),
+          body.replaceChildren(h('div', { class: 'toolbar' }, h('p', { class: 'hint' }, t('obj.hint')), h('span', { class: 'spacer' }), clsInfo, add),
             h('div', { class: 'obj-grid' }, bs.map((b) => h('button', { class: 'card obj-card', type: 'button', onclick: () => detail(b) },
               h('b', { class: 'obj-name' }, b.name), h('span', { class: 'muted' }, b.address),
               h('span', { class: 'obj-meta' }, h('span', null, t('obj.apts', { n: b.total }) + (b.plannedApartments ? ' / ' + b.plannedApartments : '')), h('span', null, t('obj.free', { n: b.free })), b.completionYear ? h('span', null, t('obj.year', { y: b.completionYear })) : null),
@@ -1094,6 +1095,9 @@
             const finNames = [...new Set(apts.map((a) => a.finishName).filter(Boolean))].sort();
             const finsel = finNames.length ? S.select('finishFilter', [['', t('filter.all')], ['-', t('fin.noneChosen')]].concat(finNames.map((n) => [n, n])), '') : null;
             const finClass = (a) => (a.finishName ? ' fin-' + (finNames.indexOf(a.finishName) % 4) : '');
+            // Class (KLASS_REMONT_RAQAM PR Б): a filter and a framed chip in the row.
+            const clsHave = ['Economy', 'Comfort', 'Business', 'Vip'].filter((c) => apts.some((a) => a.cls === c));
+            const clssel = clsHave.length ? S.select('classFilter', [['', t('filter.all')]].concat(clsHave.map((c) => [c, t('cls.' + c.toLowerCase())])), '') : null;
             const holder = h('div');
             const edit = has('Content');
             // Search by the permanent code (RT-A-12-05) or the number (KLASS_REMONT_RAQAM, PR А).
@@ -1102,7 +1106,8 @@
               const q = qsel.value.trim().toUpperCase();
               const l = apts.filter((a) => (!fsel.value || String(a.floor) === fsel.value) && (!ssel.value || a.status === ssel.value)
                 && (!q || String(a.code || '').toUpperCase().includes(q) || String(a.number) === q)
-                && (!finsel || !finsel.value || (finsel.value === '-' ? !a.finishName : a.finishName === finsel.value))).sort((x, y) => x.floor - y.floor || x.number - y.number);
+                && (!finsel || !finsel.value || (finsel.value === '-' ? !a.finishName : a.finishName === finsel.value))
+                && (!clssel || !clssel.value || a.cls === clssel.value)).sort((x, y) => x.floor - y.floor || x.number - y.number);
               holder.replaceChildren(S.tbl([
                 { label: t('cat.floor'), render: (a) => (a.floor === 0 ? t('floor.commercial') : a.floor) },
                 { label: '№', render: (a) => h('b', null, a.number) },
@@ -1112,10 +1117,11 @@
                 { label: t('deal.price'), r: true, num: true, render: (a) => S.fmt.money(a.price, a.currency) },
                 { label: t('deal.stage'), render: (a) => S.statusChip(a.status) },
                 finNames.length ? { label: t('fin.title'), render: (a) => a.finishName || '—' } : null,
+                clsHave.length ? { label: t('cls.filter'), render: (a) => (a.cls ? h('span', { class: 'nr-class-badge cls-' + a.cls.toLowerCase() + (a.ownClass ? ' own' : '') }, t('cls.' + a.cls.toLowerCase())) : '—') } : null,
                 edit ? { label: '', r: true, render: (a) => h('button', { class: 'btn ghost sm', onclick: (e) => { e.stopPropagation(); aptForm(a, floors.find((f) => f.number === a.floor), again); } }, t('common.edit')) } : null,
               ].filter(Boolean), l, { empty: t(apts.length ? 'obj.noMatch' : 'cat.noApts'), onRow: (a) => aptPanel(a, again), rowClass: (a) => 'apt-st st-' + a.status + finClass(a) }));
             };
-            [fsel, ssel, finsel].filter(Boolean).forEach((s) => s.addEventListener('change', draw));
+            [fsel, ssel, finsel, clssel].filter(Boolean).forEach((s) => s.addEventListener('change', draw));
             qsel.addEventListener('input', S.debounce(draw, 150));
             // Live statuses: a booking on the site or by a colleague repaints the row while the list is open (S.live).
             if (S.live) {
@@ -1128,7 +1134,8 @@
             const imp = h('input', { type: 'file', id: 'obj-imp', accept: '.xlsx', hidden: true });
             imp.addEventListener('change', async () => { const f = imp.files[0]; imp.value = ''; if (!f) return; try { const r = await S.api.importApartments(b.id, f); S.toast(r && r.message ? r.message : t('cat.imported'), 'ok'); again(); } catch (er) { S.modal({ title: t('cat.importErr'), body: h('div', { class: 'stack' }, h('p', null, er.message), er.errors ? h('pre', { class: 'paper', style: { whiteSpace: 'pre-wrap' } }, JSON.stringify(er.errors, null, 1)) : null) }); } });
             const floorFor = () => floors.find((f) => String(f.number) === fsel.value) || floors.find((f) => !f.commercial) || floors[0];
-            pane.replaceChildren(h('div', { class: 'toolbar' }, h('div', { style: { minWidth: '200px' } }, S.field(t('code.search'), qsel)), h('div', { style: { minWidth: '160px' } }, S.field(t('cat.floor'), fsel)), finsel ? h('div', { style: { minWidth: '160px' } }, S.field(t('fin.title'), finsel)) : null, h('div', { style: { minWidth: '160px' } }, S.field(t('deal.stage'), ssel)), h('span', { class: 'spacer' }),
+            pane.replaceChildren(h('div', { class: 'toolbar' }, h('div', { style: { minWidth: '200px' } }, S.field(t('code.search'), qsel)), h('div', { style: { minWidth: '160px' } }, S.field(t('cat.floor'), fsel)), finsel ? h('div', { style: { minWidth: '160px' } }, S.field(t('fin.title'), finsel)) : null, clssel ? h('div', { style: { minWidth: '160px' } }, S.field(t('cls.filter'), clssel)) : null,
+              edit && !ro() ? h('button', { class: 'btn ghost', type: 'button', onclick: () => classesModal(b, floors, again) }, t('cls.manage')) : null, h('div', { style: { minWidth: '160px' } }, S.field(t('deal.stage'), ssel)), h('span', { class: 'spacer' }),
               edit && !S.isDemo() ? h('button', { class: 'btn ghost', type: 'button', title: t('cat.templateHint'), onclick: (e) => S.busy(e.currentTarget, () => S.api.openDoc('/apartments/import/template', null, t('cat.template')).catch(S.err)) }, t('cat.template')) : null, edit ? imp : null, edit ? h('label', { class: 'btn ghost', for: 'obj-imp' }, t('cat.import')) : null, edit ? h('button', { class: 'btn', onclick: () => aptForm(null, floorFor(), again) }, t('cat.addApt')) : null), holder);
             draw();
           },
@@ -1357,6 +1364,53 @@
             md.close(); S.toast(t(leader ? 'chg.done' : 'chg.sent'), 'ok'); await reload();
           } catch (er) { S.showErrors(form, er); }
         });
+      });
+    }
+
+    /* Classes of a building (KLASS_REMONT_RAQAM PR Б): the default class, a class for the apartments of chosen floors
+       («как у дома» clears their own), and «Продано по классам». Every change is in the audit log (server). */
+    async function classesModal(b, floors, done) {
+      const opts = (none) => [['', t(none)]].concat(['Economy', 'Comfort', 'Business', 'Vip'].map((c) => [c, t('cls.' + c.toLowerCase())]));
+      const def = S.select('defaultClass', opts('cls.none'), b.defaultClass || '');
+      const saveDef = h('button', { class: 'btn ghost', type: 'button' }, t('common.save'));
+      const homeFloors = floors.filter((f) => !f.commercial && !f.parking && f.number > 0);
+      const boxes = homeFloors.map((f) => h('label', { class: 'check cls-floor' }, h('input', { type: 'checkbox', value: f.id }), t('floor.n', { n: f.number })));
+      const bulkCls = S.select('bulkClass', opts('cls.asBuilding'), 'Vip');
+      const apply = h('button', { class: 'btn', type: 'button' }, t('cls.applyFloors'));
+      const sales = h('div');
+      const body = h('div', { class: 'stack' },
+        h('div', { class: 'card flat stack' }, h('h3', null, t('cls.default')), h('div', { class: 'row', style: { gap: '10px', alignItems: 'flex-end' } }, S.field(t('cls.filter'), def), saveDef)),
+        h('div', { class: 'card flat stack' }, h('h3', null, t('cls.floors')), h('p', { class: 'hint' }, t('cls.floorsHint')), h('div', { class: 'cls-floors' }, boxes),
+          h('div', { class: 'row', style: { gap: '10px', alignItems: 'flex-end' } }, S.field(t('cls.filter'), bulkCls), apply)),
+        h('div', { class: 'card flat stack' }, h('h3', null, t('cls.sales')), sales));
+      const md = S.modal({ title: t('cls.manage'), body, wide: true, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => { md.close(); done && done(); } }, t('common.close'))] });
+      saveDef.addEventListener('click', () => S.busy(saveDef, async () => { try { const r = await S.api.setBuildingClass(b.id, def.value || null); b.defaultClass = r && r.defaultClass; S.toast(t('common.saved'), 'ok'); } catch (er) { S.err(er); } }));
+      apply.addEventListener('click', () => S.busy(apply, async () => {
+        const ids = boxes.map((x) => x.querySelector('input')).filter((i) => i.checked).map((i) => i.value);
+        if (!ids.length) { S.toast(t('cls.pickFloors'), 'bad'); return; }
+        try { const r = await S.api.assignFloorsClass(b.id, ids, bulkCls.value || null); S.toast(t('cls.applied', { n: r.apartments }), 'ok'); } catch (er) { S.err(er); }
+      }));
+      try {
+        const rows = await S.api.classSales(b.id);
+        sales.replaceChildren(rows.length ? S.tbl([{ label: t('cls.filter'), render: (r) => (r.class ? t('cls.' + String(r.class).toLowerCase()) : t('cls.none')) },
+          { label: t('fin.col.deals'), r: true, num: true, render: (r) => r.deals }, { label: t('deal.price'), r: true, num: true, render: (r) => S.fmt.money(r.sum, r.currency) }], rows) : h('p', { class: 'hint' }, t('cls.noSales')));
+      } catch (er) { sales.replaceChildren(h('p', { class: 'hint' }, er.message)); }
+    }
+
+    // The developer's descriptions of the classes in three languages: what a class includes is theirs to say.
+    async function classInfoModal() {
+      const list = await S.api.ownApartmentClasses().catch((er) => { S.err(er); return null; });
+      if (!list) return;
+      const area = (name, v) => { const x = h('textarea', { class: 'inp', name, id: 'ci-' + name, rows: 3, maxlength: 2000 }); x.value = v || ''; return x; };
+      const rows = list.map((r) => ({ cls: r.class, ru: area(r.class + '-ru', r.descriptionRu), tg: area(r.class + '-tg', r.descriptionTg), en: area(r.class + '-en', r.descriptionEn) }));
+      const form = h('form', { class: 'stack', id: 'clsinfo', novalidate: true }, h('p', { class: 'hint' }, t('cls.describeHint')),
+        rows.map((r) => h('fieldset', { class: 'card flat stack' }, h('legend', null, t('cls.' + String(r.cls).toLowerCase())),
+          S.field(t('cls.descRu'), r.ru), h('div', { class: 'grid g2' }, S.field(t('cls.descTg'), r.tg), S.field(t('cls.descEn'), r.en)))));
+      const btn = h('button', { class: 'btn', type: 'submit', form: 'clsinfo' }, t('common.save'));
+      const md = S.modal({ title: t('cls.describe'), body: form, wide: true, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), btn] });
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault(); S.showErrors(form, null);
+        await S.busy(btn, async () => { try { await S.api.saveApartmentClasses(rows.map((r) => ({ class: r.cls, descriptionRu: r.ru.value.trim() || null, descriptionTg: r.tg.value.trim() || null, descriptionEn: r.en.value.trim() || null }))); md.close(); S.toast(t('common.saved'), 'ok'); } catch (er) { S.showErrors(form, er); } });
       });
     }
 
@@ -1618,9 +1672,12 @@
       const f = (n, o) => S.input(n, o);
       const num = f('number', { type: 'number', value: a ? a.number : '' }), rooms = f('rooms', { type: 'number', min: 0, max: 6, value: a ? a.rooms : 1 }), area = f('area', { type: 'number', step: '0.1', value: a ? a.area : '' }), pps = f('pricePerSqm', { type: 'number', value: a ? a.pricePerSqm : '' }), slot = f('planSlot', { type: 'number', min: 0, max: 7, value: a && a.planSlot !== null ? a.planSlot : '' }), m3 = f('model3dId', { value: a && a.model3dId ? a.model3dId : '' });
       const form = h('form', { class: 'stack', id: 'aptform', novalidate: true }, h('div', { class: 'grid g2' }, S.field(t('cat.number'), num), S.field(t('f.rooms'), rooms, t('cat.studioHint'))), h('div', { class: 'grid g2' }, S.field(t('f.area') + ' (' + t('u.m2') + ')', area), S.field(t('cat.pps') + ' (TJS)', pps)), h('div', { class: 'grid g2' }, S.field(t('cat.slot'), slot, t('cat.slotHint')), S.field(t('cat.model3d'), m3, t('cat.model3dHint'))));
+      // the apartment's own class (KLASS_REMONT_RAQAM PR Б): «как у дома» or one of the four
+      const clsSel = a ? S.select('ownClass', [['', t('cls.asBuilding')]].concat(['Economy', 'Comfort', 'Business', 'Vip'].map((c) => [c, t('cls.' + c.toLowerCase())])), a.ownClass || '') : null;
+      if (clsSel) form.append(S.field(t('cls.own'), clsSel, t('cls.ownHint')));
       const btn = h('button', { class: 'btn', type: 'submit', form: 'aptform' }, t('common.save'));
       const md = S.modal({ title: a ? t('cat.editApt', { n: a.number }) : t('cat.addApt'), body: form, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), btn] });
-      form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try { const body = { number: +num.value, rooms: +rooms.value, area: +area.value, pricePerSqm: +pps.value, planSlot: slot.value === '' ? undefined : +slot.value, model3dId: m3.value || null }; if (a) await S.api.updateApartment(a.id, body); else await S.api.createApartment(Object.assign(body, { floorId: floor.id })); S.toast(t('common.saved'), 'ok'); md.close(); done && done(); } catch (er) { S.showErrors(form, er); } }); });
+      form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try { const body = { number: +num.value, rooms: +rooms.value, area: +area.value, pricePerSqm: +pps.value, planSlot: slot.value === '' ? undefined : +slot.value, model3dId: m3.value || null }; if (a) { await S.api.updateApartment(a.id, body); if (clsSel && (clsSel.value || null) !== (a.ownClass || null)) await S.api.setApartmentClass(a.id, clsSel.value || null); } else await S.api.createApartment(Object.assign(body, { floorId: floor.id })); S.toast(t('common.saved'), 'ok'); md.close(); done && done(); } catch (er) { S.showErrors(form, er); } }); });
     }
 
     function stageForm(s, bid, done) {

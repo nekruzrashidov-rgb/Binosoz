@@ -342,6 +342,10 @@ public static class ErrorCatalog
         E("С этого адреса уже есть несколько активных броней. Чтобы забронировать ещё, свяжитесь с менеджером", "booking_ip_limit", "Аз ин суроға аллакай якчанд брони фаъол ҳаст. Барои боз брон кардан бо менеҷер тамос гиред", "There are already several active bookings from this address. To book more, contact a manager");
         E("Бронировать на клиента может только менеджер", "manager_only", "Танҳо менеҷер метавонад барои мизоҷ брон кунад", "Only a manager can book for a customer");
 
+        // ---------- классы квартир (KLASS_REMONT_RAQAM PR Б) ----------
+        E(Sitora.Infrastructure.Services.ApartmentClassService.FloorsRequired, "floors_required", "Ошёнаҳои ҳамин биноро интихоб кунед", "Choose floors of this building");
+
+        E("Доступно сотрудникам организации", "org_staff_only", "Барои кормандони ташкилот дастрас аст", "Available to the organization's staff");
         // ---------- отделка (XONAI_MAN PR 3) ----------
         E(Sitora.Infrastructure.Services.FinishLevelService.NotFound, "finish_level_not_found", "Сатҳи ороиш ёфт нашуд", "Finish level not found");
         E(Sitora.Infrastructure.Services.FinishLevelService.CodeTaken, "finish_level_code_taken", "Сатҳ бо чунин рамз дар ин бино аллакай ҳаст", "A level with this code already exists in this building");

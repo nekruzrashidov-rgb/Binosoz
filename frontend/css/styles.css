@@ -3688,3 +3688,21 @@ tr.wk-inactive > * { color: var(--muted); }
 .tbl tbody tr.fin-1 td:last-child { box-shadow: inset -4px 0 0 var(--good); }
 .tbl tbody tr.fin-2 td:last-child { box-shadow: inset -4px 0 0 var(--warn); }
 .tbl tbody tr.fin-3 td:last-child { box-shadow: inset -4px 0 0 var(--accent); }
+
+/* Apartment classes (KLASS_REMONT_RAQAM PR Б): a small framed badge, the frame colour per class; the comparison of the
+   developer's descriptions side by side. */
+.nr-class-badge { display: inline-flex; align-items: center; margin-left: 8px; padding: 2px 8px; border: 1px solid var(--field-line); border-radius: 2px;
+  font: 600 11px/1.6 Manrope, system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); vertical-align: middle; white-space: nowrap; }
+.nr-unit-card .nr-class-badge { margin: 4px 0 0; align-self: flex-start; }
+.nr-class-badge.cls-economy { border-color: var(--muted); }
+.nr-class-badge.cls-comfort { border-color: var(--info); }
+.nr-class-badge.cls-business { border-color: var(--good); }
+.nr-class-badge.cls-vip { border-color: var(--accent); color: var(--accent-text); }
+.nr-class-compare-row { margin: 4px 0 16px; }
+.nr-class-compare { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 16px; }
+.nr-class-col h3 { margin: 0 0 8px; }
+.nr-class-col p { margin: 0; white-space: pre-line; color: var(--ink-2); }
+@media (max-width: 720px) { .nr-class-compare { grid-template-columns: 1fr; } }
+.nr-class-badge.own { border-style: dashed; }
+.cls-floors { display: flex; flex-wrap: wrap; gap: 6px 14px; max-height: 220px; overflow: auto; }
+.cls-floor { min-height: 32px; }

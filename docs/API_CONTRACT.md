@@ -868,3 +868,18 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 `POST /deals`: + `finishLevelId`. `DealResponse`: + `finishLevelId`, `finishName`, `finishPrice` (входит в `price`).
 `ApartmentResponse` сотруднику: + `finishName` (уровень открытой сделки). Договор: `{{finish.line}}`, `{{finish.name}}`,
 `{{finish.price}}`, `{{finish.includes}}`.
+
+## Классы квартир (KLASS_REMONT_RAQAM, PR Б)
+
+| Метод | Путь | Кто | Что |
+|---|---|---|---|
+| GET | `/buildings/{id}/apartments?class=Vip`, `/floors/{id}/apartments?class=` | все | Фильтр по действующему классу (свой или дома) — на сервере |
+| PUT | `/buildings/{id}/class` | Content, руководители | `{ defaultClass }` — класс дома по умолчанию (null — без класса) |
+| PUT | `/apartments/{id}/class` | Content, руководители | `{ class }` — свой класс квартиры (null — как у дома) |
+| POST | `/buildings/{id}/class/floors` | Content, руководители | `{ floorIds, class }` — класс жилым помещениям этажей → `{ apartments }` |
+| GET | `/public/{orgSlug}/apartment-classes` | все | Описания классов на языке запроса — только заполненные |
+| GET/PUT | `/owner/apartment-classes` | Content, руководители | Описания классов организации (ru/tg/en) |
+| GET | `/deals/class-sales?buildingId=` | сотрудники | «Продано по классам»: `[{ class, deals, sum, currency }]` |
+
+`ApartmentResponse`: + `class` (действующий), `ownClass` (свой). `BuildingResponse`: + `defaultClass`. Менеджер на изменениях
+класса — 403; каждое изменение — `AuditLog ClassChanged` / `Updated`.

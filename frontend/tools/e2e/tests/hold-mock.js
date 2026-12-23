@@ -3,8 +3,8 @@
 // role — 'Manager' or 'Owner'; lang — the site's language. Returns the state: the deal's apartment, the requests, what was sent.
 const BLD = { id: 'bA', name: 'Блок A', nameRu: 'Блок A', blockCode: 'A', floorsCount: 2, totalApartments: 4, freeApartments: 2, isPublished: true };
 const APTS = [
-  { id: 'a1', buildingId: 'bA', floorId: 'fA1', floorNumber: 3, number: 1, rooms: 2, area: 64.5, pricePerM2: 7000, price: 451500, currency: 'TJS', status: 'Sold', planSlot: 0, kind: 'Residential', blockCode: 'A', code: 'RT-A-03-01', isClosed: true },
-  { id: 'a2', buildingId: 'bA', floorId: 'fA1', floorNumber: 3, number: 2, rooms: 3, area: 82.1, pricePerM2: 7000, price: 574700, currency: 'TJS', status: 'Free', planSlot: 1, kind: 'Residential', blockCode: 'A', code: 'RT-A-03-02' },
+  { id: 'a1', buildingId: 'bA', floorId: 'fA1', floorNumber: 3, number: 1, rooms: 2, area: 64.5, pricePerM2: 7000, price: 451500, currency: 'TJS', status: 'Sold', planSlot: 0, kind: 'Residential', blockCode: 'A', code: 'RT-A-03-01', isClosed: true, class: 'Business' },
+  { id: 'a2', buildingId: 'bA', floorId: 'fA1', floorNumber: 3, number: 2, rooms: 3, area: 82.1, pricePerM2: 7000, price: 574700, currency: 'TJS', status: 'Free', planSlot: 1, kind: 'Residential', blockCode: 'A', code: 'RT-A-03-02', class: 'Comfort' },
 ];
 function deal(apartmentId) {
   const a = APTS.find((x) => x.id === apartmentId);
@@ -41,6 +41,12 @@ async function crm(page, role, lang) {
       return json(201, r);
     }
     if (p === '/apartment-change-requests') return json(200, state.requests);
+    // classes (KLASS_REMONT_RAQAM PR Б)
+    if (p === '/buildings/bA/class/floors') return json(200, { apartments: 2 });
+    if (p === '/buildings/bA/class') return json(200, Object.assign({}, BLD, { defaultClass: JSON.parse(req.postData()).defaultClass }));
+    if (p === '/deals/class-sales') return json(200, [{ class: 'Business', deals: 3, sum: 1500000, currency: 'TJS' }]);
+    if (p === '/owner/apartment-classes' && req.method() === 'GET') return json(200, ['Economy', 'Comfort', 'Business', 'Vip'].map((c) => ({ class: c, description: null, descriptionRu: null, descriptionTg: null, descriptionEn: null })));
+    if (p === '/owner/apartment-classes') return json(200, JSON.parse(req.postData()));
     // finish levels (XONAI_MAN PR 3)
     if (p === '/buildings/bA/finish-levels' && req.method() === 'GET') return json(200, state.levels);
     if (p === '/buildings/bA/finish-levels' && req.method() === 'POST') { const b = JSON.parse(req.postData()); const l = Object.assign({ id: 'l' + (state.levels.length + 1), buildingId: 'bA', name: b.nameRu, includes: [], imageUrl: null }, b); state.levels.push(l); return json(201, l); }
