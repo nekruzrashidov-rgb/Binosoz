@@ -12,6 +12,10 @@ public class Organization : BaseEntity
     // Короткое имя для адреса публичного сайта застройщика: латиница, цифры, дефис.
     // Оно же поддомен: richtower → richtower.sitora.tj.
     public string Slug { get; set; } = string.Empty;
+
+    // Префикс постоянных кодов квартир (2–4 латинские буквы, UnitCodes): RT → RT-A-12-05. Меняется только для новых квартир —
+    // выданные коды постоянны.
+    public string? UnitCodePrefix { get; set; }
     public bool IsActive { get; set; } = true;
 
     // Бренд на сайте и в письмах (white-label).

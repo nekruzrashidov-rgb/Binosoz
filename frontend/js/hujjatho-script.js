@@ -328,7 +328,8 @@
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const unit = inp.value.trim().replace(/А/g, 'A').replace(/В/g, 'B').replace(/С/g, 'C').replace(/а/g, 'a').replace(/в/g, 'b').replace(/с/g, 'c');
-      if (!/^([A-Za-z]{1,3}\s*[-–\s]\s*)?\d{1,5}$/.test(unit)) { out.replaceChildren(h('div', { class: 'card verify-card bad' }, h('p', null, t('verify.aptBad')))); return; }
+      // the number as on the door (A-61) or the permanent code (RT-A-12-05)
+      if (!/^([A-Za-z]{1,3}\s*[-–\s]\s*)?\d{1,5}$/.test(unit) && !/^[A-Za-z]{2,4}(-[A-Za-z0-9]{1,3})?-P?\d{1,2}-\d{2,3}(-\d{1,3})?$/.test(unit)) { out.replaceChildren(h('div', { class: 'card verify-card bad' }, h('p', null, t('verify.aptBad')))); return; }
       await S.busy(btn, async () => {
         try {
           const r = await S.api.checkApartment(unit);
@@ -337,6 +338,7 @@
           out.replaceChildren(h('article', { class: 'card verify-card ' + (st === 'free' ? 'ok' : 'warn') },
             h('h2', null, t('verify.aptLine', { unit: r.unit, status: t('status.' + st) })),
             h('dl', { class: 'verify-list' },
+              ...(r.code ? row(t('code.col'), h('span', { class: 'code-cell', translate: 'no' }, r.code)) : []),
               ...row(t('verify.contract'), r.contractValid ? t('verify.contractValid') : t('verify.contractNone')),
               ...(r.contractDate ? row(t('verify.date'), S.fmt.date(r.contractDate)) : []),
               ...row(t('verify.org'), r.organization)),
@@ -374,7 +376,8 @@
           ...row(t('verify.date'), r.date ? S.fmt.date(r.date) : '—'),
           ...row(t('verify.org'), r.organization),
           ...row(t('verify.lang'), r.lang ? t('ctr.lang.' + r.lang) : '—'),
-          ...(r.unit ? row(t('verify.apt'), t('verify.aptLine', { unit: r.unit, status: t('status.' + aptStatus(r.apartmentStatus)) })) : [])),
+          ...(r.unit ? row(t('verify.apt'), t('verify.aptLine', { unit: r.unit, status: t('status.' + aptStatus(r.apartmentStatus)) })) : []),
+          ...(r.apartmentCode ? row(t('code.col'), h('span', { class: 'code-cell', translate: 'no' }, r.apartmentCode)) : [])),
         h('p', { class: 'hint' }, t(ok ? 'verify.okHint' : 'verify.replacedHint'))));
     }, (e) => {
       result.replaceChildren(h('div', { class: 'card verify-card bad' }, h('h2', null, e.status === 404 ? t('verify.notFound') : t('verify.error')), h('p', null, e.status === 404 ? t('verify.notFoundHint') : e.message)));

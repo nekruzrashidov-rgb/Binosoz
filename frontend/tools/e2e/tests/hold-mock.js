@@ -3,13 +3,13 @@
 // role — 'Manager' or 'Owner'; lang — the site's language. Returns the state: the deal's apartment, the requests, what was sent.
 const BLD = { id: 'bA', name: 'Блок A', nameRu: 'Блок A', blockCode: 'A', floorsCount: 2, totalApartments: 4, freeApartments: 2, isPublished: true };
 const APTS = [
-  { id: 'a1', floorId: 'fA1', floorNumber: 3, number: 1, rooms: 2, area: 64.5, pricePerM2: 7000, price: 451500, currency: 'TJS', status: 'Sold', planSlot: 0, kind: 'Residential', blockCode: 'A' },
-  { id: 'a2', floorId: 'fA1', floorNumber: 3, number: 2, rooms: 3, area: 82.1, pricePerM2: 7000, price: 574700, currency: 'TJS', status: 'Free', planSlot: 1, kind: 'Residential', blockCode: 'A' },
+  { id: 'a1', floorId: 'fA1', floorNumber: 3, number: 1, rooms: 2, area: 64.5, pricePerM2: 7000, price: 451500, currency: 'TJS', status: 'Sold', planSlot: 0, kind: 'Residential', blockCode: 'A', code: 'RT-A-03-01', isClosed: true },
+  { id: 'a2', floorId: 'fA1', floorNumber: 3, number: 2, rooms: 3, area: 82.1, pricePerM2: 7000, price: 574700, currency: 'TJS', status: 'Free', planSlot: 1, kind: 'Residential', blockCode: 'A', code: 'RT-A-03-02' },
 ];
 function deal(apartmentId) {
   const a = APTS.find((x) => x.id === apartmentId);
   return { id: 'd1', apartmentId, apartmentNumber: a.number, blockCode: 'A', buildingName: 'Блок A', customerId: 'c1', customerName: 'Покупатель Тестов', managerId: 'u9', managerName: 'Менеджер',
-    stage: 'Contract', price: a.price, discount: 0, finalPrice: a.price, currency: 'TJS', createdAt: '2026-12-01T08:00:00Z', updatedAt: '2026-12-01T08:00:00Z' };
+    stage: 'Contract', apartmentCode: a.code, price: a.price, discount: 0, finalPrice: a.price, currency: 'TJS', createdAt: '2026-12-01T08:00:00Z', updatedAt: '2026-12-01T08:00:00Z' };
 }
 const PAYMENT = { id: 'p1', dealId: 'd1', amount: 50000, currency: 'TJS', amountInDealCurrency: 50000, amountTjs: 50000, paidAt: '2026-12-05', method: 'BankTransfer', isReversed: false, createdAt: '2026-12-05T08:00:00Z' };
 

@@ -1619,3 +1619,40 @@ BEGIN
 
   RAISE NOTICE 'Адрес ЖК «%»: изменено записей — %', addr, n;
 END $$;
+
+-- Постоянные коды квартир (KLASS_REMONT_RAQAM, PR А; формат — UnitCodes, docs/DECISIONS.md): квартиры, вставленные этим
+-- скриптом напрямую, получают код так же, как от приложения: ПРЕФИКС-БЛОК-ЭТАЖ-МЕСТО; выданные коды не повторяются
+-- (реестр IssuedUnitCodes: занятый код — суффикс -2, -3…). Повторный запуск ничего не меняет.
+UPDATE "Organizations" o SET "UnitCodePrefix" = COALESCE(
+  (SELECT CASE WHEN count(*) >= 2 THEN upper(string_agg(left(x.w, 1), '' ORDER BY x.ord)) END
+     FROM (SELECT t.w, t.ord FROM unnest(string_to_array(o."Name", ' ')) WITH ORDINALITY AS t(w, ord)
+           WHERE t.w ~ '^[A-Za-z]' ORDER BY t.ord LIMIT 4) x),
+  CASE WHEN length(regexp_replace(o."Slug", '[^A-Za-z]', '', 'g')) >= 2
+       THEN upper(left(regexp_replace(o."Slug", '[^A-Za-z]', '', 'g'), 2)) END,
+  'AP')
+WHERE o."UnitCodePrefix" IS NULL;
+
+WITH base AS (
+  SELECT a."Id", b."OrganizationId" AS org,
+    o."UnitCodePrefix" || '-' || COALESCE(upper(b."BlockCode") || '-', '') ||
+    CASE WHEN f."Number" < 0 THEN 'P' || (-f."Number")::text
+         WHEN f."Number" < 10 THEN '0' || f."Number"::text ELSE f."Number"::text END || '-' ||
+    CASE WHEN a."PlanSlot" + 1 < 10 THEN '0' || (a."PlanSlot" + 1)::text ELSE (a."PlanSlot" + 1)::text END AS code
+  FROM "Apartments" a
+  JOIN "Floors" f ON f."Id" = a."FloorId"
+  JOIN "Buildings" b ON b."Id" = f."BuildingId"
+  JOIN "Organizations" o ON o."Id" = b."OrganizationId"
+  WHERE a."Code" = ''),
+numbered AS (
+  SELECT base."Id", base.org, base.code,
+    row_number() OVER (PARTITION BY base.org, base.code ORDER BY base."Id")
+      + (SELECT count(*) FROM "IssuedUnitCodes" i WHERE i."OrganizationId" = base.org
+           AND (i."Code" = base.code OR i."Code" LIKE base.code || '-%')) AS rn
+  FROM base)
+UPDATE "Apartments" a SET "Code" = CASE WHEN n.rn = 1 THEN n.code ELSE n.code || '-' || n.rn END
+FROM numbered n WHERE n."Id" = a."Id";
+
+INSERT INTO "IssuedUnitCodes" ("OrganizationId", "Code", "ApartmentId", "IssuedAt")
+SELECT b."OrganizationId", a."Code", a."Id", now()
+FROM "Apartments" a JOIN "Floors" f ON f."Id" = a."FloorId" JOIN "Buildings" b ON b."Id" = f."BuildingId"
+WHERE a."Code" <> '' AND NOT EXISTS (SELECT 1 FROM "IssuedUnitCodes" i WHERE i."OrganizationId" = b."OrganizationId" AND i."Code" = a."Code");

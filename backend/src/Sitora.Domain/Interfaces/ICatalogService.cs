@@ -14,6 +14,8 @@ public interface ICatalogService
     Task<PagedResult<FloorResponse>> GetFloorsAsync(Guid buildingId, int page, int pageSize, CancellationToken ct = default);
     Task<PagedResult<ApartmentResponse>> GetApartmentsAsync(Guid floorId, int page, int pageSize, CancellationToken ct = default);
     Task<PagedResult<ApartmentResponse>> GetBuildingApartmentsAsync(Guid buildingId, int page, int pageSize, CancellationToken ct = default);
+    // «Карта дома» (тур, план этажа): все помещения, закрытые для гостя — «Продана» без цены.
+    Task<PagedResult<ApartmentResponse>> GetBuildingUnitsAsync(Guid buildingId, CancellationToken ct = default);
     Task<ApartmentResponse> GetApartmentAsync(Guid id, CancellationToken ct = default);
 
     Task<BuildingResponse> CreateBuildingAsync(SaveBuildingRequest request, CancellationToken ct = default);

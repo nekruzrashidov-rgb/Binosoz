@@ -64,4 +64,6 @@ public record CabinetDealResponse(
     Guid ApartmentId = default,
     // Дом введён в эксплуатацию (дата) и выбранное покупателем время приёмки (UTC) — «Выберите время приёмки».
     DateOnly? CommissionedOn = null,
-    DateTime? AcceptanceAt = null);
+    DateTime? AcceptanceAt = null,
+    // Постоянный код квартиры («RT-A-12-05»).
+    string? ApartmentCode = null);

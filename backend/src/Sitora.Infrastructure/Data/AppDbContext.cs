@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
+using Sitora.Domain.Common;
 using Sitora.Domain.Entities;
 using Sitora.Domain.Enums;
 using Sitora.Domain.Interfaces;
@@ -45,6 +46,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<Deal> Deals => Set<Deal>();
     public DbSet<ApartmentChangeRequest> ApartmentChangeRequests => Set<ApartmentChangeRequest>();
+    public DbSet<IssuedUnitCode> IssuedUnitCodes => Set<IssuedUnitCode>();
     public DbSet<PaymentPlan> PaymentPlans => Set<PaymentPlan>();
     public DbSet<PaymentScheduleItem> PaymentScheduleItems => Set<PaymentScheduleItem>();
     public DbSet<Payment> Payments => Set<Payment>();
@@ -186,6 +188,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
     {
         StampTimestamps();
         await ApartmentBuildingsAsync(cancellationToken);
+        await UnitCodesAsync(cancellationToken);
         return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
@@ -193,6 +196,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
     {
         StampTimestamps();
         ApartmentBuildingsAsync(CancellationToken.None).GetAwaiter().GetResult();
+        UnitCodesAsync(CancellationToken.None).GetAwaiter().GetResult();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
@@ -218,6 +222,49 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
         foreach (var a in pending)
             if (buildings.TryGetValue(a.FloorId, out var b))
                 a.BuildingId = b;
+    }
+
+    // Постоянный код новой квартиры (UnitCodes): префикс организации, блок, этаж, место. Этаж, дом и организация могут быть
+    // ещё не сохранены (сидеры, 3D-помощник создают их вместе) — тогда берутся из того, что отслеживает контекст. Выданный
+    // однажды код (реестр IssuedUnitCode) повторно не выдаётся: совпадение — суффикс -2, -3….
+    private async Task UnitCodesAsync(CancellationToken ct)
+    {
+        var added = ChangeTracker.Entries<Apartment>().Where(e => e.State == EntityState.Added && string.IsNullOrEmpty(e.Entity.Code))
+            .Select(e => e.Entity).ToList();
+        if (added.Count == 0)
+            return;
+        Floor? TrackedFloor(Guid id) => ChangeTracker.Entries<Floor>().Select(e => e.Entity).FirstOrDefault(f => f.Id == id);
+        Building? TrackedBuilding(Guid id) => ChangeTracker.Entries<Building>().Select(e => e.Entity).FirstOrDefault(b => b.Id == id);
+        Organization? TrackedOrganization(Guid id) => ChangeTracker.Entries<Organization>().Select(e => e.Entity).FirstOrDefault(o => o.Id == id);
+
+        var taken = new Dictionary<Guid, HashSet<string>>();
+        foreach (var a in added)
+        {
+            var floor = a.Floor ?? TrackedFloor(a.FloorId);
+            var floorNumber = floor?.Number ?? await Floors.IgnoreQueryFilters().Where(f => f.Id == a.FloorId).Select(f => f.Number).FirstAsync(ct);
+            var buildingId = a.BuildingId != Guid.Empty ? a.BuildingId : floor?.BuildingId ?? Guid.Empty;
+            var building = floor?.Building ?? TrackedBuilding(buildingId);
+            var (orgId, block) = building is not null
+                ? (building.OrganizationId, building.BlockCode)
+                : await Buildings.IgnoreQueryFilters().Where(b => b.Id == buildingId).Select(b => new ValueTuple<Guid, string?>(b.OrganizationId, b.BlockCode)).FirstAsync(ct);
+            var org = building?.Organization ?? TrackedOrganization(orgId);
+            var (prefix, name, slug) = org is not null
+                ? (org.UnitCodePrefix, org.Name, org.Slug)
+                : await Organizations.IgnoreQueryFilters().Where(o => o.Id == orgId).Select(o => new ValueTuple<string?, string, string>(o.UnitCodePrefix, o.Name, o.Slug)).FirstAsync(ct);
+            if (!UnitCodes.IsPrefix(prefix))
+                prefix = UnitCodes.DefaultPrefix(name, slug);
+
+            var code = UnitCodes.Make(prefix!, block, floorNumber, a.PlanSlot);
+            // Выданные коды организации читаются один раз на сохранение (сидер добавляет сотни квартир разом).
+            if (!taken.TryGetValue(orgId, out var used))
+                taken[orgId] = used = (await IssuedUnitCodes.AsNoTracking().Where(c => c.OrganizationId == orgId).Select(c => c.Code).ToListAsync(ct)).ToHashSet();
+            var candidate = code;
+            for (var n = 2; used.Contains(candidate); n++)
+                candidate = code + "-" + n;
+            used.Add(candidate);
+            a.AssignCode(candidate);
+            IssuedUnitCodes.Add(new IssuedUnitCode { OrganizationId = orgId, Code = candidate, ApartmentId = a.Id, IssuedAt = timeProvider.GetUtcNow().UtcDateTime });
+        }
     }
 
     private void StampTimestamps()

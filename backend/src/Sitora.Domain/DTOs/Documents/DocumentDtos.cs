@@ -101,7 +101,8 @@ public record DocumentVerifyResponse(
     string? Lang,
     // Квартира документа («A-61») и её статус сейчас — защита от продажи одной квартиры двоим; без ПДн и сумм.
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Unit = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] ApartmentStatus? ApartmentStatus = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] ApartmentStatus? ApartmentStatus = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? ApartmentCode = null);
 
 // Публичная проверка квартиры по номеру (/verify): статус, действует ли договор и его дата. Без имени покупателя, цены и сумм.
 public record ApartmentVerifyResponse(
@@ -109,4 +110,6 @@ public record ApartmentVerifyResponse(
     ApartmentStatus Status,
     bool ContractValid,
     DateOnly? ContractDate,
-    string Organization);
+    string Organization,
+    // Постоянный код квартиры («RT-A-12-05»).
+    string? Code = null);

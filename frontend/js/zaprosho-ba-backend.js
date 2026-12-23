@@ -91,7 +91,7 @@
       const area = num(pick(a, ['area', 'totalArea', 'squareMeters'], 0)), pps = num(pick(a, ['pricePerM2', 'pricePerSqm', 'pricePerSquareMeter'], 0));
       return { id: a.id, floorId: pick(a, ['floorId'], null), buildingId: pick(a, ['buildingId'], null), floor: floorNo !== undefined ? floorNo : num(pick(a, ['floorNumber', 'floor'], 0)), number: pick(a, ['number', 'apartmentNumber'], ''), rooms: num(pick(a, ['rooms', 'roomsCount'], 0)), area, pricePerSqm: pps, price: num(pick(a, ['price', 'totalPrice'], area * pps)), currency: String(pick(a, ['currency'], 'TJS')).toUpperCase(),
         // residential | penthouse | commercial (a shop of floors 1–2) | parking (a space of −1/−2).
-        kind: String(pick(a, ['kind'], 'Residential')).toLowerCase(), block: pick(a, ['blockCode', 'block'], null), layoutCode: a.layoutCode || null, windows: a.windows == null ? null : num(a.windows), windowSides: Array.isArray(a.windowSides) ? a.windowSides : null, terraceArea: a.terraceArea == null ? null : num(a.terraceArea), status: normStatus(pick(a, ['status'], 'free')), planSlot: pick(a, ['planSlot'], null) === null ? null : num(a.planSlot), model3dId: pick(a, ['model3dId'], null) };
+        kind: String(pick(a, ['kind'], 'Residential')).toLowerCase(), block: pick(a, ['blockCode', 'block'], null), layoutCode: a.layoutCode || null, windows: a.windows == null ? null : num(a.windows), windowSides: Array.isArray(a.windowSides) ? a.windowSides : null, terraceArea: a.terraceArea == null ? null : num(a.terraceArea), status: normStatus(pick(a, ['status'], 'free')), code: a.code || null, closed: !!a.isClosed, planSlot: pick(a, ['planSlot'], null) === null ? null : num(a.planSlot), model3dId: pick(a, ['model3dId'], null) };
     },
     lead(l) { return { id: l.id, name: pick(l, ['name', 'fullName', 'customerName'], ''), phone: pick(l, ['phone', 'phoneNumber'], ''), comment: pick(l, ['comment', 'message'], ''), status: leadStatus(pick(l, ['status'], 'New')), apiStatus: String(pick(l, ['status'], 'New')), managerId: pick(l, ['managerId'], null), assignee: pick(l, ['assignee', 'assignedTo', 'managerName', 'responsibleName'], ''), createdAt: pick(l, ['createdAt', 'created'], ''), apartmentId: pick(l, ['apartmentId'], null), buildingId: pick(l, ['buildingId'], null), source: String(pick(l, ['source'], 'Website')) }; },
     customer(c) { return { id: c.id, fullName: pick(c, ['fullName', 'name'], ''), phone: pick(c, ['phone'], ''), email: pick(c, ['email'], ''), passport: pick(c, ['passportData', 'passport', 'passportNumber'], ''), createdAt: pick(c, ['createdAt'], ''), dealsCount: pick(c, ['dealsCount'], null), homeBuildingId: pick(c, ['homeBuildingId'], null), isBuyer: !!pick(c, ['isBuyer'], false), managerId: pick(c, ['managerId'], null), managerName: pick(c, ['managerName'], null), deals: arr(c.deals).map(M.deal) }; },
@@ -101,7 +101,7 @@
       // The deal itself has no paid/remaining in the real API; they come from the schedule (see api.deal).
       const paid = pick(d, ['paid', 'paidAmount', 'totalPaid'], null);
       const remaining = pick(d, ['remaining', 'remainingAmount', 'balance'], null);
-      return { id: d.id, stage: normStage(pick(d, ['stage', 'status'], 'Lead')), stageReason: pick(d, ['stageReason', 'cancelReason'], ''), price, discount: disc, discountReason: pick(d, ['discountReason'], ''), currency: String(pick(d, ['currency', 'contractCurrency'], 'TJS')).toUpperCase(), apartmentId: pick(d, ['apartmentId'], apt.id), apartmentNumber: pick(d, ['apartmentNumber'], apt.number), blockCode: pick(d, ['blockCode'], null), apartmentKind: pick(d, ['apartmentKind'], null), floor: pick(d, ['floor', 'floorNumber'], apt.floorNumber !== undefined ? apt.floorNumber : apt.floor), rooms: pick(d, ['rooms'], apt.rooms), area: pick(d, ['area'], apt.area), buildingId: pick(d, ['buildingId'], apt.buildingId || null), bookingId: pick(d, ['bookingId'], null), buildingName: pick(d, ['buildingName'], ''), customerId: pick(d, ['customerId'], cu.id), customerName: pick(d, ['customerName'], cu.fullName || cu.name || ''), customerPhone: pick(d, ['customerPhone'], cu.phone || ''), managerName: pick(d, ['managerName', 'manager'], ''), managerId: pick(d, ['managerId'], null), createdAt: pick(d, ['createdAt'], ''), paid: paid === null ? null : num(paid), remaining: remaining === null ? (paid === null ? null : price - disc - num(paid)) : num(remaining), hasPlan: pick(d, ['hasPlan'], true) };
+      return { id: d.id, apartmentCode: d.apartmentCode || null, stage: normStage(pick(d, ['stage', 'status'], 'Lead')), stageReason: pick(d, ['stageReason', 'cancelReason'], ''), price, discount: disc, discountReason: pick(d, ['discountReason'], ''), currency: String(pick(d, ['currency', 'contractCurrency'], 'TJS')).toUpperCase(), apartmentId: pick(d, ['apartmentId'], apt.id), apartmentNumber: pick(d, ['apartmentNumber'], apt.number), blockCode: pick(d, ['blockCode'], null), apartmentKind: pick(d, ['apartmentKind'], null), floor: pick(d, ['floor', 'floorNumber'], apt.floorNumber !== undefined ? apt.floorNumber : apt.floor), rooms: pick(d, ['rooms'], apt.rooms), area: pick(d, ['area'], apt.area), buildingId: pick(d, ['buildingId'], apt.buildingId || null), bookingId: pick(d, ['bookingId'], null), buildingName: pick(d, ['buildingName'], ''), customerId: pick(d, ['customerId'], cu.id), customerName: pick(d, ['customerName'], cu.fullName || cu.name || ''), customerPhone: pick(d, ['customerPhone'], cu.phone || ''), managerName: pick(d, ['managerName', 'manager'], ''), managerId: pick(d, ['managerId'], null), createdAt: pick(d, ['createdAt'], ''), paid: paid === null ? null : num(paid), remaining: remaining === null ? (paid === null ? null : price - disc - num(paid)) : num(remaining), hasPlan: pick(d, ['hasPlan'], true) };
     },
     schedule(s) {
       let monthly = 0;
@@ -558,7 +558,13 @@
       if (!S.isDemo() && ids.length && ids.every(Boolean)) {
         try {
           const floorNo = new Map(want.map((f) => [String(f.id), f.number]));
-          const parts = await Promise.all(ids.map((id) => all('/buildings/' + id + '/apartments', undefined, 20, 1000)));
+          // The site (a guest, a buyer) takes the map of the house (/units): every unit in its place, the closed ones grey
+          // «Продана» without a price — the lists below drop them; staff take the full list. An older API without /units — the list.
+          const one = async (id) => {
+            if (!api.isStaff()) { try { return await all('/buildings/' + id + '/units', undefined, 1, 1000); } catch (e) { if (e.status !== 404) throw e; } }
+            return all('/buildings/' + id + '/apartments', undefined, 20, 1000);
+          };
+          const parts = await Promise.all(ids.map(one));
           return parts.flat().filter((a) => floorNo.has(String(a.floorId))).map((a) => M.apt(a, floorNo.get(String(a.floorId))));
         } catch (e) { if (e.status !== 404) throw e; }
       }
@@ -881,7 +887,7 @@
       return new Promise((ok, no) => { const el = document.createElement('script'); el.src = LIB; el.async = true; el.onload = () => (window.signalR ? ok(window.signalR) : no(new Error('signalR'))); el.onerror = no; document.head.append(el); });
     }
     const norm = (e) => ({ apartmentId: e.apartmentId, buildingId: e.buildingId, block: e.blockCode || null, floor: num(e.floorNumber), number: num(e.number),
-      status: normStatus(e.status), price: e.price == null ? null : num(e.price), currency: e.currency || null });
+      status: normStatus(e.status), price: e.price == null ? null : num(e.price), currency: e.currency || null, closed: !!e.closed, code: e.code || null });
     function send() { return conn && watched.size ? conn.invoke('Watch', [...watched]).catch(() => { /* not allowed or gone */ }) : Promise.resolve(); }
     // The hub is a bonus, never in the page's way: the client script is fetched only after the page has loaded.
     const loaded = () => (document.readyState === 'complete' ? Promise.resolve() : new Promise((ok) => window.addEventListener('load', ok, { once: true })));

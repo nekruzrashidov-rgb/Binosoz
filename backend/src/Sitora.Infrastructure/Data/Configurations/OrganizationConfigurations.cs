@@ -11,6 +11,7 @@ public class OrganizationConfiguration : IEntityTypeConfiguration<Organization>
         builder.ToTable("Organizations");
         builder.Property(o => o.Name).HasMaxLength(200).IsRequired();
         builder.Property(o => o.Slug).HasMaxLength(64).IsRequired();
+        builder.Property(o => o.UnitCodePrefix).HasMaxLength(Sitora.Domain.Common.UnitCodes.PrefixMaxLength);
         builder.HasIndex(o => o.Slug).IsUnique();
         // План участка ЖК — jsonb, не задан — null.
         builder.Property(o => o.SitePlan).HasJson();

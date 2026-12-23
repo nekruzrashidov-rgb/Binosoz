@@ -69,7 +69,8 @@ public class LayoutTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFact
         var list = await factory.CreateClient().GetFromJsonAsync<PagedResult<BuildingResponse>>("/api/v1/buildings?organization=nekruz&pageSize=100", TestJson.Options);
         var c = list!.Items.Single(b => b.BlockCode == "C");
         var floors = await factory.CreateClient().GetFromJsonAsync<PagedResult<FloorResponse>>($"/api/v1/buildings/{c.Id}/floors?pageSize=100", TestJson.Options);
-        var apts = await factory.CreateClient().GetFromJsonAsync<PagedResult<ApartmentResponse>>($"/api/v1/floors/{floors!.Items.Single(f => f.Number == 5).Id}/apartments", TestJson.Options);
+        // Весь этаж — у сотрудника (гостю проданные квартиры в списке не приходят).
+        var apts = await (await factory.CreateManagerClientAsync()).GetFromJsonAsync<PagedResult<ApartmentResponse>>($"/api/v1/floors/{floors!.Items.Single(f => f.Number == 5).Id}/apartments", TestJson.Options);
         Assert.Equal(8, apts!.Items.Count);
         Assert.All(apts.Items, x => Assert.Null(x.LayoutCode));
     }

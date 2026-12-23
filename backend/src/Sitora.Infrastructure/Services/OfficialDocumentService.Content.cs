@@ -37,7 +37,8 @@ public partial class OfficialDocumentService
         DateOnly? CommissionedOn,
         decimal FinalPrice,
         Currency Currency,
-        string ManagerName);
+        string ManagerName,
+        string? Code = null);
 
     private async Task<DealInfo> DealInfoAsync(Guid dealId, CancellationToken ct) =>
         await db.Deals.IgnoreQueryFilters().AsNoTracking().Where(d => d.Id == dealId)
@@ -45,7 +46,7 @@ public partial class OfficialDocumentService
                 d.Customer.UserId, d.Customer.FullName, d.Customer.Phone, d.Stage, d.BookingId, d.Apartment.Floor.Building.BlockCode,
                 d.Apartment.Kind, d.Apartment.Number, d.Apartment.Floor.Number, d.Apartment.Rooms, d.Apartment.Area,
                 d.Apartment.Floor.Building.NameRu, d.Apartment.Floor.Building.NameTg, d.Apartment.Floor.Building.Address,
-                d.Apartment.Floor.Building.CommissionedOn, d.Price - d.Discount, d.Currency, d.Manager.FullName))
+                d.Apartment.Floor.Building.CommissionedOn, d.Price - d.Discount, d.Currency, d.Manager.FullName, d.Apartment.Code))
             .FirstOrDefaultAsync(ct) ?? throw new NotFoundException("Сделка не найдена");
 
     private record BookingInfo(
@@ -69,7 +70,8 @@ public partial class OfficialDocumentService
         string BuildingAddress,
         decimal Price,
         Currency Currency,
-        string? OrgPhone);
+        string? OrgPhone,
+        string? Code = null);
 
     private async Task<BookingInfo> BookingInfoAsync(Guid bookingId, CancellationToken ct)
     {
@@ -85,13 +87,14 @@ public partial class OfficialDocumentService
                 x.Status, x.ExpiresAt, x.Apartment.Floor.Building.BlockCode, x.Apartment.Kind, x.Apartment.Number,
                 Floor = x.Apartment.Floor.Number, x.Apartment.Rooms, x.Apartment.Area, x.Apartment.Floor.Building.NameRu,
                 x.Apartment.Floor.Building.NameTg, x.Apartment.Floor.Building.Address, x.Apartment.Price, x.Apartment.Currency,
-                OrgPhone = x.Apartment.Floor.Building.Organization.Phone
+                OrgPhone = x.Apartment.Floor.Building.Organization.Phone,
+                x.Apartment.Code
             })
             .FirstOrDefaultAsync(ct) ?? throw new NotFoundException("Бронь не найдена");
         var dealId = await db.Deals.IgnoreQueryFilters().Where(d => d.BookingId == bookingId).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(ct);
         return new BookingInfo(b.Id, b.OrganizationId, b.BuildingId, dealId, b.CustomerUserId, b.CustomerName ?? b.LeadName ?? "",
             b.CustomerPhone ?? b.LeadPhone ?? "", b.Status, b.ExpiresAt, b.BlockCode, b.Kind, b.Number, b.Floor, b.Rooms, b.Area,
-            b.NameRu, b.NameTg, b.Address, b.Price, b.Currency, b.OrgPhone);
+            b.NameRu, b.NameTg, b.Address, b.Price, b.Currency, b.OrgPhone, b.Code);
     }
 
     private record ContractRef(string Number, DateOnly Date);
@@ -177,7 +180,9 @@ public partial class OfficialDocumentService
         return text;
     }
 
-    private static string Unit(string? block, ApartmentKind kind, int number, string lang) => UnitNames.Full(block, kind, number, lang);
+    // Помещение в документах: «Блок A, кв. 61 (код RT-A-12-05)» — постоянный код квартиры во всех документах сделки.
+    private static string Unit(string? block, ApartmentKind kind, int number, string lang, string? code = null) =>
+        UnitNames.Full(block, kind, number, lang) + (string.IsNullOrEmpty(code) ? "" : $" ({(lang == "tg" ? "рамз" : "код")} {code})");
 
     private static string BuildingName(string ru, string tg, Ctx ctx) => ctx.Tg && !string.IsNullOrWhiteSpace(tg) ? tg : ru;
 
@@ -231,7 +236,7 @@ public partial class OfficialDocumentService
             OfficialBlock.List(
                 F(ctx.T("Дом", "Бино"), BuildingName(b.BuildingRu, b.BuildingTg, ctx)),
                 F(ctx.T("Адрес", "Суроға"), b.BuildingAddress),
-                F(ctx.T("Помещение", "Бино (хона)"), Unit(b.Block, b.Kind, b.Number, ctx.Lang)),
+                F(ctx.T("Помещение", "Бино (хона)"), Unit(b.Block, b.Kind, b.Number, ctx.Lang, b.Code)),
                 F(ctx.T("Этаж", "Ошёна"), b.Floor.ToString(CultureInfo.InvariantCulture)),
                 F(ctx.T("Комнат", "Ҳуҷраҳо"), Rooms(b.Rooms, ctx)),
                 F(ctx.T("Площадь", "Масоҳат"), Area(b.Area)),
@@ -295,7 +300,7 @@ public partial class OfficialDocumentService
                 {
                     OfficialBlock.List(
                         F(ctx.T("Кому", "Ба"), deal.CustomerName + ", тел. " + deal.CustomerPhone),
-                        F(ctx.T("Объект", "Объект"), $"{BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {Unit(deal.Block, deal.Kind, deal.Number, ctx.Lang)}"),
+                        F(ctx.T("Объект", "Объект"), $"{BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {Unit(deal.Block, deal.Kind, deal.Number, ctx.Lang, deal.Code)}"),
                         F(ctx.T("Договор", "Шартнома"), ContractLine(contract, ctx))),
                     OfficialBlock.Paragraph(ctx.T(
                         $"Уведомляем, что по состоянию на {ctx.Date:dd.MM.yyyy} по графику платежей образовалась просроченная задолженность. " +
@@ -345,11 +350,11 @@ public partial class OfficialDocumentService
                 {
                     OfficialBlock.Paragraph(ctx.T(
                         $"{DeveloperLine(ctx)}, настоящим подтверждает, что покупатель {BuyerLine(buyer!, ctx)}, " +
-                        $"полностью оплатил(а) стоимость помещения {Unit(deal.Block, deal.Kind, deal.Number, "ru")} " +
+                        $"полностью оплатил(а) стоимость помещения {Unit(deal.Block, deal.Kind, deal.Number, "ru", deal.Code)} " +
                         $"({BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, этаж {deal.Floor}, площадь {Area(deal.Area)}) " +
                         $"{ByContract(contract, ctx)}.",
                         $"{DeveloperLine(ctx)}, бо ин тасдиқ менамояд, ки харидор {BuyerLine(buyer!, ctx)}, " +
-                        $"арзиши бино {Unit(deal.Block, deal.Kind, deal.Number, "tg")} " +
+                        $"арзиши бино {Unit(deal.Block, deal.Kind, deal.Number, "tg", deal.Code)} " +
                         $"({BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, ошёнаи {deal.Floor}, масоҳати {Area(deal.Area)}) " +
                         $"-ро {ByContract(contract, ctx)} пурра пардохт кардааст.")),
                     OfficialBlock.List(
@@ -404,7 +409,7 @@ public partial class OfficialDocumentService
                         $"ин санадро тартиб доданд, ки {(contract is null ? "аз рӯи аҳд" : "дар иҷрои шартномаи " + ContractLine(contract, ctx))} Иҷрокунанда супурд ва Ҳиссагузор бинои зеринро қабул кард:")),
                     OfficialBlock.List(
                         F(ctx.T("Дом", "Бино"), $"{BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}"),
-                        F(ctx.T("Помещение", "Бино (хона)"), Unit(deal.Block, deal.Kind, deal.Number, ctx.Lang)),
+                        F(ctx.T("Помещение", "Бино (хона)"), Unit(deal.Block, deal.Kind, deal.Number, ctx.Lang, deal.Code)),
                         F(ctx.T("Этаж / комнат", "Ошёна / ҳуҷраҳо"), $"{deal.Floor} / {Rooms(deal.Rooms, ctx)}"),
                         F(ctx.T("Площадь по договору", "Масоҳат аз рӯи шартнома"), Area(deal.Area)),
                         F(ctx.T("Площадь по обмеру", "Масоҳат аз рӯи ченкунӣ"), Area(input.ActualArea)),
@@ -483,8 +488,8 @@ public partial class OfficialDocumentService
                                 $"Ҳиссагузор аз {overdueSince:dd.MM.yyyy} пардохтҳоро аз рӯи ҷадвал пардохт намекунад — зиёда аз {s.OverdueMonths} моҳ. Тибқи шартнома (бахши «Бекоркунӣ», пардохт накардан) Иҷрокунанда ҳақ дорад онро яктарафа бекор кунад.")
                         : ctx.T("Дольщик отказался от исполнения договора по собственной инициативе.", "Ҳиссагузор бо ташаббуси худ аз иҷрои шартнома даст кашид.")),
                     OfficialBlock.Paragraph(ctx.T(
-                        $"Договор {ContractLine(contract, ctx)} в отношении помещения {Unit(deal.Block, deal.Kind, deal.Number, "ru")}, {BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, площадь {Area(deal.Area)} прекращается. Помещение остаётся у Застройщика и возвращается в продажу.",
-                        $"Шартномаи {ContractLine(contract, ctx)} нисбат ба бинои {Unit(deal.Block, deal.Kind, deal.Number, "tg")}, {BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, масоҳати {Area(deal.Area)} қатъ мегардад. Бино дар ихтиёри Иҷрокунанда мемонад ва ба фурӯш бармегардад.")),
+                        $"Договор {ContractLine(contract, ctx)} в отношении помещения {Unit(deal.Block, deal.Kind, deal.Number, "ru", deal.Code)}, {BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, площадь {Area(deal.Area)} прекращается. Помещение остаётся у Застройщика и возвращается в продажу.",
+                        $"Шартномаи {ContractLine(contract, ctx)} нисбат ба бинои {Unit(deal.Block, deal.Kind, deal.Number, "tg", deal.Code)}, {BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, масоҳати {Area(deal.Area)} қатъ мегардад. Бино дар ихтиёри Иҷрокунанда мемонад ва ба фурӯш бармегардад.")),
                     OfficialBlock.Heading(ctx.T("2. Расчёт возврата", "2. Ҳисоби баргардонидан")),
                     OfficialBlock.Table(ctx.Tg ? ["Модда", $"Маблағ, {cur}"] : ["Статья", $"Сумма, {cur}"],
                     [

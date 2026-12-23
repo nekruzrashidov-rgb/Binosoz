@@ -28,13 +28,18 @@ public class CatalogTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFac
         var residential = floors.Items.Where(f => !f.IsCommercial).ToList();
         Assert.Equal(Enumerable.Range(1, 20), residential.Select(f => f.Number));
 
+        // Весь дом — «карта» /units (проданные на своих местах); публичный список этажа проданных и оплаченных не содержит.
+        var map = await GetAsync<PagedResult<ApartmentResponse>>($"/api/v1/buildings/{building.Id}/units");
         var apartments = new List<ApartmentResponse>();
         foreach (var floor in residential)
         {
-            var page = await GetAsync<PagedResult<ApartmentResponse>>($"/api/v1/floors/{floor.Id}/apartments?pageSize=100");
-            Assert.Equal(8, page.Items.Count);
-            Assert.Equal(page.Items.Count(a => a.Status == ApartmentStatus.Free), floor.FreeApartments);
-            apartments.AddRange(page.Items);
+            var onFloor = map.Items.Where(a => a.FloorId == floor.Id).ToList();
+            Assert.Equal(8, onFloor.Count);
+            Assert.Equal(onFloor.Count(a => a.Status == ApartmentStatus.Free), floor.FreeApartments);
+            var list = await GetAsync<PagedResult<ApartmentResponse>>($"/api/v1/floors/{floor.Id}/apartments?pageSize=100");
+            Assert.Equal(onFloor.Count(a => !a.IsClosed), list.Items.Count);
+            Assert.DoesNotContain(list.Items, a => a.Status == ApartmentStatus.Sold || a.IsClosed);
+            apartments.AddRange(onFloor);
         }
 
         Assert.Equal(160, apartments.Count);

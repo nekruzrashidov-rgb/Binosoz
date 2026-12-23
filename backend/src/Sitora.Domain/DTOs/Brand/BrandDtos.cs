@@ -17,7 +17,9 @@ public record BrandResponse(
     decimal? Latitude = null,
     decimal? Longitude = null,
     string? AddressTg = null,
-    string? AddressEn = null);
+    string? AddressEn = null,
+    // Префикс постоянных кодов квартир (2–4 латинские буквы).
+    string? UnitCodePrefix = null);
 
 // Публичный ответ для сайта: бренд и только дома этого застройщика.
 public record PublicBrandResponse(
@@ -53,7 +55,9 @@ public record SaveOrganizationLocationRequest(decimal? Latitude = null, decimal?
 
 // Владелец меняет название, короткое имя (поддомен), цвет и контакты. Свой домен задаёт создатель платформы.
 public record UpdateBrandRequest(string Name, string Slug, string? PrimaryColor, string? Phone, string? Telegram, string? Address, string? Email = null,
-    string? AddressTg = null, string? AddressEn = null);
+    string? AddressTg = null, string? AddressEn = null,
+    // Префикс постоянных кодов квартир (2–4 латинские буквы); null — оставить как есть. Выданные коды не меняются.
+    string? UnitCodePrefix = null);
 
 // Создатель платформы: короткое имя и свой домен организации (null — без своего домена).
 public record UpdateOrganizationDomainRequest(string Slug, string? CustomDomain);

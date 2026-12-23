@@ -226,6 +226,8 @@ public class DealService(
 
             if (deal.IsClosed)
                 throw new BusinessRuleException(ChangeClosedDeal);
+            if (to.IsClosed)
+                throw new ConflictException(BookingService.ApartmentClosed);
             if (to.Status != ApartmentStatus.Free)
                 throw new ConflictException(ChangeTargetBusy);
             if (await db.Deals.IgnoreQueryFilters().AnyAsync(d => d.ApartmentId == to.Id && d.Stage != DealStage.Cancelled, ct))
@@ -259,6 +261,9 @@ public class DealService(
             {
                 var planBefore = new { plan.Total, Items = plan.Items.Count };
                 var paid = await db.Payments.Where(p => p.DealId == id).SumAsync(p => p.AmountInDealCurrency, ct);
+                // Оплаченная сделка закрывает и новую квартиру (старая освобождена вместе с бронью).
+                if (paid > 0 && to.Status is ApartmentStatus.Booked or ApartmentStatus.Sold && !to.PaidHold)
+                    to.MarkPaid();
                 PaymentScheduleCalculator.ApplyPriceChange(plan, deal.FinalPrice - oldFinal, paid, DushanbeTime.Today(timeProvider.GetUtcNow().UtcDateTime));
                 audit.Record(nameof(PaymentPlan), plan.Id, "Recalculated", planBefore, new { plan.Total, Items = plan.Items.Count, Paid = paid });
             }
@@ -292,8 +297,10 @@ public class DealService(
             throw new BusinessRuleException(ChangeSameApartment);
         if (await db.OrganizationOfApartmentAsync(request.NewApartmentId, ct) != deal.OrganizationId)
             throw new BusinessRuleException(ChangeOtherDeveloper);
-        var status = await db.Apartments.Where(a => a.Id == request.NewApartmentId).Select(a => a.Status).FirstAsync(ct);
-        if (status != ApartmentStatus.Free)
+        var target = await db.Apartments.Where(a => a.Id == request.NewApartmentId).Select(a => new { a.Status, a.PaidHold }).FirstAsync(ct);
+        if (target.Status == ApartmentStatus.Sold || target.PaidHold)
+            throw new ConflictException(BookingService.ApartmentClosed);
+        if (target.Status != ApartmentStatus.Free)
             throw new ConflictException(ChangeTargetBusy);
         if (await db.ApartmentChangeRequests.AnyAsync(r => r.DealId == id && r.Status == ApartmentChangeRequestStatus.Pending, ct))
             throw new ConflictException(ChangeRequestPending);
@@ -459,5 +466,6 @@ public class DealService(
         d.Apartment.Floor.Building.BlockCode,
         d.Apartment.Kind,
         d.Manager.FullName,
-        d.AcceptanceAt);
+        d.AcceptanceAt,
+        d.Apartment.Code);
 }

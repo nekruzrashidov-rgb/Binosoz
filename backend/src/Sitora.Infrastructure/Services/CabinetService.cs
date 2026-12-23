@@ -48,6 +48,7 @@ public class CabinetService(AppDbContext db, ICurrentUser currentUser, ILeadServ
                 d.Customer.OrganizationId,
                 d.Apartment.Floor.Building.CommissionedOn,
                 d.AcceptanceAt,
+                d.Apartment.Code,
             })
             .ToListAsync(ct);
 
@@ -74,7 +75,7 @@ public class CabinetService(AppDbContext db, ICurrentUser currentUser, ILeadServ
             var percent = d.FinalPrice > 0 ? (int)Math.Clamp(Math.Floor(d.Paid * 100m / d.FinalPrice), 0m, 100m) : 0;
             return new CabinetDealResponse(d.Id, d.BuildingId, tg && !string.IsNullOrWhiteSpace(d.NameTg) ? d.NameTg : d.NameRu, d.Number, d.Floor, d.Rooms, d.Area, d.Stage, d.FinalPrice, d.Currency,
                 d.Paid, remaining, percent, d.ManagerName, d.CreatedAt, reviews.FirstOrDefault(r => r.BuildingId == d.BuildingId), d.BlockCode, d.Kind, d.ApartmentId,
-                d.CommissionedOn, d.AcceptanceAt);
+                d.CommissionedOn, d.AcceptanceAt, d.Code);
         }).ToList();
 
         // Брони без сделки: бронь с сайта под своим входом (Booking.CustomerId — карточка покупателя), ещё действующая.

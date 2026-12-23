@@ -166,6 +166,11 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<Guid>("BuildingId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -195,6 +200,9 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("PaidHold")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("PlanSlot")
                         .HasColumnType("integer");
 
@@ -222,6 +230,8 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Code");
 
                     b.HasIndex("Status");
 
@@ -1655,6 +1665,28 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.ToTable("IssuedPdfs", (string)null);
                 });
 
+            modelBuilder.Entity("Sitora.Domain.Entities.IssuedUnitCode", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("ApartmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("OrganizationId", "Code");
+
+                    b.HasIndex("ApartmentId");
+
+                    b.ToTable("IssuedUnitCodes");
+                });
+
             modelBuilder.Entity("Sitora.Domain.Entities.Layout", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2051,6 +2083,10 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<string>("Telegram")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<string>("UnitCodePrefix")
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");

@@ -74,7 +74,8 @@ public class CommercialParkingTests(SitoraApiFactory factory) : IClassFixture<Si
         // Фильтры каталога «Коммерция» и «Паркинг» — по виду помещения в ответе API.
         var shops = await factory.CreateClient().GetFromJsonAsync<PagedResult<ApartmentResponse>>($"/api/v1/floors/{floors.Items.Single(f => f.Number == 1).Id}/apartments", TestJson.Options);
         Assert.All(shops!.Items, x => Assert.Equal(ApartmentKind.Commercial, x.Kind));
-        var spots = await factory.CreateClient().GetFromJsonAsync<PagedResult<ApartmentResponse>>($"/api/v1/floors/{floors.Items.Single(f => f.Number == -1).Id}/apartments?pageSize=100", TestJson.Options);
+        // Все места уровня — у сотрудника (гостю проданные места в списке не приходят).
+        var spots = await (await factory.CreateManagerClientAsync()).GetFromJsonAsync<PagedResult<ApartmentResponse>>($"/api/v1/floors/{floors.Items.Single(f => f.Number == -1).Id}/apartments?pageSize=100", TestJson.Options);
         Assert.All(spots!.Items, x => Assert.Equal(ApartmentKind.Parking, x.Kind));
         Assert.Equal(RichTowerBlocksSeeder.ParkingSpotsPerLevel, spots.Items.Count);
     }

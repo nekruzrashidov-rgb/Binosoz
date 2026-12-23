@@ -115,7 +115,7 @@ public class CatalogService(
     public async Task<PagedResult<ApartmentResponse>> GetApartmentsAsync(Guid floorId, int page, int pageSize, CancellationToken ct = default)
     {
         var p = PageRequest.Normalize(page, pageSize);
-        return Shown(await Cached($"apartments:{floorId}:{p.Page}:{p.PageSize}", async () =>
+        return Shown(await Cached($"apartments:{floorId}:{PublicOnly}:{p.Page}:{p.PageSize}", async () =>
         {
             if (!await db.Floors.AnyAsync(f => f.Id == floorId, ct))
                 throw new NotFoundException(FloorNotFound);
@@ -132,13 +132,26 @@ public class CatalogService(
 
     // Цена проданной квартиры гостю и покупателю не показывается (XONAI_MAN PR 1): квартира остаётся на своём месте
     // в туре и на плане этажа серой «Продана», но без цены. Применяется после кэша — кэш один на всех, кто смотрит.
+    // Публичные списки (каталог, фильтры, поиск, подбор) закрытых квартир не содержат совсем (KLASS_REMONT_RAQAM, PR А):
+    // фильтр на сервере. Номера страниц и TotalCount — как у полного списка дома: это список, а не «карта».
     private PagedResult<ApartmentResponse> Shown(PagedResult<ApartmentResponse> page) =>
-        PublicOnly ? page with { Items = page.Items.Select(HideSoldPrice).ToList() } : page;
+        PublicOnly ? page with { Items = page.Items.Where(a => !a.IsClosed).ToList(), TotalCount = page.TotalCount - page.Items.Count(a => a.IsClosed) } : page;
 
+    // Одна квартира (карточка по ссылке, тур): закрытая — «Продана» без цены.
     private ApartmentResponse Shown(ApartmentResponse a) => PublicOnly ? HideSoldPrice(a) : a;
 
     public static ApartmentResponse HideSoldPrice(ApartmentResponse a) =>
-        a.Status == ApartmentStatus.Sold ? a with { Price = 0, PricePerM2 = 0 } : a;
+        a.IsClosed || a.Status == ApartmentStatus.Sold ? a with { Status = ApartmentStatus.Sold, Price = 0, PricePerM2 = 0 } : a;
+
+    // «Карта дома» для тура и плана этажа: все помещения на своих местах (дом не показывается с дырой); закрытые — «Продана»,
+    // без цены. Сотрудник получает обычный полный список.
+    public async Task<PagedResult<ApartmentResponse>> GetBuildingUnitsAsync(Guid buildingId, CancellationToken ct = default)
+    {
+        var publicOnly = PublicOnly;
+        var page = await Cached($"building-units:{buildingId}:{publicOnly}",
+            () => BuildingApartmentsCoreAsync(buildingId, new PageRequest(1, MaxBuildingApartmentsPageSize), publicOnly, true, ct));
+        return PublicOnly ? page with { Items = page.Items.Select(HideSoldPrice).ToList() } : page;
+    }
 
     // Все квартиры дома одним запросом (каталог сайта: 3 запроса на ЖК вместо одного на каждый этаж). Поля — те же, что
     // у /floors/{id}/apartments. Гость и покупатель видят только опубликованный дом: скрытый — 404, как несуществующий.
@@ -147,19 +160,25 @@ public class CatalogService(
     {
         var p = new PageRequest(Math.Max(page, 1), pageSize < 1 ? MaxBuildingApartmentsPageSize : Math.Min(pageSize, MaxBuildingApartmentsPageSize));
         var publicOnly = PublicOnly;
-        return Shown(await Cached($"building-apartments:{buildingId}:{publicOnly}:{p.Page}:{p.PageSize}", async () =>
-        {
-            if (!await db.Buildings.AnyAsync(b => b.Id == buildingId && b.Organization.IsActive && (!publicOnly || b.IsPublished), ct))
-                throw new NotFoundException(BuildingNotFound);
+        return await Cached($"building-apartments:{buildingId}:{publicOnly}:{p.Page}:{p.PageSize}",
+            () => BuildingApartmentsCoreAsync(buildingId, p, publicOnly, !publicOnly, ct));
+    }
 
-            var query = db.Apartments.AsNoTracking().Where(a => a.Floor.BuildingId == buildingId);
-            var total = await query.CountAsync(ct);
-            var items = await query.OrderBy(a => a.Floor.Number).ThenBy(a => a.Number).ThenBy(a => a.Id)
-                .Skip(p.Skip).Take(p.PageSize)
-                .Select(ToApartmentResponse)
-                .ToListAsync(ct);
-            return new PagedResult<ApartmentResponse>(await WithWindowsAsync(await ReleaseExpiredAsync(items, ct), ct), p.Page, p.PageSize, total);
-        }));
+    // includeClosed = false — без проданных и оплаченных (публичный список): фильтр в запросе, счётчик и страницы — честные.
+    private async Task<PagedResult<ApartmentResponse>> BuildingApartmentsCoreAsync(Guid buildingId, PageRequest p, bool publicOnly, bool includeClosed, CancellationToken ct)
+    {
+        if (!await db.Buildings.AnyAsync(b => b.Id == buildingId && b.Organization.IsActive && (!publicOnly || b.IsPublished), ct))
+            throw new NotFoundException(BuildingNotFound);
+
+        var query = db.Apartments.AsNoTracking().Where(a => a.Floor.BuildingId == buildingId);
+        if (!includeClosed)
+            query = query.Where(a => a.Status != ApartmentStatus.Sold && !a.PaidHold);
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderBy(a => a.Floor.Number).ThenBy(a => a.Number).ThenBy(a => a.Id)
+            .Skip(p.Skip).Take(p.PageSize)
+            .Select(ToApartmentResponse)
+            .ToListAsync(ct);
+        return new PagedResult<ApartmentResponse>(await WithWindowsAsync(await ReleaseExpiredAsync(items, ct), ct), p.Page, p.PageSize, total);
     }
 
     public async Task<ApartmentResponse> GetApartmentAsync(Guid id, CancellationToken ct = default) =>
@@ -871,5 +890,9 @@ public class CatalogService(
         a.Kind,
         a.TerraceArea,
         a.Floor.Building.BlockCode,
-        a.LayoutCode);
+        a.LayoutCode,
+        null,
+        null,
+        a.Code,
+        a.Status == ApartmentStatus.Sold || a.PaidHold);
 }

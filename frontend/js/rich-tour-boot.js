@@ -132,7 +132,7 @@
         if (a.kind === 'parking' || a.floor < 1) return;
         out.units[b.blockCode + '|' + a.floor + '|' + String(a.number)] = { id: a.id, number: a.number, status: a.status, price: a.price > 0 ? a.price : null,
           currency: a.currency, area: a.area > 0 ? a.area : null, rooms: a.rooms, pricePerSqm: a.pricePerSqm > 0 ? a.pricePerSqm : null, kind: a.kind, buildingId: b.id,
-          windows: a.windows, windowSides: a.windowSides, slot: a.planSlot };
+          windows: a.windows, windowSides: a.windowSides, slot: a.planSlot, code: a.code || null };
       });
       progress('data', ++step, blocks.length + 1);
     }));
@@ -150,9 +150,11 @@
     const ids = Object.keys(d.blocks).map((k) => d.blocks[k].id);
     S.live.watch(ids, (e) => {
       const u = RT.data && RT.data.units[(e.block || '') + '|' + e.floor + '|' + String(e.number)];
-      if (!u || u.status === e.status) return;
-      u.status = e.status;
-      if (e.status === 'sold') { u.price = null; u.pricePerSqm = null; } else if (e.price > 0) u.price = e.price;
+      // a paid (closed) apartment is shown as sold: grey, without a price
+      const status = e.closed ? 'sold' : e.status;
+      if (!u || u.status === status) return;
+      u.status = status;
+      if (status === 'sold') { u.price = null; u.pricePerSqm = null; } else if (e.price > 0) u.price = e.price;
       if (RT.onData) RT.onData(RT.data);
     });
   }
