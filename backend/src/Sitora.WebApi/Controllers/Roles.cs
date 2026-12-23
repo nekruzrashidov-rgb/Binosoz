@@ -19,6 +19,9 @@ public static class Roles
     // Стройматериалы: пишут контент, владелец и админ объекта; итоги по этажу и дому — владелец, админ объекта, бухгалтер;
     // список по квартире — все они и покупатель этой квартиры (без цены). Менеджеру и создателю платформы раздел закрыт.
     public const string MaterialEditors = RoleNames.Content + "," + Workforce;
+
+    // CRM «Ремонт»: заказы на ремонт по выбору покупателя — владелец, руководитель дома, контент (KLASS_REMONT_RAQAM PR В).
+    public const string RenovationCrew = MaterialEditors;
     public const string MaterialReports = RoleNames.Accountant + "," + Workforce;
     public const string MaterialViewers = Customer + "," + RoleNames.Content + "," + MaterialReports;
 

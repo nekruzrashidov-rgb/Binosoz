@@ -901,3 +901,27 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 | POST | `/renovation-requests/{id}/approve`, `/reject` | продажи | Согласовать (сумма в цену сделки и строка `Renovation` графика; ДС- при договоре) или отклонить с причиной. «Цена по запросу» — 422 `renovation_price_on_request` |
 
 `DealResponse`: цена включает согласованный ремонт. `ScheduleItemKind`: + `Renovation`.
+
+## Заказ на ремонт и «О компании» (KLASS_REMONT_RAQAM PR В)
+
+| Метод | Путь | Кто | Что |
+|---|---|---|---|
+| POST | `/cabinet/renovation-variants/{id}/send` | Customer | «Утвердить ремонт»: смета замораживается, вариант больше не меняется |
+| GET | `/renovation-orders?active=` | Owner, ObjectAdmin, Content | Заказы на ремонт (по домам сотрудника) |
+| GET / PUT | `/renovation-orders/{id}` | то же | Заказ; PUT `{ dueDate, workerIds }` — рабочие только этого дома |
+| POST | `/renovation-orders/{id}/stage` | то же | `{ stage: Measure|Purchase|Rough|Finishing|Acceptance }`; `Done` — только покупатель (422) |
+| GET | `/renovation-orders/{id}/workers` | то же | Активные рабочие дома |
+| POST / GET / DELETE | `/renovation-orders/{id}/photos[/{photoId}]` | то же | Фото этапа: form `file`, `stage`, `takenOn`, `caption` (до 8 МБ) |
+| GET | `/renovation-orders/{id}/purchase-list` | то же | Лист закупки по материалам |
+| POST | `/renovation-orders/{id}/purchase-list/to-materials` | то же | В CRM «Материалы» квартиры, один раз (повтор — 409) |
+| GET | `/cabinet/renovation-orders` | Customer | Свои заказы (без отменённых) |
+| GET | `/cabinet/renovation-orders/{id}/photos/{photoId}` | Customer | Фото своего заказа (чужое — 404) |
+| POST | `/cabinet/renovation-orders/{id}/accept` | Customer | Подпись приёмки на этапе «Приёмка» → акт РҚ- (один); иначе 422 `renovation_not_at_acceptance` |
+| GET | `/public/{orgSlug}/company` | все | `{ name, about, foundedYear, stats: { completedBuildings, completedApartments, underConstruction } | null, projects }` |
+| GET | `/public/company-projects/{id}/photo` | все | Фото объекта |
+| GET / PUT | `/owner/company` | Owner | Описание, год, галочки; ответ — профиль, объекты и превью сайта |
+| POST / PUT / DELETE | `/owner/company/projects[/{id}]` | Owner | Объект `{ nameRu, nameTg, nameEn, address, year, apartmentsCount, status: Completed|UnderConstruction, sortOrder }` |
+| POST | `/owner/company/projects/{id}/photo` | Owner | Фото объекта (до 4 МБ) |
+
+Ошибки: `renovation_order_not_found`, `renovation_order_closed`, `renovation_not_at_acceptance`, `company_project_not_found`.
+`DocumentType`: + `RenovationAcceptance` (серия РҚ-).

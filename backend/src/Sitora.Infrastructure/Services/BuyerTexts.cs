@@ -144,6 +144,27 @@ public static class BuyerTexts
 
     public static string DealStageTitle(string lang) => L(lang, "Сделка: новый этап", "Аҳд: марҳилаи нав", "Deal: new stage");
 
+    public static string RenovationStageTitle(string lang) => L(lang, "Ремонт: новый этап", "Таъмир: марҳилаи нав", "Renovation: new stage");
+
+    public static string RenovationStage(string lang, UnitRef apartment, Sitora.Domain.Entities.RenovationStage stage, string? url) =>
+        L(lang, "🛠 *Ремонт: новый этап*\n", "🛠 *Таъмир: марҳилаи нав*\n", "🛠 *Renovation: new stage*\n")
+        + L(lang, $"{Apt(lang, apartment)}: {RenovationStageName(lang, stage)}.", $"{Apt(lang, apartment)}: {RenovationStageName(lang, stage)}.",
+            $"{Apt(lang, apartment)}: {RenovationStageName(lang, stage)}.")
+        + (stage == Sitora.Domain.Entities.RenovationStage.Acceptance
+            ? L(lang, " Проверьте работу и подпишите приёмку в кабинете.", " Корро санҷед ва қабулро дар кабинет имзо кунед.", " Check the work and sign the acceptance in your cabinet.")
+            : "") + Link(lang, url);
+
+    public static string RenovationStageName(string lang, Sitora.Domain.Entities.RenovationStage stage) => stage switch
+    {
+        Sitora.Domain.Entities.RenovationStage.Measure => L(lang, "замер", "ченкунӣ", "measuring"),
+        Sitora.Domain.Entities.RenovationStage.Purchase => L(lang, "закупка материалов", "харидани масолеҳ", "buying materials"),
+        Sitora.Domain.Entities.RenovationStage.Rough => L(lang, "черновые работы", "корҳои аввалия", "rough work"),
+        Sitora.Domain.Entities.RenovationStage.Finishing => L(lang, "чистовые работы", "корҳои ниҳоӣ", "finishing work"),
+        Sitora.Domain.Entities.RenovationStage.Acceptance => L(lang, "приёмка", "қабул", "acceptance"),
+        Sitora.Domain.Entities.RenovationStage.Done => L(lang, "ремонт принят", "таъмир қабул шуд", "renovation accepted"),
+        _ => L(lang, "заказ отменён", "фармоиш бекор шуд", "order cancelled")
+    };
+
     public static string DealApartmentChangedTitle(string lang) => L(lang, "Квартира в сделке изменена", "Манзил дар аҳд иваз шуд", "Apartment in the deal changed");
 
     public static string DealApartmentChanged(string lang, UnitRef from, UnitRef to, string? url) =>

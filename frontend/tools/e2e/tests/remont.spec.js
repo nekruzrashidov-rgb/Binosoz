@@ -72,7 +72,7 @@ test('buyer: saves a variant; the cabinet\'s link opens it again', async ({ page
   await expect(sum(page)).toHaveText(/1\s?980 TJS/);
   await page.locator('.rr-actions input[name="variantName"]').fill('Светлый');
   await page.getByRole('button', { name: 'Сохранить вариант' }).click();
-  await expect(page.getByRole('button', { name: 'Отправить застройщику' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Утвердить ремонт' })).toBeVisible();
   expect(state.saved[0].name).toBe('Светлый');
 
   // the cabinet's «Открыть»: the same apartment, the configurator with the saved choice

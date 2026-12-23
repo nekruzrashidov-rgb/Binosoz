@@ -25,6 +25,7 @@ public static class DocumentNumbering
         DocumentType.Timesheet => "Т",
         DocumentType.MaterialsAct => "М",
         DocumentType.ConstructionReport => "ҲС",
+        DocumentType.RenovationAcceptance => "РҚ",
         _ => "Д"
     };
 

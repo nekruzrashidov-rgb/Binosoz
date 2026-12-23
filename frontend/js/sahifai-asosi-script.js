@@ -256,7 +256,7 @@
           // Desktop only: a QR code of the site, to open it on a phone during a demo (frontend/tools/qr/make-qr.mjs).
           h('div', { class: 'foot-qr' }, h('img', { src: '/img/qr-binosoz.svg', alt: t('qr.alt'), width: 88, height: 88, loading: 'lazy' }), h('span', null, t('qr.open')))),
         col(t('foot.apts'), h('a', { href: '/apartments' }, t('foot.catalog')), h('a', { href: '/apartments#calc' }, t('foot.calc')), h('a', { href: '/apartments' }, t('foot.3d'))),
-        col(t('foot.info'), h('a', { href: '/#why' }, t('foot.why')), h('a', { href: '/#steps' }, t('foot.steps')), h('a', { href: '/login' }, t('foot.cabinet')), h('a', { href: '/verify' }, t('foot.verify'))),
+        col(t('foot.info'), h('a', { href: '/#why' }, t('foot.why')), h('a', { href: '/#steps' }, t('foot.steps')), h('a', { href: '/company' }, t('nav.company')), h('a', { href: '/login' }, t('foot.cabinet')), h('a', { href: '/verify' }, t('foot.verify'))),
         col(t('foot.contacts'), S.brandAddressEl((s) => s), S.map ? S.map.footerLink() : null, c.phone ? h('a', { href: 'tel:+' + phoneDigits(c.phone) }, c.phone) : null, c.telegram ? h('a', { href: telegramUrl(c.telegram), target: '_blank', rel: 'noopener' }, c.telegram) : null, h('a', { href: '/contact' }, t('foot.write')))),
       h('div', { class: 'foot-bottom' }, h('span', null, '© ' + new Date().getFullYear() + ' ' + S.brandName() + '. ' + t('footer.rights') + ' · ' + t('footer.platform')),
         h('a', { class: 'foot-privacy', href: '/privacy' }, t('privacy.link')),
@@ -1057,7 +1057,9 @@
     const green = S.eco ? S.eco.impactSection() : null;
     // «Как добраться» — before «Остались вопросы?»; hidden without an address and a point.
     const mapSec = S.map ? h('section', { class: 'nr-sec nr-map-sec', id: 'map' }, h('div', { class: 'nr-wrap' }, kicker(t('map.kicker')), h('h2', { class: 'nr-h2' }, t('map.title')), S.map.block({ size: 'band' }))) : null;
-    page.append(hero, tourSec, soonHost, about, why, layouts, visuals, green, plan, steps, mapSec, contactBand, siteFooter());
+    // «О компании» (KLASS_REMONT_RAQAM PR В): only when the developer filled the description or the numbers.
+    const companySec = S.company ? S.company.homeBlock() : null;
+    page.append(hero, tourSec, soonHost, about, why, layouts, visuals, green, plan, steps, companySec, mapSec, contactBand, siteFooter());
     renderData(); renderCall(); tour.arm();
     const stopReveal = revealIn(page);
 

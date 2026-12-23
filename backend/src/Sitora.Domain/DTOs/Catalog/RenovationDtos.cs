@@ -86,3 +86,40 @@ public record RenovationRequestResponse(
     string? DecisionComment);
 
 public record DecideRenovationRequest(string? Comment);
+
+// ---------- заказ на ремонт (KLASS_REMONT_RAQAM PR В) ----------
+
+public record RenovationOrderPhotoResponse(Guid Id, RenovationStage Stage, DateOnly TakenOn, string? Caption, string Url);
+
+public record RenovationOrderWorkerResponse(Guid Id, string FullName, string? Specialty);
+
+// Заказ: квартира и код, этап, срок, строки утверждённой сметы, фото по этапам; для CRM — покупатель и рабочие.
+public record RenovationOrderResponse(
+    Guid Id,
+    Guid DealId,
+    Guid ApartmentId,
+    string Unit,
+    string? ApartmentCode,
+    string? CustomerName,
+    string VariantName,
+    RenovationStage Stage,
+    DateTime StageChangedAt,
+    DateOnly? DueDate,
+    decimal Total,
+    Currency Currency,
+    IReadOnlyList<RenovationEstimateLine> Lines,
+    IReadOnlyList<RenovationOrderWorkerResponse> Workers,
+    IReadOnlyList<RenovationOrderPhotoResponse> Photos,
+    DateTime CreatedAt,
+    DateTime? AcceptedAt,
+    Guid? AcceptanceDocumentId);
+
+public record UpdateRenovationOrderRequest(DateOnly? DueDate, IReadOnlyList<Guid>? WorkerIds);
+
+public record ChangeRenovationStageRequest(RenovationStage Stage);
+
+// Лист закупки: материалы заказа, сложенные по позиции (количество из площадей сервера).
+public record RenovationPurchaseLine(Guid MaterialId, string Material, RenovationCategory Category, RenovationUnit Unit, decimal Quantity,
+    decimal? Price, decimal? Sum, Currency Currency, bool AddedToMaterials);
+
+public record RenovationPurchaseListResponse(Guid OrderId, string Unit, IReadOnlyList<RenovationPurchaseLine> Lines, IReadOnlyList<RenovationTotal> Totals);

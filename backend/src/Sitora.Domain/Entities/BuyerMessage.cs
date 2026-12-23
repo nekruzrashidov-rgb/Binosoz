@@ -61,6 +61,7 @@ public static class BuyerEvents
     public const string BookingReleased = "booking_released";
     public const string DealStage = "deal_stage";
     public const string DealApartmentChanged = "deal_apartment_changed";
+    public const string RenovationStage = "renovation_stage";
     public const string DocumentAdded = "document_added";
     public const string ChatMessage = "chat_message";
 
@@ -70,7 +71,7 @@ public static class BuyerEvents
     public static NotifyEventGroups GroupOf(string evt) => evt switch
     {
         BookingCreated or BookingExpiring or BookingReleased => NotifyEventGroups.Bookings,
-        DealStage or DealApartmentChanged => NotifyEventGroups.Deal,
+        DealStage or DealApartmentChanged or RenovationStage => NotifyEventGroups.Deal,
         DocumentAdded => NotifyEventGroups.Documents,
         ChatMessage => NotifyEventGroups.Chat,
         _ => NotifyEventGroups.Payments

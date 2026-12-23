@@ -738,6 +738,7 @@
         d.buildingId && !['Cancelled', 'Completed'].includes(d.stage) ? h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
           h('a', { class: 'btn ghost', href: '/apartments?' + new URLSearchParams({ building: d.buildingId, floor: d.floor, unit: d.apartmentNumber, remont: '1' }) }, t('rr.openCabinet'))) : null,
         renovationVariants(d),
+        renovationOrder(d),
         expl,
         h('div', { class: 'row' }, contract, h('a', { class: 'btn ghost', href: '/apartments' }, '🗺️ ' + t('cab.plan'))));
     }
@@ -1062,6 +1063,45 @@
           h('span', { class: 'chip' }, t('rr.status.' + v.status)),
           h('a', { class: 'nr-link', href: '/apartments?' + new URLSearchParams({ building: d.buildingId, floor: d.floor, unit: d.apartmentNumber, remont: '1', variant: v.id }) }, t('rr.openVariant'))))), cmp);
       }).catch(() => { /* no variants */ });
+      return box;
+    }
+
+    // «Мой ремонт» (KLASS_REMONT_RAQAM PR В): the developer's order after approval — stage, due date, photos by stage, and at
+    // «Приёмка» the buyer signs the acceptance (act РҚ-, once). Photos are private: fetched with the token as object URLs.
+    const RR_STAGES = ['Measure', 'Purchase', 'Rough', 'Finishing', 'Acceptance', 'Done'];
+    function renovationOrder(d) {
+      const box = h('section', { class: 'stack rr-order', 'aria-label': t('rro.title') });
+      const draw = (o) => {
+        const at = RR_STAGES.indexOf(o.stage);
+        const steps = h('ol', { class: 'rr-steps' }, RR_STAGES.map((st, i) => h('li', { class: i < at ? 'done' : i === at ? 'on' : '', 'aria-current': i === at ? 'step' : null }, t('rro.stage.' + st))));
+        const photos = h('div', { class: 'rr-photos' });
+        o.photos.forEach((p) => {
+          const img = h('img', { alt: t('rro.photoOf', { stage: t('rro.stage.' + p.stage), date: S.fmt.date(p.takenOn) }), loading: 'lazy', width: 160, height: 120 });
+          S.api.photoUrl(p.url).then((u) => { img.src = u; }, () => img.remove());
+          photos.append(h('figure', null, img, h('figcaption', null, t('rro.stage.' + p.stage) + ' · ' + S.fmt.date(p.takenOn) + (p.caption ? ' · ' + p.caption : ''))));
+        });
+        const accept = o.stage === 'Acceptance'
+          ? h('button', { class: 'btn gold', type: 'button', onclick: async (e) => {
+            const btn = e.currentTarget;
+            if (!(await S.confirm(t('rro.acceptConfirm'), t('rro.accept')))) return;
+            S.busy(btn, async () => { try { await S.api.acceptRenovation(o.id); S.toast(t('rro.accepted'), 'ok'); box.replaceChildren(); load(); } catch (er) { S.err(er); } });
+          } }, t('rro.accept'))
+          : null;
+        const act = o.acceptanceDocumentId
+          ? h('button', { class: 'btn soft sm', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.openSigned(o.acceptanceDocumentId, t('rro.act')); } catch (er) { S.err(er); } }) }, '⬇ ' + t('rro.act'))
+          : null;
+        box.append(h('h3', null, t('rro.title')),
+          h('p', { class: 'muted' }, o.variantName + ' · ' + S.fmt.money(o.total, o.currency) + (o.dueDate ? ' · ' + t('rro.due', { date: S.fmt.date(o.dueDate) }) : '')),
+          steps,
+          o.stage === 'Acceptance' ? h('p', null, t('rro.acceptHint')) : null,
+          o.photos.length ? photos : h('p', { class: 'muted' }, t('rro.noPhotos')),
+          h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } }, accept, act));
+      };
+      const load = () => S.api.myRenovationOrders().then((all) => {
+        const o = (all || []).find((x) => String(x.apartmentId) === String(d.apartmentId));
+        if (o) draw(o);
+      }).catch(() => { /* no order */ });
+      load();
       return box;
     }
 
