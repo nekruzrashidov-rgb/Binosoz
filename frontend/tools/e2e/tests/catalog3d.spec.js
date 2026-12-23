@@ -54,7 +54,9 @@ test.describe('3D in the catalog', () => {
     // the same apartment as in the panel
     await expect(page.locator('.nr-detail-kicker')).toContainText(String(s.number));
     // the catalog's data is handed over: the apartments of each building are asked for once
-    for (const b of BLOCKS) expect(asked.filter((p) => p.endsWith('/buildings/' + building(b).id + '/apartments')).length, b.code).toBe(1);
+    // the site takes the map of the house (/units, KLASS_REMONT_RAQAM PR А) once per block, and not the list as well
+    for (const b of BLOCKS) expect(asked.filter((p) => p.endsWith('/buildings/' + building(b).id + '/units')).length, b.code).toBe(1);
+    for (const b of BLOCKS) expect(asked.filter((p) => p.endsWith('/buildings/' + building(b).id + '/apartments')).length, b.code).toBe(0);
     expect(asked.some((p) => /three\.min|modeli-3d-bino/.test(p))).toBe(false);
     expect(errors).toEqual([]);
   });
