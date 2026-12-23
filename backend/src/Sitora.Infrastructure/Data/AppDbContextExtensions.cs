@@ -47,4 +47,15 @@ public static class AppDbContextExtensions
             .Select(d => (Guid?)d.Apartment.Floor.Building.OrganizationId)
             .FirstOrDefaultAsync(ct)
         ?? throw new NotFoundException("Сделка не найдена");
+
+    // Новые строки графика, добавленные в коллекцию уже отслеживаемого плана (у них ещё нет PlanId), EF иначе принял бы за
+    // существующие (Id задан заранее) и обновлял бы несуществующую строку: помечаем их добавленными.
+    public static void TrackNewScheduleItems(this AppDbContext db, PaymentPlan plan)
+    {
+        foreach (var item in plan.Items.Where(i => i.PlanId == Guid.Empty))
+        {
+            item.PlanId = plan.Id;
+            db.Entry(item).State = EntityState.Added;
+        }
+    }
 }
