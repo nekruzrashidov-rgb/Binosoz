@@ -353,8 +353,19 @@
   // through all the floors, and differ in the dry rooms — another end room (a kitchen-living room when the living room comes
   // next to the kitchen), a dressing room. A variant with more failed checks than the first, or another wet zone, is not one.
   // Up to 3; a studio has one (its bath takes the whole depth of the unit).
+  // The variants of a position are the same on every floor of its group and for every card: computed once (the catalog draws
+  // hundreds of apartments; one position takes ~50 ms).
+  const VCACHE = new Map();
   function variants(unit, rooms, opts) {
     opts = opts || {};
+    const ck = JSON.stringify([unit.poly, unit.area, unit.depth, rooms | 0, !!opts.mirror, opts.prefer | 0, !!opts.terrace, opts.code || null]);
+    if (VCACHE.has(ck)) return VCACHE.get(ck);
+    if (VCACHE.size > 500) VCACHE.clear();
+    const out = variantsOf(unit, rooms, opts);
+    VCACHE.set(ck, out);
+    return out;
+  }
+  function variantsOf(unit, rooms, opts) {
     const prefer = !!opts.mirror, n = Math.max(0, Math.min(4, rooms | 0)), count = n >= 2 ? n : 1, v0 = (opts.prefer | 0) % count;
     const large = unit.area >= 150 && n >= 3;
     // The share of the living room in the flat; the score of a plan: the failed checks first, then (150 m² and more) the living
