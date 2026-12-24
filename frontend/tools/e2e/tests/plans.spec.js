@@ -28,8 +28,11 @@ test('own plan of every apartment: same type, different plans; rooms = the area;
       expect(Math.abs(r.sum - r.area) / r.area, r.id).toBeLessThanOrEqual(0.01);
       expect(r.errors, r.id).toEqual([]);
     }
-    // 8 (or 4 penthouses) different plans on the floor; two of one type differ in their rooms and their outline.
-    expect(new Set(fl.map((r) => r.sig)).size).toBe(fl.length);
+    // 8 different plans on a typical floor; two of one type differ in their rooms and their outline. The 4 penthouses of B
+    // are equal corner units with the living room at the end (PROMPT_PLANHO_GUNOGUN): they differ by their layout variant —
+    // at least two different plans.
+    if (fl.length > 4) expect(new Set(fl.map((r) => r.sig)).size).toBe(fl.length);
+    else expect(new Set(fl.map((r) => r.sig)).size).toBeGreaterThanOrEqual(2);
     const byType = {};
     fl.forEach((r) => { (byType[r.rooms] = byType[r.rooms] || []).push(r); });
     Object.values(byType).filter((g) => g.length > 1).forEach((g) => { expect(g[0].outline).not.toBe(g[1].outline); expect(g[0].sig).not.toBe(g[1].sig); });
@@ -38,20 +41,23 @@ test('own plan of every apartment: same type, different plans; rooms = the area;
   expect(res.some((fl) => fl.some((r, i) => fl.some((q, j) => j !== i && q.rooms === r.rooms)))).toBe(true);
 });
 
-test('the plan drawing of two apartments of one type on one floor differs; the same slot on another floor is the same', async ({ page }) => {
+// The layout variants (PROMPT_PLANHO_GUNOGUN): the same slot on a floor of the same group of floors (5 and 7: 3–8) has the same
+// plan, on a floor of the next group (9: 9–14) — another variant of it.
+test('the plan drawing of two apartments of one type on one floor differs; the same slot: the same plan in its group of floors, another variant in the next', async ({ page }) => {
   await mockComplex(page);
   await page.goto('/apartments');
   await expect(page.locator('#apt-grid .nr-unit-card').first()).toBeVisible();
   const b = BLOCKS.find((x) => x.code === 'A');
-  const f5 = homes(b, 5), f9 = homes(b, 9);
+  const f5 = homes(b, 5), f7 = homes(b, 7), f9 = homes(b, 9);
   const type = f5.find((a) => f5.filter((q) => q.rooms === a.rooms).length > 1).rooms;
   const [x, y] = f5.filter((a) => a.rooms === type);
-  const same = f9.find((a) => a.planSlot === x.planSlot);
+  const same = f7.find((a) => a.planSlot === x.planSlot), next = f9.find((a) => a.planSlot === x.planSlot);
   const imgs = await page.evaluate((list) => list.map((a) => {
     const cv = document.createElement('canvas'); cv.setAttribute('width', 320); cv.setAttribute('height', 180); document.body.appendChild(cv);
     S.site.drawFloorPlan(cv, a.rooms, a.area, null, { gen: S.site.ownLayout(a) });
     const url = cv.toDataURL(); cv.remove(); return url;
-  }), [x, y, same]);
+  }), [x, y, same, next]);
   expect(imgs[0]).not.toBe(imgs[1]);
   expect(imgs[0]).toBe(imgs[2]);
+  expect(imgs[0]).not.toBe(imgs[3]);
 });

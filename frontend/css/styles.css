@@ -3659,3 +3659,11 @@ tr.wk-inactive > * { color: var(--muted); }
 .nr-genplan-sheet { display: block; width: 100%; padding: 0; border: 1px solid var(--field-line); border-radius: var(--r-sm, 2px); background: none; cursor: zoom-in; transition: border-color .2s ease, transform .2s ease; }
 .nr-genplan-sheet:hover { border-color: var(--ink); transform: translateY(-2px); }
 @media (prefers-reduced-motion: reduce) { .nr-sheet-zoom, .nr-genplan-sheet { transition: none; } .nr-sheet-zoom:hover, .nr-genplan-sheet:hover { transform: none; } }
+
+/* CRM: the layout variants of an apartment (PROMPT_PLANHO_GUNOGUN) — previews to pick from */
+.layout-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.layout-pick { display: flex; flex-direction: column; gap: 6px; align-items: stretch; padding: 8px; border: 1px solid var(--field-line); border-radius: var(--r-md); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; text-align: center; }
+.layout-pick canvas { width: 100%; height: auto; border-radius: var(--r-sm); background: var(--surface-2); }
+.layout-pick:hover { border-color: var(--accent-text); }
+.layout-pick.on { border-color: var(--accent-text); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.layout-pick:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }

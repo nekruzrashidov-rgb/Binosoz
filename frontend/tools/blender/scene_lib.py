@@ -135,25 +135,35 @@ def mat_bricks(name, c1, c2, mortar, scale, brick_w, row_h, mortar_size=0.004, r
     return m
 
 
-def materials():
-    """The palette of the «Модерн» style: warm beige, oak, black metal (PROMPT_3D_BLENDER_FULL, 2a)."""
+def style_palette(style):
+    """The finish style of the example (lib/styles.json — the same colours as the 3D tour): modern, classic, dark, light."""
+    import json, os
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib', 'styles.json'), encoding='utf-8') as f:
+        all_ = json.load(f)
+    return all_.get(style) or all_['modern']
+
+
+def materials(style='modern'):
+    """The palette of a finish style (PROMPT_PLANHO_GUNOGUN; «Модерн» — PROMPT_3D_BLENDER_FULL, 2a): floors, walls, oak, fabrics."""
+    p = style_palette(style)
+    sfx = '' if style == 'modern' else '_' + style
     return {
-        'parquet': mat_bricks('parquet', '#c8a47c', '#ba966d', '#9c7a55', 1.0, 0.9, 0.14, 0.002, 0.5),
-        'tile': mat_bricks('tile', '#e4e0da', '#dcd7cf', '#b9b4ac', 1.0, 0.6, 0.6, 0.004, 0.3, 0.0),
+        'parquet': mat_bricks('parquet' + sfx, p['parquet'][0], p['parquet'][1], p['parquet'][2], 1.0, 0.9, 0.14, 0.002, 0.5),
+        'tile': mat_bricks('tile' + sfx, p['tile'][0], p['tile'][1], p['tile'][2], 1.0, 0.6, 0.6, 0.004, 0.3, 0.0),
         'deck': mat_bricks('deck', '#8c6a4a', '#7b5b3d', '#4a3726', 1.0, 1.8, 0.15, 0.006, 0.7),
         'wall': mat_plain('wall', '#2b2b2b', 0.8),
-        'wallside': mat_plain('wallside', '#f3f0ea', 0.9),
+        'wallside': mat_plain('wallside' + sfx, p['wall'], 0.9),
         'glass': mat_plain('glass', '#a9c7d6', 0.05, transmission=0.9),
         'ground': mat_plain('ground', '#f5f3ef', 0.95),
         'white': mat_plain('white', '#f2efe9', 0.5),
-        'oak': mat_bricks('oak', '#c49a6c', '#b88c5e', '#b88c5e', 1.0, 2.0, 0.08, 0.0, 0.45),
-        'fabric': mat_plain('fabric', '#cfc4b4', 0.95),
-        'fabric2': mat_plain('fabric2', '#8f8578', 0.95),
+        'oak': mat_bricks('oak' + sfx, p['oak'][0], p['oak'][1], p['oak'][1], 1.0, 2.0, 0.08, 0.0, 0.45),
+        'fabric': mat_plain('fabric' + sfx, p['fabric'], 0.95),
+        'fabric2': mat_plain('fabric2' + sfx, p['fabric2'], 0.95),
         'linen': mat_plain('linen', '#f4f1ec', 0.9),
         'black': mat_plain('black', '#1d1d1d', 0.35, 0.6),
         'stone': mat_plain('stone', '#e8e4dc', 0.25),
         'ceramic': mat_plain('ceramic', '#fbfbfa', 0.15),
-        'rug': mat_plain('rug', '#d9cfc0', 1.0),
+        'rug': mat_plain('rug' + sfx, p['rug'], 1.0),
         'green': mat_plain('green', '#5d7d4a', 0.8),
         'steel': mat_plain('steel', '#b8b8b4', 0.3, 0.8),
     }

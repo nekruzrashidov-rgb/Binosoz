@@ -17,11 +17,11 @@ const input = JSON.parse(readFileSync(dir + 'plans-input.json', 'utf8'));
 const floors = input.floors.map((fl) => {
   const units = S.geom.band(fl.footprint, fl.depth, fl.areas).units;
   return Object.assign({}, fl, {
-    plans: fl.areas.map((area, slot) => {
-      const gen = S.plans.generate(units[slot], fl.rooms[slot], { mirror: slot % 2 === 1, prefer: Math.floor(slot / 2), pick: true });
+    // every layout variant of the position (PROMPT_PLANHO_GUNOGUN): the first one is the plan of the old golden
+    plans: fl.areas.map((area, slot) => S.plans.variants(units[slot], fl.rooms[slot], { mirror: slot % 2 === 1, prefer: Math.floor(slot / 2) }).map((gen) => {
       const lay = S.plans.layout(fl.rooms[slot], area, null, gen);
-      return { slot, errors: S.plans.check(lay, fl.rooms[slot]), rooms: lay.rooms.map((r) => ({ key: r.key, area: Math.round(r.area * 100) / 100 })) };
-    }),
+      return { slot, layout: gen.layout, errors: S.plans.check(lay, fl.rooms[slot]), rooms: lay.rooms.map((r) => ({ key: r.key, area: Math.round(r.area * 100) / 100 })) };
+    })).flat(),
   });
 });
 writeFileSync(dir + 'plans-golden.json', JSON.stringify({ floors }, null, 1) + '\n');

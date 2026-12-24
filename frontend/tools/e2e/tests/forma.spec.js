@@ -1,7 +1,7 @@
 // PROMPT_FORMA_CHATGPT: the house's form from the database, the look of ChatGPT's tour. With the seed's three blocks (complex-mock):
 //  • each tower's glass on a floor stands on the API's outline of that floor (≤ 0.3 m) and every edge of 1.5 m and more has glass;
 //  • the blocks stand where the site plan puts them; the yard's pitch and playground are the site plan's;
-//  • the apartment inside is the drawing: for every one of the 36 plans of plans.json the tour's rooms (name, area ±0.1 m²),
+//  • the apartment inside is the drawing: for every one of the 80 plans of plans.json (every layout variant) the tour's rooms (name, area ±0.1 m²),
 //    doors, windows (the wall, the width ±5 cm) and furniture (the type, the middle ±10 cm) are the sheet's.
 const { test, expect } = require('@playwright/test');
 const { mockComplex } = require('./complex-mock');
@@ -44,7 +44,7 @@ test('the towers stand on the API outlines, floor by floor (with the setbacks); 
   expect(errors).toEqual([]);
 });
 
-test('the apartment inside is the drawing: rooms, doors, windows and furniture of all 36 plans', async ({ page }) => {
+test('the apartment inside is the drawing: rooms, doors, windows and furniture of all the plans (every layout variant)', async ({ page }) => {
   test.setTimeout(240_000);
   await open(page);
   await page.waitForFunction(() => window.RT && window.RT.flat, null, { timeout: 60_000 });
@@ -52,9 +52,9 @@ test('the apartment inside is the drawing: rooms, doors, windows and furniture o
     const plans = (await (await fetch('/tools/blender/data/plans.json')).json()).plans, man = await (await fetch('/img/plans/manifest.json')).json();
     const out = [];
     for (const p of plans) {
-      // an apartment with this plan: its block, the first floor of the group, its slot
-      const group = man.blocks[p.block].find((g) => g.slots.includes(p.key)), slot = group.slots.indexOf(p.key), floor = group.from;
-      const fl = window.RT.flatAt(p.block, floor, slot), s = fl && fl.sheet();
+      // an apartment with this plan: its block, the first floor of the group, its slot and its layout variant
+      const group = man.blocks[p.block].find((g) => g.variants.some((v) => v.includes(p.key))), slot = group.variants.findIndex((v) => v.includes(p.key)), floor = group.from;
+      const fl = window.RT.flatAt(p.block, floor, slot, 'v' + (group.variants[slot].indexOf(p.key) + 1)), s = fl && fl.sheet();
       if (!s) { out.push({ key: p.key, missing: true }); continue; }
       const bad = [];
       // rooms: the same keys, the same areas
@@ -90,7 +90,7 @@ test('the apartment inside is the drawing: rooms, doors, windows and furniture o
     }
     return out;
   });
-  expect(res.length).toBe(36);
+  expect(res.length).toBe(80);
   expect(res.filter((r) => r.missing).map((r) => r.key), 'plans without a tour apartment').toEqual([]);
   expect(res.filter((r) => r.bad.length).map((r) => r.key + ': ' + r.bad.slice(0, 4).join(', ')), 'the tour differs from the drawing').toEqual([]);
 });

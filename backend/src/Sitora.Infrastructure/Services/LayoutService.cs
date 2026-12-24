@@ -88,6 +88,9 @@ public class LayoutService(AppDbContext db, ICurrentUser currentUser, IAuditServ
         var key = (code ?? string.Empty).Trim().ToLowerInvariant();
         if (key.Length is < 1 or > Layout.CodeMaxLength || !key.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-' or '_'))
             throw new BadRequestException("Код планировки — от 1 до 32 латинских букв, цифр, дефисов");
+        // v1…v3 — варианты раскладки генератора (Apartment.LayoutCode, PROMPT_PLANHO_GUNOGUN): своей планировке они не даются.
+        if (Sitora.Domain.Common.PlanGenerator.IsVariantCode(key))
+            throw new BadRequestException("Коды v1, v2, v3 заняты вариантами раскладки — выберите другой код");
         return key;
     }
 

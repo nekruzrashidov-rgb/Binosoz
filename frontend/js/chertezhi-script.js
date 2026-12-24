@@ -17,7 +17,11 @@
   function keyOf(m, a) {
     if (!m || !a || !a.block || a.planSlot == null) return null;
     const g = (m.blocks[a.block] || []).find((x) => x.floors.indexOf(a.floor) >= 0);
-    const key = g && g.slots[a.planSlot];
+    // the apartment's layout variant (PROMPT_PLANHO_GUNOGUN): its own LayoutCode v1…v3 or by the group of floors; a developer's
+    // own layout has no drawing
+    if (!g || (a.layoutCode && !/^v[1-3]$/.test(a.layoutCode))) return null;
+    const list = g.variants && g.variants[a.planSlot] && g.variants[a.planSlot].length ? g.variants[a.planSlot] : [g.slots[a.planSlot]];
+    const key = S.plans && S.plans.layoutOf ? list[S.plans.layoutOf(a.layoutCode, a.floor, a.planSlot, list.length) - 1] : list[0];
     const p = key && m.plans[key];
     if (!p || p.rooms !== a.rooms || Math.abs(p.area - Number(a.area)) >= 0.05) return null;
     return key;

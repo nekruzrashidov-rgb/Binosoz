@@ -132,7 +132,7 @@
         if (a.kind === 'parking' || a.floor < 1) return;
         out.units[b.blockCode + '|' + a.floor + '|' + String(a.number)] = { id: a.id, number: a.number, status: a.status, price: a.price > 0 ? a.price : null,
           currency: a.currency, area: a.area > 0 ? a.area : null, rooms: a.rooms, pricePerSqm: a.pricePerSqm > 0 ? a.pricePerSqm : null, kind: a.kind, buildingId: b.id,
-          windows: a.windows, windowSides: a.windowSides, slot: a.planSlot, terraceArea: a.terraceArea > 0 ? a.terraceArea : null };
+          windows: a.windows, windowSides: a.windowSides, slot: a.planSlot, terraceArea: a.terraceArea > 0 ? a.terraceArea : null, layoutCode: a.layoutCode || null };
       });
       progress('data', ++step, blocks.length + 1);
     }));
@@ -232,9 +232,10 @@
   }
   // The unit of the tour's model → the apartment of the generator (null: no outline or no data — the tour's typical one stays).
   // For the tests (PROMPT_FORMA_CHATGPT, the drawing = the tour): the generated apartment of a block, floor and plan slot.
-  RT.flatAt = (letter, floor, slot) => {
+  // layoutCode — another layout variant of it (v1…v3, PROMPT_PLANHO_GUNOGUN).
+  RT.flatAt = (letter, floor, slot, layoutCode) => {
     const api = Object.keys((RT.data && RT.data.units) || {}).filter((k) => k.startsWith(letter + '|' + floor + '|')).map((k) => RT.data.units[k]).find((x) => x.slot === slot);
-    return api ? flat(letter, floor, { api }, { x: 0, z: 0, bx: 0, bz: 0, front: true }) : null;
+    return api ? flat(letter, floor, { api: layoutCode ? Object.assign({}, api, { layoutCode }) : api }, { x: 0, z: 0, bx: 0, bz: 0, front: true }) : null;
   };
   function flat(letter, floor, unit, model) {
     const b = RT.data && RT.data.blocks[letter], a = unit && unit.api;
@@ -243,7 +244,7 @@
     const slot = all.indexOf(a), areas = all.map((x) => x.area);
     // with the database's site the apartment stands where it is in its block (rich-site.js; flat.js «exact»)
     const site = RT.site ? { pos: b.shape.sitePosition, cx: RT.site.cx, cz: RT.site.cz } : null;
-    try { return window.RichCity.makeFlat(S, { block: b.shape, floor, areas, slot, rooms: a.rooms, area: a.area, kind: String(a.kind).toLowerCase(), sides: a.windowSides, model, site }, t); } catch (e) { return null; }
+    try { return window.RichCity.makeFlat(S, { block: b.shape, floor, areas, slot, rooms: a.rooms, area: a.area, kind: String(a.kind).toLowerCase(), sides: a.windowSides, layoutCode: a.layoutCode, model, site }, t); } catch (e) { return null; }
   }
   // ---------- the living city ----------
   // People, cars, the street, the yard and the walk (js/rich-city.js, source in tools/tour-city) come after the first picture:

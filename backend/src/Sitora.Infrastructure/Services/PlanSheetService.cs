@@ -42,12 +42,12 @@ public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheet
     {
         var l = Lang(lang);
         var apt = await db.Apartments.AsNoTracking().Where(a => a.Id == apartmentId)
-            .Select(a => new { a.Number, a.Rooms, a.Area, a.PlanSlot, a.Kind, Floor = a.Floor.Number, a.Floor.Building.BlockCode, a.Floor.Building.OrganizationId })
+            .Select(a => new { a.Number, a.Rooms, a.Area, a.PlanSlot, a.Kind, a.LayoutCode, Floor = a.Floor.Number, a.Floor.Building.BlockCode, a.Floor.Building.OrganizationId })
             .FirstOrDefaultAsync(ct) ?? throw new NotFoundException("Квартира не найдена");
         // Чертежи — одного застройщика (manifest.org): квартира другой организации с тем же блоком и площадью их не получает.
         if (apt.Kind is not (ApartmentKind.Residential or ApartmentKind.Penthouse) || apt.BlockCode is null || !await OwnsDrawingsAsync(apt.OrganizationId, ct))
             throw new NotFoundException(PlanNotFound);
-        var key = Manifest().KeyOf(apt.BlockCode, apt.Floor, apt.PlanSlot, apt.Rooms, apt.Area) ?? throw new NotFoundException(PlanNotFound);
+        var key = Manifest().KeyOf(apt.BlockCode, apt.Floor, apt.PlanSlot, apt.Rooms, apt.Area, apt.LayoutCode) ?? throw new NotFoundException(PlanNotFound);
         var svg = Fill(await ReadAsync($"img/plans/{key}.{l}.svg", ct), apt.Number.ToString(CultureInfo.InvariantCulture), apt.Floor.ToString(CultureInfo.InvariantCulture));
         var pdf = QuestDocument.Create(c => SvgPage(c, svg)).WithMetadata(new DocumentMetadata { Title = Text(l, "flat") + " " + apt.Number }).GeneratePdf();
         return new PlanSheetFile(pdf, $"plan-{apt.BlockCode}-{apt.Number}.pdf");
@@ -63,17 +63,19 @@ public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheet
         if (mine is null || !await OwnsDrawingsAsync(mine.OrganizationId, ct))
             throw new NotFoundException(AlbumNotFound);
         var org = mine.Address;
+        // Название на обложке — организации (ревью PR #45: не «Rich Tower» в коде).
+        var name = await db.Organizations.IgnoreQueryFilters().AsNoTracking().Where(o => o.Id == mine.OrganizationId).Select(o => o.Name).FirstOrDefaultAsync(ct) ?? "";
         var date = Today();
         var bytes = await cache.GetOrCreateAsync($"plan-album:{mine.OrganizationId}:{l}:{date}", async e =>
         {
             e.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1);
             e.Size = 1;
-            return await BuildAlbumAsync(l, manifest, org, ct);
+            return await BuildAlbumAsync(l, manifest, name, org, ct);
         });
         return new PlanSheetFile(bytes!, $"rich-tower-album-{l}.pdf");
     }
 
-    private async Task<byte[]> BuildAlbumAsync(string l, PlanManifest manifest, string address, CancellationToken ct)
+    private async Task<byte[]> BuildAlbumAsync(string l, PlanManifest manifest, string name, string address, CancellationToken ct)
     {
         var sheets = JsonSerializer.Deserialize<List<SheetInfo>>(await ReadAsync("img/estate/sheets.json", ct), Json) ?? [];
         var svgs = new Dictionary<string, string>();
@@ -81,11 +83,11 @@ public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheet
             svgs[s.Id] = Fill(await ReadAsync($"img/estate/{s.Id}.{l}.svg", ct), "—", "—");
         // Типы квартир: по одному чертежу на тип (студия, 1–4 комнаты, пентхаус) — первый по блоку и позиции.
         var types = manifest.Plans.Values.GroupBy(p => p.Kind == "Penthouse" ? 5 : Math.Min(4, p.Rooms)).OrderBy(g => g.Key)
-            .Select(g => g.OrderBy(p => p.Block).ThenBy(p => p.Slot).First()).ToList();
+            .Select(g => g.OrderBy(p => p.Block).ThenBy(p => p.Slot).ThenBy(p => p.Layout).First()).ToList();
         var typeSvgs = new List<string>();
         foreach (var p in types)
         {
-            var floors = manifest.Blocks[p.Block].First(f => f.Slots.Contains(p.Key));
+            var floors = manifest.Blocks[p.Block].First(f => f.Slots.Contains(p.Key) || (f.Variants?.Any(v => v.Contains(p.Key)) ?? false));
             typeSvgs.Add(Fill(await ReadAsync($"img/plans/{p.Key}.{l}.svg", ct), "—", floors.From == floors.To ? floors.From.ToString(CultureInfo.InvariantCulture) : $"{floors.From}–{floors.To}"));
         }
         var colour = new List<(byte[] Img, string Caption)>();
@@ -104,7 +106,7 @@ public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheet
                 page.Margin(56);
                 page.Content().AlignBottom().Column(col =>
                 {
-                    col.Item().Text("Rich Tower").FontSize(48).Bold();
+                    col.Item().Text(name).FontSize(48).Bold();
                     col.Item().Text(Text(l, "album")).FontSize(24);
                     col.Item().PaddingTop(8).Text(address).FontSize(13).FontColor(Colors.Grey.Darken2);
                     col.Item().PaddingTop(14).Text(Text(l, "concept")).FontSize(13).Bold();
@@ -122,7 +124,7 @@ public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheet
                 SvgPage(c, s);
             if (colour.Count > 0)
                 GridPage(c, colour, l, 3, Text(l, "vizFlat"));
-        }).WithMetadata(new DocumentMetadata { Title = "Rich Tower — " + Text(l, "album") }).GeneratePdf();
+        }).WithMetadata(new DocumentMetadata { Title = (name.Length > 0 ? name + " — " : "") + Text(l, "album") }).GeneratePdf();
     }
 
     private async Task<bool> OwnsDrawingsAsync(Guid organizationId, CancellationToken ct)
@@ -272,7 +274,7 @@ public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheet
         ["flat"] = ("План квартиры", "Нақшаи хона", "Apartment plan"),
         ["album"] = ("Альбом проекта", "Албоми лоиҳа", "Project album"),
         ["concept"] = ("Концепт, не проектная документация", "Консепсия, ҳуҷҷати лоиҳавӣ нест", "Concept, not design documentation"),
-        ["vizFlat"] = ("Визуализация, мебель — пример", "Визуализатсия, мебел — намуна", "Visualisation, furniture is an example"),
+        ["vizFlat"] = ("Визуализация, мебель и отделка — пример", "Визуализатсия, мебел ва ороиш — намуна", "Visualisation, furniture and finishes are an example"),
         ["block"] = ("Блок", "Блок", "Block"),
     };
 
@@ -285,9 +287,11 @@ public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheet
     public sealed record PlanInfo(string Block, int Slot, int Rooms, double Area, string Kind)
     {
         public string Key { get; set; } = "";
+        public int Layout { get; set; } = 1;
     }
 
-    public sealed record FloorGroup(int From, int To, List<int> Floors, List<string> Slots);
+    // Slots — первый вариант по позиции; Variants — все варианты раскладки позиции (1…3, PROMPT_PLANHO_GUNOGUN).
+    public sealed record FloorGroup(int From, int To, List<int> Floors, List<string> Slots, List<List<string>>? Variants = null);
 
     public sealed class PlanManifest
     {
@@ -296,15 +300,19 @@ public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheet
         public Dictionary<string, PlanInfo> Plans { get; set; } = [];
         public Dictionary<string, List<FloorGroup>> Blocks { get; set; } = [];
 
-        // Ключ чертежа квартиры: блок, этаж, позиция; площадь (±0,05 м²) и комнаты — как у чертежа.
-        public string? KeyOf(string block, int floor, int slot, int rooms, decimal area)
+        // Ключ чертежа квартиры: блок, этаж, позиция, вариант раскладки (LayoutCode v1…v3 или по группе этажей —
+        // PlanGenerator.LayoutOf); площадь (±0,05 м²) и комнаты — как у чертежа.
+        public string? KeyOf(string block, int floor, int slot, int rooms, decimal area, string? layoutCode = null)
         {
             if (!Blocks.TryGetValue(block, out var groups))
                 return null;
             var g = groups.FirstOrDefault(x => x.Floors.Contains(floor));
             if (g is null || slot < 0 || slot >= g.Slots.Count)
                 return null;
-            var key = g.Slots[slot];
+            if (layoutCode is not null && !Sitora.Domain.Common.PlanGenerator.IsVariantCode(layoutCode))
+                return null;
+            var list = g.Variants is { } vs && slot < vs.Count && vs[slot].Count > 0 ? vs[slot] : [g.Slots[slot]];
+            var key = list[Sitora.Domain.Common.PlanGenerator.LayoutOf(layoutCode, floor, slot, list.Count) - 1];
             if (!KeyFormat().IsMatch(key) || !Plans.TryGetValue(key, out var p))
                 return null;
             return p.Rooms == rooms && Math.Abs(p.Area - (double)area) < 0.05 ? key : null;

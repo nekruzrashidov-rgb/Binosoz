@@ -122,7 +122,9 @@ Binosoz/
         ├── masolehho-crm-script.js    ← CRM «Материалы»: по этажам и квартирам, итоги, форма (вкладка «Стройки»; у бухгалтера — свой пункт)
         ├── hamyon-script.js           ← демо-кошелёк: вкладка кабинета «Кошелёк» и CRM «Кошельки»
         ├── planirovki-data.js         ← планировки: своя у каждой квартиры блока — генератор внутри её контура (S.plans.generate,
-        │                                 на сервере тот же — PlanGenerator.cs, эталон plans-golden.json), типовые — для дома без блоков
+        │                                 на сервере тот же — PlanGenerator.cs, эталон plans-golden.json), типовые — для дома без блоков;
+        │                                 2–3 варианта раскладки позиции (S.plans.variants, стояки на месте), вариант квартиры —
+        │                                 LayoutCode v1–v3 или по группе этажей 3–8/9–14/15+ (S.plans.layoutOf = PlanGenerator.LayoutOf)
         ├── galereya-script.js, dar-borai-mo-script.js ← /gallery (фото Душанбе + планировки), /about
         ├── eko-pasport-script.js   ← «зелёная» часть (S.eco): эко-паспорт, расходы на энергию, «Зелёный эффект», формы CRM
         ├── siyosati-mahfiyat-script.js ← /privacy: политика конфиденциальности (тексты privacy.*; сверять с кодом при изменениях)

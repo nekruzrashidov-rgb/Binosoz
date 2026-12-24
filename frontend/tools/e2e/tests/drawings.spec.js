@@ -1,6 +1,6 @@
 // Drawings and colour plans made by frontend/tools/blender from the site's own data (PROMPT_3D_BLENDER_FULL, stage 1): the
 // card's «План / Чертёж / 3D» and «Скачать план (PDF)», the gallery's «Чертежи», the site plan on /about. Every picture keeps
-// its honest note: «Визуализация, мебель — пример», «Концепт, не проектная документация». The house itself is shown only as
+// its honest note: «Визуализация, мебель и отделка — пример», «Концепт, не проектная документация». The house itself is shown only as
 // frames of the 3D tour (the owner's decision of 22.12): no Blender renders of the house on the site.
 const { test, expect } = require('@playwright/test');
 const { mockComplex } = require('./complex-mock');
@@ -13,7 +13,7 @@ test('the apartment card: colour plan, drawing with the stamp, 3D, PDF link', as
   await expect(view.getByRole('tab', { name: 'План' })).toHaveAttribute('aria-selected', 'true');
   await expect(view.locator('img')).toHaveAttribute('src', /\/img\/plans\/p[0-9a-f]{8}-1600\.webp$/);
   await expect.poll(() => view.locator('img').evaluate((e) => e.complete && e.naturalWidth > 0)).toBe(true);
-  await expect(view.locator('.nr-plan-note')).toHaveText('Визуализация, мебель — пример');
+  await expect(view.locator('.nr-plan-note')).toHaveText('Визуализация, мебель и отделка — пример');
   const pdf = view.locator('.nr-planview-pdf');
   await expect(pdf).toHaveText(/Скачать план \(PDF\)/);
   await expect(pdf).toHaveAttribute('href', /\/apartments\/[^/]+\/plan\.pdf\?lang=ru$/);

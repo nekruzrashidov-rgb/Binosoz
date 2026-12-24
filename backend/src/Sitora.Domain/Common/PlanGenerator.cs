@@ -18,10 +18,19 @@ public static class PlanGenerator
 
     public sealed record Door(int A, int B, double Width, bool Open);
 
-    public sealed record Plan(IReadOnlyList<Room> Rooms, IReadOnlyList<Door> Doors, int Variant, bool Mirror);
+    // Layout — номер варианта раскладки позиции (1…Layouts, PROMPT_PLANHO_GUNOGUN); Store — вариант с гардеробной (или
+    // столовой в торце, другой мастер-спальней); BigOff — большая квартира без столовой (она не поместилась).
+    public sealed record Plan(IReadOnlyList<Room> Rooms, IReadOnlyList<Door> Doors, int Variant, bool Mirror)
+    {
+        public int Layout { get; init; } = 1;
+        public int Layouts { get; init; } = 1;
+        public bool Store { get; init; }
+        public bool BigOff { get; init; }
+        public bool Big { get; init; }
+    }
 
     private const double Hall = 1.4, Wet = 2.4, StudioWet = 1.8, KitchenOverHall = 1.3, Bedroom = 3.0, Dressing = 1.3, DoorWidth = 0.9;
-    private static readonly HashSet<string> Inner = ["hall", "bath", "wc", "dressing"];
+    private static readonly HashSet<string> Inner = ["hall", "bath", "bath2", "wc", "dressing"];
 
     // ---------- полоса этажа (S.geom.band) ----------
 
@@ -196,9 +205,20 @@ public static class PlanGenerator
 
     private sealed record Column(object W, string[] Cells, double Front);
 
-    private sealed record Program(double WetDepth, double RestMin, List<Column> Cols, string? Last, int Variants);
+    private sealed record Program(double WetDepth, double RestMin, List<Column> Cols, string? Last, int Variants)
+    {
+        public bool Store { get; init; }
+        public bool BigOff { get; init; }
+        public bool Big { get; init; }
+        public string? Open { get; init; }
+        public List<(string Room, string From, double Width, bool Open)> Via { get; init; } = [];
+    }
 
-    private static Program MakeProgram(int rooms, double l, double area, double d, int variant)
+    // store — вариант с гардеробной: у последней спальни над прихожей (2–3 комнаты), у первой (4 комнаты — гардеробная на
+    // другом конце) или в торце спальни (спальня в торце); у большой квартиры — столовая в торце. Большая квартира (гостиная
+    // в торце шире 7 м) — столовая во всю глубину рядом с гостиной, кабинет над прихожей (если прихожая остаётся в 10 %),
+    // у глубокой (пентхаус) — свой санузел мастер-спальни (bath2). plain — см. Variants.
+    private static Program MakeProgram(int rooms, double l, double area, double d, int variant, bool store = false, int plain = 0)
     {
         var n = Math.Clamp(rooms, 0, 4);
         if (n == 0)
@@ -222,53 +242,154 @@ public static class PlanGenerator
         var over = all.Where((_, q) => q != v).ToList();
         var fixedW = 1.6 + kOver + over.Count * Bedroom;
         var bw = n == 2 ? Math.Min(3.6, Bedroom + Math.Max(0, l - fixedW - 6) / 3) : n >= 4 ? Bedroom - 0.1 : Bedroom;
-        var owner = n >= 4 ? over.LastOrDefault(k => k != "living") : null;
+        var bedsOver = over.Where(k => k != "living").ToList();
+        var owner0 = n >= 4 ? bedsOver.LastOrDefault() : null;
+        var bigRaw = n >= 3 && end == "living" && l - fixedW - 1.6 > 7;
+        var big = plain != 2 && bigRaw;
+        var owner = n >= 4 && store && !big ? bedsOver.FirstOrDefault() : owner0;
+        var storeIn = store && !big && n is >= 2 and <= 3 ? bedsOver.LastOrDefault() : null;
+        var hallEst = (kOver + over.Sum(k => k == "living" ? 3.6 : bw)) * Hall + (deep ? kOver * (dh - df) : 0);
+        var ensuite = big && plain != 1 && n >= 4 && deep && owner is not null;
+        var study = big && plain != 1 && !deep && n >= 4 && l - fixedW - 3.6 - 1.6 > 7 && hallEst + 3.4 * Hall <= area * 0.095;
+        // Столовая — такой ширины, чтобы гостиная осталась около 6 м (3,6–8 м); plain 1 — узкая (3,6 м).
+        var dw = plain == 1 ? 3.6 : Math.Max(3.6, Math.Min(8, l - fixedW - (study ? 3.4 : 0) - 1.6 - 6.5 - (ensuite ? Dressing : 0)));
         foreach (var k in over)
         {
             var w = k == "living" ? 3.6 : bw;
-            if (k == owner)
+            if (k == owner && ensuite)
+            {
+                cols.Add(new(w - Dressing, [k, k, "hall"], 0));
+                cols.Add(new(Dressing, [k, "dressing", "hall"], 0));
+                cols.Add(new(Dressing, [k, "bath2", "hall"], 0));
+            }
+            else if (k == owner || k == storeIn)
             {
                 cols.Add(new(w - Dressing, [k, k, "hall"], 0));
                 cols.Add(new(Dressing, [k, "dressing", "hall"], 0));
             }
             else cols.Add(new(w, [k, k, "hall"], 0));
         }
+        if (study) cols.Add(new(3.4, ["study", "study", "hall"], 0));
+        var farDining = big && store;
+        if (big && !farDining) cols.Add(new(dw, ["dining", "dining", "dining"], 0));
         cols.Add(new("rest", [end, end, end], 0));
-        return new Program(wet, 2.6, cols, owner, all.Count);
+        if (farDining) cols.Add(new(dw, ["dining", "dining", "dining"], 0));
+        var free = l - (1.6 + kOver) - over.Sum(k => k == "living" ? 3.6 : bw) - 2.65;
+        var store1 = store && storeIn is null && !big && end.StartsWith("bedroom", StringComparison.Ordinal) && n <= 2 && free >= 0.9;
+        if (store1) cols.Add(new(Math.Min(Dressing, free), [end, "dressing", "dressing"], 0));
+        var via = new List<(string, string, double, bool)>();
+        if (big) via.Add(farDining ? ("dining", "living", 0, true) : ("living", "dining", 0, true));
+        var open = cols.Count > 2 && cols[2].Cells[0] is "living" or "dining" ? cols[2].Cells[0] : null;
+        return new Program(wet, 2.6, cols, owner ?? storeIn ?? (store1 ? end : null), all.Count)
+        {
+            Store = storeIn is not null || store1 || farDining || (owner is not null && owner != owner0),
+            BigOff = plain == 2 && bigRaw,
+            Big = big,
+            Open = open,
+            Via = via,
+        };
     }
 
     // ---------- генерация ----------
 
-    // Планировка позиции: все варианты (какая комната в торце) с обеих сторон; меньше нарушений — лучше (при равенстве —
-    // первый вариант, сторона по чётности позиции).
-    public static Plan Generate(Unit unit, int rooms, int slot)
+    // Планировка позиции — первый вариант раскладки (Variants): все варианты торца с обеих сторон, меньше нарушений — лучше.
+    public static Plan Generate(Unit unit, int rooms, int slot) => Generate(unit, rooms, slot, 1);
+
+    // Вариант layout (1…) позиции; нет такого — первый.
+    public static Plan Generate(Unit unit, int rooms, int slot, int layout)
+    {
+        var list = Variants(unit, rooms, slot);
+        if (list.Count == 0) throw new InvalidOperationException("Планировка не построена");
+        return list[Math.Clamp(layout, 1, list.Count) - 1];
+    }
+
+    // Варианты раскладки позиции (до 3, PROMPT_PLANHO_GUNOGUN, PR А): первый — найденный перебором; остальные с той же стороны
+    // (кухня и санузел — на тех же стояках через все этажи), различаются сухие комнаты: другая комната в торце (гостиная
+    // рядом с кухней — кухня-гостиная), гардеробная, столовая в торце. Вариант с большим числом нарушений или с другой мокрой
+    // зоной — не вариант. У студии один (санузел во всю глубину).
+    public static IReadOnlyList<Plan> Variants(Unit unit, int rooms, int slot)
     {
         var n = Math.Clamp(rooms, 0, 4);
         var count = n >= 2 ? n : 1;
         var preferMirror = slot % 2 == 1;
         var v0 = slot / 2 % count;
+        var large = unit.Area >= 150 && n >= 3;
+        // Доля гостиной; оценка плана: сначала нарушения, потом (от 150 м²) гостиная в торце и не больше 40 % квартиры, потом
+        // деление большой квартиры.
+        double Share(Plan g) => g.Rooms.Where(r => r.Key == "living").Sum(r => r.Area) / unit.Area;
+        int Score(Plan g, int v) => Check(unit, g, rooms).Count * 8 + (large && v != 0 ? 4 : 0) + (large && Share(g) > 0.4 ? 2 : 0) + (g.Big ? 0 : 1);
         Plan? best = null;
-        var bestErrors = int.MaxValue;
+        var bestScore = int.MaxValue;
+        var (bm, bv, bp, bs) = (false, 0, 0, false);
+        // plain: 0 — по правилам, 1 — только узкая столовая (без кабинета и своего санузла), 2 — без деления (не помещается);
+        // store у большой квартиры — столовая в торце.
         for (var vi = 0; vi < count; vi++)
             foreach (var m in new[] { preferMirror, !preferMirror })
-            {
-                var v = (v0 + vi) % count;
-                var plan = GenerateOne(unit, rooms, m, v);
-                if (plan is null) continue;
-                var e = Check(unit, plan, rooms).Count;
-                if (e < bestErrors) { best = plan; bestErrors = e; }
-            }
-        return best ?? throw new InvalidOperationException("Планировка не построена");
+                foreach (var plain in new[] { 0, 1, 2 })
+                    foreach (var store in new[] { false, true })
+                    {
+                        var v = (v0 + vi) % count;
+                        var g = GenerateOne(unit, rooms, m, v, store, plain);
+                        if (g is null || (plain == 2 && !g.BigOff) || (plain == 1 && !g.Big) || (store && !g.Big)) continue;
+                        var e = Score(g, v);
+                        if (e < bestScore) { best = g; bestScore = e; (bm, bv, bp, bs) = (m, v, plain, store); }
+                    }
+        if (best is null) return [];
+        var list = new List<Plan> { best };
+        var seen = new HashSet<string> { RoomSig(best) };
+        var wet0 = WetSig(best);
+        var cands = new List<(int V, bool Store, int Plain)>();
+        foreach (var plain in best.Big ? new[] { bp, 1 - bp } : new[] { bp })
+        {
+            for (var vi = 0; vi < count; vi++) if (vi > 0 || plain != bp) cands.Add(((bv + vi) % count, false, plain));
+            for (var vi = 0; vi < count; vi++) cands.Add(((bv + vi) % count, !bs, plain));
+        }
+        foreach (var c in cands)
+        {
+            if (list.Count >= 3) break;
+            var g = GenerateOne(unit, rooms, bm, c.V, c.Store, c.Plain);
+            if (g is null || (c.Store && !g.Store) || (c.Plain == 2 && !g.BigOff) || (best.Big && !g.Big) || WetSig(g) != wet0) continue;
+            if ((best.Big || (large && bv == 0)) && c.V != bv) continue;
+            if (Score(g, c.V) > bestScore || (large && Share(g) > 0.4)) continue;
+            if (!seen.Add(RoomSig(g))) continue;
+            list.Add(g);
+        }
+        return list.Select((p, i) => p with { Layout = i + 1, Layouts = list.Count }).ToList();
     }
 
-    public static Plan? GenerateOne(Unit unit, int rooms, bool mirror, int variant)
+    private static string RoomSig(Plan p) =>
+        string.Join("|", p.Rooms.Select(r => r.Key + ":" + r.Area.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)));
+
+    // Мокрая зона (кухня, санузел) — их многоугольники до сантиметра.
+    public static string WetSig(Plan p) =>
+        string.Join("|", p.Rooms.Where(r => r.Key is "kitchen" or "bath").Select(r => r.Key + ":" + string.Join(" ",
+            r.Poly.Select(q => q.X.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "," + q.Y.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))));
+
+    // Вариант квартиры: свой (LayoutCode «v1»…«v3», CRM), иначе по группе этажей — 3–8, 9–14, 15 и выше (ниже 3-го — первая),
+    // со сдвигом по позиции: две группы одна над другой не получают один вариант (если их у позиции два и больше).
+    public const int GroupFrom = 3, GroupSize = 6, GroupCount = 3;
+
+    public static int GroupOf(int floor) => Math.Min(GroupCount - 1, Math.Max(0, floor - GroupFrom) / GroupSize);
+
+    public static int LayoutOf(string? code, int floor, int slot, int count)
+    {
+        if (code is { Length: 2 } && code[0] == 'v' && code[1] is >= '1' and <= '3' && code[1] - '0' <= count) return code[1] - '0';
+        return count > 0 ? (GroupOf(floor) + slot) % count + 1 : 1;
+    }
+
+    // Код варианта (v1…v3) — зарезервирован: планировка застройщика (CRM → «Планировки») его не берёт.
+    public static bool IsVariantCode(string? code) => code is { Length: 2 } && code[0] == 'v' && code[1] is >= '1' and <= '3';
+
+    public static Plan? GenerateOne(Unit unit, int rooms, bool mirror, int variant) => GenerateOne(unit, rooms, mirror, variant, false, 0);
+
+    public static Plan? GenerateOne(Unit unit, int rooms, bool mirror, int variant, bool store, int plain)
     {
         var d = unit.Depth;
         if (unit.Stations.Count < 2) return null;
         var st = Refine(unit.Stations);
         var l = st[^1].S;
         if (l <= 0) return null;
-        var prog = MakeProgram(rooms, l, unit.Area, d, variant);
+        var prog = MakeProgram(rooms, l, unit.Area, d, variant, store, plain);
         var wet = Math.Min(prog.WetDepth, d * 0.45);
         var hall = Math.Min(Hall, wet);
         var rows = new List<double> { 0 };
@@ -298,12 +419,14 @@ public static class PlanGenerator
             for (var q = 1; q < ss.Count; q++) len += Dist(At(ss[q - 1], dd), At(ss[q], dd));
             return len;
         }
-        double? Advance(double s0, double w, int dir)
+        // loose — комната во всю глубину у фасада (столовая большой квартиры): ширина w нужна только по фасаду.
+        double? Advance(double s0, double w, int dir, bool loose)
         {
             var lim = dir > 0 ? l : 0;
-            if (Math.Min(LineLen(s0, lim, 0), LineLen(s0, lim, d)) < w) return null;
+            double Wide(double a, double b) => loose ? LineLen(a, b, 0) : Math.Min(LineLen(a, b, 0), LineLen(a, b, d));
+            if (Wide(s0, lim) < w) return null;
             double lo = s0, hi = lim;
-            for (var it = 0; it < 50; it++) { var mid = (lo + hi) / 2; if (Math.Min(LineLen(s0, mid, 0), LineLen(s0, mid, d)) < w) lo = mid; else hi = mid; }
+            for (var it = 0; it < 50; it++) { var mid = (lo + hi) / 2; if (Wide(s0, mid) < w) lo = mid; else hi = mid; }
             return hi;
         }
         double CellArea(double s0, double s1, double d0, double d1)
@@ -314,7 +437,7 @@ public static class PlanGenerator
         }
         double? Place(double s0, Column c, int dir)
         {
-            var x = Advance(s0, (double)c.W, dir);
+            var x = Advance(s0, (double)c.W, dir, c.Cells[0] == "dining");
             if (x is null || c.Front <= 0) return x;
             var lim = dir > 0 ? l : 0;
             var df = rows[1];
@@ -334,6 +457,8 @@ public static class PlanGenerator
         for (var q = 0; q < ri && ok; q++) { var x = Place(xs[q], cols[q], 1); if (x is null) ok = false; else xs[q + 1] = x.Value; }
         for (var q = cols.Count - 1; q > ri && ok; q--) { var x = Place(xs[q + 1], cols[q], -1); if (x is null) ok = false; else xs[q] = x.Value; }
         if (ok && xs[ri + 1] - xs[ri] < prog.RestMin) ok = false;
+        // деление большой квартиры не помещается — не план (перебор возьмёт узкую столовую или без неё)
+        if (!ok && prog.Big) return null;
         if (!ok)
         {
             var fixedSum = cols.Sum(c => c.W is double w ? w : 0);
@@ -375,10 +500,18 @@ public static class PlanGenerator
             if (i == hallI) continue;
             var key = roomList[i].Key;
             if (key == "kitchen" && rooms == 0) { doors.Add(new Door(i, roomList.FindIndex(r => r.Key == "living"), 0, true)); continue; }
-            if (key == "dressing") { doors.Add(new Door(roomList.FindIndex(r => r.Key == prog.Last), i, 0.8, false)); continue; }
+            if (key is "dressing" or "bath2") { doors.Add(new Door(roomList.FindIndex(r => r.Key == prog.Last), i, 0.8, false)); continue; }
+            var via = prog.Via.FirstOrDefault(x => x.Room == key);
+            if (via.Room is not null) { doors.Add(new Door(roomList.FindIndex(r => r.Key == via.From), i, via.Width, via.Open)); continue; }
+            if (key == "kitchen" && prog.Open is not null)
+            {
+                doors.Add(new Door(hallI, i, DoorWidth, false));
+                doors.Add(new Door(i, roomList.FindIndex(r => r.Key == prog.Open), 0, true));
+                continue;
+            }
             doors.Add(new Door(hallI, i, key is "bath" or "wc" ? 0.8 : DoorWidth, false));
         }
-        return new Plan(roomList, doors, variant, mirror);
+        return new Plan(roomList, doors, variant, mirror) { Store = prog.Store, BigOff = prog.BigOff, Big = prog.Big };
     }
 
     // Длина квартиры вдоль полосы по средней линии (м): сколько комнат помещается окнами на фасад (RoomsFor в сидере).

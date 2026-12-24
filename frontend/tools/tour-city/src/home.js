@@ -3,6 +3,7 @@
 // glazing outside does. Furniture: simple parts drawn through InstancedMesh with a few shared materials; textures are drawn here
 // (≤ 512 px, repeated), nothing is downloaded. Everything is in the plan's coordinates: x, z — the plan, y — up, metres.
 import * as T from 'three';
+import STYLES from '../../blender/lib/styles.json';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 export const WALL_H = 2.7;
@@ -133,8 +134,19 @@ const crosses = (r, x1, z1, x2, z2) => { const [o, p, , q] = r, ux = p[0] - o[0]
 // given — the furniture of the drawing (tools/blender/lib/plan-record.mjs → furniture.mjs) in the plan's coordinates:
 // [{ type, room, c: {x, y}, n: {x, y} (from its back into the room), w, d, fridgeX }]; the tour's own models stand where the
 // drawing puts them (PROMPT_FORMA_CHATGPT). No list — the tour's own arrangement below.
+// The finish style of the example (lib/styles.json, one source with the colour plans in Blender): the floors, the walls and
+// the tiles take its colours (PROMPT_PLANHO_GUNOGUN; S.plans.lookOf — by the position and the variant).
+const STYLED = {};
+function styled(mats, style) {
+  const p = STYLES[style], m0 = STYLES.modern;
+  if (!p || style === 'modern') return mats;
+  if (STYLED[style]) return STYLED[style];
+  const tint = (mat, to, from) => { const m = mat.clone(), a = new T.Color(to), b = new T.Color(from); m.color.setRGB(a.r / Math.max(0.05, b.r), a.g / Math.max(0.05, b.g), a.b / Math.max(0.05, b.b)); return m; };
+  return (STYLED[style] = Object.assign({}, mats, { parquet: tint(mats.parquet, p.parquet[0], m0.parquet[0]), wet: tint(mats.wet, p.tile[0], m0.tile[0]), wall: tint(mats.wall, p.wall, '#ffffff'), bathWall: tint(mats.bathWall, p.tile[1], m0.tile[1]) }));
+}
+
 export function buildHome(S, lay, given) {
-  const { mats, geos } = kit(), group = new T.Group(), inner = new T.Group(), sheets = new Sheets(); group.add(inner);
+  const base = kit(), geos = base.geos, mats = styled(base.mats, lay.look && lay.look.style), group = new T.Group(), inner = new T.Group(), sheets = new Sheets(); group.add(inner);
   const V = (x, y, z) => new T.Vector3(x, y, z), segs = S.plans.walls(lay), collision = [], zones = []; let balcony = lay.balcony;
   const on = (x1, z1, x2, z2, p) => { const L = Math.hypot(x2 - x1, z2 - z1); return Math.abs((p.x - x1) * (z2 - z1) - (p.y - z1) * (x2 - x1)) / L < 0.02; };
   // The walls of every room: its edges with the normal inwards, the half thickness, the doors and the windows on them.
@@ -295,7 +307,7 @@ export function buildHome(S, lay, given) {
       toilet: () => ITEMS.toilet(), sink: (f) => ITEMS.sink(Math.max(0.5, f.w)), washer: () => ITEMS.washer(), sofa: (f) => ITEMS.sofa(f.w),
       // the drawing's coffee table alone (its rug is an item of its own)
       coffee: (f) => { const it = new Item('coffee', f.w, f.d); it.low = true; return it.box('wood', C.oak, f.w, 0.04, f.d, 0, 0.38, f.d / 2).box('matte', C.dark, f.w - 0.1, 0.36, f.d - 0.1, 0, 0.02, f.d / 2); },
-      tv: (f) => ITEMS.tv(f.w), shelves: (f) => ITEMS.shelf(f.w),
+      tv: (f) => ITEMS.tv(f.w), shelves: (f) => ITEMS.shelf(f.w), chaise: (f) => ITEMS.sofa(Math.max(0.9, f.w)), desk: (f) => ITEMS.desk(f.w),
       nightstand: (f) => new Item('nightstand', f.w, f.d).box('wood', C.walnut, f.w, 0.5, f.d - 0.02, 0, 0, f.d / 2),
       bench: (f) => new Item('bench', f.w, f.d).box('wood', C.oak, f.w, 0.45, f.d - 0.02, 0, 0, f.d / 2),
       rug: (f) => { const it = new Item('rug', f.w, f.d); it.low = true; return it.box('rug', '#d9c3a4', f.w, 0.012, f.d, 0, 0, f.d / 2); },

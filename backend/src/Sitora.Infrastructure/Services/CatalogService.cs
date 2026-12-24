@@ -233,7 +233,7 @@ public class CatalogService(
             .ToDictionaryAsync(b => b.Id, ct);
         var units = await db.Apartments.AsNoTracking().IgnoreQueryFilters()
             .Where(a => floorIds.Contains(a.FloorId) && (a.Kind == ApartmentKind.Residential || a.Kind == ApartmentKind.Penthouse))
-            .Select(a => new { a.Id, a.FloorId, a.Floor.Number, a.Floor.BuildingId, a.PlanSlot, a.Rooms, a.Area })
+            .Select(a => new { a.Id, a.FloorId, a.Floor.Number, a.Floor.BuildingId, a.PlanSlot, a.Rooms, a.Area, a.LayoutCode })
             .ToListAsync(ct);
         var windows = new Dictionary<Guid, BuildingTourMath.Windows>();
         foreach (var floor in units.GroupBy(u => u.FloorId))
@@ -241,7 +241,7 @@ public class CatalogService(
             var first = floor.First();
             if (!shapes.TryGetValue(first.BuildingId, out var shape) || shape.Footprint is not { Count: >= 3 })
                 continue;
-            var list = floor.Select(u => new BuildingTourMath.UnitInput(u.Id, u.PlanSlot, u.Rooms, u.Area)).ToList();
+            var list = floor.Select(u => new BuildingTourMath.UnitInput(u.Id, u.PlanSlot, u.Rooms, u.Area, u.LayoutCode)).ToList();
             var result = BuildingTourMath.ForFloor(shape, first.Number, list);
             for (var i = 0; i < list.Count; i++)
                 if (result[i] is { } w)

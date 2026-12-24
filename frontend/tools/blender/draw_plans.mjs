@@ -45,6 +45,8 @@ function symbol(it, k) {
       s.push(R(x0, y0, w, d, ' rx="0.06"'), R(x0 + 0.02, y0 + 0.02, w - 0.04, 0.2), R(x0, y0, 0.2, d), R(-x0 - 0.2, y0, 0.2, d));
       for (let i = 1; i < 3; i++) s.push(L(x0 + 0.2 + (w - 0.4) * i / 3, y0 + 0.22, x0 + 0.2 + (w - 0.4) * i / 3, -y0));
       break;
+    case 'chaise': s.push(R(x0, y0, w, d, ' rx="0.06"'), R(x0 + 0.02, y0 + 0.02, w - 0.04, 0.2)); break;
+    case 'desk': s.push(R(x0, y0, w, d), R(-0.21, -y0 + 0.12, 0.42, 0.42, ' rx="0.04"')); break;
     case 'coffee': s.push(R(x0, y0, w, d, ' rx="0.04"')); break;
     case 'rug': s.push(rectEl(x0, y0, w, d, `fill="none" stroke="${INK}" stroke-width="${sw * 0.7}" stroke-dasharray="${0.1} ${0.06}"`)); break;
     case 'tv': s.push(R(x0, y0, w, d), R(x0 + 0.1, -y0 - 0.06, w - 0.2, 0.04)); break;

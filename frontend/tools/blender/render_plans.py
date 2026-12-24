@@ -17,7 +17,7 @@ import scene_lib as L  # noqa: E402
 CUT = 1.4          # the plan's cut height (m)
 SILL = 0.9         # window sill (m)
 THICK = {'outer': 0.4, 'party': 0.2, 'inner': 0.12}
-WET = {'bath', 'wc', 'kitchen'}
+WET = {'bath', 'bath2', 'wc', 'kitchen'}
 
 
 def seg_dist(p, a, b):
@@ -141,6 +141,13 @@ def furniture(it, k, M, col):
             B(s * (w / 2 - 0.1), 0.02, 0.2, d - 0.04, 0.42, 0.2, M['fabric'], f'a{s}')
         for i in range(3):
             B(-w / 2 + 0.2 + (w - 0.4) * (i + 0.5) / 3, 0.1, (w - 0.4) / 3 - 0.02, d - 0.3, 0.42, 0.08, M['fabric'], f'c{i}')
+    elif t == 'chaise':
+        B(0, 0, w, d, 0, 0.42, M['fabric'])
+        B(0, -d / 2 + 0.1, w, 0.2, 0.42, 0.3, M['fabric'], 'b')
+    elif t == 'desk':
+        B(0, 0, w, d, 0.72, 0.04, M['oak'])
+        B(0, 0, w - 0.1, d - 0.1, 0, 0.72, M['black'], 'l')
+        B(0, d / 2 + 0.3, 0.45, 0.45, 0, 0.47, M['fabric2'], 'ch')
     elif t == 'coffee':
         B(0, 0, w, d, 0, 0.4, M['oak'])
     elif t == 'rug':
@@ -191,7 +198,7 @@ def furniture(it, k, M, col):
 def render(plan, width, samples):
     scene = L.reset()
     L.setup_cycles(scene, samples)
-    M = L.materials()
+    M = L.materials((plan.get('look') or {}).get('style', 'modern'))
     col = scene.collection
     build(plan, M, col)
     W, H = plan['size']['w'], plan['size']['h']

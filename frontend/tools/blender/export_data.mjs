@@ -33,7 +33,7 @@ async function fromApi(base, org) {
       floors: floors.sort((p, q) => p.number - q.number).map((f) => ({
         number: f.number, kind: f.isParking ? 'parking' : f.isCommercial ? 'commercial' : 'residential',
         units: apts.filter((a) => a.floorId === f.id).sort((p, q) => p.planSlot - q.planSlot)
-          .map((a) => ({ number: a.number, slot: a.planSlot, rooms: a.rooms, area: a.area, kind: a.kind, terraceArea: a.terraceArea || null })),
+          .map((a) => ({ number: a.number, slot: a.planSlot, rooms: a.rooms, area: a.area, kind: a.kind, terraceArea: a.terraceArea || null, layoutCode: a.layoutCode || null })),
       })),
     });
   }
@@ -91,31 +91,45 @@ function build(estate) {
       const top = units.some((u) => u.kind === 'Penthouse');
       const keys = [], unitTf = [];
       const band = S.geom.band(fp, depth, areas.map((a) => a || 1)).units;
+      // Every layout variant of every position (PROMPT_PLANHO_GUNOGUN): a plan each; the apartment takes its own (LayoutCode
+      // v1…v3) or the one of its group of floors (S.plans.layoutOf) — manifest.blocks[…].variants.
+      const variantKeys = [];
       units.forEach((u) => {
-        const gen = S.plans.forUnit(blockGeo, n, areas, u.slot, u.rooms, { terrace: u.kind === 'Penthouse' });
-        const lay = S.plans.layout(u.rooms, u.area, null, gen);
-        const errs = S.plans.check(lay, u.rooms);
-        const diff = Math.abs(lay.roomsArea - u.area) / u.area;
-        const where = `${b.code}, этаж ${n}, позиция ${u.slot} (кв. ${u.number})`;
-        // A terrace's area on the sheet is the API's: none other may be drawn.
-        if (lay.balcony && lay.balcony.kind === 'terrace' && !(u.terraceArea > 0)) warnings.push(`${where}: терраса без площади в API`);
-        if (diff > 0.03) problems.push(`${where}: площадь комнат ${lay.roomsArea.toFixed(2)} м² ≠ ${u.area} м² из API`);
-        if (errs.length) warnings.push(`${where}: ${errs.join(', ')}`);
-        const key = 'p' + hash(JSON.stringify(lay.rooms.map((r) => [r.key, r.poly.map((p) => [round(p.x, 2), round(p.y, 2)])])) + '|' + u.area + '|' + u.rooms + '|' + b.code);
-        keys.push(key);
-        // This unit's own way back to the floor (equal plans of one block may stand turned differently).
-        { const q0 = P(lay.outline[0]), q1 = P(lay.outline[1]), f0 = P(band[u.slot].poly[0]), f1 = P(band[u.slot].poly[1]);
-          const ang = Math.atan2(f1.y - f0.y, f1.x - f0.x) - Math.atan2(q1.y - q0.y, q1.x - q0.x), tt = sub(rot(f0, -ang), q0);
-          unitTf[u.slot] = { ang: round(ang, 6), tx: round(tt.x, 4), ty: round(tt.y, 4) }; }
-        if (!plans[key]) {
-          plans[key] = planRecord(S, lay, { problems, unit: band[u.slot].poly.map(P), key, block: b.code, slot: u.slot, rooms: u.rooms, area: u.area, kind: u.kind, terraceArea: u.terraceArea, northBlock, northFromApi: b.facadeAzimuthDeg != null });
-          const errsF = collisions(plans[key], plans[key].furniture);
-          if (errsF.length) problems.push(`${where}: мебель — ${errsF.join('; ')}`);
+        const count = (S.plans.forUnit(blockGeo, n, areas, u.slot, u.rooms, { terrace: u.kind === 'Penthouse' }) || { layouts: 1 }).layouts || 1;
+        const vk = [];
+        for (let k = 1; k <= count; k++) {
+          const gen = S.plans.forUnit(blockGeo, n, areas, u.slot, u.rooms, { terrace: u.kind === 'Penthouse', layoutCode: 'v' + k });
+          const lay = S.plans.layout(u.rooms, u.area, null, gen);
+          const errs = S.plans.check(lay, u.rooms);
+          const diff = Math.abs(lay.roomsArea - u.area) / u.area;
+          const where = `${b.code}, этаж ${n}, позиция ${u.slot}, вариант ${k} (кв. ${u.number})`;
+          // A terrace's area on the sheet is the API's: none other may be drawn.
+          if (lay.balcony && lay.balcony.kind === 'terrace' && !(u.terraceArea > 0)) warnings.push(`${where}: терраса без площади в API`);
+          if (diff > 0.03) problems.push(`${where}: площадь комнат ${lay.roomsArea.toFixed(2)} м² ≠ ${u.area} м² из API`);
+          if (errs.length) warnings.push(`${where}: ${errs.join(', ')}`);
+          const look = lay.look || { arr: 0, style: 'modern' };
+          const key = 'p' + hash(JSON.stringify(lay.rooms.map((r) => [r.key, r.poly.map((p) => [round(p.x, 2), round(p.y, 2)])])) + '|' + u.area + '|' + u.rooms + '|' + b.code + '|' + look.arr + look.style);
+          vk.push(key);
+          if (k === 1) {
+            keys.push(key);
+            // This unit's own way back to the floor (equal plans of one block may stand turned differently).
+            const q0 = P(lay.outline[0]), q1 = P(lay.outline[1]), f0 = P(band[u.slot].poly[0]), f1 = P(band[u.slot].poly[1]);
+            const ang = Math.atan2(f1.y - f0.y, f1.x - f0.x) - Math.atan2(q1.y - q0.y, q1.x - q0.x), tt = sub(rot(f0, -ang), q0);
+            unitTf[u.slot] = { ang: round(ang, 6), tx: round(tt.x, 4), ty: round(tt.y, 4) };
+          }
+          if (!plans[key]) {
+            plans[key] = planRecord(S, lay, { problems, unit: band[u.slot].poly.map(P), key, block: b.code, slot: u.slot, rooms: u.rooms, area: u.area, kind: u.kind, terraceArea: u.terraceArea, northBlock, northFromApi: b.facadeAzimuthDeg != null });
+            const errsF = collisions(plans[key], plans[key].furniture);
+            if (errsF.length) problems.push(`${where}: мебель — ${errsF.join('; ')}`);
+          }
+          // the apartments of these floors with this variant
+          plans[key].apartments.push(...fl.map((f) => f.units.find((x) => x.slot === u.slot)).map((x, i) => ({ floor: fl[i].number, number: x.number, code: x.layoutCode }))
+            .filter((x) => S.plans.layoutOf(x.code, x.floor, u.slot, count) === k).map(({ floor, number }) => ({ floor, number })));
         }
-        plans[key].apartments.push(...fl.map((f) => ({ floor: f.number, number: f.units.find((x) => x.slot === u.slot).number })));
+        variantKeys[u.slot] = vk;
       });
       const floorsList = fl.map((f) => f.number);
-      manifest.blocks[b.code].push({ from: Math.min(...floorsList), to: Math.max(...floorsList), floors: floorsList, slots: keys });
+      manifest.blocks[b.code].push({ from: Math.min(...floorsList), to: Math.max(...floorsList), floors: floorsList, slots: keys, variants: variantKeys });
       floorsOut.push({
         block: b.code, floors: floorsList, top, footprint: S.geom.expand(fp).map(P), depth,
         corridor: floorGeo.corridor.map(P), core: { poly: floorGeo.core.poly.map(P), lifts: floorGeo.core.lifts.map((l) => l.map(P)), stair: floorGeo.core.stair.map(P) },
@@ -124,7 +138,7 @@ function build(estate) {
       });
     }
   }
-  Object.values(plans).forEach((p) => { manifest.plans[p.key] = { block: p.block, slot: p.slot, rooms: p.roomCount, area: p.area, kind: p.kind, w: p.size.w, h: p.size.h }; });
+  Object.values(plans).forEach((p) => { manifest.plans[p.key] = { block: p.block, slot: p.slot, layout: p.layout, rooms: p.roomCount, area: p.area, kind: p.kind, w: p.size.w, h: p.size.h, style: p.look.style }; });
   return { plans, floors: floorsOut, site, manifest, problems, warnings };
 }
 
