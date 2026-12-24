@@ -23282,7 +23282,7 @@ void main() {
         rtFlat = window.RT && RT.flat ? RT.flat(B, Ee, Et(), { x: K3.x + q.x, z: K3.z + (q.front ? 5.45 : -5.45), bx: K3.x, bz: K3.z, front: q.front }) : null;
         if (rtFlat) {
           N.add(rtFlat.group), (I = rtFlat.ceiling), (E = rtFlat.turn), (rtC = C.clone()), (C = Th(rtFlat.at.x, rtC.y, rtFlat.at.z));
-          fe = [[rtT("room.plan")], ...rtFlat.rooms.map((r) => [r.name, r.x, r.z, r.yaw])];
+          fe = [[rtT("room.plan")], ...rtFlat.rooms.map((r) => [r.name, r.x, r.z, r.yaw, r.pitch])];
           window.RT && (RT.interior = { place: "flat", generated: !0, side: rtFlat.side, sides: rtFlat.sides, rooms: rtFlat.rooms.map((r) => ({ key: r.key, area: r.area })), sun: null });
           return;
         }
@@ -23960,7 +23960,7 @@ void main() {
       return (W.textContent = F), (W.type = "button"), W.classList.toggle("on", U), (W.onclick = R), w.append(W), W;
     }
     function ki() {
-      if (((u.aspect = innerWidth / innerHeight), (u.fov = g === 0 ? 46 : innerWidth < 670 ? 87 : 76), u.updateProjectionMatrix(), !g)) {
+      if (((u.aspect = innerWidth / innerHeight), (u.fov = g === 0 ? 46 : rtFlat && Se === "flat" ? (innerWidth < 670 ? 75 : 70) : innerWidth < 670 ? 87 : 76), u.updateProjectionMatrix(), !g)) {
         let w = Math.max(1.16, 1.22 / u.aspect) * (rtFlat ? Math.max(0.7, rtFlat.size / 10.5) : Se === "flat" ? Math.max(0.86, Et().w / 9.8) : 1);
         u.position.set(5.4 * w, 13.8 * w, 8.5 * w), (f.maxDistance = 37 * w), f.target.set(0, 0.85, 0), f.update();
       }
@@ -23989,9 +23989,9 @@ void main() {
                   : Se === "hall"
                     ? [-1, 1.24, -0.38]
                     : [0, 0.95, 0];
-        u.position.set(F * N.scale.x, 1.65, R * N.scale.z),
+        u.position.set(F * N.scale.x, rtFlat ? 1.6 : 1.65, R * N.scale.z),
           (m = U),
-          (h = rtFlat ? -0.08 : Se === "flat" ? (w === 3 ? -0.41 : w === 4 ? -0.13 : -0.22) : -0.14);
+          (h = rtFlat && Se === "flat" ? fe[w][4] : Se === "flat" ? (w === 3 ? -0.41 : w === 4 ? -0.13 : -0.22) : -0.14);
       }
       xi.replaceChildren(),
         Se === "flat" &&
@@ -24001,6 +24001,8 @@ void main() {
         Se === "shop" &&
           (jn(xi, rtT("room.plan"), () => Vi(0), !w), jn(xi, rtT("room.shopIn"), () => Vi(1), !!w)),
         (xi.hidden = Se !== "flat" && Se !== "shop"),
+        (c("flatNote").hidden = Se !== "flat"),
+        requestAnimationFrame(() => { let a1 = xi.querySelector(".on"); a1 && (xi.scrollLeft = a1.offsetLeft - (xi.clientWidth - a1.offsetWidth) / 2); }), // the chosen room is whole in the list
         (c("moveHint").textContent = rtT(w === 0 || (Se !== "lift" && matchMedia("(pointer:coarse)").matches) ? "hint.look" : Se === "lift" ? "hint.lift" : "hint.walk")),
         Se === "hall" &&
           (c("moveHint").textContent = rtT(Ee < 3 ? "hint.shopDoor" : "hint.flatDoor")),
@@ -24117,19 +24119,38 @@ void main() {
     function rtUncut() {
       for (let [m1, k, a] of rtCutL) m1.instanceMatrix.array.set(a, k * 16), (m1.instanceMatrix.needsUpdate = !0);
       rtCutL = [];
+      for (let m1 of rtHidden) m1.visible = !0;
+      rtHidden = [];
+    }
+    let rtHidden = [];
+    // Before a window of the apartment, up to 30 m out (other parts of the own tower only: the neighbours stay).
+    function rtInSight(x, z, hx, hz) {
+      if (!rtFlat || Se !== "flat") return !1;
+      for (let [wx, wz, nx, nz, w] of rtFlat.looks) {
+        let t = (x - wx) * nx + (z - wz) * nz, r = Math.abs(nx) * hx + Math.abs(nz) * hz, s = Math.abs((z - wz) * nx - (x - wx) * nz), q = Math.abs(nx) * hz + Math.abs(nz) * hx;
+        if (t + r > 0 && t - r < 30 && s - q < w + 0.6 + Math.max(0, t) * 0.5) return !0;
+      }
+      return !1;
     }
     function rtCut() {
       rtUncut();
       if (!y || (Se !== "flat" && Se !== "shop")) return;
-      let x0, x1, z0, z1, e1 = 0.45, y0 = C.y + 0.3, y1 = C.y + 2.6;
+      let x0, x1, z0, z1, e1 = rtFlat && Se === "flat" ? 1.5 : 0.45, // the own facade does not stand before the windows
+         y0 = C.y + 0.3, y1 = C.y + 2.6;
       if (rtFlat && Se === "flat") { let X = rtFlat.plan.map((q) => q[0]), Z = rtFlat.plan.map((q) => q[1]); (x0 = Math.min(...X)), (x1 = Math.max(...X)), (z0 = Math.min(...Z)), (z1 = Math.max(...Z)); }
       else { let T = Et(), hw = (Se === "shop" ? 4.75 * N.scale.x : T.w / 2), hd = Se === "shop" ? 4.7 : T.d / 2; (x0 = C.x - hw), (x1 = C.x + hw), (z0 = C.z - hd), (z1 = C.z + hd); }
       for (let m1 of y.children) {
-        if (!m1.isInstancedMesh) continue;
+        if (!m1.isInstancedMesh) {
+          // the body inside the tower: it would stand before a window that looks along the facade
+          rtFlat && Se === "flat" && m1.visible && m1.isMesh && ((m1.visible = !1), rtHidden.push(m1));
+          continue;
+        }
         let a = m1.instanceMatrix.array;
         for (let k = 0; k < m1.count; k++) {
           let o1 = k * 16, hx = (Math.abs(a[o1]) + Math.abs(a[o1 + 4]) + Math.abs(a[o1 + 8])) / 2, hy = (Math.abs(a[o1 + 1]) + Math.abs(a[o1 + 5]) + Math.abs(a[o1 + 9])) / 2, hz = (Math.abs(a[o1 + 2]) + Math.abs(a[o1 + 6]) + Math.abs(a[o1 + 10])) / 2;
-          if (hx + hy + hz < 1e-4 || a[o1 + 12] - hx > x1 + e1 || a[o1 + 12] + hx < x0 - e1 || a[o1 + 14] - hz > z1 + e1 || a[o1 + 14] + hz < z0 - e1 || a[o1 + 13] - hy > y1 || a[o1 + 13] + hy < y0) continue;
+          if (hx + hy + hz < 1e-4 || a[o1 + 13] - hy > y1 || a[o1 + 13] + hy < y0) continue;
+          let off1 = a[o1 + 12] - hx > x1 + e1 || a[o1 + 12] + hx < x0 - e1 || a[o1 + 14] - hz > z1 + e1 || a[o1 + 14] + hz < z0 - e1;
+          if (off1 && !rtInSight(a[o1 + 12], a[o1 + 14], hx, hz)) continue;
           rtCutL.push([m1, k, a.slice(o1, o1 + 16)]), a.fill(0, o1, o1 + 16), (m1.instanceMatrix.needsUpdate = !0);
         }
       }
@@ -24150,11 +24171,14 @@ void main() {
     function rtPlace() {
       if (Se !== "flat" || !p) return null;
       let q = u.position.clone().applyAxisAngle(Th(0, 1, 0), E).add(C);
-      return { generated: !!rtFlat, plan3d: !g, inside: rtFlat ? rtFlat.inside(u.position.x, u.position.z) : null, eye: +u.position.y.toFixed(2), camera: [q.x, q.y, q.z].map((v) => +v.toFixed(2)), outer: [d.position.x, d.position.y, d.position.z].map((v) => +v.toFixed(2)),
+      return { generated: !!rtFlat, plan3d: !g, fov: u.fov, shade: rtShadeOf === N, casters: l.children.filter((m1) => m1 !== N && m1.castShadow && !m1.isLight).length, inside: rtFlat ? rtFlat.inside(u.position.x, u.position.z) : null, eye: +u.position.y.toFixed(2), camera: [q.x, q.y, q.z].map((v) => +v.toFixed(2)), outer: [d.position.x, d.position.y, d.position.z].map((v) => +v.toFixed(2)),
         floorY: +C.y.toFixed(2), tower: !!(y && y.visible), cut: rtCutL.length, box: rtTowerBox(), kept: y ? y.children.reduce((a, m1) => a + (m1.count || 0), 0) - rtCutL.length : 0, over: rtFlat ? +rtFlat.over.toFixed(2) : null, plan: rtFlat ? rtFlat.plan : null };
     }
     // Daylight of the generated apartment: the real sun in its axes; the room is bright when the sun meets the windows.
-    let rtSunWas = null,
+    let rtShadeOf = null, // whose shadows are in the map of the rooms
+      rtLampK = [1, 1], // a small room needs a weaker lamp
+      rtShadeNew = !1,
+      rtSunWas = null,
       rtSunAng = null;
     function rtShade(r, far) {
       Object.assign(O.shadow.camera, { left: -r, right: r, bottom: -r, top: r, far }), O.shadow.camera.updateProjectionMatrix();
@@ -24165,17 +24189,18 @@ void main() {
         day = 1 - F,
         k = Math.min(1, s.meets * 1.6);
       O.position.set(s.x * 22, Math.max(0.05, s.y) * 22, s.z * 22);
-      (O.intensity = (g ? 3.1 : 2.4) * day * Math.min(1, s.y * 6)), (S.intensity = g ? 0.42 + day * (0.75 + 0.85 * k) : 1.35);
-      let lamp = $ && g ? (0.25 + 0.75 * F) : 0;
-      (z.intensity = 11 * lamp), (D.intensity = 8 * lamp);
+      (O.intensity = (g ? 2.1 : 2.4) * day * Math.min(1, s.y * 6)), (S.intensity = g ? 0.5 + day * (1.05 + 0.75 * k) : 1.7), S.groundColor.setHex(0xcfc6ba), S.color.setHex(0xffffff);
+      let lamp = $ && g ? 0.08 + 0.92 * Math.max(F, 0.5 * ma.dusk.value) : 0; // warm lamps from the evening on
+      (z.intensity = 6.5 * lamp * rtLampK[0]), (D.intensity = 5 * lamp * rtLampK[1]);
       (!rtSunAng || rtSunAng.distanceTo(O.position) > 0.4) && ((rtSunAng = O.position.clone()), (i.shadowMap.needsUpdate = !0));
       window.RT && RT.interior && (RT.interior.sun = { meets: +s.meets.toFixed(3), light: +S.intensity.toFixed(3) });
     }
     // The lamps of the generated apartment: one in the room where the visitor is, one in the middle of the living room.
     function rtLamps() {
       let a = rtFlat.rooms[0],
-        b = rtFlat.near(u.position.x, u.position.z);
-      z.position.set(b.x, 2.35, b.z), D.position.set(a.x, 2.35, a.z);
+        b = rtFlat.lampAt(u.position.x, u.position.z),
+        c1 = rtFlat.lampAt(a.x, a.z);
+      z.position.set(b.x, 1.95, b.z), D.position.set(c1.x, 1.95, c1.z), (D.visible = Math.hypot(b.x - c1.x, b.z - c1.z) > 0.1), (rtLampK = [b.k, c1.k]);
     }
     function Ql(w, F) {
       if (rtFlat && Se === "flat") {
@@ -24287,7 +24312,7 @@ void main() {
         (S.intensity = Se === "garage" ? 1.79 : Se === "flat" ? 1.93 - 0.44 * F : 2.45),
         g && !$ && (S.intensity *= 0.58),
         (O.intensity = g ? (Se === "flat" ? 1.43 - F : 1.04) : 2.22),
-        rtFlat && Se === "flat" ? rtSunIn(F) : rtSunWas && (O.position.copy(rtSunWas), rtShade(8, 33), (rtSunWas = null), (rtSunAng = null), (i.shadowMap.needsUpdate = !0)),
+        rtFlat && Se === "flat" ? rtSunIn(F) : rtSunWas && (O.position.copy(rtSunWas), S.groundColor.setHex(14993069), S.color.setHex(16774886), (D.visible = !0), rtShade(8, 33), (rtSunWas = null), (rtSunAng = null), (i.shadowMap.needsUpdate = !0)),
         (Se === "flat" || Se === "shop") &&
           g &&
           (d.position
@@ -24301,10 +24326,12 @@ void main() {
           (d.aspect = u.aspect),
           d.updateProjectionMatrix(),
           e.children.find((R) => R.geometry?.type === "SphereGeometry" && R.geometry.parameters.radius === 1120)?.position.copy(d.position),
+          (rtShadeNew = i.shadowMap.needsUpdate || !O.shadow.map),
           i.render(e, d),
           (i.autoClear = !1),
           i.clearDepth(),
-          O.shadow.map || (i.shadowMap.needsUpdate = !0)),
+          (i.shadowMap.needsUpdate = rtShadeNew)), // the street has just taken the flag: the rooms draw their own shadows too
+        (i.shadowMap.needsUpdate && (rtShadeOf = N)),
         i.render(l, u),
         (i.autoClear = !0);
     }
@@ -24317,7 +24344,8 @@ void main() {
       place: rtPlace,
       // the plans have come while the visitor is in the typical apartment: the same room of the real one
       plans: () => { p && Se === "flat" && !rtFlat && yn("flat", Math.min(g, 1)); },
-      rooms: () => (rtFlat ? rtFlat.rooms.map((q) => ({ name: q.name, x: +q.x.toFixed(2), z: +q.z.toFixed(2), yaw: +q.yaw.toFixed(2), clear: +(q.clear || 0).toFixed(2), area: q.area })) : null),
+      furniture: () => (rtFlat ? { items: rtFlat.items.map((q) => ({ o: q.o, room: q.room, key: q.key, y0: +q.y0.toFixed(2), y1: +q.y1.toFixed(2) })), windows: rtFlat.windows } : null),
+      rooms: () => (rtFlat ? rtFlat.rooms.map((q) => ({ i: q.i, key: q.key, free: +(q.free || 0).toFixed(2), seen: +(q.seen || 0).toFixed(2), name: q.name, x: +q.x.toFixed(2), z: +q.z.toFixed(2), yaw: +q.yaw.toFixed(2), clear: +(q.clear || 0).toFixed(2), area: q.area })) : null),
       onScreen: rtOnScreen,
       // the visitor of a test: stand there and look that way
       stand: (x3, z3, yaw, pitch) => { (u.position.x = x3), (u.position.z = z3), (m = yaw), (h = pitch == null ? h : pitch); },
@@ -24445,6 +24473,10 @@ void main() {
       },
     );
   Ch.wrapS = zs;
+  // no small copies: where the panorama closes (straight from the entrance of block B to the fountain) the card took the smallest one
+  // and drew a thin white line from the top of the screen down.
+  Ch.generateMipmaps = !1;
+  Ch.minFilter = 1006;
   Ch.colorSpace = jt;
   var ma = { skyPic: { value: Ch }, darkness: { value: 0 }, dusk: { value: 1 }, clockTime: { value: 0 }, drift: { value: 0 }, sunDir: { value: new L(-0.427, 0.107, -1).normalize() } },
     nf = `
@@ -25637,6 +25669,7 @@ varying vec3 wp;varying vec2 tex;
     (RT.clashes = () => gi.clashes()),
     (RT.things = () => gi.things()),
     (RT.place = () => gi.place()),
+    (RT.furniture = () => gi.furniture()),
     (RT.plansReady = () => gi.plans()),
     (RT.rooms = () => gi.rooms()),
     (RT.onScreen = () => gi.onScreen()),
