@@ -307,7 +307,8 @@ export function buildHome(S, lay, given) {
       toilet: () => ITEMS.toilet(), sink: (f) => ITEMS.sink(Math.max(0.5, f.w)), washer: () => ITEMS.washer(), sofa: (f) => ITEMS.sofa(f.w),
       // the drawing's coffee table alone (its rug is an item of its own)
       coffee: (f) => { const it = new Item('coffee', f.w, f.d); it.low = true; return it.box('wood', C.oak, f.w, 0.04, f.d, 0, 0.38, f.d / 2).box('matte', C.dark, f.w - 0.1, 0.36, f.d - 0.1, 0, 0.02, f.d / 2); },
-      tv: (f) => ITEMS.tv(f.w), shelves: (f) => ITEMS.shelf(f.w), chaise: (f) => ITEMS.sofa(Math.max(0.9, f.w)), desk: (f) => ITEMS.desk(f.w),
+      tv: (f) => ITEMS.tv(f.w), shelves: (f) => ITEMS.shelf(f.w), chaise: (f) => new Item('chaise', f.w, f.d).box('fabric', C.sea, f.w, 0.4, f.d - 0.02, 0, 0, f.d / 2, 'soft').box('fabric', '#5f7c89', f.w - 0.06, 0.12, f.d - 0.08, 0, 0.4, f.d / 2, 'soft'),
+      desk: (f) => { const it = new Item('desk', f.w, f.d).box('wood', C.oak, f.w, 0.035, f.d - 0.02, 0, 0.72, f.d / 2); for (const k of [-1, 1]) it.box('metal', C.dark, 0.04, 0.72, f.d - 0.06, k * (f.w / 2 - 0.04), 0, f.d / 2); return it; },
       nightstand: (f) => new Item('nightstand', f.w, f.d).box('wood', C.walnut, f.w, 0.5, f.d - 0.02, 0, 0, f.d / 2),
       bench: (f) => new Item('bench', f.w, f.d).box('wood', C.oak, f.w, 0.45, f.d - 0.02, 0, 0, f.d / 2),
       rug: (f) => { const it = new Item('rug', f.w, f.d); it.low = true; return it.box('rug', '#d9c3a4', f.w, 0.012, f.d, 0, 0, f.d / 2); },

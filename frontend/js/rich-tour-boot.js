@@ -241,7 +241,7 @@
     const b = RT.data && RT.data.blocks[letter], a = unit && unit.api;
     if (!b || !b.shape || !a || a.slot == null || !a.area || !/^(residential|penthouse)$/i.test(a.kind || '')) return null;
     const all = Object.keys(RT.data.units).filter((k) => k.startsWith(letter + '|' + floor + '|')).map((k) => RT.data.units[k]).sort((x, y) => x.slot - y.slot);
-    const slot = all.indexOf(a), areas = all.map((x) => x.area);
+    const slot = all.findIndex((x) => x === a || (x.id != null && x.id === a.id)), areas = all.map((x) => x.area);
     // with the database's site the apartment stands where it is in its block (rich-site.js; flat.js «exact»)
     const site = RT.site ? { pos: b.shape.sitePosition, cx: RT.site.cx, cz: RT.site.cz } : null;
     try { return window.RichCity.makeFlat(S, { block: b.shape, floor, areas, slot, rooms: a.rooms, area: a.area, kind: String(a.kind).toLowerCase(), sides: a.windowSides, layoutCode: a.layoutCode, model, site }, t); } catch (e) { return null; }
