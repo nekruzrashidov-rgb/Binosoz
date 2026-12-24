@@ -3639,3 +3639,23 @@ tr.wk-inactive > * { color: var(--muted); }
 .tourf-check { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: 2px;
   background: var(--warn-soft); color: var(--ink); border-left: 3px solid var(--warn); }
 .tourf-check[hidden] { display: none; }
+
+/* ---------- Drawings and colour plans (chertezhi-script.js, PROMPT_3D_BLENDER_FULL stage 1) ---------- */
+/* A drawing is a sheet of white paper with black lines: it keeps its own paper in the dark theme too (the SVG draws it). */
+.nr-planview-tabs { margin-bottom: 12px; }
+.nr-planview-tabs .nr-pill[aria-selected='true'] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.nr-planview-panel img { display: block; width: 100%; height: auto; border-radius: var(--r-sm, 2px); background: var(--surface-2); }
+.nr-sheet { width: 100%; aspect-ratio: 420 / 297; border-radius: var(--r-sm, 2px); overflow: hidden; background: var(--surface-2); }
+.nr-sheet svg { display: block; width: 100%; height: 100%; }
+.nr-sheet-zoom { display: block; width: 100%; padding: 0; border: 1px solid var(--field-line); border-radius: var(--r-sm, 2px); background: none; cursor: zoom-in; transition: border-color .2s ease, transform .2s ease; }
+.nr-sheet-zoom:hover { border-color: var(--ink); transform: translateY(-2px); }
+.nr-planview-3d { display: grid; gap: 14px; padding: 20px; border: 1px solid var(--field-line); border-radius: var(--r-sm, 2px); color: var(--ink-2); }
+.nr-planview-pdf { margin-top: 12px; }
+.lb-box--sheet { width: min(1280px, 100%); }
+.lb-box--sheet .lb-pic, .lb-box--sheet .nr-sheet { width: 100%; }
+.galpg-shot img.galpg-sheet { object-fit: contain; background: var(--surface-2); }
+.nr-genplan { margin: 28px 0 0; max-width: 1100px; }
+.nr-genplan img { display: block; width: 100%; height: auto; border-radius: var(--r-sm, 2px); }
+.nr-genplan-sheet { display: block; width: 100%; padding: 0; border: 1px solid var(--field-line); border-radius: var(--r-sm, 2px); background: none; cursor: zoom-in; transition: border-color .2s ease, transform .2s ease; }
+.nr-genplan-sheet:hover { border-color: var(--ink); transform: translateY(-2px); }
+@media (prefers-reduced-motion: reduce) { .nr-sheet-zoom, .nr-genplan-sheet { transition: none; } .nr-sheet-zoom:hover, .nr-genplan-sheet:hover { transform: none; } }

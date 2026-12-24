@@ -1,0 +1,6015 @@
+{
+ "name": "Rich Tower",
+ "sitePlan": {
+  "boundary": [
+   [
+    -100,
+    -75
+   ],
+   [
+    105,
+    -75
+   ],
+   [
+    105,
+    22
+   ],
+   [
+    -100,
+    22
+   ]
+  ],
+  "zones": [
+   {
+    "kind": "football_field",
+    "polygon": [
+     [
+      -6,
+      -30
+     ],
+     [
+      36,
+      -30
+     ],
+     [
+      36,
+      -8
+     ],
+     [
+      -6,
+      -8
+     ]
+    ]
+   },
+   {
+    "kind": "playground",
+    "polygon": [
+     [
+      -42,
+      -32
+     ],
+     [
+      -24,
+      -32
+     ],
+     [
+      -24,
+      -18
+     ],
+     [
+      -42,
+      -18
+     ]
+    ]
+   },
+   {
+    "kind": "lawn",
+    "polygon": [
+     [
+      -46,
+      -36
+     ],
+     [
+      48,
+      -36
+     ],
+     [
+      48,
+      6
+     ],
+     [
+      -46,
+      6
+     ]
+    ]
+   },
+   {
+    "kind": "path",
+    "polygon": [
+     [
+      -46,
+      8
+     ],
+     [
+      48,
+      8
+     ],
+     [
+      48,
+      12
+     ],
+     [
+      -46,
+      12
+     ]
+    ]
+   },
+   {
+    "kind": "parking_ramp",
+    "polygon": [
+     [
+      -12,
+      14
+     ],
+     [
+      2,
+      14
+     ],
+     [
+      2,
+      22
+     ],
+     [
+      -12,
+      22
+     ]
+    ]
+   }
+  ]
+ },
+ "address": "г. Душанбе, ул. Немата Карабаева, 22",
+ "blocks": [
+  {
+   "code": "A",
+   "name": {
+    "ru": "Блок A",
+    "tg": "Блоки A",
+    "en": "Block A"
+   },
+   "floorsCount": 22,
+   "footprint": [
+    [
+     10,
+     0
+    ],
+    [
+     38,
+     0
+    ],
+    [
+     38,
+     18
+    ],
+    [
+     19,
+     18
+    ],
+    [
+     19,
+     34
+    ],
+    [
+     0,
+     34
+    ],
+    [
+     0,
+     0,
+     6
+    ]
+   ],
+   "setbacks": [
+    {
+     "fromFloor": 22,
+     "footprint": [
+      [
+       10,
+       2.5
+      ],
+      [
+       38,
+       2.5
+      ],
+      [
+       38,
+       18
+      ],
+      [
+       19,
+       18
+      ],
+      [
+       19,
+       34
+      ],
+      [
+       2.5,
+       34
+      ],
+      [
+       2.5,
+       2.5,
+       5
+      ]
+     ],
+     "planDepth": 6.5
+    }
+   ],
+   "sitePosition": {
+    "x": -89,
+    "y": -50,
+    "rotationDeg": 0
+   },
+   "facadeAzimuthDeg": null,
+   "elevators": 3,
+   "floors": [
+    {
+     "number": -2,
+     "kind": "parking",
+     "units": [
+      {
+       "number": 29,
+       "slot": 0,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 30,
+       "slot": 1,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 31,
+       "slot": 2,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 32,
+       "slot": 3,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 33,
+       "slot": 4,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 34,
+       "slot": 5,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 35,
+       "slot": 6,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 36,
+       "slot": 7,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 37,
+       "slot": 8,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 38,
+       "slot": 9,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 39,
+       "slot": 10,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 40,
+       "slot": 11,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 41,
+       "slot": 12,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 42,
+       "slot": 13,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 43,
+       "slot": 14,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 44,
+       "slot": 15,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 45,
+       "slot": 16,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 46,
+       "slot": 17,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 47,
+       "slot": 18,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 48,
+       "slot": 19,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 49,
+       "slot": 20,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 50,
+       "slot": 21,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 51,
+       "slot": 22,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 52,
+       "slot": 23,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 53,
+       "slot": 24,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 54,
+       "slot": 25,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 55,
+       "slot": 26,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 56,
+       "slot": 27,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": -1,
+     "kind": "parking",
+     "units": [
+      {
+       "number": 1,
+       "slot": 0,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 2,
+       "slot": 1,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 3,
+       "slot": 2,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 4,
+       "slot": 3,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 5,
+       "slot": 4,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 6,
+       "slot": 5,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 7,
+       "slot": 6,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 8,
+       "slot": 7,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 9,
+       "slot": 8,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 10,
+       "slot": 9,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 11,
+       "slot": 10,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 12,
+       "slot": 11,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 13,
+       "slot": 12,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 14,
+       "slot": 13,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 15,
+       "slot": 14,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 16,
+       "slot": 15,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 17,
+       "slot": 16,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 18,
+       "slot": 17,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 19,
+       "slot": 18,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 20,
+       "slot": 19,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 21,
+       "slot": 20,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 22,
+       "slot": 21,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 23,
+       "slot": 22,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 24,
+       "slot": 23,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 25,
+       "slot": 24,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 26,
+       "slot": 25,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 27,
+       "slot": 26,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 28,
+       "slot": 27,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 1,
+     "kind": "commercial",
+     "units": [
+      {
+       "number": 1,
+       "slot": 0,
+       "rooms": 0,
+       "area": 161.5,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 2,
+       "slot": 1,
+       "rooms": 0,
+       "area": 107.7,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 3,
+       "slot": 2,
+       "rooms": 0,
+       "area": 134.6,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 4,
+       "slot": 3,
+       "rooms": 0,
+       "area": 161.5,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 5,
+       "slot": 4,
+       "rooms": 0,
+       "area": 107.7,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 6,
+       "slot": 5,
+       "rooms": 0,
+       "area": 134.6,
+       "kind": "Commercial",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "kind": "commercial",
+     "units": [
+      {
+       "number": 7,
+       "slot": 0,
+       "rooms": 0,
+       "area": 161.5,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 8,
+       "slot": 1,
+       "rooms": 0,
+       "area": 107.7,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 9,
+       "slot": 2,
+       "rooms": 0,
+       "area": 134.6,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 10,
+       "slot": 3,
+       "rooms": 0,
+       "area": 161.5,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 11,
+       "slot": 4,
+       "rooms": 0,
+       "area": 107.7,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 12,
+       "slot": 5,
+       "rooms": 0,
+       "area": 134.6,
+       "kind": "Commercial",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 3,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 5,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 6,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 7,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 8,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 1,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 2,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 3,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 4,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 4,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 13,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 14,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 15,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 16,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 9,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 10,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 11,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 12,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 5,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 21,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 22,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 23,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 24,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 17,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 18,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 19,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 20,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 6,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 29,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 30,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 31,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 32,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 25,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 26,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 27,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 28,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 7,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 37,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 38,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 39,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 40,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 33,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 34,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 35,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 36,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 8,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 45,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 46,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 47,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 48,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 41,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 42,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 43,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 44,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 9,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 53,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 54,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 55,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 56,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 49,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 50,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 51,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 52,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 10,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 61,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 62,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 63,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 64,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 57,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 58,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 59,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 60,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 11,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 69,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 70,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 71,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 72,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 65,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 66,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 67,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 68,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 12,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 77,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 78,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 79,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 80,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 73,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 74,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 75,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 76,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 13,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 85,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 86,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 87,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 88,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 81,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 82,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 83,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 84,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 14,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 93,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 94,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 95,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 96,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 89,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 90,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 91,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 92,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 15,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 101,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 102,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 103,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 104,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 97,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 98,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 99,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 100,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 16,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 109,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 110,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 111,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 112,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 105,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 106,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 107,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 108,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 17,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 117,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 118,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 119,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 120,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 113,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 114,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 115,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 116,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 18,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 125,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 126,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 127,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 128,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 121,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 122,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 123,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 124,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 19,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 133,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 134,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 135,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 136,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 129,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 130,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 131,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 132,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 20,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 141,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 142,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 143,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 144,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 137,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 138,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 139,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 140,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 21,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 149,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 150,
+       "slot": 1,
+       "rooms": 4,
+       "area": 154,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 151,
+       "slot": 2,
+       "rooms": 2,
+       "area": 67.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 152,
+       "slot": 3,
+       "rooms": 1,
+       "area": 47.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 145,
+       "slot": 4,
+       "rooms": 4,
+       "area": 158.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 146,
+       "slot": 5,
+       "rooms": 0,
+       "area": 32,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 147,
+       "slot": 6,
+       "rooms": 2,
+       "area": 60.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 148,
+       "slot": 7,
+       "rooms": 4,
+       "area": 153,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 22,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 156,
+       "slot": 0,
+       "rooms": 4,
+       "area": 167.9,
+       "kind": "Penthouse",
+       "terraceArea": 41.2
+      },
+      {
+       "number": 153,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178.4,
+       "kind": "Penthouse",
+       "terraceArea": 43.8
+      },
+      {
+       "number": 154,
+       "slot": 2,
+       "rooms": 4,
+       "area": 178.4,
+       "kind": "Penthouse",
+       "terraceArea": 43.8
+      },
+      {
+       "number": 155,
+       "slot": 3,
+       "rooms": 4,
+       "area": 174.9,
+       "kind": "Penthouse",
+       "terraceArea": 42.9
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "code": "B",
+   "name": {
+    "ru": "Блок B",
+    "tg": "Блоки B",
+    "en": "Block B"
+   },
+   "floorsCount": 20,
+   "footprint": [
+    [
+     24,
+     0
+    ],
+    [
+     31,
+     0
+    ],
+    [
+     32.5,
+     -1.5
+    ],
+    [
+     37.5,
+     -1.5
+    ],
+    [
+     39,
+     0
+    ],
+    [
+     46,
+     0
+    ],
+    [
+     50,
+     4
+    ],
+    [
+     50,
+     16
+    ],
+    [
+     46,
+     20
+    ],
+    [
+     39,
+     20
+    ],
+    [
+     37.5,
+     21.5
+    ],
+    [
+     32.5,
+     21.5
+    ],
+    [
+     31,
+     20
+    ],
+    [
+     19,
+     20
+    ],
+    [
+     17.5,
+     21.5
+    ],
+    [
+     12.5,
+     21.5
+    ],
+    [
+     11,
+     20
+    ],
+    [
+     4,
+     20
+    ],
+    [
+     0,
+     16
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     4,
+     0
+    ],
+    [
+     11,
+     0
+    ],
+    [
+     12.5,
+     -1.5
+    ],
+    [
+     17.5,
+     -1.5
+    ],
+    [
+     19,
+     0
+    ]
+   ],
+   "setbacks": [
+    {
+     "fromFloor": 20,
+     "footprint": [
+      [
+       24,
+       0
+      ],
+      [
+       43,
+       0
+      ],
+      [
+       47,
+       4
+      ],
+      [
+       47,
+       16
+      ],
+      [
+       43,
+       20
+      ],
+      [
+       7,
+       20
+      ],
+      [
+       3,
+       16
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       7,
+       0
+      ]
+     ],
+     "planDepth": 8
+    }
+   ],
+   "sitePosition": {
+    "x": -25,
+    "y": -60,
+    "rotationDeg": 0
+   },
+   "facadeAzimuthDeg": null,
+   "elevators": 3,
+   "floors": [
+    {
+     "number": -2,
+     "kind": "parking",
+     "units": [
+      {
+       "number": 29,
+       "slot": 0,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 30,
+       "slot": 1,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 31,
+       "slot": 2,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 32,
+       "slot": 3,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 33,
+       "slot": 4,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 34,
+       "slot": 5,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 35,
+       "slot": 6,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 36,
+       "slot": 7,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 37,
+       "slot": 8,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 38,
+       "slot": 9,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 39,
+       "slot": 10,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 40,
+       "slot": 11,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 41,
+       "slot": 12,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 42,
+       "slot": 13,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 43,
+       "slot": 14,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 44,
+       "slot": 15,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 45,
+       "slot": 16,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 46,
+       "slot": 17,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 47,
+       "slot": 18,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 48,
+       "slot": 19,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 49,
+       "slot": 20,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 50,
+       "slot": 21,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 51,
+       "slot": 22,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 52,
+       "slot": 23,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 53,
+       "slot": 24,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 54,
+       "slot": 25,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 55,
+       "slot": 26,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 56,
+       "slot": 27,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": -1,
+     "kind": "parking",
+     "units": [
+      {
+       "number": 1,
+       "slot": 0,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 2,
+       "slot": 1,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 3,
+       "slot": 2,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 4,
+       "slot": 3,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 5,
+       "slot": 4,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 6,
+       "slot": 5,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 7,
+       "slot": 6,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 8,
+       "slot": 7,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 9,
+       "slot": 8,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 10,
+       "slot": 9,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 11,
+       "slot": 10,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 12,
+       "slot": 11,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 13,
+       "slot": 12,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 14,
+       "slot": 13,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 15,
+       "slot": 14,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 16,
+       "slot": 15,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 17,
+       "slot": 16,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 18,
+       "slot": 17,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 19,
+       "slot": 18,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 20,
+       "slot": 19,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 21,
+       "slot": 20,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 22,
+       "slot": 21,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 23,
+       "slot": 22,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 24,
+       "slot": 23,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 25,
+       "slot": 24,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 26,
+       "slot": 25,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 27,
+       "slot": 26,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 28,
+       "slot": 27,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 1,
+     "kind": "commercial",
+     "units": [
+      {
+       "number": 1,
+       "slot": 0,
+       "rooms": 0,
+       "area": 157.2,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 2,
+       "slot": 1,
+       "rooms": 0,
+       "area": 104.8,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 3,
+       "slot": 2,
+       "rooms": 0,
+       "area": 131,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 4,
+       "slot": 3,
+       "rooms": 0,
+       "area": 157.2,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 5,
+       "slot": 4,
+       "rooms": 0,
+       "area": 104.8,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 6,
+       "slot": 5,
+       "rooms": 0,
+       "area": 131,
+       "kind": "Commercial",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "kind": "commercial",
+     "units": [
+      {
+       "number": 7,
+       "slot": 0,
+       "rooms": 0,
+       "area": 157.2,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 8,
+       "slot": 1,
+       "rooms": 0,
+       "area": 104.8,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 9,
+       "slot": 2,
+       "rooms": 0,
+       "area": 131,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 10,
+       "slot": 3,
+       "rooms": 0,
+       "area": 157.2,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 11,
+       "slot": 4,
+       "rooms": 0,
+       "area": 104.8,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 12,
+       "slot": 5,
+       "rooms": 0,
+       "area": 131,
+       "kind": "Commercial",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 3,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 4,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 5,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 6,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 7,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 8,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 1,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 2,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 3,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 4,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 12,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 13,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 14,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 15,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 16,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 9,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 10,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 11,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 5,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 20,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 21,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 22,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 23,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 24,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 17,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 18,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 19,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 6,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 28,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 29,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 30,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 31,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 32,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 25,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 26,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 27,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 7,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 36,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 37,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 38,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 39,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 40,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 33,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 34,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 35,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 8,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 44,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 45,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 46,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 47,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 48,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 41,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 42,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 43,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 9,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 52,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 53,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 54,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 55,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 56,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 49,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 50,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 51,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 10,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 60,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 61,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 62,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 63,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 64,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 57,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 58,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 59,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 11,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 68,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 69,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 70,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 71,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 72,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 65,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 66,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 67,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 12,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 76,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 77,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 78,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 79,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 80,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 73,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 74,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 75,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 13,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 84,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 85,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 86,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 87,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 88,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 81,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 82,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 83,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 14,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 92,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 93,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 94,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 95,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 96,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 89,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 90,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 91,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 15,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 100,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 101,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 102,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 103,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 104,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 97,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 98,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 99,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 16,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 108,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 109,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 110,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 111,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 112,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 105,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 106,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 107,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 17,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 116,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 117,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 118,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 119,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 120,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 113,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 114,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 115,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 18,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 124,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 125,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 126,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 127,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 128,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 121,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 122,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 123,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 19,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 132,
+       "slot": 0,
+       "rooms": 1,
+       "area": 41.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 133,
+       "slot": 1,
+       "rooms": 1,
+       "area": 51.1,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 134,
+       "slot": 2,
+       "rooms": 4,
+       "area": 160,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 135,
+       "slot": 3,
+       "rooms": 3,
+       "area": 108.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 136,
+       "slot": 4,
+       "rooms": 0,
+       "area": 28.4,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 129,
+       "slot": 5,
+       "rooms": 1,
+       "area": 51.9,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 130,
+       "slot": 6,
+       "rooms": 4,
+       "area": 158.6,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 131,
+       "slot": 7,
+       "rooms": 3,
+       "area": 94.9,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 20,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 139,
+       "slot": 0,
+       "rooms": 4,
+       "area": 184,
+       "kind": "Penthouse",
+       "terraceArea": 39.8
+      },
+      {
+       "number": 140,
+       "slot": 1,
+       "rooms": 4,
+       "area": 184,
+       "kind": "Penthouse",
+       "terraceArea": 39.8
+      },
+      {
+       "number": 137,
+       "slot": 2,
+       "rooms": 4,
+       "area": 184,
+       "kind": "Penthouse",
+       "terraceArea": 39.8
+      },
+      {
+       "number": 138,
+       "slot": 3,
+       "rooms": 4,
+       "area": 184,
+       "kind": "Penthouse",
+       "terraceArea": 39.8
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "code": "C",
+   "name": {
+    "ru": "Блок C",
+    "tg": "Блоки C",
+    "en": "Block C"
+   },
+   "floorsCount": 20,
+   "footprint": [
+    [
+     21,
+     0
+    ],
+    [
+     42,
+     0,
+     8
+    ],
+    [
+     42,
+     28
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     27,
+     15
+    ],
+    [
+     15,
+     15
+    ],
+    [
+     15,
+     28
+    ],
+    [
+     0,
+     28
+    ],
+    [
+     0,
+     0,
+     8
+    ]
+   ],
+   "setbacks": [
+    {
+     "fromFloor": 20,
+     "footprint": [
+      [
+       21,
+       1.5
+      ],
+      [
+       40.5,
+       1.5,
+       7
+      ],
+      [
+       40.5,
+       28
+      ],
+      [
+       27,
+       28
+      ],
+      [
+       27,
+       15
+      ],
+      [
+       15,
+       15
+      ],
+      [
+       15,
+       28
+      ],
+      [
+       1.5,
+       28
+      ],
+      [
+       1.5,
+       1.5,
+       7
+      ]
+     ],
+     "planDepth": 6.5
+    }
+   ],
+   "sitePosition": {
+    "x": 81,
+    "y": -55,
+    "rotationDeg": 90
+   },
+   "facadeAzimuthDeg": null,
+   "elevators": 3,
+   "floors": [
+    {
+     "number": -2,
+     "kind": "parking",
+     "units": [
+      {
+       "number": 29,
+       "slot": 0,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 30,
+       "slot": 1,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 31,
+       "slot": 2,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 32,
+       "slot": 3,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 33,
+       "slot": 4,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 34,
+       "slot": 5,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 35,
+       "slot": 6,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 36,
+       "slot": 7,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 37,
+       "slot": 8,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 38,
+       "slot": 9,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 39,
+       "slot": 10,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 40,
+       "slot": 11,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 41,
+       "slot": 12,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 42,
+       "slot": 13,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 43,
+       "slot": 14,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 44,
+       "slot": 15,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 45,
+       "slot": 16,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 46,
+       "slot": 17,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 47,
+       "slot": 18,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 48,
+       "slot": 19,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 49,
+       "slot": 20,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 50,
+       "slot": 21,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 51,
+       "slot": 22,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 52,
+       "slot": 23,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 53,
+       "slot": 24,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 54,
+       "slot": 25,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 55,
+       "slot": 26,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 56,
+       "slot": 27,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": -1,
+     "kind": "parking",
+     "units": [
+      {
+       "number": 1,
+       "slot": 0,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 2,
+       "slot": 1,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 3,
+       "slot": 2,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 4,
+       "slot": 3,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 5,
+       "slot": 4,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 6,
+       "slot": 5,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 7,
+       "slot": 6,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 8,
+       "slot": 7,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 9,
+       "slot": 8,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 10,
+       "slot": 9,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 11,
+       "slot": 10,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 12,
+       "slot": 11,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 13,
+       "slot": 12,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 14,
+       "slot": 13,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 15,
+       "slot": 14,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 16,
+       "slot": 15,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 17,
+       "slot": 16,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 18,
+       "slot": 17,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 19,
+       "slot": 18,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 20,
+       "slot": 19,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 21,
+       "slot": 20,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 22,
+       "slot": 21,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 23,
+       "slot": 22,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 24,
+       "slot": 23,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 25,
+       "slot": 24,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 26,
+       "slot": 25,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 27,
+       "slot": 26,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      },
+      {
+       "number": 28,
+       "slot": 27,
+       "rooms": 0,
+       "area": 13.25,
+       "kind": "Parking",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 1,
+     "kind": "commercial",
+     "units": [
+      {
+       "number": 1,
+       "slot": 0,
+       "rooms": 0,
+       "area": 187.6,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 2,
+       "slot": 1,
+       "rooms": 0,
+       "area": 125.1,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 3,
+       "slot": 2,
+       "rooms": 0,
+       "area": 156.3,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 4,
+       "slot": 3,
+       "rooms": 0,
+       "area": 187.6,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 5,
+       "slot": 4,
+       "rooms": 0,
+       "area": 125.1,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 6,
+       "slot": 5,
+       "rooms": 0,
+       "area": 156.3,
+       "kind": "Commercial",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 2,
+     "kind": "commercial",
+     "units": [
+      {
+       "number": 7,
+       "slot": 0,
+       "rooms": 0,
+       "area": 187.6,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 8,
+       "slot": 1,
+       "rooms": 0,
+       "area": 125.1,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 9,
+       "slot": 2,
+       "rooms": 0,
+       "area": 156.3,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 10,
+       "slot": 3,
+       "rooms": 0,
+       "area": 187.6,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 11,
+       "slot": 4,
+       "rooms": 0,
+       "area": 125.1,
+       "kind": "Commercial",
+       "terraceArea": null
+      },
+      {
+       "number": 12,
+       "slot": 5,
+       "rooms": 0,
+       "area": 156.3,
+       "kind": "Commercial",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 3,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 3,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 4,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 5,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 6,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 7,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 8,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 1,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 2,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 4,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 11,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 12,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 13,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 14,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 15,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 16,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 9,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 10,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 5,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 19,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 20,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 21,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 22,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 23,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 24,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 17,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 18,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 6,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 27,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 28,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 29,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 30,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 31,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 32,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 25,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 26,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 7,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 35,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 36,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 37,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 38,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 39,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 40,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 33,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 34,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 8,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 43,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 44,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 45,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 46,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 47,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 48,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 41,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 42,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 9,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 51,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 52,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 53,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 54,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 55,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 56,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 49,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 50,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 10,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 59,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 60,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 61,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 62,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 63,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 64,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 57,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 58,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 11,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 67,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 68,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 69,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 70,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 71,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 72,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 65,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 66,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 12,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 75,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 76,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 77,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 78,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 79,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 80,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 73,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 74,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 13,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 83,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 84,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 85,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 86,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 87,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 88,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 81,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 82,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 14,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 91,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 92,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 93,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 94,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 95,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 96,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 89,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 90,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 15,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 99,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 100,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 101,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 102,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 103,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 104,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 97,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 98,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 16,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 107,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 108,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 109,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 110,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 111,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 112,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 105,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 106,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 17,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 115,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 116,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 117,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 118,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 119,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 120,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 113,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 114,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 18,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 123,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 124,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 125,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 126,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 127,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 128,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 121,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 122,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 19,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 131,
+       "slot": 0,
+       "rooms": 1,
+       "area": 49,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 132,
+       "slot": 1,
+       "rooms": 4,
+       "area": 178,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 133,
+       "slot": 2,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 134,
+       "slot": 3,
+       "rooms": 2,
+       "area": 77.3,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 135,
+       "slot": 4,
+       "rooms": 2,
+       "area": 77.2,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 136,
+       "slot": 5,
+       "rooms": 3,
+       "area": 109.5,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 129,
+       "slot": 6,
+       "rooms": 4,
+       "area": 177.7,
+       "kind": "Residential",
+       "terraceArea": null
+      },
+      {
+       "number": 130,
+       "slot": 7,
+       "rooms": 1,
+       "area": 47.4,
+       "kind": "Residential",
+       "terraceArea": null
+      }
+     ]
+    },
+    {
+     "number": 20,
+     "kind": "residential",
+     "units": [
+      {
+       "number": 139,
+       "slot": 0,
+       "rooms": 4,
+       "area": 161.8,
+       "kind": "Penthouse",
+       "terraceArea": 26.5
+      },
+      {
+       "number": 140,
+       "slot": 1,
+       "rooms": 4,
+       "area": 211.6,
+       "kind": "Penthouse",
+       "terraceArea": 34.6
+      },
+      {
+       "number": 137,
+       "slot": 2,
+       "rooms": 4,
+       "area": 228.2,
+       "kind": "Penthouse",
+       "terraceArea": 37.3
+      },
+      {
+       "number": 138,
+       "slot": 3,
+       "rooms": 4,
+       "area": 228.2,
+       "kind": "Penthouse",
+       "terraceArea": 37.3
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

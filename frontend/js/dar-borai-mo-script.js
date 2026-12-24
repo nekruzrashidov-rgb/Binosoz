@@ -40,6 +40,20 @@
     const amenGrid = h('div', { class: 'nr-amen-grid' });
     const amenities = h('section', { class: 'nr-sec nr-sec--tight is-wait', id: 'amenities' }, h('div', { class: 'nr-wrap' }, amenGrid));
 
+    // 3a. The site plan: its drawing (frontend/tools/blender), shown when the drawings exist. The house itself is shown
+    //     only as the 3D tour (the owner's decision of 22.12).
+    const genplan = h('section', { class: 'nr-sec', id: 'genplan', hidden: true });
+    if (S.sheets) S.sheets.sheets().then((list) => {
+      if (!list.some((x) => x.id === 'genplan')) return;
+      const url = '/img/estate/genplan.' + S.sheets.lang() + '.svg';
+      const sheet = h('button', { type: 'button', class: 'nr-genplan-sheet', 'aria-label': t('galpg.zoom') + ': ' + t('draw.genplan'), onclick: () => S.sheets.lightbox(S.sheets.drawing(url, null, t('draw.genplan')), t('draw.genplan')) },
+        h('img', { src: url, width: 420, height: 297, alt: t('draw.genplan'), loading: 'lazy', decoding: 'async' }));
+      genplan.replaceChildren(h('div', { class: 'nr-wrap' },
+        site.kicker(t('aboutpg.genplan.kicker')), h('h2', { class: 'nr-h2' }, t('aboutpg.genplan.title')), h('p', { class: 'nr-lead' }, t('aboutpg.genplan.text')),
+        h('figure', { class: 'nr-genplan' }, sheet, h('figcaption', { class: 'nr-plan-note' }, t('draw.concept')))));
+      genplan.hidden = false;
+    });
+
     // 4. Construction progress (GET /public/buildings/{id}/progress): stages and percents as the developer keeps them.
     const stages = h('ol', { class: 'nr-stages' });
     const overall = h('p', { class: 'nr-lead' });
@@ -60,7 +74,7 @@
         h('a', { class: 'btn nr-btn nr-btn--primary', href: '/apartments' }, t('aboutpg.cta.apts'), site.arrow()),
         h('a', { class: 'btn nr-btn nr-btn--dark', href: '/contact' }, t('aboutpg.cta.contact')))));
 
-    page.append(hero, complex, amenities, progress, green, cta, site.footer());
+    page.append(hero, complex, amenities, genplan, progress, green, cta, site.footer());
     const stopReveal = site.reveal(page);
 
     (async () => {

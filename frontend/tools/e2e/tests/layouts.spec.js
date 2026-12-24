@@ -37,7 +37,8 @@ test.describe('polygon layouts', () => {
     // Apartment 20 of A is slot 7 on the 5th floor — the corner one (layoutCode corner-l, 4 rooms).
     await page.locator('.nr-unit', { hasText: 'Блок A, кв. 20' }).click();
     await expect(page.locator('.nr-detail-kicker')).toContainText('Блок A, кв. 20');
-    await expect(page.locator('canvas.nr-detail-plan')).toBeVisible();
+    // Its plan: the colour plan from Blender when the drawing matches it (drawings.spec.js), otherwise the live 2D plan.
+    await expect(page.locator('.nr-detail-pic').locator('img, canvas.nr-detail-plan').first()).toBeVisible();
     expect(errors).toEqual([]);
   });
 });

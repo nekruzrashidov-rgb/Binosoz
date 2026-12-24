@@ -1781,9 +1781,12 @@
       // «3D-помощник»: этажность и квартиры нового дома по его материалам (контент, владелец, админ объекта).
       const cur = bs.find((b) => String(b.id) === String(bid));
       const a3d = cur && tab === 'catalog' && S.assistant3d && S.assistant3d.allowed() ? h('button', { class: 'btn soft', type: 'button', onclick: () => S.assistant3d.open(cur, () => { S.crmBuildings = null; S.crmGo(tab); }) }, '🧊 ', t('a3d.title')) : null;
-      if (bs.length < 2 && !S.api.isOwner() && !a3d) return null;
+      // «Альбом проекта (PDF)»: генплан, этажи, фасады, разрез, типы квартир, рендеры — собирает сервер (владелец, админ объекта).
+      const leader = (S.api.user.roles || []).some((r) => r === 'Owner' || r === 'ObjectAdmin');
+      const album = tab === 'catalog' && leader && !S.isDemo() && bs.some((b) => b.blockCode) ? h('button', { class: 'btn ghost', type: 'button', onclick: (e) => S.busy(e.currentTarget, () => S.api.openDoc('/owner/album.pdf', { lang: S.lang }, t('crm.album')).catch(S.err)) }, t('crm.album')) : null;
+      if (bs.length < 2 && !S.api.isOwner() && !a3d && !album) return null;
       const sel = buildingSelect(bs, () => S.crmGo(tab)); sel.value = bid;
-      return h('div', { class: 'toolbar' }, bs.length > 1 ? h('div', { style: { minWidth: '240px' } }, S.field(t('cust.building'), sel)) : null, h('span', { class: 'spacer' }), a3d,
+      return h('div', { class: 'toolbar' }, bs.length > 1 ? h('div', { style: { minWidth: '240px' } }, S.field(t('cust.building'), sel)) : null, h('span', { class: 'spacer' }), album, a3d,
         cur && tab === 'catalog' && S.api.isLeader() && !ro() ? h('button', { class: 'btn ghost', type: 'button', onclick: () => commissioningForm(cur, () => { S.crmBuildings = null; S.crmGo(tab); }) },
           cur.commissionedOn ? t('odoc.comm.done', { d: S.fmt.date(cur.commissionedOn) }) : t('odoc.comm.btn')) : null,
         cur && tab === 'catalog' && S.api.isLeader() && !ro() ? h('button', { class: 'btn ghost', type: 'button', onclick: () => S.docs.contractInfoModal(cur, () => { S.crmBuildings = null; S.crmGo(tab); }) },
