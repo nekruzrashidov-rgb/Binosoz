@@ -179,7 +179,9 @@
         facadeEdges.forEach(([u, v]) => {
           const o = overlap(u, v, p, q); if (!o) return;
           const L = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y), ux = (o.b.x - o.a.x) / L, uy = (o.b.y - o.a.y) / L;
-          const n = Math.max(1, Math.floor(L / 3.2)), ww = Math.max(0.8, Math.min(1.8, L / n * 0.55));
+          // as in a real house (PROMPT_FORMA_CHATGPT v2): 1 window on a wall up to 4.8 m, 2 on a longer one; the piers ≥ 0.9 m
+          // (≥ 0.45 at each end of the wall, so two rooms' windows keep 0.9 between them)
+          const n = L >= 4.8 ? 2 : 1, ww = Math.max(0.6, Math.min(1.8, (L - 0.9 * n) / n));
           for (let s = 0; s < n; s++) {
             const c = (s + 0.5) * L / n;
             const door = balcony && balcony.room === r.i && s === 0 && touches(balcony.poly, o);
@@ -192,7 +194,8 @@
     const exact = !(area0 > 0) || Math.abs(roomsArea - area0) / area0 <= 0.03;
     const bb = bbox(outline.concat(balcony ? balcony.poly : []));
     const lay = { unplaced, generated: !!own, type: Math.max(0, Math.min(4, type | 0)), code: code && (REAL[code] || CORNER[code]) ? code : null, real: !!real, outline, facade: facadeEdges, rooms, doors, windows, balcony,
-      area: area0 > 0 ? area0 : roomsArea, roomsArea, exact, scale: k, x0: bb.x, y0: bb.y, w: bbox(outline).w, d: bbox(outline).h };
+      area: area0 > 0 ? area0 : roomsArea, roomsArea, exact, scale: k, x0: bb.x, y0: bb.y, w: bbox(outline).w, d: bbox(outline).h,
+      section: !!(own && own.section) };
     // Compatibility with the rectangular callers: the facade is y = 0 for the typical ones.
     return lay;
   }
@@ -309,8 +312,176 @@
     return { wet, cols, last: owner, variants: all.length };
   }
 
+
+  // ---------- a corridor section (решение владельца 24.12, PROMPT_FORMA_CHATGPT v2) ----------
+  // The apartment is a rectangle F (along the facade) × D (to the corridor); every room a rectangle, every wall square.
+  // Columns along the facade, from the wet end (by the risers):
+  //   the wet column — the kitchen at the facade [0, Df], under it the bath at the wet end and a bay of the hall;
+  //   a room column — the room [0, D − h] at the facade, the hall [D − h, D] at the corridor (h = 1.5);
+  //   the end room — the whole depth when it is wide enough for its proportion (≤ 1 : 2.2), otherwise like a room column.
+  // A studio — the room the whole width at the facade (the kitchen is a niche in it), the bath and the hall behind it.
+  // A room wider than 2.2 × its depth is split: a dining room next to the living room, open to it. The end of a row (the end
+  // wall is a facade too) takes the end room: the plan is turned so that it stands there.
+  // The minimum sizes, in the clear — between the finished walls (решение владельца 24.12, as the norms): the kitchen 1.8,
+  // the hall 1.4 at the entrance, a corridor inside the flat 0.9, a WC 0.8 (from 1.2 deep), a bathroom 1.5 × 1.7 with a tub or
+  // 1.2 × 1.5 with a shower, a bedroom 2.4, the living room 3.0, the room of a one-room flat (a studio too) 2.8; a living
+  // room not longer than 1 : 2.2. The generator sizes the rooms on the wall axes with 0.2 m for the walls.
+  const RULE = { clear: { kitchen: 1.8, hall: 1.4, corridor: 0.9, wc: [0.8, 1.2], tub: [1.5, 1.7], shower: [1.2, 1.5], bedroom: 2.4, living: 3.0, single: 2.8 },
+    ratio: 2.2, walls: 0.2, hall: 1.6 };
+  const LIVING = (key) => /^(bedroom|living)/.test(key);
+  function clearMin(key, n) {
+    const c = RULE.clear;
+    if (key === 'kitchen') return c.kitchen;
+    if (key === 'bath' || key === 'bath2') return c.shower[0];
+    if (key === 'hall') return c.corridor;
+    if (LIVING(key)) return (n | 0) <= 1 ? c.single : key === 'living' ? c.living : c.bedroom;
+    return 0;
+  }
+  // the axis width the generator gives a room (a bathroom — wide enough for a tub)
+  // walls — what the walls on both sides take: a room between rooms 0.12, at a party wall 0.16, at an end wall (the facade) 0.26
+  const minW = (key, n, walls) => (key === 'bath' || key === 'bath2' ? RULE.clear.tub[0] + 0.1 : key === 'hall' ? RULE.clear.hall : key === 'dining' ? RULE.clear.bedroom : clearMin(key, n)) + (walls == null ? RULE.walls : walls);
+  function sectionPlan(unit, rooms, opts) {
+    const sec = unit.section, F = sec.F, D = sec.D, n = Math.max(0, Math.min(4, rooms | 0)), h = RULE.hall;
+    const mirror = sec.endStart ? true : sec.endEnd ? false : !!opts.mirror;
+    const cells = []; // [key, x0, y0, x1, y1]
+    const R = RULE.ratio, deep = D - h;
+    if (n === 0) {
+      const wb = Math.max(minW('bath'), Math.min(2.0, F * 0.4)), Df = D - Math.max(RULE.clear.tub[1] + RULE.walls, Math.min(2.8, 4.2 / wb));
+      cells.push(['living', 0, 0, F, Df], ['bath', 0, Df, wb, D], ['hall', wb, Df, F, D]);
+    } else {
+      // the bath's depth and the kitchen's: the kitchen ~13 % of the area (9–13 m²), at least 2.4 wide and in proportion
+      const bathD = Math.min(2.8, Math.max(RULE.clear.tub[1] + RULE.walls + 0.1, D - 5.6)), Df = D - bathD;
+      const kTarget = Math.max(9, Math.min(13, unit.area * 0.13));
+      // the bay of the hall under the kitchen (its door, 1.4 m wide) next to the bath
+      // the bath: wide enough for a tub; in a one-room flat short of width — a shower bath (1.2 in the clear)
+      const bay = RULE.clear.corridor + THICK.inner;
+      let wb = minW('bath');
+      // open — the kitchen opens to the living room next to it (a kitchen-living room): no bay of the hall under it
+      const open = !!opts.open && n >= 2;
+      let wk = Math.max(minW('kitchen'), kTarget / Df, open ? wb : wb + bay);
+      const endWalls0 = sec.endStart || sec.endEnd ? THICK.inner / 2 + THICK.outer / 2 + 0.01 : THICK.inner / 2 + THICK.party / 2 + 0.01;
+      // (a shower bath is deeper: the shower, the WC and the basin along its long wall)
+      let bDepth = bathD;
+      if (n === 1 && F - wk < minW('bedroom', n, endWalls0)) { wb = RULE.clear.shower[0] + THICK.inner / 2 + THICK.party / 2 + 0.14; wk = Math.max(minW('kitchen'), kTarget / Df, wb + bay); bDepth = Math.max(bathD, 2.4); }
+      const beds = n === 1 ? ['bedroom'] : ['bedroom', 'bedroom2', 'bedroom3'].slice(0, n - 1);
+      const endKey = n === 1 ? 'bedroom' : open ? beds[beds.length - 1] : 'living', over = n === 1 ? [] : open ? ['living'].concat(beds.slice(0, -1)) : beds;
+      const bedW = Math.max(minW('bedroom', n), (deep - RULE.walls) / R + RULE.walls, 3.0);
+      let rest = F - wk - over.reduce((t, k) => t + (k === 'living' ? Math.max(minW('living', n), (deep - RULE.walls) / R + RULE.walls) : bedW), 0);
+      // the end room: the whole depth if it keeps the proportion, otherwise over the hall
+      const endFull = rest >= D / R;
+      let endDepth = endFull ? D : deep;
+      // narrow bedrooms (down to the minimum) when the end room is short of its own minimum
+      let bw = bedW;
+      const endWalls = sec.endStart || sec.endEnd ? THICK.inner / 2 + THICK.outer / 2 + 0.01 : THICK.inner / 2 + THICK.party / 2 + 0.01;
+      const endMin = Math.max(minW(endKey, n, endWalls), (endDepth - RULE.walls) / R + RULE.walls);
+      const owMin = (k) => Math.max(minW(k, n), (deep - RULE.walls) / R + RULE.walls);
+      if (rest < endMin && over.length) { bw = Math.max(minW('bedroom', n), (deep - RULE.walls) / R + RULE.walls, (F - wk - endMin) / over.length); rest = F - wk - over.length * bw; }
+      // a kitchen-living room: the bath the whole width under the kitchen (the kitchen has no door to the hall)
+      const Dk = D - bDepth;
+      cells.push(['kitchen', 0, 0, wk, Dk], ['bath', 0, Dk, open ? wk : wb, D]);
+      if (!open && wk - wb > 1e-6) cells.push(['hall', wb, Dk, wk, D]);
+      let x = wk;
+      over.forEach((k) => { const w = k === 'living' ? Math.max(owMin('living'), F - x - (over.length - 1) * bw - endMin) : bw; cells.push([k, x, 0, x + w, deep], ['hall', x, deep, x + w, D]); x += w; });
+      // the end room; split when it is wider than its proportion allows (a dining room before it, open to it)
+      let ew = F - x;
+      // (and when the living room would take more than 40 % of the flat: the dining room takes the rest over 35 %)
+      const liveW = 0.35 * unit.area / endDepth;
+      if (endKey === 'living' && (ew > endDepth * R || (n >= 3 && ew > 0.4 * unit.area / endDepth))) { const dw = Math.max(minW('dining'), ew > endDepth * R ? ew - endDepth * R + 0.5 : 0, ew - liveW); cells.push(['dining', x, 0, x + dw, endDepth]); if (!endFull) cells.push(['hall', x, deep, x + dw, D]); x += dw; ew = F - x; }
+      cells.push([endKey, x, 0, F, endDepth]);
+      if (!endFull) cells.push(['hall', x, deep, F, D]);
+    }
+    // the hall: one polygon of its cells (a «Г» with the bay under the kitchen)
+    const hallCells = cells.filter((c) => c[0] === 'hall'), roomsC = cells.filter((c) => c[0] !== 'hall');
+    const X = (x) => (mirror ? F - x : x);
+    const rectP = (c) => { const a = X(c[1]), b = X(c[3]); const x0 = Math.min(a, b), x1 = Math.max(a, b); return [[x0, c[2]], [x1, c[2]], [x1, c[4]], [x0, c[4]]]; };
+    const segs = [];
+    hallCells.forEach((c) => { const pts = rectP(c); for (let e = 0; e < 4; e++) splitEdge(pts[e], pts[(e + 1) % 4], [0].concat(...cells.map((q) => [X(q[1]), X(q[3])]), [F]).sort((a, b) => a - b).filter((v, i, a) => !i || v - a[i - 1] > 1e-9), [0].concat(...cells.map((q) => [q[2], q[4]]), [D]).sort((a, b) => a - b).filter((v, i, a) => !i || v - a[i - 1] > 1e-9)).forEach((sg) => segs.push(sg)); });
+    const rr = roomsC.map((c) => [c[0], rectP(c)]);
+    const hallPoly = hallCells.length ? tracePoly(segs) : null;
+    if (hallPoly) rr.push(['hall', hallPoly]);
+    const idx = (k) => rr.findIndex((r) => r[0] === k), hallI = idx('hall');
+    const doors = [];
+    rr.forEach((r, i) => {
+      if (i === hallI) return;
+      if (r[0] === 'dining') { doors.push([hallI, i, GEN.door]); doors.push([i, idx('living'), 'open']); return; }
+      if (r[0] === 'kitchen' && opts.open && (rooms | 0) >= 2 && !(rr[hallI] && touches(rr[hallI][1].map(P), { a: P(r[1][3]), b: P(r[1][2]) }))) { doors.push([i, idx('living'), 'open']); return; }
+      if (r[0] === 'living' && idx('dining') >= 0) { const hasHall = touches(rr[hallI][1].map(P), { a: P(r[1][3]), b: P(r[1][2]) }); if (!hasHall) return; }
+      doors.push([hallI, i, r[0] === 'bath' ? 0.8 : GEN.door]);
+    });
+    // the facade: edge 0 (y = 0) and the end wall of a row's end (x = 0 or x = F of the unit's own frame)
+    const outline = [[0, 0], [F, 0], [F, D], [0, D]];
+    const facade = [0];
+    // (the mirror flips the rooms, not the unit: its end wall stays where the row ends)
+    if (sec.endEnd) facade.push(1);
+    if (sec.endStart) facade.push(3);
+    // the frame: a point (x, y) of the plan is o + u·x + n·y of the block (u along the facade, n into the unit)
+    const ang = Math.atan2(sec.u.y, sec.u.x), c = Math.cos(-ang), sn = Math.sin(-ang);
+    const x0 = sec.o.x * c - sec.o.y * sn, y0 = sec.o.x * sn + sec.o.y * c;
+    return { code: null, generated: true, section: true, outline, facade: [...new Set(facade)].sort(), rooms: rr, doors, entrance: hallI, balcony: null, frame: { ang, x0, y0 } };
+  }
+
+  // The rules of a plan (PROMPT_FORMA_CHATGPT v2, решение владельца 24.12): walls square, every room a rectangle (the hall may be
+  // a «Г»), the minimum sizes in the clear (RULE.clear), a living room not longer than 1 : 2.2, a window in every living room and
+  // the kitchen. Returns { errors, rooms: [{ key, area, axis, clear, long, ratio, tub }] } — the sizes for the reports.
+  function checkV2(lay, rooms) {
+    const errs = [], out = [], n = rooms | 0, c = RULE.clear;
+    const onOut = (p, q) => edges(lay.outline).some(([u, v]) => overlap(u, v, p, q));
+    const half = (p, q) => (onOut(p, q) ? (lay.facade.some(([u, v]) => overlap(u, v, p, q)) ? THICK.outer / 2 : THICK.party / 2) : THICK.inner / 2);
+    // half the wall on a side of a rectangle room (the thickest of its edges there)
+    const sideHalf = (pts, b, side) => {
+      const on = edges(pts).filter(([p, q]) => (side === 'x0' ? Math.abs(p.x - b.x) < 1e-6 && Math.abs(q.x - b.x) < 1e-6 : side === 'x1' ? Math.abs(p.x - b.x - b.w) < 1e-6 && Math.abs(q.x - b.x - b.w) < 1e-6
+        : side === 'y0' ? Math.abs(p.y - b.y) < 1e-6 && Math.abs(q.y - b.y) < 1e-6 : Math.abs(p.y - b.y - b.h) < 1e-6 && Math.abs(q.y - b.y - b.h) < 1e-6));
+      return on.length ? Math.max(...on.map(([p, q]) => half(p, q))) : THICK.inner / 2;
+    };
+    // the narrowest chord of a rectilinear polygon (a «Г» hall): across every strip between its vertices' lines
+    const chords = (pts) => {
+      const xs = [...new Set(pts.map((p) => +p.x.toFixed(6)))].sort((a, b) => a - b), ys = [...new Set(pts.map((p) => +p.y.toFixed(6)))].sort((a, b) => a - b);
+      let m = Infinity;
+      for (let i = 1; i < xs.length; i++) { const x = (xs[i - 1] + xs[i]) / 2; const hits = ys.slice(1).map((y, j) => [ys[j], y]).filter(([a, b]) => contains(pts, { x, y: (a + b) / 2 })); let run = 0; hits.forEach(([a, b], k) => { run += b - a; if (k === hits.length - 1 || Math.abs(hits[k + 1][0] - b) > 1e-6) { m = Math.min(m, run); run = 0; } }); }
+      for (let i = 1; i < ys.length; i++) { const y = (ys[i - 1] + ys[i]) / 2; const hits = xs.slice(1).map((x, j) => [xs[j], x]).filter(([a, b]) => contains(pts, { x: (a + b) / 2, y })); let run = 0; hits.forEach(([a, b], k) => { run += b - a; if (k === hits.length - 1 || Math.abs(hits[k + 1][0] - b) > 1e-6) { m = Math.min(m, run); run = 0; } }); }
+      return m;
+    };
+    lay.rooms.forEach((r) => {
+      const pts = r.poly, square = pts.every((p, i) => { const q = pts[(i + 1) % pts.length]; return Math.abs(q.x - p.x) < 1e-6 || Math.abs(q.y - p.y) < 1e-6; });
+      if (!square) errs.push('slanted:' + r.key);
+      const rect = pts.length === 4 && square, b = bbox(pts);
+      if (!rect && r.key !== 'hall') errs.push('notRect:' + r.key);
+      let axis, clear, long = null, ratio = null, tub = null;
+      if (rect) {
+        const cx = b.w - sideHalf(pts, b, 'x0') - sideHalf(pts, b, 'x1'), cy = b.h - sideHalf(pts, b, 'y0') - sideHalf(pts, b, 'y1');
+        axis = Math.min(b.w, b.h); clear = Math.min(cx, cy); long = Math.max(cx, cy); ratio = long / clear;
+      } else { axis = chords(pts); clear = axis - THICK.inner; }
+      const need = clearMin(r.key, n);
+      if (r.key === 'bath' || r.key === 'bath2') {
+        tub = clear >= c.tub[0] - 1e-6 && long >= c.tub[1] - 1e-6;
+        if (!(clear >= c.shower[0] - 1e-6 && long >= c.shower[1] - 1e-6)) errs.push(`bath ${clear.toFixed(2)}×${long.toFixed(2)}<${c.shower[0]}×${c.shower[1]}`);
+      } else if (r.key === 'wc') {
+        if (!(clear >= c.wc[0] - 1e-6 && long >= c.wc[1] - 1e-6)) errs.push(`wc ${clear.toFixed(2)}×${long.toFixed(2)}`);
+      } else if (need && clear < need - 1e-6) errs.push(`clear:${r.key} ${clear.toFixed(2)}<${need}`);
+      // the hall at the entrance: 1.4 across, from the door of the flat
+      if (r.key === 'hall') {
+        const ent = lay.doors.find((d) => d.entrance);
+        if (ent) { const mx = (ent.a.x + ent.b.x) / 2, my = (ent.a.y + ent.b.y) / 2, vert = Math.abs(ent.a.y - ent.b.y) < 1e-6; let d = 0; for (let t = 0.05; t < 6; t += 0.05) { const q = vert ? { x: mx, y: my + (my > b.y + b.h / 2 ? -t : t) } : { x: mx + (mx > b.x + b.w / 2 ? -t : t), y: my }; if (!contains(pts, q)) break; d = t; } if (d - THICK.party / 2 - THICK.inner / 2 < c.hall - 0.05 - 1e-6) errs.push(`hallEntrance ${(d - THICK.party / 2 - THICK.inner / 2).toFixed(2)}<${c.hall}`); }
+      }
+      if (LIVING(r.key) && ratio && ratio > RULE.ratio + 1e-6) errs.push(`ratio:${r.key} ${ratio.toFixed(2)}`);
+      if ((LIVING(r.key) || r.key === 'kitchen') && !lay.windows.some((w) => w.room === r.i)) errs.push('window:' + r.key);
+      out.push({ key: r.key, area: +r.area.toFixed(2), axis: +axis.toFixed(2), clear: +clear.toFixed(2), long: long && +long.toFixed(2), ratio: ratio && +ratio.toFixed(2), tub });
+    });
+    if (lay.unplaced) errs.push('door');
+    lay.doors.forEach((d) => { if (!d.open && !d.entrance && Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) < 0.7 - 1e-6) errs.push('doorWidth'); });
+    if (n > 0 && !lay.rooms.some((r) => r.key === 'kitchen')) errs.push('kitchen');
+    return { errors: errs, rooms: out };
+  }
+
   function generate(unit, rooms, opts) {
     opts = opts || {};
+    if (unit && unit.section) {
+      // the separate kitchen first; a kitchen-living room when the rooms do not fit along the facade
+      const g = sectionPlan(unit, rooms, Object.assign({}, opts, { open: false }));
+      if ((rooms | 0) < 2 || !checkV2(layout(rooms, unit.area, null, g), rooms).errors.length) return g;
+      const g2 = sectionPlan(unit, rooms, Object.assign({}, opts, { open: true }));
+      return checkV2(layout(rooms, unit.area, null, g2), rooms).errors.length <= checkV2(layout(rooms, unit.area, null, g), rooms).errors.length ? g2 : g;
+    }
     if (opts.mirror === undefined || opts.pick) {
       // Every end-room variant on both sides; the fewest failed checks wins (a tie — the first: the living room at the end,
       // the side by the slot's parity).
@@ -525,6 +696,8 @@
 
   // The checks of a generated (or any) layout: [] — fine. lay — the result of layout(); rooms — the API's rooms.
   function check(lay, rooms) {
+    // a corridor section (PROMPT_FORMA_CHATGPT v2): its own rules
+    if (lay.section) return checkV2(lay, rooms).errors;
     const errs = [];
     const area = lay.area, sum = lay.rooms.reduce((s, r) => s + r.area, 0);
     if (Math.abs(sum - area) / area > 0.01) errs.push('area');
@@ -561,7 +734,7 @@
   }
 
   S.plans = {
-    layout, walls, validate, check, generate, forUnit, area: (poly) => area(poly.map(P)), THICK, COEF, innerRect,
+    layout, walls, validate, check, checkV2, RULE, clearMin, generate, forUnit, area: (poly) => area(poly.map(P)), THICK, COEF, innerRect,
     types: [0, 1, 2, 3], corners: Object.keys(CORNER),
     nominalArea: (type) => Math.round(layout(type, 0).roomsArea * 10) / 10,
     // Real layouts from the API: [{ code, layout }]; a layout with a real code is drawn without «концепт».

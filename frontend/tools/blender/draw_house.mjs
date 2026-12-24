@@ -127,6 +127,8 @@ function floorSheet(fl, lang, no) {
   });
   // The core: lifts (a box with a cross) and the stairs.
   s.push(poly(fl.core.poly.map(X), `fill="#ffffff" stroke="${INK}" stroke-width="${THICK}"`));
+  // the stairwell of a corridor section: its own slot opposite the lifts
+  if (fl.core.stairPoly) s.push(poly(fl.core.stairPoly.map(X), `fill="#ffffff" stroke="${INK}" stroke-width="${THICK}"`));
   fl.core.lifts.forEach((l) => { const q = l.map(X); s.push(poly(q, `fill="#ffffff" stroke="${INK}" stroke-width="${MID}"`), line(q[0].x, q[0].y, q[2].x, q[2].y, THIN), line(q[1].x, q[1].y, q[3].x, q[3].y, THIN)); });
   const st = fl.core.stair.map(X);
   s.push(poly(st, `fill="#ffffff" stroke="${INK}" stroke-width="${MID}"`));

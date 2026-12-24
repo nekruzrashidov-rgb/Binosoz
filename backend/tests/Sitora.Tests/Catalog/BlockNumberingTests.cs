@@ -33,7 +33,7 @@ public class BlockNumberingTests
             Assert.True(homes.Zip(homes.Skip(1)).All(p => p.First.Floor <= p.Second.Floor), $"{spec.Code}: снизу вверх");
 
             // На этаже — от квартиры у лифтового холла дальше по раскладке (контур обходится по часовой стрелке).
-            var perFloor = spec.UnitWeights.Length;
+            var perFloor = spec.Areas.Length;
             foreach (var floor in homes.Where(x => x.Unit.Kind == ApartmentKind.Residential).GroupBy(x => x.Floor))
                 Assert.Equal(Enumerable.Range(0, perFloor).Select(i => (spec.StartSlot + i) % perFloor), floor.Select(x => x.Unit.PlanSlot));
 

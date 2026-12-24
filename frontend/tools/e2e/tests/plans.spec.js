@@ -28,11 +28,12 @@ test('own plan of every apartment: same type, different plans; rooms = the area;
       expect(Math.abs(r.sum - r.area) / r.area, r.id).toBeLessThanOrEqual(0.01);
       expect(r.errors, r.id).toEqual([]);
     }
-    // 8 (or 4 penthouses) different plans on the floor; two of one type differ in their rooms and their outline.
-    expect(new Set(fl.map((r) => r.sig)).size).toBe(fl.length);
+    // Different apartments — different plans; in a corridor section (решение владельца 24.12) apartments of the same area and
+    // rooms are equal rectangles and get the same plan (the 4 penthouses of B). Two of one type differ in rooms and outline.
+    expect(new Set(fl.map((r) => r.sig)).size).toBe(new Set(fl.map((r) => r.rooms + ':' + r.area)).size);
     const byType = {};
     fl.forEach((r) => { (byType[r.rooms] = byType[r.rooms] || []).push(r); });
-    Object.values(byType).filter((g) => g.length > 1).forEach((g) => { expect(g[0].outline).not.toBe(g[1].outline); expect(g[0].sig).not.toBe(g[1].sig); });
+    Object.values(byType).filter((g) => g.length > 1 && g[0].area !== g[1].area).forEach((g) => { expect(g[0].outline).not.toBe(g[1].outline); expect(g[0].sig).not.toBe(g[1].sig); });
   }
   // At least one floor has two apartments of the same type (the claim «same type, different plans» is really exercised).
   expect(res.some((fl) => fl.some((r, i) => fl.some((q, j) => j !== i && q.rooms === r.rooms)))).toBe(true);

@@ -6,11 +6,11 @@ const fs = require('fs');
 const path = require('path');
 const { mockComplex } = require('./tests/complex-mock');
 const { mockRest } = require('./tests/tour-helpers');
-const OUT = path.resolve(__dirname, '../../../docs/screens/forma'), BASE = process.argv[2] || 'http://localhost:5530', FRONT = path.resolve(__dirname, '../..');
+const OUT = path.resolve(__dirname, '../../../docs/screens/' + (process.argv[3] || 'forma')), BASE = process.argv[2] || 'http://localhost:5530', FRONT = path.resolve(__dirname, '../..');
 const plans = JSON.parse(fs.readFileSync(path.join(FRONT, 'tools/blender/data/plans.json'), 'utf8')).plans, man = JSON.parse(fs.readFileSync(path.join(FRONT, 'img/plans/manifest.json'), 'utf8'));
 const where = (key) => { for (const [code, groups] of Object.entries(man.blocks)) for (const g of groups) { const slot = g.slots.indexOf(key); if (slot >= 0) return { code, floor: g.from, slot }; } return null; };
 // four apartments: a typical one of A, a rounded corner of B, a corner of C and a penthouse
-const pick = [plans.find((p) => p.block === 'A' && p.roomCount === 1), plans.find((p) => p.block === 'B' && p.outline.length > 12), plans.find((p) => p.block === 'C' && p.roomCount >= 2), plans.find((p) => p.kind === 'Penthouse')].filter(Boolean);
+const pick = [plans.find((p) => p.block === 'A' && p.roomCount === 1), plans.find((p) => p.block === 'B' && p.roomCount === 3), plans.find((p) => p.block === 'C' && p.roomCount === 2), plans.find((p) => p.kind === 'Penthouse')].filter(Boolean);
 
 async function tour(browser, o) {
   const ctx = await browser.newContext(Object.assign({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', reducedMotion: 'reduce' }, o || {}));

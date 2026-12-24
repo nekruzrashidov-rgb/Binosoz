@@ -111,6 +111,8 @@ function build(estate) {
           plans[key] = planRecord(S, lay, { problems, unit: band[u.slot].poly.map(P), key, block: b.code, slot: u.slot, rooms: u.rooms, area: u.area, kind: u.kind, terraceArea: u.terraceArea, northBlock, northFromApi: b.facadeAzimuthDeg != null });
           const errsF = collisions(plans[key], plans[key].furniture);
           if (errsF.length) problems.push(`${where}: мебель — ${errsF.join('; ')}`);
+          // every bathroom has its tub or its shower (PROMPT_FORMA_CHATGPT v2: 1.5 × 1.7 with a tub, 1.2 × 1.5 with a shower)
+          plans[key].rooms.forEach((r, i) => { if (/^bath/.test(r.key) && !plans[key].furniture.some((f) => f.room === i && (f.type === 'tub' || f.type === 'shower'))) problems.push(`${where}: в санузле нет ни ванны, ни душа`); });
         }
         plans[key].apartments.push(...fl.map((f) => ({ floor: f.number, number: f.units.find((x) => x.slot === u.slot).number })));
       });
@@ -118,7 +120,7 @@ function build(estate) {
       manifest.blocks[b.code].push({ from: Math.min(...floorsList), to: Math.max(...floorsList), floors: floorsList, slots: keys });
       floorsOut.push({
         block: b.code, floors: floorsList, top, footprint: S.geom.expand(fp).map(P), depth,
-        corridor: floorGeo.corridor.map(P), core: { poly: floorGeo.core.poly.map(P), lifts: floorGeo.core.lifts.map((l) => l.map(P)), stair: floorGeo.core.stair.map(P) },
+        corridor: floorGeo.corridor.map(P), core: { poly: floorGeo.core.poly.map(P), lifts: floorGeo.core.lifts.map((l) => l.map(P)), stair: floorGeo.core.stair.map(P), stairPoly: floorGeo.core.stairPoly ? floorGeo.core.stairPoly.map(P) : null },
         units: units.map((u, k) => ({ slot: u.slot, key: keys[k], tf: unitTf[u.slot], rooms: u.rooms, area: u.area, kind: u.kind, poly: floorGeo.units[u.slot].poly.map(P), numbers: fl.map((f) => f.units.find((x) => x.slot === u.slot).number) })),
         north: northBlock,
       });

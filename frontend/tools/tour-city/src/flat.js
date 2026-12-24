@@ -69,7 +69,7 @@ export function makeFlat(S, u, t) { // u: { block: {footprint, setbacks, floors}
   const plan = world(lay.outline), over = exact ? 0 : Math.max(0, ...plan.map(([x, z]) => Math.max(Math.abs(x - u.model.bx) - TOWER.hx, Math.abs(z - u.model.bz) - TOWER.hz)));
   const polyIn = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if (poly[i].y > y !== poly[j].y > y && x < ((poly[j].x - poly[i].x) * (y - poly[i].y)) / (poly[j].y - poly[i].y) + poly[i].x) c = !c; return c; };
   const outside = lay.rooms.filter((q) => /balcony|terrace|loggia/.test(q.key || '')).map((q) => q.poly).concat(lay.balcony && lay.balcony.poly ? [lay.balcony.poly] : []);
-  const NAME = { living: 'living', kitchen: 'kitchen', bath: 'bath', wc: 'bath', hall: 'hall', dressing: 'dressing', balcony: 'balcony', loggia: 'balcony', terrace: 'terrace' }, beds = built.rooms.filter((r) => /^bedroom/.test(r.key)).length; let bed = 0;
+  const NAME = { living: 'living', kitchen: 'kitchen', bath: 'bath', wc: 'bath', dining: 'dining', hall: 'hall', dressing: 'dressing', balcony: 'balcony', loggia: 'balcony', terrace: 'terrace' }, beds = built.rooms.filter((r) => /^bedroom/.test(r.key)).length; let bed = 0;
   // The first look at a room: from its doorway inwards, so that the whole room and its window are in the picture; not closer than 0.5 m
   // to a wall or a thing (a bathroom of 3 m² has no such place — the freest one there is). Counted on the plan, a few milliseconds.
   const local = (r) => r.map(([x, z]) => [x - cx, z - cz]), things = built.items.filter((q) => !q.hung && !q.low).map((q) => ({ ...q, rect: local(q.rect) })), tall = things.filter((q) => q.tall).flatMap((q) => q.rect.map((a, i) => [...a, ...q.rect[(i + 1) % 4]]));
