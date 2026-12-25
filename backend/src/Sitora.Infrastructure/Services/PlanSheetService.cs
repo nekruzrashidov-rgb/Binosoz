@@ -85,8 +85,8 @@ public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheet
             plans.Add((bands[i], variants[PlanGenerator.LayoutOf(a.LayoutCode, a.Floor, i, variants.Count) - 1]));
         }
         var numbers = string.Join(", ", ordered.Select(a => (b.BlockCode is null ? "" : b.BlockCode + "-") + a.Number.ToString(CultureInfo.InvariantCulture)));
-        var levels = merge.Kind == MergeKind.Vertical
-            ? plans.Select(p => p.Plan).ToList()
+        List<PlanGenerator.Plan> levels = merge.Kind == MergeKind.Vertical
+            ? [plans[0].Plan, PlanGenerator.UpperLevel(plans[1].Plan)]
             : [PlanGenerator.Merge(plans) ?? throw new NotFoundException(PlanNotFound)];
         double[]? stair = merge.StairX is { } sx && merge.StairY is { } sy ? [sx, sy, 1.0, 2.8] : null;
         var cover = MergeSheet.Svg(levels, stair, l, numbers, (double)ordered.Sum(a => a.Area), time.GetUtcNow().UtcDateTime);

@@ -159,9 +159,10 @@
       const ux = (best.o.b.x - best.o.a.x) / L, uy = (best.o.b.y - best.o.a.y) / L;
       doors.push(seg({ rooms: [i, j], a: { x: m.x - ux * width / 2, y: m.y - uy * width / 2 }, b: { x: m.x + ux * width / 2, y: m.y + uy * width / 2 }, open: wd === 'open' }));
     });
-    const ent = rooms[src.entrance] || rooms[0];
+    // entrance −1 — no door of the flat on this plan (the upper level of a two-level merge)
+    const ent = src.entrance === -1 ? null : rooms[src.entrance] || rooms[0];
     let eb = null;
-    edges(ent.poly).forEach(([p, q]) => {
+    (ent ? edges(ent.poly) : []).forEach(([p, q]) => {
       if (onFacade(p, q)) return;
       const onOutline = edges(outline).some(([u, v]) => overlap(u, v, p, q));
       const L = Math.hypot(q.x - p.x, q.y - p.y);

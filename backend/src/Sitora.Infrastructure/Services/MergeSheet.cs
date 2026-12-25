@@ -72,6 +72,13 @@ public static class MergeSheet
                 sb.Append("<polygon points=\"").Append(string.Join(" ", r.Poly.Select(p => X(p.X) + "," + Y(p.Y))))
                   .Append(wet ? "\" fill=\"#eef3f4\"" : "\" fill=\"#ffffff\"").Append(" stroke=\"#1e2a2b\" stroke-width=\"0.9\"/>");
                 var (cx, cy) = (r.Poly.Average(p => p.X), r.Poly.Average(p => p.Y));
+                // the stair inside this room: its label goes to the free part of the room, beside the stair
+                if (stair is { Length: 4 } && stair[0] >= r.Poly.Min(p => p.X) - 0.01 && stair[0] + stair[2] <= r.Poly.Max(p => p.X) + 0.01
+                    && stair[1] >= r.Poly.Min(p => p.Y) - 0.01 && stair[1] + stair[3] <= r.Poly.Max(p => p.Y) + 0.01)
+                {
+                    var (left, right) = (stair[0] - r.Poly.Min(p => p.X), r.Poly.Max(p => p.X) - stair[0] - stair[2]);
+                    cx = right >= left ? stair[0] + stair[2] + right / 2 : r.Poly.Min(p => p.X) + left / 2;
+                }
                 var small = Math.Min(r.Poly.Max(p => p.X) - r.Poly.Min(p => p.X), r.Poly.Max(p => p.Y) - r.Poly.Min(p => p.Y)) * scale < 16;
                 Text(sb, ox + cx * scale, oy + cy * scale - 1.4, RoomName(l, r.Key), small ? 2.1 : 2.8, false);
                 Text(sb, ox + cx * scale, oy + cy * scale + 2.6, r.Area.ToString("0.0", Ru) + " " + T(l, "m2"), small ? 2.1 : 2.6, true);

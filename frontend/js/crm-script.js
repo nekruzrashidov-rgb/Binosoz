@@ -1915,6 +1915,21 @@
             if (idx && !reason.value.trim()) { S.showErrors(sf, { message: t('val.reason'), errors: { reason: [t('val.reason')] } }); return; }
             if (stageSel.value === 'Cancelled' && !(await S.confirm(t('deal.cancelConfirm'), t('deal.cancelDo'), true))) return;
             await S.busy(btn, async () => { try { await S.api.setStage(d.id, stageSel.value, reason.value.trim()); S.toast(t('common.saved'), 'ok'); await reload(); } catch (er) { S.showErrors(sf, er); } }); });
+          // the merge of apartments (PROMPT_PLANHO_GUNOGUN, PR Б): the buyer adds the neighbours of the apartment — the deal
+          // becomes the merge's (its price, the statuses; an additional agreement «было / стало» to the contract)
+          const mergeBox = h('div');
+          if (!d.mergeId && d.buildingId && S.api.has('Manager') && sales() && d.stage !== 'Completed' && d.stage !== 'Cancelled')
+            S.api.merges(d.buildingId).then((ms) => {
+              const mine = ms.filter((m) => m.apartments.some((x) => x.id === d.apartmentId) && m.apartments.every((x) => x.id === d.apartmentId || x.status === 'Free'));
+              mergeBox.replaceChildren(...mine.map((m) => h('div', { class: 'card flat row between' },
+                h('span', null, t('merge.canWith', { n: m.apartments.filter((x) => x.id !== d.apartmentId).map((x) => x.number).join(', ') }) + ' · ' + S.fmt.money(m.price, m.currency)),
+                h('button', { class: 'btn ghost sm', type: 'button', onclick: async (e) => {
+                  const btn = e.currentTarget;
+                  if (!(await S.confirm(t('mergef.dealAsk'), t('mergef.dealDo')))) return;
+                  await S.busy(btn, async () => { try { await S.api.mergeDeal(d.id, m.id); S.toast(t('mergef.dealDone'), 'ok'); await reload(); } catch (er) { S.err(er); } });
+                } }, t('mergef.dealDo')))));
+            }).catch(() => {});
+          c.append(mergeBox);
           c.append(h('div', { class: 'card flat' }, h('dl', { class: 'kv' }, kv(t('deal.customer'), d.customerName), kv(t('f.phone'), d.customerPhone), kv(t('deal.apt'), S.aptShort(d) + ' · ' + t('floor.n', { n: d.floor })), kv(t('f.rooms'), S.fmt.rooms(d.rooms)), kv(t('f.area'), S.fmt.area(d.area)), kv(t('deal.price'), S.fmt.money(d.price, d.currency)), d.discount ? kv(t('deal.discount'), '− ' + S.fmt.money(d.discount, d.currency) + (d.discountReason ? ' (' + d.discountReason + ')' : '')) : null, kv(t('deal.manager'), d.managerName), kv(t('sch.paid'), S.fmt.money(d.paid, d.currency)), kv(t('sch.left'), S.fmt.money(d.remaining, d.currency)), kv(t('deal.since'), S.fmt.date(d.createdAt)))), canMove ? sf : null);
         },
         async schedule(c) {

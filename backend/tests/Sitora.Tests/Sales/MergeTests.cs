@@ -202,4 +202,38 @@ public class MergeTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFacto
         Assert.All((await StatusesAsync(ids)).Values, s => Assert.Equal(ApartmentStatus.Free, s));
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/v1/merges/{merge.Id}")).StatusCode);
     }
+
+    // Купил одну квартиру, потом объединил с соседней: сделка — на объединение (цена объединения, вторая квартира в статус
+    // сделки, AuditLog «Merged»); в условиях сделки для доп. соглашения — обе квартиры и их общая площадь.
+    [Fact]
+    public async Task Deal_MergedAfterPurchase_PriceAndStatuses_TermsListBothUnits()
+    {
+        var admin = await factory.CreateAdminClientAsync();
+        var (building, apts) = await BlockAsync("C");
+        await admin.PutAsJsonAsync($"/api/v1/buildings/{building}/merge-settings", new { allowMerge = true });
+        var (merge, _) = await MergeOfNeighboursAsync(admin, building, apts, 2, pick => pick[0].Floor % 3 == 0);
+        var ids = merge.Apartments.Select(a => a.Id).ToList();
+        var manager = await factory.CreateManagerClientAsync();
+        var customer = await manager.PostAsJsonAsync("/api/v1/customers", new { fullName = "Покупатель Сначала Одной", phone = SitoraApiFactory.RandomPhone() });
+        var customerId = (await customer.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var created = await manager.PostAsJsonAsync("/api/v1/deals", new { apartmentId = ids[0], customerId, stage = "Contract" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var deal = (await created.Content.ReadFromJsonAsync<DealResponse>(TestJson.Options))!;
+        Assert.Null(deal.MergeId);
+        var merged = await manager.PostAsJsonAsync($"/api/v1/deals/{deal.Id}/merge", new { mergeId = merge.Id });
+        Assert.Equal(HttpStatusCode.OK, merged.StatusCode);
+        var after = (await merged.Content.ReadFromJsonAsync<DealResponse>(TestJson.Options))!;
+        Assert.Equal(merge.Id, after.MergeId);
+        Assert.Equal(merge.Price, after.Price);
+        Assert.All((await StatusesAsync(ids)).Values, st => Assert.Equal(ApartmentStatus.Sold, st));
+        Assert.True(await factory.WithDbAsync(db => db.AuditLogs.AnyAsync(a => a.Action == "Merged" && a.EntityId == deal.Id)));
+        // повторно — 422
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await manager.PostAsJsonAsync($"/api/v1/deals/{deal.Id}/merge", new { mergeId = merge.Id })).StatusCode);
+        var terms = await factory.WithDbAsync(db => Sitora.Infrastructure.Services.OfficialDocumentService.TermsAsync(db, deal.Id, CancellationToken.None));
+        Assert.Contains(",", terms.Units);
+        Assert.Equal(merge.TotalArea, terms.Area);
+        await manager.PatchAsJsonAsync($"/api/v1/deals/{deal.Id}/stage", new { stage = "Cancelled", reason = "Тест" });
+        Assert.All((await StatusesAsync(ids)).Values, st => Assert.Equal(ApartmentStatus.Free, st));
+        await admin.DeleteAsync($"/api/v1/merges/{merge.Id}");
+    }
 }

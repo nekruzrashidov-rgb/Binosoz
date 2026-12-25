@@ -311,7 +311,7 @@
     // 2. The model and the floor panel.
     const tour = tourStage({
       id: 'house3d', poster: 'tour-evening-tall', sizes: '(max-width: 900px) 100vw, 60vw',
-      data: () => ({ blocks: st.blocks, units: st.units, rate: st.rate, sitePlan: st.site }),
+      data: () => ({ blocks: st.blocks, units: st.units, rate: st.rate, sitePlan: st.site, merges: st.merges || [] }),
       onSelect: modelSelect, onFail: () => { open3d.hidden = timeSeg.hidden = tools.hidden = true; },
       onReady: (x) => { x.setTime(st.time); showInTour(); },
       onLink: () => scrollTo('home'), // the apartment of the card is already chosen in the catalog
@@ -638,7 +638,7 @@
         : h('p', { class: 'nr-detail-off' }, t('book.unavailable'));
       const md = S.modal({ title: t('merge.title', { n: mergeNumbers(m) }), body: h('div', { class: 'stack nr-merge-modal' },
         pics.length ? h('div', { class: 'nr-merge-pics' }, pics) : null,
-        h('p', { class: 'nr-plan-note' }, t('merge.note', { n: mergeNumbers(m) })),
+        h('p', { class: 'nr-plan-note' }, t('merge.note', { n: m.apartments.map((x) => x.number).join(', ') })),
         facts,
         h('div', { class: 'nr-detail-label' }, t('nr.cat.price')), h('div', { class: 'nr-detail-price' }, S.fmt.money(m.price, m.currency)), pdf),
         actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.close')), book] });
@@ -666,6 +666,8 @@
       });
     }
     S.site.mergesOf = mergesOf; S.site.mergeModal = mergeModal;
+    // open an apartment of the catalog by its id (the tour, tests): its card on the floor panel
+    S.site.openApt = (id) => { const a = (st.units || []).find((u) => u.id === id); if (a) pickApt(a); return !!a; };
 
     // ---------- booking ----------
     function bookModal(a) {
@@ -1471,8 +1473,13 @@
     lay.rooms.forEach((r) => {
       const ww = r.w * s, hh = r.h * s;
       if (ww < 30 || hh < 18) return;
-      g.fillStyle = ink; g.fillText(fit(t('plans.room.' + r.key), ww), X(r.label.x), Y(r.label.y) - (o.areas && lay.exact ? 6 : 0));
-      if (o.areas && lay.exact && hh > 30) { g.fillStyle = muted; g.fillText(S.fmt.n(Math.round(r.area * 10) / 10) + ' ' + t('u.m2'), X(r.label.x), Y(r.label.y) + 7); }
+      // the stair of a two-level merge inside this room: its label beside the stair, in the free part of the room
+      let lx = r.label.x;
+      const stp = o.gen && o.gen.stair ? o.gen.stair : null;
+      if (stp) { const sx0 = Math.min(...stp.map((q) => q[0])), sx1 = Math.max(...stp.map((q) => q[0])), sy0 = Math.min(...stp.map((q) => q[1])), sy1 = Math.max(...stp.map((q) => q[1])), rx0 = Math.min(...r.poly.map((q) => q.x)), rx1 = Math.max(...r.poly.map((q) => q.x)), ry0 = Math.min(...r.poly.map((q) => q.y)), ry1 = Math.max(...r.poly.map((q) => q.y));
+        if (sx0 >= rx0 - 0.01 && sx1 <= rx1 + 0.01 && sy0 >= ry0 - 0.01 && sy1 <= ry1 + 0.01) lx = rx1 - sx1 >= sx0 - rx0 ? (sx1 + rx1) / 2 : (rx0 + sx0) / 2; }
+      g.fillStyle = ink; g.fillText(fit(t('plans.room.' + r.key), ww), X(lx), Y(r.label.y) - (o.areas && lay.exact ? 6 : 0));
+      if (o.areas && lay.exact && hh > 30) { g.fillStyle = muted; g.fillText(S.fmt.n(Math.round(r.area * 10) / 10) + ' ' + t('u.m2'), X(lx), Y(r.label.y) + 7); }
     });
     if (lay.balcony && lay.balcony.w * s > 36 && lay.balcony.h * s > 12) {
       const b = lay.balcony; g.fillStyle = copper; g.fillText(fit(t('plans.room.' + (b.kind === 'terrace' ? 'terrace' : b.kind === 'loggia' ? 'loggia' : 'balcony')), b.w * s), X(b.x + b.w / 2), Y(b.y + b.h / 2));

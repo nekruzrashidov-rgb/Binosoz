@@ -259,3 +259,4 @@ footer{justify-content:center}#views{position:static;transform:none}#views butto
 /* a phone on its side: the note (with the terrace's area) wraps and stays clear of the time of day on the right */
 @media(max-height:500px){#flatNote{max-width:44vw}}
 @media(max-width:400px){.inside #interior #locations{gap:0;padding:4px 3px}.inside #interior #locations button{padding:0 5px;font-size:11.5px}}
+.rt-merge{display:grid;gap:6px;margin:6px 0}.rt-merge p{margin:0;font-size:13px}

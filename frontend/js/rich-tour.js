@@ -25954,6 +25954,21 @@ varying vec3 wp;varying vec2 tex;
       let T = number == null || number === "" ? null : Jn(i, f).find((x) => x.number === String(number));
       return An(i, f, T ? T.u : Jn(i, f)[0].u), !!T || number == null || number === "";
     }),
+    // The merge of apartments (PROMPT_PLANHO_GUNOGUN, PR Б): one outline around its apartments — the hull of their floor
+    // polygons (neighbours in a row make a rectangle), two floors high for a two-level one.
+    (RT.highlightMerge = (b, f, slots, levels) => {
+      let i = "ABC".indexOf(b);
+      if (i < 0 || !rtS) return !1;
+      let rings = slots.map((u) => rtU(i, f, u)).filter(Boolean).map((x) => x.ring);
+      if (rings.length !== slots.length) return !1;
+      let pts = [].concat(...rings).slice().sort((p, q) => p.x - q.x || p.z - q.z), cross = (o, a, c) => (a.x - o.x) * (c.z - o.z) - (a.z - o.z) * (c.x - o.x), lo = [], hi = [];
+      for (let p of pts) { for (; lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 1e-6; ) lo.pop(); lo.push(p); }
+      for (let k = pts.length - 1; k >= 0; k--) { let p = pts[k]; for (; hi.length >= 2 && cross(hi[hi.length - 2], hi[hi.length - 1], p) <= 1e-6; ) hi.pop(); hi.push(p); }
+      let ring = lo.slice(0, -1).concat(hi.slice(0, -1)), n = Math.max(1, levels | 0);
+      rtShape(mi, rtS.reach(i, f, ring, 1.9), It + (f - 1) * ot - 0.02, It + (f - 1 + n) * ot + 0.03), (mi.visible = !0);
+      RT.merged = { block: b, floor: f, slots: slots.slice(), levels: n, corners: ring.length };
+      return !0;
+    }),
     (RT.view = (k) => Bi(k)),
     // the frame in a page ↔ the whole screen: the wheel and the place for the card
     (RT.resized = () => { (ht.enableZoom = !RT.embedded), hf(); }),

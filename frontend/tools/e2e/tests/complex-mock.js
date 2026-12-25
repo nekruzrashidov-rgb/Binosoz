@@ -75,7 +75,10 @@ async function mockComplex(page, opts) {
   await page.route('**/api/v1/**', (route) => {
     const p = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '');
     const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-    const bld = (b) => (o.tour ? Object.assign(building(b), { tour: Object.assign({}, TOUR, o.tour === true ? {} : o.tour) }) : building(b));
+    // opts.merges — the merges the developer allows (PROMPT_PLANHO_GUNOGUN, PR Б): { list: [merge], booked: [] } — their blocks
+    // allow merging, GET /buildings/{id}/merges gives them, POST /merges/{id}/bookings books one (recorded in booked)
+    const merging = (b) => !!(o.merges && o.merges.list.some((m) => m.blockCode === b.code));
+    const bld = (b) => Object.assign(o.tour ? Object.assign(building(b), { tour: Object.assign({}, TOUR, o.tour === true ? {} : o.tour) }) : building(b), { allowMerge: merging(b) });
     const win = (u) => { if (o.free) u.status = 'Free'; return o.tour ? Object.assign(u, windowsOf(u)) : u; };
     const list = (o.oldHouse ? [oldHouse] : []).concat(BLOCKS.map(bld));
     if (p === '/buildings') return json({ items: list, totalCount: list.length, page: 1, pageSize: 100 });
@@ -92,9 +95,27 @@ async function mockComplex(page, opts) {
     const fm = p.match(/^\/floors\/f([ABC])(m?)(\d+)\/apartments$/);
     if (fm) { const b = BLOCKS.find((x) => x.code === fm[1]); const items = units(b, (fm[2] ? -1 : 1) * +fm[3]).map(win); return json({ items, totalCount: items.length, page: 1, pageSize: 100 }); }
     if (p === '/public/brand') return json({ organizationId: '01a20000-0000-7000-8000-000000000001', name: 'Rich Tower', slug: 'nekruz', buildings: BLOCKS.map(bld), sitePlan: SITE, playgroundToRoadM: 42 }); // 42 — SiteMath.Distances of the seed (genplan-golden.json)
+    const mg = o.merges && BLOCKS.find((b) => p === '/buildings/' + bid(b.code) + '/merges');
+    if (mg) return json(o.merges.list.filter((m) => m.blockCode === mg.code));
+    const mb = o.merges && p.match(/^\/merges\/([^/]+)\/bookings$/);
+    if (mb && route.request().method() === 'POST') {
+      const m = o.merges.list.find((x) => x.id === mb[1]); o.merges.booked.push({ id: mb[1], body: JSON.parse(route.request().postData() || '{}') });
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'bk-' + mb[1], apartmentId: m.apartments[0].id, apartmentNumber: m.apartments[0].number, status: 'Active', expiresAt: '2026-12-27T10:00:00Z', mergeId: m.id }) });
+    }
     if (p === '/rates/current') return json({ currency: 'USD', rateToTjs: 10.92, date: '2026-11-26', source: 'NBT' });
     return route.fulfill({ status: 404, contentType: 'application/json', body: '{"title":"Не найдено"}' });
   });
 }
 
-module.exports = { mockComplex, BLOCKS, SITE, units, floorsOf, building, TOUR };
+// A merge of the mock (as GET /buildings/{id}/merges): the apartments of the slots of a floor, their sums, a discount.
+function mergeOf(code, floor, slots, adjustment, kind) {
+  const b = BLOCKS.find((x) => x.code === code);
+  const apts = (kind === 'Vertical' ? slots.map((sl, k) => units(b, floor + k).find((u) => u.planSlot === sl)) : slots.map((sl) => units(b, floor).find((u) => u.planSlot === sl)))
+    .map((u, k) => ({ id: u.id, number: u.number, floor: kind === 'Vertical' ? floor + k : floor, planSlot: u.planSlot, rooms: u.rooms, area: u.area, price: u.price, currency: u.currency, status: 'Free', kind: u.kind }));
+  const base = apts.reduce((t, a) => t + a.price, 0), adj = adjustment || 0;
+  return { id: 'merge-' + code + floor + '-' + slots.join('-'), buildingId: bid(code), blockCode: code, kind: kind || 'Horizontal', apartments: apts, totalArea: Math.round(apts.reduce((t, a) => t + a.area, 0) * 100) / 100,
+    rooms: apts.reduce((t, a) => t + a.rooms, 0), basePrice: base, adjustment: adj, adjustmentReason: adj ? 'Скидка за объединение' : null, price: base + adj, currency: 'USD', available: true,
+    stairX: kind === 'Vertical' ? 2.5 : null, stairY: kind === 'Vertical' ? 3 : null };
+}
+
+module.exports = { mockComplex, BLOCKS, SITE, units, floorsOf, building, TOUR, mergeOf };

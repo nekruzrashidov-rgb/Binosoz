@@ -905,6 +905,13 @@ public static class PlanGenerator
         return new Plan(local, doors, 0, false) { Local = local, FacadeEdges = facade, F = f, D = d };
     }
 
+    // Верхний уровень двухуровневой квартиры (сайт — mergePlans 'Vertical'): кухня — столовая, санузел — второй; вход закрыт.
+    public static Plan UpperLevel(Plan plan)
+    {
+        static string Key(string k) => k == "kitchen" ? "dining" : k == "bath" ? "bath2" : k;
+        return plan with { Rooms = plan.Rooms.Select(r => r with { Key = Key(r.Key) }).ToList(), Local = plan.Local?.Select(r => r with { Key = Key(r.Key) }).ToList() };
+    }
+
     private static string RenameForMerge(string key, Dictionary<string, int> counts)
     {
         if (key == "kitchen" && counts.ContainsKey("kitchen")) return "dining";

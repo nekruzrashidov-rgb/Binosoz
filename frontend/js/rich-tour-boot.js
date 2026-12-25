@@ -137,6 +137,8 @@
       progress('data', ++step, blocks.length + 1);
     }));
     out.ok = Object.keys(out.units).length > 0;
+    // the merges of apartments the developer allows (PROMPT_PLANHO_GUNOGUN, PR Б): the line on the card, one outline in the scene
+    out.merges = given && given.merges ? given.merges : (await Promise.all(blocks.filter((b) => b.allowMerge).map((b) => (S.api.merges ? S.api.merges(b.id).catch(() => []) : [])))).flat();
     // the site plan (boundary and the yard's zones) for the places of the blocks and the yard — RT.site (rich-site.js)
     if (given && given.sitePlan !== undefined) out.sitePlan = given.sitePlan || null;
     else try { const brand = S.api.publicBrand ? await S.api.publicBrand() : null; out.sitePlan = brand && brand.sitePlan ? brand.sitePlan : null; } catch (e) { out.sitePlan = null; }
@@ -184,15 +186,31 @@
     document.body.append(s);
   }
   // The scene is built: hide the loader. A film link (?film=1) starts the film tour.
+  // The card's line «Можно объединить с № …» and «Посмотреть объединение» (one outline around the merge in the scene).
+  function mergeNote(p) {
+    const box = $('mergeNote'); if (!box) return;
+    const list = p && p.id ? ((RT.data && RT.data.merges) || []).filter((m) => m.apartments.some((x) => x.id === p.id)) : [];
+    box.hidden = !list.length; box.replaceChildren();
+    list.forEach((m) => {
+      const others = m.apartments.filter((x) => x.id !== p.id).map((x) => x.number).join(', ');
+      const line = document.createElement('p'); line.textContent = S.t(m.kind === 'Vertical' ? 'merge.canWithUp' : 'merge.canWith', { n: others });
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'rt-act'; btn.textContent = S.t('merge.view');
+      btn.addEventListener('click', () => { RT.highlightMerge(m.blockCode, m.apartments[0].floor, m.kind === 'Vertical' ? [m.apartments[0].planSlot] : m.apartments.map((x) => x.planSlot), m.kind === 'Vertical' ? 2 : 1); });
+      box.append(line, btn);
+    });
+  }
+  RT.mergeNote = mergeNote;
+
   RT.ready = function () {
     if (failed) return;
+    { const was = RT.onPick; RT.onPick = (p) => { mergeNote(p); if (was) was(p); }; }
     progress('bundle', 1, 1); progress('sky', 1, 1);
     $('wait').hidden = true;
     document.body.classList.add('rt-ready');
     goQuery();
     if (RT.embedded) {
       const quiet = (fn) => { const was = RT.onPick; RT.onPick = null; try { return fn(); } finally { RT.onPick = was; } };
-      RT.onPick = (p) => { if (host) host.select(p); };
+      RT.onPick = (p) => { mergeNote(p); if (host) host.select(p); };
       RT.embed = {
         time: (k) => RT.time(k),
         zoom: (k) => RT.zoom(k),
