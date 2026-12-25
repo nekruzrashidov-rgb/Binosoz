@@ -29,6 +29,8 @@
     const draw = () => {
       list.replaceChildren(); let lastGroup = null;
       items.forEach((it) => {
+        // a section opened from another page (a button), not from the menu: routable by its hash, no row in the list
+        if (it.nav === false) return;
         if (it.group !== undefined && it.group !== lastGroup) { lastGroup = it.group; if (it.group) list.appendChild(h('div', { class: 'grp' }, it.group)); }
         list.appendChild(h('button', { class: it.key === cur ? 'on' : '', 'data-key': it.key, onclick: () => go(it.key), 'aria-current': it.key === cur ? 'page' : null }, S.icon(it.icon || 'grid'), h('span', { class: 'grow' }, it.label), it.badge ? h('span', { class: 'badge' }, it.badge) : null));
       });

@@ -3166,6 +3166,7 @@
     "draw.zone.construction": "Construction site",
     "draw.zone.fence": "Fence",
     "gp.title": "Site plan",
+    "gp.open": "Site plan",
     "gp.aria": "Site plan: zones, roads and buildings",
     "gp.north": "N",
     "gp.m": "m",

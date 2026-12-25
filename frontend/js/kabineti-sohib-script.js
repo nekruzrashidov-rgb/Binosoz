@@ -148,6 +148,8 @@
     page('ownObjects', body, (d, m) => {
       const o = d.objects;
       if (!o.buildings.length) return [S.ui.empty(t('pm.noBuildings'))];
+      // the site plan of the complex (CRM «Генплан», no row of the menu): a button here
+      const gp = S.genplan && S.genplan.canEdit() && !S.isDemo() && S.crmGo ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => S.crmGo('genplan') }, t('gp.open'))) : null;
       const block = (b, total) => h('section', { class: 'pm-card pm-obj' + (total ? ' pm-obj-total' : '') },
         h('div', { class: 'pm-obj-head' }, h('h3', { class: 'pm-h' }, total ? t('pm.objTotal') : b.name), h('b', { class: 'num pm-obj-pct' }, pct(b.soldPercent)), h('span', { class: 'pm-sub' }, t('pm.soldShare'))),
         S.ui.chart.stack([{ label: t('pm.sold'), value: b.sold, tone: 'plus' }, { label: t('pm.booked'), value: b.booked, tone: 'accent' }, { label: t('pm.free'), value: b.free }].concat(b.onRequest ? [{ label: t('pm.onRequest'), value: b.onRequest }] : []), (v) => S.fmt.n(v), b.name || t('pm.objTotal')),
@@ -155,7 +157,7 @@
           h('div', null, h('dt', null, t('pm.construction')), h('dd', { class: 'num' }, b.constructionPercent == null ? t('pm.noStages') : b.constructionPercent + '%')),
           h('div', null, h('dt', null, t('pm.contractsSum')), h('dd', { class: 'num' }, m(b.contractsSum))),
           h('div', null, h('dt', null, t('pm.materials')), h('dd', { class: 'num' }, b.materials ? m(b.materials) : '—'))));
-      return [h('div', { class: 'pm-grid pm-grid-3' }, o.buildings.map((b) => block(b))), o.buildings.length > 1 ? block(o.total, true) : null];
+      return [gp, h('div', { class: 'pm-grid pm-grid-3' }, o.buildings.map((b) => block(b))), o.buildings.length > 1 ? block(o.total, true) : null];
     });
   }
 

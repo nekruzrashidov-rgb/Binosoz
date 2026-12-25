@@ -165,7 +165,9 @@
     // Workers (усто) on site and their daily attendance: the owner and the building admin only (not people who sign in).
     add('workers', t('crm.workers'), 'helmet', t('crm.g.catalog'), (S.api.user.roles || []).some((r) => r === 'Owner' || r === 'ObjectAdmin') && !S.isDemo());
     // The site plan with its territory (PROMPT_GENPLAN_PODYEZD): roads, driveways, entrances, the playground — owner and building admin.
+    // Not a row of the menu (the owner's full menu must fit 1080 px): «Генплан участка» on «Объекты» opens it, #genplan too.
     add('genplan', t('gp.title'), 'pin', t('crm.g.catalog'), S.genplan && S.genplan.canEdit() && !S.isDemo());
+    items.filter((it) => it.key === 'genplan').forEach((it) => { it.nav = false; });
     add('users', t('crm.users'), 'users', t('crm.g.system'), S.api.isLeader());
     add('audit', t('crm.audit'), 'journal', t('crm.g.system'), S.api.isOwner());
     add('contracts', t('ctr.title'), 'scroll', t('crm.g.system'), S.api.isOwner() && !S.isDemo());
@@ -1070,8 +1072,9 @@
           body.replaceChildren(S.skeleton(3, 80));
           const bs = await S.api.buildings(); S.crmBuildings = bs;
           const add = S.api.isOwner() ? h('button', { class: 'btn', onclick: () => buildingForm(() => S.crmGo('objects')) }, t('cat.newBuilding')) : null;
+          const gp = S.genplan && S.genplan.canEdit() && !S.isDemo() ? h('button', { class: 'btn ghost', type: 'button', onclick: () => S.crmGo('genplan') }, t('gp.open')) : null;
           if (!bs.length) { body.replaceChildren(S.empty(t('cat.noBuildings'), 'building'), add ? h('div', { class: 'row' }, add) : null); return; }
-          body.replaceChildren(h('div', { class: 'toolbar' }, h('p', { class: 'hint' }, t('obj.hint')), h('span', { class: 'spacer' }), add),
+          body.replaceChildren(h('div', { class: 'toolbar' }, h('p', { class: 'hint' }, t('obj.hint')), h('span', { class: 'spacer' }), gp, add),
             h('div', { class: 'obj-grid' }, bs.map((b) => h('button', { class: 'card obj-card', type: 'button', onclick: () => detail(b) },
               h('b', { class: 'obj-name' }, b.name), h('span', { class: 'muted' }, b.address),
               h('span', { class: 'obj-meta' }, h('span', null, t('obj.apts', { n: b.total }) + (b.plannedApartments ? ' / ' + b.plannedApartments : '')), h('span', null, t('obj.free', { n: b.free })), b.completionYear ? h('span', null, t('obj.year', { y: b.completionYear })) : null),
