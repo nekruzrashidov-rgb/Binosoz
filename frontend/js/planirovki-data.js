@@ -75,7 +75,8 @@
   // Real layouts of the developer (CRM → «Планировки», GET /public/{org}/layouts): code → layout; they are not scaled.
   const REAL = {};
 
-  const INNER = { hall: 1, bath: 1, bath2: 1, wc: 1, dressing: 1 };
+  const INNER = { hall: 1, bath: 1, bath2: 1, wc: 1, dressing: 1, storage: 1 };
+  const SMALL = (key) => key !== 'hall' && !!INNER[key]; // a bath, a WC, a wardrobe or a storage room
   const WET = { bath: 1, bath2: 1, wc: 1, kitchen: 1 };
   const P = (p) => ({ x: +p[0], y: +p[1] });
   function area(poly) { let s = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; s += a.x * b.y - b.x * a.y; } return Math.abs(s) / 2; }
@@ -157,7 +158,10 @@
       let best = null;
       edges(A.poly).forEach(([p, q]) => edges(B.poly).forEach(([u, v]) => { const o = overlap(p, q, u, v); if (o) { const L = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y); if (!best || L > best.L) best = { o, L }; } }));
       if (!best) { unplaced++; return; }
-      const L = best.L, width = wd === 'open' ? L : Math.min(wd, L - 0.3), m = { x: (best.o.a.x + best.o.b.x) / 2, y: (best.o.a.y + best.o.b.y) / 2 };
+      const L = best.L, width = wd === 'open' ? L : Math.min(wd, L - (src.wing ? 0.2 : 0.3)), m = { x: (best.o.a.x + best.o.b.x) / 2, y: (best.o.a.y + best.o.b.y) / 2 };
+      // (a wing: the door of a bath, a WC or a wardrobe room in a wall across the facade stands at its end by the facade — it does
+      // not hit the entrance door by the corridor)
+      if (src.wing && (SMALL(A.key) || SMALL(B.key)) && Math.abs(best.o.a.x - best.o.b.x) < 1e-6) m.y = Math.min(best.o.a.y, best.o.b.y) + 0.15 + width / 2;
       const ux = (best.o.b.x - best.o.a.x) / L, uy = (best.o.b.y - best.o.a.y) / L;
       doors.push(seg({ rooms: [i, j], a: { x: m.x - ux * width / 2, y: m.y - uy * width / 2 }, b: { x: m.x + ux * width / 2, y: m.y + uy * width / 2 }, open: wd === 'open' }));
     });
@@ -172,7 +176,7 @@
       const score = (onOutline ? 1000 : 0) + (p.y + q.y) / 2 * 10 + L;
       if (!eb || score > eb.score) eb = { p, q, L, score };
     });
-    if (eb) { const m = entryPoint(eb, src.entryX), ux = (eb.q.x - eb.p.x) / eb.L, uy = (eb.q.y - eb.p.y) / eb.L; doors.push(seg({ rooms: [src.entrance, -1], a: { x: m.x - ux * 0.45, y: m.y - uy * 0.45 }, b: { x: m.x + ux * 0.45, y: m.y + uy * 0.45 }, entrance: true })); }
+    if (eb) { const m = entryPoint(eb, src.entryX, src.wing && rooms.some((r) => r.key === 'wc') ? 1.2 : 0.75), ux = (eb.q.x - eb.p.x) / eb.L, uy = (eb.q.y - eb.p.y) / eb.L; doors.push(seg({ rooms: [src.entrance, -1], a: { x: m.x - ux * 0.45, y: m.y - uy * 0.45 }, b: { x: m.x + ux * 0.45, y: m.y + uy * 0.45 }, entrance: true })); }
     // the blank pier of a balcony (1.2 m, a refuge from smoke): at one end of the front wall, in the room there
     const pier = balcony && src.pier ? blankPier(rooms, outline, src.wing) : null;
     // Windows: on every room edge that lies on a facade edge (not the inner rooms), about half of it (1–1.8 m) per 3 m;
@@ -208,12 +212,12 @@
     return lay;
   }
   // Where the entrance door stands on the corridor side of the hall: in the middle, or (entryX — the x of the core's side) at
-  // the end of the wall by the core, 0.3 m from the corner: the way to the stairs from the farthest flat stays within 25 m.
-  function entryPoint(e, entryX) {
+  // the end of the wall by the core, 0.3 m from the corner (0.75 past the door of a WC there): the way to the stairs from the farthest flat stays within 25 m.
+  function entryPoint(e, entryX, off) {
     const m = { x: (e.p.x + e.q.x) / 2, y: (e.p.y + e.q.y) / 2 };
     if (entryX == null || Math.abs(e.p.y - e.q.y) > 1e-6 || e.L < 1.5) return m;
     const x0 = Math.min(e.p.x, e.q.x), x1 = Math.max(e.p.x, e.q.x);
-    return { x: Math.abs(x1 - entryX) < Math.abs(x0 - entryX) ? x1 - 0.75 : x0 + 0.75, y: m.y };
+    return { x: Math.abs(x1 - entryX) < Math.abs(x0 - entryX) ? x1 - off : x0 + off, y: m.y };
   }
   const PIER = 1.2;
   // The windows of a wing's flat: at least 1/8 of the floor, 1.6 m high — a room that needs more gets a wider window (to 2.4 m).
@@ -453,7 +457,8 @@
   // The look of a plan — the same on the drawing, the colour plan and in the 3D tour, for every apartment with this plan:
   // arr — the arrangement of the furniture (0–2: the bed at another wall, a corner or a straight sofa, the table by the
   // window or in the middle); style — the finish of the example (modern, classic, dark, light). Both follow the position and
-  // the variant, so two neighbours on a floor never share a style (slot + 2·variant differs by an odd number).
+  // the variant, so two neighbours on a floor never share a style (slot + 2·variant differs by an odd number;
+  // in a wing — the place in the row, seat: the rows are data and the slots there do not go one by one).
   const STYLES = ['modern', 'classic', 'dark', 'light'];
   function lookOf(slot, lay) { const k = Math.max(1, lay | 0) - 1; return { arr: ((slot | 0) + k) % 3, style: STYLES[((slot | 0) + 2 * k) % 4] }; }
 
@@ -538,7 +543,7 @@
   //   4 rooms      — the master bedroom with a wardrobe room and a bath, a dining room; from 175 m² a storage-laundry;
   //                  variant 2 — the dining room at the end;
   //   a penthouse  — (the row is 8 m deep) + a study, a guest WC; from 25 m along the facade a dining room.
-  const WING = { hall: 1.6, bath: 1.7, bathW: 1.9, bathD: 1.8, wc: 1.25, kitchen: 2.8, kitchenD: 5, dine: 3.9, dinePent: 3.6, ensuite: 2.15, ensuiteD: 1.9, storage: 175, dineFrom: 75, pentDining: 25 };
+  const WING = { hall: 1.6, bath: 1.7, bathTight: 1.64, kitchenTight: 2.66, kitchenDTight: 4.8, bathW: 1.9, bathD: 1.8, wc: 1.25, kitchen: 2.8, kitchenD: 5, dine: 3.9, dinePent: 3.6, ensuite: 2.15, ensuiteD: 1.9, storage: 175, dineFrom: 75, pentDining: 25 };
   // widths: each from its minimum to its cap, what is left of the facade shared by the room between them
   function shareOut(min, cap, total) {
     const left = total - min.reduce((a, b) => a + b, 0), room = cap.reduce((a, b, i) => a + b - min[i], 0);
@@ -546,7 +551,7 @@
   }
   function wingCells(n, F, D, area, order) {
     const W = WING, deep = D - W.hall, cells = [], doors = [], v = order | 0, pent = D > 7.5;
-    const over = (key, x, w) => { cells.push([key, x, 0, x + w, deep], ['hall', x, deep, x + w, D]); if (key !== 'dining' || !doors.length) doors.push(['hall', key, GEN.room]); };
+    const over = (key, x, w) => { cells.push([key, x, 0, x + w, deep], ['hall', x, deep, x + w, D]); if (key !== 'dining') doors.push(['hall', key, GEN.room]); };
     const hallDoor = (key, w) => doors.push(['hall', key, w]);
     if (n === 0) {
       const y = D - 2.2, bw = 1.8, hw = 1.56, closet = F - bw - hw;
@@ -559,21 +564,23 @@
     const dine = pent || n === 3 || (n === 2 && area >= W.dineFrom);
     let kw = pent ? W.dinePent : dine ? W.dine : W.kitchen;
     if (n === 1 && v === 1) { kw = 3.2; if (F - kw < 3.3) return null; }
+    // the smallest two-room flat (F < 9): a narrower wet column, so that a 1.4 m bed with 0.6 m passages stands in the bedroom
+    const tight = n === 2 && !dine && F < 9, bw = tight ? W.bathTight : W.bath, kd = tight ? W.kitchenDTight : W.kitchenD; if (tight) kw = W.kitchenTight;
     if (dine) {
       const yk = D - W.bathD - W.wc;
       cells.push(['kitchen', 0, 0, kw, yk], ['bath', 0, yk, W.bathW, yk + W.bathD], ['wc', 0, yk + W.bathD, W.bathW, D], ['hall', W.bathW, yk, kw, D]);
       hallDoor('kitchen', GEN.room); hallDoor('bath', GEN.wetDoor); hallDoor('wc', GEN.wetDoor);
     } else {
-      cells.push(['kitchen', 0, 0, kw, W.kitchenD], ['bath', 0, W.kitchenD, W.bath, D], ['hall', W.bath, W.kitchenD, kw, D]);
+      cells.push(['kitchen', 0, 0, kw, kd], ['bath', 0, kd, bw, D], ['hall', bw, kd, kw, D]);
       hallDoor('kitchen', GEN.room); hallDoor('bath', GEN.wetDoor);
     }
     const rest = F - kw;
     const end = (key, x) => { cells.push([key, x, 0, F, D]); hallDoor(key, GEN.room); };
     if (n === 1) { if (v > 1) return null; over('bedroom', kw, rest); return { cells, doors }; }
     if (n === 2) {
-      if (v === 0) { const lv = Math.min(Math.max(3.32, rest * 0.52), rest - 2.52); over('bedroom', kw, rest - lv); end('living', F - lv); return { cells, doors }; }
+      if (v === 0) { const lv = tight ? 3.26 : Math.min(Math.max(3.32, rest * 0.52), rest - 2.52); over('bedroom', kw, rest - lv); end('living', F - lv); return { cells, doors }; }
       if (v > 1) return null;
-      const full = rest >= 3.4 + 3.2, b = full ? Math.max(3.4, Math.min(3.5, rest * 0.45)) : Math.max(2.68, rest * 0.42);
+      const full = rest >= 3.4 + 3.2, b = full ? Math.max(3.4, Math.min(3.5, rest * 0.45)) : tight ? 2.86 : Math.max(2.68, rest * 0.42);
       over('living', kw, rest - b); if (full) end('bedroom', F - b); else over('bedroom', F - b, b);
       return { cells, doors };
     }
@@ -1042,7 +1049,7 @@
     const list = variants(unit, rooms, Object.assign({ mirror: slot % 2 === 1, prefer: Math.floor(slot / 2) }, o));
     if (!list.length) return null;
     const g = list[layoutOf(o.layoutCode, n, slot, list.length) - 1];
-    g.look = lookOf(slot, g.layout);
+    g.look = lookOf(unit.section && unit.section.seat != null ? unit.section.seat : slot, g.layout);
     return g;
   }
 
@@ -1152,7 +1159,7 @@
   }
 
   S.plans = {
-    layout, walls, validate, check, checkV2, RULE, clearMin, generate, sectionPlan, variants, mergePlans, forMerge, STAIR, sharedWall, MIN_SHARED_WALL, forUnit, layoutOf, groupOf, lookOf, STYLES, GROUP, wetSig, area: (poly) => area(poly.map(P)), THICK, COEF, innerRect,
+    layout, walls, validate, check, checkV2, RULE, clearMin, generate, sectionPlan, variants, mergePlans, forMerge, STAIR, sharedWall, MIN_SHARED_WALL, forUnit, layoutOf, groupOf, lookOf, STYLES, WINDOW_H, GROUP, wetSig, area: (poly) => area(poly.map(P)), THICK, COEF, innerRect,
     types: [0, 1, 2, 3], corners: Object.keys(CORNER),
     nominalArea: (type) => Math.round(layout(type, 0).roomsArea * 10) / 10,
     // Real layouts from the API: [{ code, layout }]; a layout with a real code is drawn without «концепт».

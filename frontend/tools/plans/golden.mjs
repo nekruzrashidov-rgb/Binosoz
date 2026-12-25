@@ -15,13 +15,17 @@ for (const f of ['frontend/js/geometriya-blok-script.js', 'frontend/js/planirovk
 const S = ctx.window.S;
 const input = JSON.parse(readFileSync(dir + 'plans-input.json', 'utf8'));
 const entryOf = (lay) => { const d = lay.doors.find((q) => q.entrance); return d ? Math.round((d.a.x + d.b.x) / 2 * 1000) / 1000 : null; };
+// the doors and the windows (of a wing's flat): [x, y of the middle, the width] — the norm check on the server measures them (PlanOpenings)
+const r3 = (v) => Math.round(v * 1000) / 1000;
+const mid = (o) => [r3((o.a.x + o.b.x) / 2), r3((o.a.y + o.b.y) / 2), r3(Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y))];
+const openingsOf = (lay) => (lay.wing ? { doors: lay.doors.map(mid), windows: lay.windows.map(mid) } : null);
 const floors = input.floors.map((fl) => {
   const units = S.geom.band(fl.footprint, fl.depth, fl.areas, fl.wings ? S.geom.wingsOf({ wings: fl.wings }, fl.floor) : null).units;
   return Object.assign({}, fl, {
     // every layout variant of the position (PROMPT_PLANHO_GUNOGUN): the first one is the plan of the old golden
     plans: fl.areas.map((area, slot) => S.plans.variants(units[slot], fl.rooms[slot], { mirror: slot % 2 === 1, prefer: Math.floor(slot / 2) }).map((gen) => {
       const lay = S.plans.layout(fl.rooms[slot], area, null, gen);
-      return { slot, layout: gen.layout, errors: S.plans.check(lay, fl.rooms[slot]), windows: lay.windows.length, balcony: lay.balcony ? Math.round(lay.balcony.area * 1000) / 1000 : null, entry: entryOf(lay), rooms: lay.rooms.map((r) => ({ key: r.key, area: Math.round(r.area * 100) / 100 })) };
+      return { slot, layout: gen.layout, errors: S.plans.check(lay, fl.rooms[slot]), windows: lay.windows.length, balcony: lay.balcony ? Math.round(lay.balcony.area * 1000) / 1000 : null, entry: entryOf(lay), openings: openingsOf(lay), style: S.plans.lookOf(units[slot].section && units[slot].section.seat != null ? units[slot].section.seat : slot, gen.layout).style, rooms: lay.rooms.map((r) => ({ key: r.key, area: Math.round(r.area * 100) / 100 })) };
     })).flat(),
     // the merges of neighbours (PROMPT_PLANHO_GUNOGUN, PR Б): every pair of slots sharing 2 m of wall, the first variants
     merges: fl.areas.flatMap((_, i) => fl.areas.map((__, j) => [i, j])).filter(([i, j]) => i < j && S.plans.sharedWall(units[i].poly, units[j].poly) >= S.plans.MIN_SHARED_WALL).map((slots) => {
@@ -32,4 +36,6 @@ const floors = input.floors.map((fl) => {
   });
 });
 writeFileSync(dir + 'plans-golden.json', JSON.stringify({ floors }, null, 1) + '\n');
+// the clear sizes of the site's generator: the server compares them with norms.json
+writeFileSync(dir + 'plans-rule.json', JSON.stringify(Object.assign({}, S.plans.RULE.clear, { ratio: S.plans.RULE.ratio, windowHeight: S.plans.WINDOW_H }), null, 1) + '\n');
 console.log('plans-golden.json:', floors.length, 'floors');

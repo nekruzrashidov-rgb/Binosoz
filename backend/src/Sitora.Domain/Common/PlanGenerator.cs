@@ -726,7 +726,7 @@ public static class PlanGenerator
     // ---------- квартира крыла (PROMPT_RICH_TOWER_MAKSIMUM, этап 2; сайт — wingCells) ----------
     // Комнаты по таблице владельца; x — от ядра (стояки), y — от фасада. Мокрые зоны во всех вариантах на одном месте: кухня,
     // ванная и WC у x = 0, ванная главной спальни — за ней. order — вариант; null — такого у квартиры нет.
-    private const double WingHall = 1.6, WingBath = 1.7, WingBathW = 1.9, WingBathD = 1.8, WingWc = 1.25, WingKitchen = 2.8, WingKitchenD = 5,
+    private const double WingHall = 1.6, WingBath = 1.7, WingBathTight = 1.64, WingKitchenTight = 2.66, WingKitchenDTight = 4.8, WingBathW = 1.9, WingBathD = 1.8, WingWc = 1.25, WingKitchen = 2.8, WingKitchenD = 5,
         WingDine = 3.9, WingDinePent = 3.6, WingEnsuite = 2.15, WingEnsuiteD = 1.9, WingStorageFrom = 175, WingDineFrom = 75, WingPentDining = 25,
         RoomDoor = 0.8, WetDoor = 0.7;
 
@@ -749,7 +749,7 @@ public static class PlanGenerator
         {
             cells.Add((key, x, 0, x + w, deep));
             cells.Add(("hall", x, deep, x + w, d));
-            HallDoor(key, RoomDoor);
+            if (key != "dining") HallDoor(key, RoomDoor); // столовая открыта в гостиную
         }
         void End(string key, double x)
         {
@@ -777,6 +777,10 @@ public static class PlanGenerator
             kw = 3.2;
             if (f - kw < 3.3) return null;
         }
+        // самая маленькая двухкомнатная (фасад до 9 м): мокрый столбец уже, чтобы в спальню встала кровать 1,4 м с проходами 0,6
+        var tight = n == 2 && !dine && f < 9;
+        var (bath, kd) = tight ? (WingBathTight, WingKitchenDTight) : (WingBath, WingKitchenD);
+        if (tight) kw = WingKitchenTight;
         if (dine)
         {
             var yk = d - WingBathD - WingWc;
@@ -790,9 +794,9 @@ public static class PlanGenerator
         }
         else
         {
-            cells.Add(("kitchen", 0, 0, kw, WingKitchenD));
-            cells.Add(("bath", 0, WingKitchenD, WingBath, d));
-            cells.Add(("hall", WingBath, WingKitchenD, kw, d));
+            cells.Add(("kitchen", 0, 0, kw, kd));
+            cells.Add(("bath", 0, kd, bath, d));
+            cells.Add(("hall", bath, kd, kw, d));
             HallDoor("kitchen", RoomDoor);
             HallDoor("bath", WetDoor);
         }
@@ -807,14 +811,14 @@ public static class PlanGenerator
         {
             if (v == 0)
             {
-                var lv = Math.Min(Math.Max(3.32, rest * 0.52), rest - 2.52);
+                var lv = tight ? 3.26 : Math.Min(Math.Max(3.32, rest * 0.52), rest - 2.52);
                 Over("bedroom", kw, rest - lv);
                 End("living", f - lv);
                 return (cells, doors);
             }
             if (v > 1) return null;
             var full = rest >= 3.4 + 3.2;
-            var b = full ? Math.Max(3.4, Math.Min(3.5, rest * 0.45)) : Math.Max(2.68, rest * 0.42);
+            var b = full ? Math.Max(3.4, Math.Min(3.5, rest * 0.45)) : tight ? 2.86 : Math.Max(2.68, rest * 0.42);
             Over("living", kw, rest - b);
             if (full) End("bedroom", f - b); else Over("bedroom", f - b, b);
             return (cells, doors);
@@ -1055,6 +1059,7 @@ public static class PlanGenerator
     // Вход — на стене прихожей к коридору: посередине или (у крыла) в 0,3 м от края стены, ближнего к ядру (сайт — entryPoint).
     private static double? Entry(IReadOnlyList<Room> rooms, double d, double? coreX)
     {
+        var off = coreX is not null && rooms.Any(r => r.Key == "wc") ? 1.2 : 0.75; // за дверью WC у ядра
         var hall = rooms.FirstOrDefault(r => r.Key == "hall");
         if (hall is null) return null;
         (double A, double B)? wall = null;
@@ -1067,7 +1072,7 @@ public static class PlanGenerator
         }
         if (wall is not { } w) return null;
         if (coreX is not { } c || w.B - w.A < 1.5) return (w.A + w.B) / 2;
-        return Math.Abs(w.B - c) < Math.Abs(w.A - c) ? w.B - 0.75 : w.A + 0.75;
+        return Math.Abs(w.B - c) < Math.Abs(w.A - c) ? w.B - off : w.A + off;
     }
 
     // Балкон квартиры крыла (сайт — sectionBalcony): вся ширина квартиры, край — волна плиты этажа; дверь — из гостиной,

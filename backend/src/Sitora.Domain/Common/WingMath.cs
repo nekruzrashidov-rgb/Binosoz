@@ -8,7 +8,9 @@ namespace Sitora.Domain.Common;
 // Оси блока: x — от торца левого крыла, y — на юг (главный фасад смотрит на +y); ось правого крыла — на Shift меньше.
 public static class WingMath
 {
-    public const double Depth = 16, FrontRecess = 1.5, Gallery = 1.5, Pass = 1.8, StairWidth = 2.9, LiftWidth = 1.85, LiftDepth = 2.5, LiftHall = 2.5;
+    public const double Depth = 16, FrontRecess = 1.5, Gallery = 1.5, Pass = 1.8, StairWidth = 2.9, LiftWidth = 1.85, LiftDepth = 2.5, LiftHall = 2.5,
+        // марш лестницы Н1: ширина клетки 2,9 = два марша по 1,2, просвет 0,1 и две стены по 0,2
+        StairFlight = 1.2;
     // Самый длинный путь от двери квартиры до выхода на открытый переход к лестнице, м.
     public const double MaxRoute = 25;
 

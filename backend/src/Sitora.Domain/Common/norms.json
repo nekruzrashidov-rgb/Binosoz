@@ -1,0 +1,58 @@
+{
+  "note": "Пороги проверки концепта. Действующие нормы Таджикистана (ГНиП / МҚС) в открытом доступе не найдены: числа — из источников ниже, соответствие подтверждает архитектор и экспертиза.",
+  "sources": {
+    "sp54": "СП 54.13330.2022",
+    "sp1": "СП 1.13130.2020",
+    "snip": "СНиП 2.08.01-89*",
+    "san": "СанПиН 1.2.3685-21, южная зона",
+    "owner": "Задание владельца"
+  },
+  "rules": [
+    { "key": "ceiling", "scope": "house", "value": 2.7, "op": "min", "unit": "m", "source": "sp54", "ru": "Высота потолка в чистоте", "tg": "Баландии сақф аз фарш", "en": "Clear ceiling height" },
+    { "key": "lifts", "scope": "entrance", "value": 0, "op": "min", "unit": "pcs", "source": "snip", "ru": "Лифтов в подъезде", "tg": "Лифт дар подъезд", "en": "Lifts in the entrance" },
+    { "key": "sectionArea", "scope": "entrance", "value": 500, "op": "max", "unit": "m2", "source": "sp1", "ru": "Площадь квартир на этаже подъезда", "tg": "Масоҳати хонаҳо дар ошёнаи подъезд", "en": "Flat area on a floor of the entrance" },
+    { "key": "route", "scope": "entrance", "value": 25, "op": "max", "unit": "m", "source": "sp1", "ru": "Путь от двери квартиры до лестницы", "tg": "Роҳ аз дари хона то зинапоя", "en": "Way from a flat door to the stairs" },
+    { "key": "corridor", "scope": "entrance", "value": 1.4, "op": "min", "unit": "m", "source": "sp54", "ru": "Ширина коридора этажа", "tg": "Паҳнои коридори ошёна", "en": "Corridor width" },
+    { "key": "liftHall", "scope": "entrance", "value": 2.5, "op": "min", "unit": "m", "source": "owner", "ru": "Холл между лифтами", "tg": "Толори байни лифтҳо", "en": "Lobby between the lifts" },
+    { "key": "stairFlight", "scope": "entrance", "value": 1.2, "op": "min", "unit": "m", "source": "sp1", "ru": "Ширина марша лестницы Н1", "tg": "Паҳнои марши зинапояи Н1", "en": "Flight width of the smoke-free stairs" },
+    { "key": "gallery", "scope": "entrance", "value": 1.2, "op": "min", "unit": "m", "source": "sp1", "ru": "Ширина открытого перехода к лестнице", "tg": "Паҳнои гузаргоҳи кушод то зинапоя", "en": "Open passage to the stairs" },
+    { "key": "wetOverLiving", "scope": "entrance", "value": 0, "op": "max", "unit": "pcs", "source": "sp54", "ru": "Санузлов над жилой комнатой или кухней", "tg": "Ҳаммом болои ҳуҷра ё ошхона", "en": "Bathrooms above a room or a kitchen" },
+    { "key": "risers", "scope": "entrance", "value": 0, "op": "max", "unit": "pcs", "source": "owner", "ru": "Вентканалов и стояков не на одной вертикали", "tg": "Каналҳои ҳаво ва қубурҳои берун аз як хат", "en": "Ducts and risers off one vertical" },
+    { "key": "squareAngles", "scope": "flat", "value": 0, "op": "max", "unit": "pcs", "source": "owner", "ru": "Комнат с непрямыми углами", "tg": "Ҳуҷраҳои кунҷашон на рост", "en": "Rooms without right angles" },
+    { "key": "clearSizes", "scope": "flat", "value": 0, "op": "max", "unit": "pcs", "source": "sp54", "ru": "Комнат уже нормы в чистоте", "tg": "Ҳуҷраҳои аз меъёр танг", "en": "Rooms narrower than the norm" },
+    { "key": "roomRatio", "scope": "flat", "value": 2.2, "op": "max", "unit": "ratio", "source": "owner", "ru": "Длина комнаты к ширине", "tg": "Дарозии ҳуҷра ба паҳно", "en": "Room length to width" },
+    { "key": "passBedroom", "scope": "flat", "value": 0, "op": "max", "unit": "pcs", "source": "sp54", "ru": "Проходных спален", "tg": "Хобгоҳҳои гузаргоҳ", "en": "Walk-through bedrooms" },
+    { "key": "windowless", "scope": "flat", "value": 0, "op": "max", "unit": "pcs", "source": "sp54", "ru": "Жилых комнат и кухонь без окна", "tg": "Ҳуҷра ва ошхонаи бетиреза", "en": "Rooms and kitchens without a window" },
+    { "key": "daylight", "scope": "flat", "value": 0.125, "op": "min", "unit": "share", "source": "sp54", "ru": "Площадь окна к площади пола", "tg": "Масоҳати тиреза ба масоҳати фарш", "en": "Window area to floor area" },
+    { "key": "livingArea", "scope": "flat", "value": 0, "op": "min", "unit": "m2", "source": "owner", "ru": "Главная комната", "tg": "Ҳуҷраи асосӣ", "en": "Main room" },
+    { "key": "livingMax", "scope": "flat", "value": 0, "op": "max", "unit": "m2", "source": "owner", "ru": "Гостиная не больше", "tg": "Меҳмонхона на зиёд аз", "en": "Living room at most" },
+    { "key": "bedroomArea", "scope": "flat", "value": 0, "op": "min", "unit": "m2", "source": "owner", "ru": "Меньшая спальня", "tg": "Хобгоҳи хурдтар", "en": "Smallest bedroom" },
+    { "key": "kitchenArea", "scope": "flat", "value": 0, "op": "min", "unit": "m2", "source": "owner", "ru": "Кухня", "tg": "Ошхона", "en": "Kitchen" },
+    { "key": "roomSet", "scope": "flat", "value": 0, "op": "max", "unit": "pcs", "source": "owner", "ru": "Не хватает помещений по заданию", "tg": "Ҳуҷраҳои нокифоя аз рӯи супориш", "en": "Rooms missing from the brief" },
+    { "key": "entryDoor", "scope": "flat", "value": 0.9, "op": "min", "unit": "m", "source": "owner", "ru": "Входная дверь", "tg": "Дари даромад", "en": "Entrance door" },
+    { "key": "roomDoor", "scope": "flat", "value": 0.8, "op": "min", "unit": "m", "source": "owner", "ru": "Двери комнат", "tg": "Дарҳои ҳуҷраҳо", "en": "Room doors" },
+    { "key": "wetDoor", "scope": "flat", "value": 0.7, "op": "min", "unit": "m", "source": "owner", "ru": "Двери санузлов", "tg": "Дарҳои ҳаммом", "en": "Bathroom doors" },
+    { "key": "doorClash", "scope": "flat", "value": 0, "op": "max", "unit": "pcs", "source": "owner", "ru": "Дверей, которые бьются", "tg": "Дарҳое, ки ба ҳам мезананд", "en": "Doors that hit each other" },
+    { "key": "carry", "scope": "flat", "value": 2.2, "op": "min", "unit": "m", "source": "owner", "ru": "Предмет какой длины проходит из прихожей в комнаты", "tg": "Дарозии ашёе, ки аз даҳлез ба ҳуҷра мегузарад", "en": "Longest item that turns from the hall into a room" },
+    { "key": "furniture", "scope": "flat", "value": 0, "op": "max", "unit": "pcs", "source": "owner", "ru": "Комнат, где мебель не помещается", "tg": "Ҳуҷраҳое, ки мебел намеғунҷад", "en": "Rooms where the furniture does not fit" },
+    { "key": "acPlace", "scope": "flat", "value": 0.9, "op": "min", "unit": "m", "source": "owner", "ru": "Место кондиционера на балконе за решёткой", "tg": "Ҷойи кондитсионер дар балкон паси панҷара", "en": "Air conditioner place on the balcony" },
+    { "key": "sun", "scope": "flat", "value": 1.5, "op": "min", "unit": "h", "source": "san", "soft": true, "ru": "Солнце 22 февраля", "tg": "Офтоб 22 феврал", "en": "Sun on 22 February" }
+  ],
+  "lifts": [
+    { "fromFloors": 20, "maxArea": 300, "count": 3 },
+    { "fromFloors": 20, "maxArea": 450, "count": 4 }
+  ],
+  "flats": [
+    { "rooms": 0, "living": 19, "note": "комната 14 м² и кухня-ниша 5 м²", "need": [] },
+    { "rooms": 1, "living": 14, "kitchen": 8, "need": [] },
+    { "rooms": 2, "living": 16, "bedroom": 10, "kitchen": 8, "need": [] },
+    { "rooms": 2, "fromArea": 75, "living": 16, "bedroom": 10, "kitchen": 15, "need": ["wc"] },
+    { "rooms": 3, "living": 16, "bedroom": 16, "kitchen": 15, "need": ["wc"] },
+    { "rooms": 4, "living": 16, "livingMax": 40, "bedroom": 10, "kitchen": 8, "need": ["bath2", "dressing", "dining"] },
+    { "rooms": 4, "fromArea": 175, "living": 16, "livingMax": 40, "bedroom": 10, "kitchen": 8, "need": ["bath2", "dressing", "dining", "storage"] },
+    { "rooms": 4, "penthouse": true, "living": 16, "livingMax": 45, "bedroom": 10, "kitchen": 15, "need": ["bath2", "dressing", "wc", "study"] }
+  ],
+  "clear": { "kitchen": 1.8, "hall": 1.4, "corridor": 0.9, "wc": [0.8, 1.2], "tub": [1.5, 1.7], "shower": [1.2, 1.5], "bedroom": 2.4, "living": 3.0, "single": 2.8 },
+  "windowHeight": 1.6,
+  "sun": { "latitude": 38.56, "month": 2, "day": 22, "skipHours": 1, "minPart": 1, "partsExtra": 0.5 }
+}
