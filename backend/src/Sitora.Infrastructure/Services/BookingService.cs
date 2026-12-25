@@ -114,6 +114,7 @@ public class BookingService(
                         .Select(m => new { m.Id, m.ApartmentIds, m.BuildingId, m.Building.OrganizationId, m.Building.Organization.Documents.BookingHours })
                         .FirstOrDefaultAsync(ct)
                     ?? throw new NotFoundException(MergeService.MergeNotFound);
+        await MergeService.EnsureNeighboursAsync(db, await db.ApartmentMerges.AsNoTracking().FirstAsync(m => m.Id == mergeId, ct), ct);
 
         var now = Now;
         Booking booking;

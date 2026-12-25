@@ -1423,7 +1423,7 @@
       }
       body.replaceChildren(
         h('div', { class: 'row between', style: { paddingRight: '40px' } }, h('h2', { style: { margin: 0 } }, t('apt.title', { n: a.number })), S.statusChip(a.status)),
-        h('dl', { class: 'kv' }, kv(t('floor.nLabel'), a.floor === 0 ? t('floor.commercial') : a.floor), kv(t('f.rooms'), S.fmt.rooms(a.rooms)), kv(t('f.area'), S.fmt.area(a.area)), kv(t('cat.pps'), S.fmt.money(a.pricePerSqm, 'TJS')), kv(t('deal.price'), h('b', null, S.fmt.money(a.price, 'TJS')))),
+        h('dl', { class: 'kv' }, kv(t('floor.nLabel'), a.floor === 0 ? t('floor.commercial') : a.floor), kv(t('f.rooms'), S.fmt.rooms(a.rooms)), kv(t('f.area'), S.fmt.area(a.area)), a.balconyArea ? kv(t('unit.balcony'), S.fmt.area(a.balconyArea)) : null, a.entrance ? kv(t('unit.entrance'), a.entrance) : null, kv(t('cat.pps'), S.fmt.money(a.pricePerSqm, 'TJS')), kv(t('deal.price'), h('b', null, S.fmt.money(a.price, 'TJS')))),
         card ? h('div', { class: 'card flat stack' }, h('h3', null, t(card.kind === 'booking' ? 'apt.booking' : 'apt.deal')),
           h('dl', { class: 'kv' }, kv(t('deal.customer'), pickName(card)), kv(t('f.phone'), card.subtitle || card.phone),
             kv(t('apt.since'), S.fmt.dt(card.createdAt)), card.kind === 'booking' ? kv(t('book.left'), card.expiresAt ? S.cd(card.expiresAt) : '—') : kv(t('deal.stage'), S.stageChip(stage)))) : null,
@@ -1468,8 +1468,8 @@
       if (a.layoutCode && !/^v[1-3]$/.test(a.layoutCode)) return null;
       const areas = []; (ctx.list || []).forEach((u) => { if (u.planSlot != null && S.isHome(u)) areas[u.planSlot] = u.area; });
       for (let q = 0; q < areas.length; q++) if (!(areas[q] > 0)) return null;
-      const block = { footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount };
-      const unit = S.geom.band(S.geom.footprintOf(block, a.floor), S.geom.depthOf(block, a.floor), areas).units[a.planSlot];
+      const block = { footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount, wings: b.wings };
+      const unit = S.geom.band(S.geom.footprintOf(block, a.floor), S.geom.depthOf(block, a.floor), areas, S.geom.wingsOf(block, a.floor)).units[a.planSlot];
       if (!unit) return null;
       const list = S.plans.variants(unit, a.rooms, { mirror: a.planSlot % 2 === 1, prefer: Math.floor(a.planSlot / 2), terrace: a.kind === 'penthouse' });
       if (list.length < 2) return null;
@@ -2097,7 +2097,7 @@
       list.replaceChildren(...(ms.length ? ms.map((m) => h('li', { 'data-merge-id': m.id },
         h('span', null, h('b', null, numbers(m)), ' · ', t(m.kind === 'Vertical' ? 'mergef.vertical' : 'mergef.horizontal'), ' · ', S.fmt.area(m.totalArea), ' · ', S.fmt.money(m.price, m.currency),
           Number(m.adjustment) ? ' (' + (m.adjustment < 0 ? '−' : '+') + S.fmt.money(Math.abs(m.adjustment), m.currency) + ')' : ''),
-        h('span', { class: 'row' }, S.chip(m.available ? 'good' : 'warn', t(m.available ? 'mergef.free' : 'mergef.busy')),
+        h('span', { class: 'row' }, S.chip(m.available ? 'good' : 'warn', t(m.notNeighbours ? 'mergef.apart' : m.available ? 'mergef.free' : 'mergef.busy')),
           canEdit ? h('button', { class: 'btn ghost sm', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.deleteMerge(m.id); S.toast(t('mergef.deleted'), 'ok'); load(); } catch (er) { S.err(er); } }) }, t('mergef.delete')) : null)))
         : [h('li', { class: 'muted' }, t('mergef.none'))]));
     }

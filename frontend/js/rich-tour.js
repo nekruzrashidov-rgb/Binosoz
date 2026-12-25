@@ -23584,7 +23584,7 @@ void main() {
       for (let k = 0; k < (tr.freightLiftsPerEntrance || 0); k++) list.push(1);
       let wid = (q) => (q ? 2 : 1.66),
         W = list.reduce((a, q) => a + wid(q), 0),
-        x = -W / 2,
+        x = -W / 2 + rtBankX(),
         H2 = 2.1; // the height of a door
       window.RT && RT.interior && (RT.interior.lifts = list.map((q) => (q ? "freight" : "passenger")));
       list.forEach((q, k) => {
@@ -23922,6 +23922,8 @@ void main() {
       let tr = rtTour();
       return tr && tr.liftsPerEntrance != null ? tr.liftsPerEntrance * 1.66 + (tr.freightLiftsPerEntrance || 0) * 2 : 0;
     }
+    // In the lobby a bank of four lifts stands to the left, clear of the stairs' door (its wall begins at x = 3.05).
+    function rtBankX() { return window.RT && RT.interior && RT.interior.place === "lobby" && rtHasStairs() ? Math.min(0, 2.66 - rtBankWidth() / 2) : 0; }
     function rtHasStairs() { let tr = rtTour(); return !!(tr && tr.stairType); }
     function Et() {
       return Bn(B.charCodeAt(0) - 65, Ee, Ge);
@@ -23949,9 +23951,9 @@ void main() {
       rtLifts = [];
       Z && window.RT && RT.city && RT.city.garage && (rtPark = RT.city.garage({ level: tt, spaces: rtTour() ? rtTour().parkingSpaces : null, free: ((RT.data && RT.data.blocks[B]) || {}).parkingFree, visitor: () => (g ? u.position : null) })) && N.add(rtPark.group);
       // a wall along x; with an opening in the middle (the lifts, the ramp) — two sides and the part above
-      let rtWall = (col, z, w, h, op, oh, st1) => {
+      let bx = rtBankX(), rtWall = (col, z, w, h, op, oh, st1) => {
         if (!op && !st1) return ee(col, 0, h / 2, z, w, h, 0.18);
-        if (st1) return ee(col, (-w / 2 - op / 2) / 2, h / 2, z, w / 2 - op / 2, h, 0.18), ee(col, (op / 2 + 3.05) / 2, h / 2, z, 3.05 - op / 2, h, 0.18), ee(col, (5.77 + w / 2) / 2, h / 2, z, w / 2 - 5.77, h, 0.18), ee(col, 4.41, (h + oh) / 2, z, 2.72, h - oh, 0.18), op && ee(col, 0, (h + oh) / 2, z, op, h - oh, 0.18);
+        if (st1) return ee(col, (-w / 2 - op / 2 + bx) / 2, h / 2, z, w / 2 - op / 2 + bx, h, 0.18), ee(col, (op / 2 + bx + 3.05) / 2, h / 2, z, 3.05 - op / 2 - bx, h, 0.18), ee(col, (5.77 + w / 2) / 2, h / 2, z, w / 2 - 5.77, h, 0.18), ee(col, 4.41, (h + oh) / 2, z, 2.72, h - oh, 0.18), op && ee(col, bx, (h + oh) / 2, z, op, h - oh, 0.18);
         for (let q of [-1, 1]) ee(col, (q * (w + op)) / 4, h / 2, z, (w - op) / 2, h, 0.18);
         ee(col, 0, (h + oh) / 2, z, op, h - oh, 0.18);
       };
@@ -24048,7 +24050,7 @@ void main() {
         ae(rtT("sign.floor", { n: Ee }), 0, 2.58, 2.39, 1.5, 0.42, Ut), rtTag("sign floor", from);
         for (let K of [-1, 1]) (from = N.children.length), _((be / 2 - 0.75) * K, 0, 1.75 * (K > 0 ? -1 : 1), 1.15), rtTag("plant " + K, from);
       } else {
-        for (let K = -28; K <= 28; K++) Math.abs(K * 0.2) < rtBankWidth() / 2 + 0.1 || (rtHasStairs() && K * 0.2 > 2.95) ? ee(K % 2 ? U : De, K * 0.2, 3.19, qe, 0.17, 0.46, 0.12) : ee(K % 2 ? U : De, K * 0.2, 1.7, qe, 0.17, 3.4, 0.12);
+        for (let K = -28; K <= 28; K++) Math.abs(K * 0.2 - bx) < rtBankWidth() / 2 + 0.1 || (rtHasStairs() && K * 0.2 > 2.95) ? ee(K % 2 ? U : De, K * 0.2, 3.19, qe, 0.17, 0.46, 0.12) : ee(K % 2 ? U : De, K * 0.2, 1.7, qe, 0.17, 3.4, 0.12);
         rtLiftBank(qe + 0.21) || (Je(-1.5, qe + 0.21), Je(1.5, qe + 0.21)), rtStairs(qe + 0.21);
         for (let K of [-1, 1])
           K < 0 && ee(le, K * 2.99, 1.6, qe + 0.21, 0.06, 3.2, 0.05),
@@ -24068,7 +24070,7 @@ void main() {
         }
         for (let K of [-1, 1]) {
           let from = N.children.length;
-          K < 0 || !rtHasStairs() ? _(K * 4.29, 0, -4.9, 1.6) : _(5.3, 0, -3.45, 1.2);
+          K < 0 || !rtHasStairs() ? _(K * 4.29 + Math.min(0, bx + 0.05), 0, -4.9, 1.6) : _(5.3, 0, -3.45, 1.2);
           rtTag("plant " + K, from), (from = N.children.length), _(K * 5.18, 0, 4.86, 1.3), rtTag("plant door " + K, from);
           for (let pe = 0; pe < 4; pe++) H(K * 2.41, -2 + pe * 1.19, 0.5, 3.4);
         }
@@ -26088,7 +26090,8 @@ varying vec3 wp;varying vec2 tex;
       let F = Ft[i];
       if (!F || !F.b) return null;
       let g = window.S.geom,
-        ring = g.place(g.expand(g.footprintOf(F.b.shape, f)), F.b.shape.sitePosition).map((p) => ({ x: p.x - rtS.cx, z: p.y - rtS.cz })),
+        own = g.expand(g.footprintOf(F.b.shape, f)), // in the block's own axes
+        ring = g.place(own, F.b.shape.sitePosition).map((p) => ({ x: p.x - rtS.cx, z: p.y - rtS.cz })),
         M = Rh["Tower " + F.letter].children.find((c) => c.name === "glass"),
         m4 = new at(),
         v = new L(),
@@ -26106,7 +26109,10 @@ varying vec3 wp;varying vec2 tex;
         });
         (far = Math.max(far, best)), n++, e >= 0 && (hit[e] = 1);
       }
-      let long = ring.filter((a, k) => Math.hypot(ring[(k + 1) % ring.length].x - a.x, ring[(k + 1) % ring.length].z - a.z) >= 1.5).length,
+      // the walls of the cores between the wings have no apartments' windows: they are not counted
+      let W = g.wingsOf(F.b.shape, f), xy = (p) => (p.x == null ? p[0] : p.x),
+        core = (k) => { if (!W) return !1; let m = (xy(own[k]) + xy(own[(k + 1) % own.length])) / 2; return m > W.base.coreX - 0.05 && m < W.base.coreX + 2 * W.base.core + 0.05; };
+      let long = ring.filter((a, k) => !core(k) && Math.hypot(ring[(k + 1) % ring.length].x - a.x, ring[(k + 1) % ring.length].z - a.z) >= 1.5).length,
         covered = ring.filter((a, k) => hit[k] && Math.hypot(ring[(k + 1) % ring.length].x - a.x, ring[(k + 1) % ring.length].z - a.z) >= 1.5).length;
       return { panes: n, far: +far.toFixed(3), edges: long, covered };
     }),

@@ -11,11 +11,10 @@ namespace Sitora.Infrastructure.Data.Seed;
 // ЖК «Rich Tower» — три блока на одном участке (docs/DECISIONS.md, «Rich Tower: 3 блока»). Это КОНЦЕПТ до проекта
 // застройщика: формы, места, этажность и планировки — данные, их меняют в CRM («Каталог» → блок → «Форма и место на
 // участке»), сайт везде подписывает «Визуализация, концепт — не проектная документация».
-// Форма блоков — простая, как у настоящих жилых домов (решение владельца 24.12, PROMPT_FORMA_CHATGPT v2, отменяет 22.12):
-// каждый блок — прямоугольник 16 м в глубину, коридорная секция (два ряда квартир глубиной 7 м, коридор 2 м, лифты и
-// лестница в середине, PlanGenerator.Section). Блоки стоят буквой «П» вокруг общего двора: A (22 этажа) — на западе, B (20) —
-// на севере, C (20) — на востоке. Площади, комнаты, номера и цены квартир — прежние (Areas, Rooms, TopAreas, Terraces, Shops
-// — как было до 24.12), длина блока подобрана под них; уступ пентхаусов — тот же прямоугольник, короче с торцов.
+// Форма блоков — «Мавҷ» (решение владельца 25.12, PROMPT_RICH_TOWER_MAKSIMUM, отменяет прямоугольники 24.12): два крыла по
+// 16 м, у каждого свой подъезд, лифты и лестница (RichTowerWings, WingMath). Блоки стоят веером вокруг двора, открытого на юг:
+// A (22 этажа) — на западе, B (20) — на севере, C (20) — на востоке. Площади, комнаты, номера и цены квартир — прежние
+// (Areas, Rooms, TopAreas, Terraces, Shops), длина крыла подобрана под них.
 // Работает в Development; на проде те же блоки создаёт backend/scripts/seed.sql (RichTowerBlocksSql). Блоки уже есть — ничего не меняет.
 public static class RichTowerBlocksSeeder
 {
@@ -27,8 +26,15 @@ public static class RichTowerBlocksSeeder
     // 26–36 м², 1-комн. 38–52, 2-комн. 58–78, 3-комн. 82–110, 4-комн. 115–160; в блоке C крупнее — решение владельца). Top* —
     // последний этаж: контур уступа и 4 пентхауса (площади, террасы — терраса в площадь не входит). Shops — магазины 1–2 этажей.
     // Площади заданы явно: форма блока их не меняет (решение владельца 24.12).
-    public record BlockSpec(string Code, int Floors, int SortOrder, double[][] Footprint, SitePlacement Position, int TopFrom, double[][] Top,
-        decimal[] Areas, int[] Rooms, decimal[] TopAreas, decimal[] Terraces, decimal[] Shops, int StartSlot, int TopStartSlot);
+    public record BlockSpec(string Code, int Floors, int SortOrder, RichTowerWings.Spot Spot, int TopFrom,
+        decimal[] Areas, int[] Rooms, decimal[] TopAreas, decimal[] Terraces, decimal[] Shops, int StartSlot, int TopStartSlot,
+        RichTowerWings.Rows Typical, RichTowerWings.Rows Penthouses, RichTowerWings.Rows Commerce)
+    {
+        public BuildingWings Wings { get; } = RichTowerWings.Build(Areas, TopAreas, Shops, Typical, Penthouses, Commerce, TopFrom);
+        public double[][] Footprint => RichTowerWings.Outline(Wings, Wings.Floors[1]);
+        public double[][] Top => RichTowerWings.Outline(Wings, Wings.Floors[2]);
+        public SitePlacement Position => RichTowerWings.Place(Wings, Spot);
+    }
 
     // Комнат у квартиры: по площади (студия до 37 м², 1-комн. до 56, 2-комн. до 80, 3-комн. до 113, больше — 4) и не больше,
     // чем помещается вдоль полосы (длина по средней линии, PlanGenerator.Length): на жилую комнату ~3 м плюс кухня и санузел ≈ 5,5 м.
@@ -44,33 +50,35 @@ public static class RichTowerBlocksSeeder
     // пентхаусы продолжают нумерацию. Магазины — своя нумерация Н-1…, машино-места — М-1… по паркингу блока.
     public static int OrderOnFloor(int slot, int start, int count) => ((slot - start) % count + count) % count;
 
-    // Контуры — метры, обход по часовой стрелке на плане (x вправо, y вниз), первая вершина — начало раскладки квартир.
+    // Spot — середина ядра блока на участке: по промпту A (−68; −30), B (2; −60), C (75; −30); сдвинуты на 3–8 м, чтобы между
+    // стенами соседних блоков было не меньше 25 м (docs/DECISIONS.md, «Форма Мавҷ: два крыла»).
     public static readonly BlockSpec[] Blocks =
     [
-        new("A", 22, 1, Rect(0, 61), new SitePlacement { X = -56.8, Y = -66, RotationDeg = 90 }, 22, Rect(2.25, 58.75),
+        new("A", 22, 1, new(-76, -30, -70), 22,
             [41.7m, 154m, 67.6m, 47.9m, 158.7m, 32m, 60.5m, 153m], [1, 4, 2, 1, 4, 0, 2, 4],
-            [167.9m, 178.4m, 178.4m, 174.9m], [41.2m, 43.8m, 43.8m, 42.9m], [161.5m, 107.7m, 134.6m, 161.5m, 107.7m, 134.6m], 4, 1),
-        new("B", 20, 2, Rect(0, 61.6), new SitePlacement { X = -30.8, Y = -71, RotationDeg = 0 }, 20, Rect(1, 60.6),
+            [167.9m, 178.4m, 178.4m, 174.9m], [41.2m, 43.8m, 43.8m, 42.9m], [161.5m, 107.7m, 134.6m, 161.5m, 107.7m, 134.6m], 4, 1,
+            new([7, 3], [2, 6, 0, 5], [4], [1]), new([3], [0], [1], [2]), new([0, 3, 2], [], [1, 5, 4], [])),
+        new("B", 20, 2, new(-3, -60, 0), 20,
             [41.1m, 51.1m, 160m, 108.4m, 28.4m, 51.9m, 158.6m, 94.9m], [1, 1, 4, 3, 0, 1, 4, 3],
-            [184m, 184m, 184m, 184m], [39.8m, 39.8m, 39.8m, 39.8m], [157.2m, 104.8m, 131m, 157.2m, 104.8m, 131m], 5, 2),
-        new("C", 20, 3, Rect(0, 70.4), new SitePlacement { X = 72.8, Y = -68, RotationDeg = 90 }, 20, Rect(1, 69.4),
+            [184m, 184m, 184m, 184m], [39.8m, 39.8m, 39.8m, 39.8m], [157.2m, 104.8m, 131m, 157.2m, 104.8m, 131m], 5, 2,
+            new([7, 5, 0], [6], [3, 1, 4], [2]), new([0], [1], [2], [3]), new([0, 1, 2], [], [3, 4, 5], [])),
+        new("C", 20, 3, new(78, -30, 70), 20,
             [49m, 178m, 109.5m, 77.3m, 77.2m, 109.5m, 177.7m, 47.4m], [1, 4, 3, 2, 2, 3, 4, 1],
-            [161.8m, 211.6m, 228.2m, 228.2m], [26.5m, 34.6m, 37.3m, 37.3m], [187.6m, 125.1m, 156.3m, 187.6m, 125.1m, 156.3m], 6, 2),
+            [161.8m, 211.6m, 228.2m, 228.2m], [26.5m, 34.6m, 37.3m, 37.3m], [187.6m, 125.1m, 156.3m, 187.6m, 125.1m, 156.3m], 6, 2,
+            new([6, 7], [2, 5], [3, 4, 0], [1]), new([2], [3], [1], [0]), new([0, 3, 1], [], [2, 5, 4], [])),
     ];
 
-    // Глубина корпуса (м): коридорная секция — две квартиры по 7 м и коридор 2 м (решение владельца 24.12).
-    public const double BlockWidth = 16;
+    // Контуры прежней формы (прямоугольники 24.12): по ним сидер узнаёт блок, который застройщик не менял.
+    public static readonly IReadOnlyDictionary<string, double[][]> OldFootprints = new Dictionary<string, double[][]> { ["A"] = Rect(61), ["B"] = Rect(61.6), ["C"] = Rect(70.4) };
 
-    // Прямоугольник блока от x0 до x1 вдоль длины, глубиной BlockWidth; обход по часовой (x вправо, y вниз).
-    private static double[][] Rect(double x0, double x1) => [[x0, 0], [x1, 0], [x1, BlockWidth], [x0, BlockWidth]];
+    private static double[][] Rect(double length) => [[0, 0], [length, 0], [length, 16], [0, 16]];
 
     // Участок и двор (концепт): детская площадка и мини-футбольное поле — только потому, что они есть в удобствах блоков.
     // Генплан (PROMPT_GENPLAN_PODYEZD, PR А, docs/DECISIONS.md «Генплан с территорией»): улицы вокруг участка — там же, где их
     // рисует 3D-тур (оси в 6 м от края площади вокруг участка, ширина 12 м); главная — южная, улица из адреса ЖК; въезд к
-    // рампе с улицы; тротуары вдоль фасадов во двор и входы в подъезды (середина длинного фасада, как дверь в туре);
-    // ограждение по контуру участка — двор закрытый (closed_yard). Детская площадка — во дворе на месте, которое находит
-    // «Сдвинуть» CRM (S.genplan.movePlayground): 42 м до северной улицы и до рампы (было 34 м до рампы). Стройплощадки
-    // нет: даты «до» в данных нет.
+    // рампе с улицы; тротуары вдоль фасадов во двор и крыльцо каждого из шести подъездов (RichTowerWings.Zones); ограждение по
+    // контуру участка — двор закрытый (closed_yard). Детская площадка — посередине между улицами, рампа — в дальнем от неё
+    // углу. Стройплощадки нет: даты «до» в данных нет. Полный двор — этап 5 PROMPT_RICH_TOWER_MAKSIMUM.
     public static SitePlan SitePlan() => new()
     {
         Boundary = [[-100, -75], [105, -75], [105, 22], [-100, 22]],
@@ -81,42 +89,69 @@ public static class RichTowerBlocksSeeder
             new SiteZone { Kind = "road", Polygon = [[-115, -90], [120, -90], [120, -78], [-115, -78]] },
             new SiteZone { Kind = "road", Polygon = [[-115, -90], [-103, -90], [-103, 37], [-115, 37]] },
             new SiteZone { Kind = "road", Polygon = [[108, -90], [120, -90], [120, 37], [108, 37]] },
-            new SiteZone { Kind = "lawn", Polygon = [[-46, -36], [48, -36], [48, 6], [-46, 6]] },
-            new SiteZone { Kind = "football_field", Polygon = [[-6, -30], [36, -30], [36, -8], [-6, -8]] },
-            new SiteZone { Kind = "playground", Polygon = [[-53, -36], [-35, -36], [-35, -22], [-53, -22]] },
-            new SiteZone { Kind = "path", Polygon = [[-46, 8], [48, 8], [48, 12], [-46, 12]] },
-            new SiteZone { Kind = "sidewalk", Polygon = [[-56.8, -66], [-54.8, -66], [-54.8, -5], [-56.8, -5]] },
-            new SiteZone { Kind = "sidewalk", Polygon = [[-30.8, -55], [30.8, -55], [30.8, -53], [-30.8, -53]] },
-            new SiteZone { Kind = "sidewalk", Polygon = [[54.8, -68], [56.8, -68], [56.8, 2.4], [54.8, 2.4]] },
-            new SiteZone { Kind = "entrance", Polygon = [[-56.8, -37.5], [-53.8, -37.5], [-53.8, -33.5], [-56.8, -33.5]] },
-            new SiteZone { Kind = "entrance", Polygon = [[-2, -55], [2, -55], [2, -52], [-2, -52]] },
-            new SiteZone { Kind = "entrance", Polygon = [[53.8, -34.8], [56.8, -34.8], [56.8, -30.8], [53.8, -30.8]] },
-            new SiteZone { Kind = "parking_ramp", Polygon = [[-12, 14], [2, 14], [2, 22], [-12, 22]] },
-            new SiteZone { Kind = "driveway", Polygon = [[-12, 22], [2, 22], [2, 25], [-12, 25]] },
+            new SiteZone { Kind = "lawn", Polygon = [[-56, -42], [54, -42], [54, 4], [-56, 4]] },
+            new SiteZone { Kind = "football_field", Polygon = [[-21, -30], [21, -30], [21, -8], [-21, -8]] },
+            new SiteZone { Kind = "playground", Polygon = [[-48, -33], [-30, -33], [-30, -19], [-48, -19]] },
+            new SiteZone { Kind = "path", Polygon = [[-72, 8], [72, 8], [72, 12], [-72, 12]] },
+            .. Blocks.SelectMany(b => RichTowerWings.Zones(b.Wings, b.Position)),
+            new SiteZone { Kind = "parking_ramp", Polygon = [[56, 14], [70, 14], [70, 22], [56, 22]] },
+            new SiteZone { Kind = "driveway", Polygon = [[56, 22], [70, 22], [70, 25], [56, 25]] },
             new SiteZone { Kind = "fence", Polygon = [[-100, -75], [105, -75], [105, 22], [-100, 22]] },
         ]
     };
 
-    // План участка прежней версии (до генплана): его seed.sql и сидер заменяют на SitePlan(); изменённый застройщиком — нет.
-    public static object OldSitePlan() => new
-    {
-        boundary = new[] { new double[] { -100, -75 }, [105, -75], [105, 22], [-100, 22] },
-        zones = new object[]
+    // Планы участка прежних версий сидера (до генплана и с прямоугольными блоками 24.12): их seed.sql и сидер заменяют на
+    // SitePlan(); изменённый застройщиком — нет.
+    public static IReadOnlyList<object> OldSitePlans() =>
+    [
+        new
         {
-            new { kind = "football_field", polygon = new[] { new double[] { -6, -30 }, [36, -30], [36, -8], [-6, -8] } },
-            new { kind = "playground", polygon = new[] { new double[] { -42, -32 }, [-24, -32], [-24, -18], [-42, -18] } },
-            new { kind = "lawn", polygon = new[] { new double[] { -46, -36 }, [48, -36], [48, 6], [-46, 6] } },
-            new { kind = "path", polygon = new[] { new double[] { -46, 8 }, [48, 8], [48, 12], [-46, 12] } },
-            new { kind = "parking_ramp", polygon = new[] { new double[] { -12, 14 }, [2, 14], [2, 22], [-12, 22] } },
+            boundary = new[] { new double[] { -100, -75 }, [105, -75], [105, 22], [-100, 22] },
+            zones = new object[]
+            {
+                new { kind = "football_field", polygon = Box(-6, -30, 36, -8) },
+                new { kind = "playground", polygon = Box(-42, -32, -24, -18) },
+                new { kind = "lawn", polygon = Box(-46, -36, 48, 6) },
+                new { kind = "path", polygon = Box(-46, 8, 48, 12) },
+                new { kind = "parking_ramp", polygon = Box(-12, 14, 2, 22) },
+            },
         },
-    };
+        new SitePlan
+        {
+            Boundary = [[-100, -75], [105, -75], [105, 22], [-100, 22]],
+            Zones =
+            [
+                new SiteZone { Kind = "road", Polygon = Box(-115, 25, 120, 37), Main = true,
+                    NameRu = "ул. Немата Карабаева", NameTg = "кӯчаи Немат Қарабоев", NameEn = "Nemat Karabaev Street" },
+                new SiteZone { Kind = "road", Polygon = Box(-115, -90, 120, -78) },
+                new SiteZone { Kind = "road", Polygon = Box(-115, -90, -103, 37) },
+                new SiteZone { Kind = "road", Polygon = Box(108, -90, 120, 37) },
+                new SiteZone { Kind = "lawn", Polygon = Box(-46, -36, 48, 6) },
+                new SiteZone { Kind = "football_field", Polygon = Box(-6, -30, 36, -8) },
+                new SiteZone { Kind = "playground", Polygon = Box(-53, -36, -35, -22) },
+                new SiteZone { Kind = "path", Polygon = Box(-46, 8, 48, 12) },
+                new SiteZone { Kind = "sidewalk", Polygon = Box(-56.8, -66, -54.8, -5) },
+                new SiteZone { Kind = "sidewalk", Polygon = Box(-30.8, -55, 30.8, -53) },
+                new SiteZone { Kind = "sidewalk", Polygon = Box(54.8, -68, 56.8, 2.4) },
+                new SiteZone { Kind = "entrance", Polygon = Box(-56.8, -37.5, -53.8, -33.5) },
+                new SiteZone { Kind = "entrance", Polygon = Box(-2, -55, 2, -52) },
+                new SiteZone { Kind = "entrance", Polygon = Box(53.8, -34.8, 56.8, -30.8) },
+                new SiteZone { Kind = "parking_ramp", Polygon = Box(-12, 14, 2, 22) },
+                new SiteZone { Kind = "driveway", Polygon = Box(-12, 22, 2, 25) },
+                new SiteZone { Kind = "fence", Polygon = Box(-100, -75, 105, 22) },
+            ],
+        },
+    ];
+
+    private static List<double[]> Box(double x0, double y0, double x1, double y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
     public static readonly string[] Amenities = ["underground_parking", "closed_yard", "playground", "football_field", "elevators", "landscaping", "commercial"];
 
     private const int RandomSeed = 20261126;
 
-    // Подземный паркинг −1/−2 под каждым блоком, по 28 мест на уровень; 1–2 этажи — 6 магазинов на этаж; 3 лифта в блоке.
-    public const int ParkingLevels = 2, ParkingSpotsPerLevel = 28, CommercialFloors = 2, Elevators = 3;
+    // Подземный паркинг −1/−2 под каждым блоком, по 28 мест на уровень; 1–2 этажи — 6 магазинов на этаж; два подъезда, в каждом 4 лифта
+    // (один — для перевозки пожарных подразделений).
+    public const int ParkingLevels = 2, ParkingSpotsPerLevel = 28, CommercialFloors = 2, Entrances = 2, LiftsPerEntrance = 4, Elevators = Entrances * LiftsPerEntrance;
     public const decimal ParkingSpotArea = 13.25m;
 
     [SuppressMessage("Security", "CA5394", Justification = "Генератор с фиксированным зерном нужен для одинаковых статусов квартир при каждом запуске; к безопасности отношения не имеет.")]
@@ -127,16 +162,7 @@ public static class RichTowerBlocksSeeder
             return;
         if (await db.Buildings.IgnoreQueryFilters().AnyAsync(b => b.OrganizationId == organization.Id && b.BlockCode != null))
         {
-            // генплан (PROMPT_GENPLAN_PODYEZD): план участка прежней версии сидера — на новый; изменённый застройщиком — нет
-            var web = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
-            if (organization.SitePlan is { } old && System.Text.Json.JsonSerializer.Serialize(new { boundary = old.Boundary, zones = old.Zones.Select(z => new { kind = z.Kind, polygon = z.Polygon }) }, web)
-                == System.Text.Json.JsonSerializer.Serialize(OldSitePlan(), web) && old.Zones.All(z => z.NameRu is null && !z.Main && z.Until is null))
-            {
-                organization.SitePlan = SitePlan();
-                audit.Record(nameof(Organization), organization.Id, "SitePlanUpdated", new { old.Boundary, old.Zones },
-                    new { organization.SitePlan.Boundary, organization.SitePlan.Zones, Source = "seed", Reason = "генплан с территорией" }, organization.Id);
-                await db.SaveChangesAsync();
-            }
+            await UpgradeAsync(db, audit, organization, logger);
             return;
         }
 
@@ -151,6 +177,49 @@ public static class RichTowerBlocksSeeder
         organization.SitePlan ??= SitePlan();
         await db.SaveChangesAsync();
         logger.LogInformation("ЖК {Name}: созданы блоки {Blocks} (концепт)", organization.Name, string.Join(", ", Blocks.Select(b => b.Code)));
+    }
+
+    // База, созданная прежней версией сидера (Development): блоки прежней формы — на два крыла, план участка — на новый. Блок
+    // или план, изменённые застройщиком, не трогаются; площади квартир сверяются с сидом (±3 %), квартиры и сделки те же.
+    private static async Task UpgradeAsync(AppDbContext db, IAuditService audit, Organization organization, ILogger logger)
+    {
+        var web = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        string Json(object? o) => System.Text.Json.JsonSerializer.Serialize(o, web);
+        var changed = false;
+        foreach (var spec in Blocks)
+        {
+            var b = await db.Buildings.IgnoreQueryFilters().Include(x => x.Floors).ThenInclude(f => f.Apartments)
+                .FirstOrDefaultAsync(x => x.OrganizationId == organization.Id && x.BlockCode == spec.Code);
+            if (b is null || b.Wings is not null || Json(b.Footprint) != Json(OldFootprints[spec.Code])) continue;
+            var sample = NewBlock(spec, organization.Id, null);
+            var homes = b.Floors.SelectMany(f => f.Apartments.Where(a => a.Kind is ApartmentKind.Residential or ApartmentKind.Penthouse).Select(a => (f.Number, Apt: a))).ToList();
+            var areas = sample.Floors.SelectMany(f => f.Apartments.Select(a => (Key: (f.Number, a.PlanSlot, a.Kind), a.Area))).ToDictionary(x => x.Key, x => x.Area);
+            if (homes.Any(h => !areas.TryGetValue((h.Number, h.Apt.PlanSlot, h.Apt.Kind), out var area) || Math.Abs(h.Apt.Area - area) > area * 0.03m))
+            {
+                logger.LogWarning("Блок {Block}: площади квартир отличаются от сида больше чем на 3 % — форма не изменена", spec.Code);
+                continue;
+            }
+            var before = FormSnapshot(b);
+            (b.Footprint, b.Setbacks, b.SitePosition, b.Wings) = (sample.Footprint, sample.Setbacks, sample.SitePosition, sample.Wings);
+            (b.ElevatorsCount, b.EntrancesCount, b.LiftsPerEntrance, b.TourDataVerifiedAt) = (Elevators, Entrances, LiftsPerEntrance, null);
+            foreach (var f in b.Floors)
+                foreach (var a in f.Apartments)
+                    a.Entrance = WingMath.EntranceOf(b.Wings, f.Number, a.PlanSlot);
+            audit.Record(nameof(Building), b.Id, "Updated", before, FormSnapshot(b), organization.Id);
+            changed = true;
+        }
+        if (organization.SitePlan is { } old && OldSitePlans().Any(p => SamePlan(old, p)))
+        {
+            organization.SitePlan = SitePlan();
+            audit.Record(nameof(Organization), organization.Id, "SitePlanUpdated", new { old.Boundary, old.Zones },
+                new { organization.SitePlan.Boundary, organization.SitePlan.Zones, Source = "seed", Reason = "форма «Мавҷ»: два подъезда у блока" }, organization.Id);
+            changed = true;
+        }
+        if (changed) await db.SaveChangesAsync();
+
+        static object FormSnapshot(Building b) => new { b.Footprint, b.Setbacks, b.SitePosition, b.Wings, b.ElevatorsCount, b.EntrancesCount, b.LiftsPerEntrance, b.TourDataVerifiedAt };
+        // план первой версии записан без пустых полей: сравнивается то, что в нём есть
+        bool SamePlan(SitePlan plan, object sample) => Json(plan) == Json(System.Text.Json.JsonSerializer.Deserialize<SitePlan>(Json(sample), web));
     }
 
     // Блок со всеми этажами и помещениями. random — демо-статусы разработки (часть продана, «под запрос»); null — всё
@@ -176,7 +245,8 @@ public static class RichTowerBlocksSeeder
                 SortOrder = spec.SortOrder,
                 Footprint = spec.Footprint.Select(p => p.ToArray()).ToList(),
                 SitePosition = spec.Position,
-                Setbacks = [new BuildingSetback { FromFloor = spec.TopFrom, Footprint = spec.Top.Select(p => p.ToArray()).ToList(), PlanDepth = (BlockWidth - PlanGenerator.SectionCorridor) / 2 }],
+                Wings = spec.Wings,
+                Setbacks = [new BuildingSetback { FromFloor = spec.TopFrom, Footprint = spec.Top.Select(p => p.ToArray()).ToList(), PlanDepth = RichTowerWings.PenthouseDepth }],
                 Amenities = [.. Amenities],
                 // Цена за м² по этажам в USD (PriceDefaults): 3–6 — 1 200, 7–19 — до 900, выше — 900, пентхаусы — 1 400.
                 PriceCurrency = PriceDefaults.Currency,
@@ -184,7 +254,9 @@ public static class RichTowerBlocksSeeder
                 PenthousePricePerM2 = PriceDefaults.PenthousePricePerM2,
                 CommercialPricePerM2 = PriceDefaults.CommercialPricePerM2,
                 ParkingSpotPrice = PriceDefaults.ParkingSpotPrice,
-                ElevatorsCount = Elevators
+                ElevatorsCount = Elevators,
+                EntrancesCount = Entrances,
+                LiftsPerEntrance = LiftsPerEntrance
             };
             // −2 и −1 — подземный паркинг под блоком: машино-места 2,5 × 5,3 м по своей цене.
             for (var level = -ParkingLevels; level <= -1; level++)
@@ -257,6 +329,9 @@ public static class RichTowerBlocksSeeder
                 }
                 building.Floors.Add(floor);
             }
+            foreach (var f in building.Floors)
+                foreach (var a in f.Apartments)
+                    a.Entrance = WingMath.EntranceOf(spec.Wings, f.Number, a.PlanSlot);
             building.PlannedApartments = building.Floors.Sum(f => f.Apartments.Count(a => a.Kind is ApartmentKind.Residential or ApartmentKind.Penthouse));
             return building;
         }

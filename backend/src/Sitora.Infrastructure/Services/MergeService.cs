@@ -16,6 +16,10 @@ public class MergeService(AppDbContext db, ICurrentUser currentUser, IAuditServi
 {
     public const string NotAllowed = "Объединение квартир в этом доме не разрешено";
     public const string MergeNotFound = "Объединение квартир не найдено";
+    public const string NotNeighbours = "Квартиры объединения должны быть соседними";
+    public const string NotStacked = "Квартиры должны стоять одна над другой, а лестница — помещаться в обеих";
+    // Лестница двухуровневой квартиры, м (как PlanSheetService и STAIR на сайте).
+    private const double StairWidth = 1.0, StairLength = 2.8;
     private const string BuildingNotFound = "Дом не найден";
 
     private bool PublicOnly => currentUser.OrganizationId is null || currentUser.IsInRole(RoleNames.Customer);
@@ -44,14 +48,18 @@ public class MergeService(AppDbContext db, ICurrentUser currentUser, IAuditServi
         var merges = await db.ApartmentMerges.AsNoTracking().Where(m => m.BuildingId == buildingId).OrderBy(m => m.CreatedAt).ToListAsync(ct);
         var ids = merges.SelectMany(m => m.ApartmentIds).Distinct().ToList();
         var apartments = await ApartmentsAsync(ids, ct);
-        return merges.Select(m => ToResponse(m, building.BlockCode, apartments)).Where(r => r is not null).Select(r => r!).ToList();
+        var stale = await StaleAsync(db, buildingId, merges, ct);
+        return merges.Where(m => !publicOnly || !stale.Contains(m.Id)).Select(m => ToResponse(m, building.BlockCode, apartments, stale.Contains(m.Id)))
+            .Where(r => r is not null).Select(r => r!).ToList();
     }
 
     public async Task<MergeResponse> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         var merge = await db.ApartmentMerges.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, ct) ?? throw new NotFoundException(MergeNotFound);
         var block = await db.Buildings.Where(b => b.Id == merge.BuildingId).Select(b => b.BlockCode).FirstOrDefaultAsync(ct);
-        return ToResponse(merge, block, await ApartmentsAsync(merge.ApartmentIds, ct)) ?? throw new NotFoundException(MergeNotFound);
+        var stale = (await StaleAsync(db, merge.BuildingId, [merge], ct)).Count > 0;
+        if (stale && PublicOnly) throw new NotFoundException(MergeNotFound);
+        return ToResponse(merge, block, await ApartmentsAsync(merge.ApartmentIds, ct), stale) ?? throw new NotFoundException(MergeNotFound);
     }
 
     public async Task<MergeResponse> CreateAsync(Guid buildingId, CreateMergeRequest request, CancellationToken ct = default)
@@ -87,6 +95,8 @@ public class MergeService(AppDbContext db, ICurrentUser currentUser, IAuditServi
                 throw new BusinessRuleException("Двухуровневая квартира — две квартиры одной позиции на соседних этажах, сначала нижняя");
             if (request.StairX is not { } sx || request.StairY is not { } sy || sx < 0 || sy < 0 || sx > 30 || sy > 30)
                 throw new BusinessRuleException("Укажите место лестницы двухуровневой квартиры");
+            if (!AreStacked(building, await FloorsAsync(db, building, [ordered[0].Floor, ordered[0].Floor + 1], ct), ordered[0].Floor, ordered[0].PlanSlot, sx, sy))
+                throw new BusinessRuleException(NotStacked);
         }
         if (string.IsNullOrWhiteSpace(request.AdjustmentReason) && request.Adjustment != 0)
             throw new BusinessRuleException("Укажите причину доплаты или скидки");
@@ -123,24 +133,82 @@ public class MergeService(AppDbContext db, ICurrentUser currentUser, IAuditServi
     // у дома без контура — позиции подряд.
     private async Task CheckNeighboursAsync(Building building, int floor, List<int> slots, CancellationToken ct)
     {
-        var fp = BuildingTourMath.FootprintOf(building, floor);
-        if (fp is null)
+        if (!AreNeighbours(building, await FloorsAsync(db, building, [floor], ct), floor, slots)) throw new BusinessRuleException(NotNeighbours);
+    }
+
+    // Форму дома изменили — квартиры старого объединения могли разойтись (например, по разным крыльям). Запись не удаляется,
+    // но новую бронь и сделку на неё не оформить.
+    public static async Task EnsureNeighboursAsync(AppDbContext db, ApartmentMerge merge, CancellationToken ct)
+    {
+        if ((await StaleAsync(db, merge.BuildingId, [merge], ct)).Count > 0) throw new BusinessRuleException(merge.Kind == MergeKind.Vertical ? NotStacked : NotNeighbours);
+    }
+
+    private static async Task<HashSet<Guid>> StaleAsync(AppDbContext db, Guid buildingId, IReadOnlyCollection<ApartmentMerge> merges, CancellationToken ct)
+    {
+        var stale = new HashSet<Guid>();
+        if (merges.Count == 0) return stale;
+        var building = await db.Buildings.AsNoTracking().FirstAsync(b => b.Id == buildingId, ct);
+        var ids = merges.SelectMany(m => m.ApartmentIds).Distinct().ToList();
+        var places = await db.Apartments.AsNoTracking().Where(a => ids.Contains(a.Id)).Select(a => new { a.Id, a.PlanSlot, Floor = a.Floor.Number }).ToDictionaryAsync(a => a.Id, ct);
+        // квартиры нужных этажей — одним запросом на весь список (список открыт гостям)
+        var floors = await FloorsAsync(db, building, places.Values.SelectMany(p => new[] { p.Floor, p.Floor + 1 }).Distinct().ToList(), ct);
+        foreach (var m in merges.Where(m => m.ApartmentIds.All(places.ContainsKey)))
         {
-            if (slots.Zip(slots.Skip(1)).Any(p => Math.Abs(p.First - p.Second) != 1))
-                throw new BusinessRuleException("Квартиры объединения должны быть соседними");
-            return;
+            var first = places[m.ApartmentIds[0]];
+            var fits = m.Kind == MergeKind.Vertical
+                ? AreStacked(building, floors, first.Floor, first.PlanSlot, m.StairX ?? 0, m.StairY ?? 0)
+                : AreNeighbours(building, floors, first.Floor, m.ApartmentIds.Select(id => places[id].PlanSlot).ToList());
+            if (!fits) stale.Add(m.Id);
         }
-        var units = await db.Apartments.Where(a => a.Floor.BuildingId == building.Id && a.Floor.Number == floor
+        return stale;
+    }
+
+    // Блок из двух крыльев: квартира той же позиции этажом выше стоит на том же месте (у пентхаусов раскладка своя и позиция
+    // может быть в другом крыле), а лестница помещается в обеих. У дома без крыльев — как раньше: только позиция и этаж.
+    private static bool AreStacked(Building building, Dictionary<int, FloorUnits> floors, int floor, int slot, double stairX, double stairY)
+    {
+        if (building.Wings is null) return true;
+        var (lower, upper) = (floors.GetValueOrDefault(floor)?.Of(slot)?.Sec, floors.GetValueOrDefault(floor + 1)?.Of(slot)?.Sec);
+        return lower is not null && upper is not null && Fits(lower) && Fits(upper)
+            && Near(lower.O, upper.O) && Near(lower.U, upper.U) && Near(lower.N, upper.N);
+
+        bool Fits(PlanGenerator.SectionInfo s) => stairX + StairWidth <= s.F && stairY + StairLength <= s.D;
+        static bool Near(PlanGenerator.P a, PlanGenerator.P b) => Math.Abs(a.X - b.X) < 0.05 && Math.Abs(a.Y - b.Y) < 0.05;
+    }
+
+    private static bool AreNeighbours(Building building, Dictionary<int, FloorUnits> floors, int floor, List<int> slots)
+    {
+        if (BuildingTourMath.FootprintOf(building, floor) is null)
+            return slots.Zip(slots.Skip(1)).All(p => Math.Abs(p.First - p.Second) == 1);
+        return floors.TryGetValue(floor, out var f) && slots.Zip(slots.Skip(1)).All(p =>
+            f.Of(p.First) is { } a && f.Of(p.Second) is { } b && MergeMath.SharedWall(a.Poly, b.Poly) >= MergeMath.MinSharedWall);
+    }
+
+    // Квартиры этажа на своих местах (генератор планов): позиция → контур.
+    private sealed record FloorUnits(IReadOnlyList<int> Slots, IReadOnlyList<PlanGenerator.Unit> Units)
+    {
+        public PlanGenerator.Unit? Of(int slot)
+        {
+            for (var i = 0; i < Slots.Count && i < Units.Count; i++)
+                if (Slots[i] == slot) return Units[i];
+            return null;
+        }
+    }
+
+    private static async Task<Dictionary<int, FloorUnits>> FloorsAsync(AppDbContext db, Building building, IReadOnlyCollection<int> numbers, CancellationToken ct)
+    {
+        var rows = await db.Apartments.AsNoTracking().Where(a => a.Floor.BuildingId == building.Id && numbers.Contains(a.Floor.Number)
                 && (a.Kind == ApartmentKind.Residential || a.Kind == ApartmentKind.Penthouse))
-            .OrderBy(a => a.PlanSlot).Select(a => new { a.PlanSlot, a.Area }).ToListAsync(ct);
-        var bands = PlanGenerator.Band(fp, BuildingTourMath.DepthOf(building, floor), units.Select(u => (double)u.Area).ToArray());
-        int Index(int slot) => units.FindIndex(u => u.PlanSlot == slot);
-        foreach (var (a, b) in slots.Zip(slots.Skip(1)))
+            .Select(a => new { Floor = a.Floor.Number, a.PlanSlot, a.Area }).ToListAsync(ct);
+        var result = new Dictionary<int, FloorUnits>();
+        foreach (var floor in rows.GroupBy(r => r.Floor))
         {
-            var (ia, ib) = (Index(a), Index(b));
-            if (ia < 0 || ib < 0 || ia >= bands.Count || ib >= bands.Count || MergeMath.SharedWall(bands[ia].Poly, bands[ib].Poly) < MergeMath.MinSharedWall)
-                throw new BusinessRuleException("Квартиры объединения должны быть соседними");
+            if (BuildingTourMath.FootprintOf(building, floor.Key) is not { } fp) continue;
+            var units = floor.OrderBy(u => u.PlanSlot).ToList();
+            result[floor.Key] = new FloorUnits(units.Select(u => u.PlanSlot).ToList(),
+                PlanGenerator.Band(fp, BuildingTourMath.DepthOf(building, floor.Key), units.Select(u => (double)u.Area).ToArray(), WingMath.Of(building, floor.Key)));
         }
+        return result;
     }
 
     private async Task<Dictionary<Guid, MergeApartmentResponse>> ApartmentsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
@@ -149,11 +217,11 @@ public class MergeService(AppDbContext db, ICurrentUser currentUser, IAuditServi
             .ToDictionaryAsync(a => a.Id, ct);
 
     // null — какой-то квартиры уже нет (удалена) или она не видна: объединение не показывается.
-    public static MergeResponse? ToResponse(ApartmentMerge m, string? block, IReadOnlyDictionary<Guid, MergeApartmentResponse> all)
+    public static MergeResponse? ToResponse(ApartmentMerge m, string? block, IReadOnlyDictionary<Guid, MergeApartmentResponse> all, bool stale = false)
     {
         if (!m.ApartmentIds.All(all.ContainsKey)) return null;
         var list = m.ApartmentIds.Select(id => all[id]).ToList();
         return new MergeResponse(m.Id, m.BuildingId, block, m.Kind, list, list.Sum(a => a.Area), list.Sum(a => a.Rooms), list.Sum(a => a.Price), m.Adjustment,
-            m.AdjustmentReason, MergeMath.Price(list.Select(a => a.Price), m.Adjustment), list[0].Currency, list.All(a => a.Status == ApartmentStatus.Free), m.StairX, m.StairY);
+            m.AdjustmentReason, MergeMath.Price(list.Select(a => a.Price), m.Adjustment), list[0].Currency, !stale && list.All(a => a.Status == ApartmentStatus.Free), m.StairX, m.StairY, stale);
     }
 }

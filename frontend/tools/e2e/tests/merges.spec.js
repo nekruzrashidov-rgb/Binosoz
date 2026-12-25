@@ -6,7 +6,7 @@ const { mockComplex, mergeOf } = require('./complex-mock');
 const { mockRest, watchErrors } = require('./tour-helpers');
 
 test('card → «Посмотреть объединение» → booking → both apartments booked in the catalog', async ({ page }) => {
-  const merge = mergeOf('A', 10, [2, 3], -2000);
+  const merge = mergeOf('A', 10, [2, 6], -2000);
   const merges = { list: [merge], booked: [] };
   await mockComplex(page, { free: true, merges }); await mockRest(page);
   const errors = watchErrors(page);
@@ -58,7 +58,7 @@ test('a two-level merge: two levels, the stair on both', async ({ page }) => {
 
 test('the tour: the card says «Можно объединить», the merge is one outline', async ({ page }) => {
   test.setTimeout(180_000);
-  const merge = mergeOf('A', 10, [2, 3], -2000);
+  const merge = mergeOf('A', 10, [2, 6], -2000);
   await mockComplex(page, { tour: true, free: true, merges: { list: [merge], booked: [] } }); await mockRest(page);
   const errors = watchErrors(page);
   await page.goto('/tour.html');
@@ -70,6 +70,6 @@ test('the tour: the card says «Можно объединить», the merge is 
   await note.getByRole('button', { name: 'Посмотреть объединение' }).evaluate((b) => b.click());
   // the neighbours in a row: one rectangle around both
   await expect.poll(() => page.evaluate(() => RT.merged && RT.merged.corners)).toBe(4);
-  expect(await page.evaluate(() => RT.merged.slots)).toEqual([2, 3]);
+  expect(await page.evaluate(() => RT.merged.slots)).toEqual([2, 6]);
   expect(errors).toEqual([]);
 });

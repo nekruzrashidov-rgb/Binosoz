@@ -32,4 +32,6 @@ public record MergeResponse(
     Currency Currency,
     bool Available,
     double? StairX,
-    double? StairY);
+    double? StairY,
+    // форму дома изменили, и квартиры больше не соседние: забронировать нельзя, на сайте объединение не показывается
+    bool NotNeighbours = false);

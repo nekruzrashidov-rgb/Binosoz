@@ -38,16 +38,16 @@ test.describe('3D tour rooms', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the lobby: three lifts of one height with a sign and a call panel each; the stairs (behind a fire door) have real steps, a landing and a second flight', async ({ page }) => {
+  test('the lobby: four lifts of one height with a sign and a call panel each; the stairs (behind a fire door) have real steps, a landing and a second flight', async ({ page }) => {
     const errors = await inside(page, 1, 9);
     const t = await things(page);
     const lifts = t.filter((x) => /^lift/.test(x.o)), signs = t.filter((x) => /^sign lift/.test(x.o));
-    expect(lifts.length).toBe(3); expect(signs.length).toBe(3);
+    expect(lifts.length).toBe(4); expect(signs.length).toBe(4);
     expect(new Set(signs.map((x) => x.y0.toFixed(2))).size).toBe(1); // on one height
     const i = await I(page);
-    expect(i.liftDoors.map((d) => d.h)).toEqual([2.1, 2.1, 2.1]);
-    expect(i.liftDoors.map((d) => d.y)).toEqual([0, 0, 0]);
-    expect(i.liftDoors.map((d) => d.w)).toEqual([1.1, 1.1, 1.4]);
+    expect(i.liftDoors.map((d) => d.h)).toEqual([2.1, 2.1, 2.1, 2.1]);
+    expect(i.liftDoors.map((d) => d.y)).toEqual([0, 0, 0, 0]);
+    expect(i.liftDoors.map((d) => d.w)).toEqual([1.1, 1.1, 1.1, 1.4]);
     expect(i.liftDoors.every((d) => d.leaves === 2 && d.panel && d.display)).toBe(true);
     // the stairs are closed (StairType Enclosed): a fire door in the lobby, the flights in the stairwell (PROMPT_FORMA_CHATGPT v2)
     expect(i.stairs).toBe('Enclosed'); expect(i.stairDoor).toBe(true);
@@ -168,7 +168,7 @@ test.describe('3D tour rooms', () => {
     const errors = await inside(page, 1, 9);
     await page.evaluate(() => { window.__lit = []; const f = () => { const i = window.RT.interior; if (i && i.liftDoors) window.__lit.push(i.liftDoors.map((d) => (d.lit ? 1 : 0)).join('')); requestAnimationFrame(f); }; f(); window.RT.callLift(1); });
     await at(page, 'lift');
-    expect(await page.evaluate(() => [...new Set(window.__lit)])).toContain('010');
+    expect(await page.evaluate(() => [...new Set(window.__lit)])).toContain('0100');
     await place(page, 0, 'lobby');
     await expect(page.locator('#moveHint')).toBeVisible();
     await expect(page.locator('#moveHint')).toBeHidden({ timeout: 15_000 });

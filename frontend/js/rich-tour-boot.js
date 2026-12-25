@@ -127,14 +127,14 @@
         floorHeight: b.floorHeight == null ? null : b.floorHeight, amenities: b.amenities || [],
         // parking spaces on sale: how many of them are free (the board over the ramp); none in the API — null
         parkingFree: parking.length ? parking.filter((a) => a.status === 'free').length : null,
-        shape: b.footprint ? { footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount || b.floors, sitePosition: b.sitePosition || null } : null,
+        shape: b.footprint ? { footprint: b.footprint, setbacks: b.setbacks, wings: b.wings || null, floors: b.floorsCount || b.floors, sitePosition: b.sitePosition || null } : null,
         // «Ход стройки» (PROMPT_GENPLAN_PODYEZD, PR Б): the stages and the overall percent as the developer keeps them
         progress: S.api.publicProgress ? await S.api.publicProgress(b.id).catch(() => null) : null };
       units.forEach((a) => {
         if (a.kind === 'parking' || a.floor < 1) return;
         out.units[b.blockCode + '|' + a.floor + '|' + String(a.number)] = { id: a.id, number: a.number, status: a.status, price: a.price > 0 ? a.price : null,
           currency: a.currency, area: a.area > 0 ? a.area : null, rooms: a.rooms, pricePerSqm: a.pricePerSqm > 0 ? a.pricePerSqm : null, kind: a.kind, buildingId: b.id,
-          windows: a.windows, windowSides: a.windowSides, slot: a.planSlot, terraceArea: a.terraceArea > 0 ? a.terraceArea : null, layoutCode: a.layoutCode || null };
+          windows: a.windows, windowSides: a.windowSides, slot: a.planSlot, terraceArea: a.terraceArea > 0 ? a.terraceArea : null, layoutCode: a.layoutCode || null, entrance: a.entrance || null, balconyArea: a.balconyArea || null };
       });
       progress('data', ++step, blocks.length + 1);
     }));

@@ -185,10 +185,10 @@ test.describe('3D tour buttons', () => {
     await page.evaluate(() => window.RT.select(1, 8, 1));
     await press(page, '#lobbyAlt');
     await place(page, 'lobby');
-    expect((await I(page)).lifts).toEqual(['passenger', 'passenger', 'freight']);
+    expect((await I(page)).lifts).toEqual(['passenger', 'passenger', 'passenger', 'freight']);
     // everything the ride shows, recorded by the page itself (slow frames can skip between two reads of the test)
     await page.evaluate(() => { window.__ride = []; const f = () => { const i = window.RT.interior; if (i) window.__ride.push([i.place, i.doors == null ? null : i.doors, i.shown == null ? null : i.shown]); requestAnimationFrame(f); }; f(); });
-    for (const [k, kind] of [[2, 'freight'], [0, 'passenger']]) {
+    for (const [k, kind] of [[3, 'freight'], [0, 'passenger']]) {
       await page.evaluate((n) => { window.__ride.length = 0; window.RT.callLift(n); }, k);
       await place(page, 'lift');
       expect((await I(page)).cabin).toBe(kind);

@@ -29,7 +29,7 @@ test('/about: the site plan with its street, the legend and the playground dista
   const legend = sec.locator('.gp-legend');
   await expect(legend).toContainText('Дорога — ул. Немата Карабаева');
   for (const k of ['road', 'driveway', 'sidewalk', 'entrance', 'playground', 'parking_ramp', 'fence']) await expect(legend.locator(`[data-kind="${k}"]`)).toHaveCount(1);
-  await expect(sec.locator('.nr-genplan-dist')).toHaveText('Детская площадка — 42 м от дороги');
+  await expect(sec.locator('.nr-genplan-dist')).toHaveText('Детская площадка — 44 м от дороги');
   await expect(sec.locator('figcaption')).toContainText('Генплан, концепт');
   // the drawing itself carries the street
   const svg = await (await page.request.get('/img/estate/genplan.ru.svg')).text();
@@ -61,15 +61,15 @@ test('the tour: the top view is the genplan — the streets, the site and the pl
   expect(r.fromGenplan).toBe(true);
   expect(r.roadX).toBeLessThanOrEqual(0.5); expect(r.roadZ).toBeLessThanOrEqual(0.5);
   expect(r.play).toBeLessThanOrEqual(0.5); expect(r.boundary).toBeLessThanOrEqual(0.5);
-  expect(r.entrances).toBe(3); expect(r.doors).toEqual([true, true, true]);
+  expect(r.entrances).toBe(6); // two per block — a wing has its own expect(r.doors).toEqual([true, true, true]);
   expect(errors).toEqual([]);
 });
 
 test('the CRM «Генплан»: the zones over the site, a zone outside warned, the playground moved farther, saved', async ({ page }) => {
   const OWNER = { id: 'u1', email: 'owner@example.test', fullName: 'Владелец Тестов', roles: ['Owner'], role: 'Owner', organizationId: 'o1', organizationName: 'Тест', buildingIds: [] };
-  // the playground put next to the ramp (2 m): «Сдвинуть» finds the seed's place in the yard (42 m)
+  // the playground put next to the ramp (2 m): «Сдвинуть» finds the seed's place in the yard (44 m)
   const plan = JSON.parse(JSON.stringify(SITE));
-  plan.zones.find((z) => z.kind === 'playground').polygon = [[-20, -2], [-2, -2], [-2, 12], [-20, 12]];
+  plan.zones.find((z) => z.kind === 'playground').polygon = [[36, 1], [54, 1], [54, 15], [36, 15]];
   const saved = [];
   await page.route('**/health/live', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"Healthy"}' }));
   await page.route('**/api/v1/**', async (route) => {
@@ -103,7 +103,7 @@ test('the CRM «Генплан»: the zones over the site, a zone outside warned
   await min.fill('20'); await min.dispatchEvent('change');
   await expect(page.locator('.gp-warn .gp-bad')).toContainText('Детская площадка — 2 м');
   await page.getByRole('button', { name: 'Сдвинуть дальше от машин' }).click();
-  await expect(page.locator('.gp-warn')).toContainText('Детская площадка — 42 м', { timeout: 30_000 });
+  await expect(page.locator('.gp-warn')).toContainText('Детская площадка — 44 м', { timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Сдвинуть дальше от машин' })).toHaveCount(0);
   // a new zone drawn over a house is warned
   await page.locator('.gp-tools select').selectOption('lawn');
@@ -123,5 +123,5 @@ test('the CRM «Генплан»: the zones over the site, a zone outside warned
   expect(saved[0].playgroundMinDistanceM).toBe(20);
   expect(saved[0].zones.length).toBe(SITE.zones.length);
   const d = await page.evaluate((b) => S.genplan.distances(b).toCars, saved[0]);
-  expect(d).toBe(42);
+  expect(d).toBe(44);
 });

@@ -91,7 +91,7 @@
       await S.busy(btn, async () => {
         try {
           const r = await S.api.saveBuildingShape(b.id, c.body);
-          Object.assign(b, { blockCode: r.blockCode, sortOrder: r.sortOrder, footprint: r.footprint, sitePosition: r.sitePosition, setbacks: r.setbacks });
+          Object.assign(b, { blockCode: r.blockCode, sortOrder: r.sortOrder, footprint: r.footprint, sitePosition: r.sitePosition, setbacks: r.setbacks, wings: r.wings });
           S.toast(t('common.saved'), 'ok');
         } catch (er) { S.showErrors(form, er); }
       });

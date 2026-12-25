@@ -14,19 +14,20 @@ vm.createContext(ctx);
 for (const f of ['frontend/js/geometriya-blok-script.js', 'frontend/js/planirovki-data.js']) vm.runInContext(readFileSync(root + f, 'utf8'), ctx, { filename: f });
 const S = ctx.window.S;
 const input = JSON.parse(readFileSync(dir + 'plans-input.json', 'utf8'));
+const entryOf = (lay) => { const d = lay.doors.find((q) => q.entrance); return d ? Math.round((d.a.x + d.b.x) / 2 * 1000) / 1000 : null; };
 const floors = input.floors.map((fl) => {
-  const units = S.geom.band(fl.footprint, fl.depth, fl.areas).units;
+  const units = S.geom.band(fl.footprint, fl.depth, fl.areas, fl.wings ? S.geom.wingsOf({ wings: fl.wings }, fl.floor) : null).units;
   return Object.assign({}, fl, {
     // every layout variant of the position (PROMPT_PLANHO_GUNOGUN): the first one is the plan of the old golden
     plans: fl.areas.map((area, slot) => S.plans.variants(units[slot], fl.rooms[slot], { mirror: slot % 2 === 1, prefer: Math.floor(slot / 2) }).map((gen) => {
       const lay = S.plans.layout(fl.rooms[slot], area, null, gen);
-      return { slot, layout: gen.layout, errors: S.plans.check(lay, fl.rooms[slot]), windows: lay.windows.length, rooms: lay.rooms.map((r) => ({ key: r.key, area: Math.round(r.area * 100) / 100 })) };
+      return { slot, layout: gen.layout, errors: S.plans.check(lay, fl.rooms[slot]), windows: lay.windows.length, balcony: lay.balcony ? Math.round(lay.balcony.area * 1000) / 1000 : null, entry: entryOf(lay), rooms: lay.rooms.map((r) => ({ key: r.key, area: Math.round(r.area * 100) / 100 })) };
     })).flat(),
     // the merges of neighbours (PROMPT_PLANHO_GUNOGUN, PR Б): every pair of slots sharing 2 m of wall, the first variants
-    merges: fl.areas.slice(0, -1).map((_, k) => k).filter((k) => S.plans.sharedWall(units[k].poly, units[k + 1].poly) >= S.plans.MIN_SHARED_WALL).map((k) => {
-      const list = [k, k + 1].map((sl) => ({ unit: units[sl], gen: S.plans.variants(units[sl], fl.rooms[sl], { mirror: sl % 2 === 1, prefer: Math.floor(sl / 2) })[0] }));
+    merges: fl.areas.flatMap((_, i) => fl.areas.map((__, j) => [i, j])).filter(([i, j]) => i < j && S.plans.sharedWall(units[i].poly, units[j].poly) >= S.plans.MIN_SHARED_WALL).map((slots) => {
+      const list = slots.map((sl) => ({ unit: units[sl], gen: S.plans.variants(units[sl], fl.rooms[sl], { mirror: sl % 2 === 1, prefer: Math.floor(sl / 2) })[0] }));
       const g = S.plans.mergePlans(list, 'Horizontal');
-      return { slots: [k, k + 1], rooms: g.rooms.map((r) => ({ key: r[0], area: Math.round(S.plans.area(r[1]) * 100) / 100 })), opening: g.doors[g.doors.length - 1].slice(0, 2) };
+      return { slots, rooms: g.rooms.map((r) => ({ key: r[0], area: Math.round(S.plans.area(r[1]) * 100) / 100 })), opening: g.doors[g.doors.length - 1].slice(0, 2) };
     }),
   });
 });

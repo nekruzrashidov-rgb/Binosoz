@@ -265,6 +265,7 @@ public static class ErrorCatalog
         E("По объединению есть бронь или сделка — удалить нельзя", "merge_in_use", "Барои якҷоякунӣ брон ё аҳд ҳаст — нест кардан мумкин нест", "The merge has a booking or a deal and cannot be deleted");
         E("Сделка уже на объединение квартир", "deal_already_merged", "Аҳд аллакай барои якҷоякунии хонаҳо аст", "The deal is already for merged apartments");
         E("Квартира сделки не входит в это объединение", "deal_not_in_merge", "Хонаи аҳд ба ин якҷоякунӣ дохил нест", "The deal's apartment is not part of this merge");
+        E("Квартиры должны стоять одна над другой, а лестница — помещаться в обеих", "merge_not_stacked", "Хонаҳо бояд болои ҳам бошанд ва зинапоя ба ҳарду ғунҷад", "The apartments must stand one above the other and the staircase must fit in both");
         E("Квартиры объединения должны быть соседними", "merge_not_neighbours", "Хонаҳои якҷояшуда бояд ҳамсоя бошанд", "The merged apartments must be neighbours");
         E("Неизвестная зона участка", "unknown_site_zone", "Минтақаи номаълуми қитъа", "Unknown site zone");
         E("Название улицы — не длиннее 120 символов", "street_name_too_long", "Номи кӯча — на зиёда аз 120 аломат", "A street name is at most 120 characters");

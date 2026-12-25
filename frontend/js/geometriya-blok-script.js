@@ -226,7 +226,116 @@
       core: { atA, atB, D, liftX, liftsW, stairX, stairsW }, rect: R };
   }
 
-  function band(raw, depth, shares) {
+  // ---------- two wings (PROMPT_RICH_TOWER_MAKSIMUM, решение владельца 25.12; WingMath.cs on the server — the same) ----------
+  // A block of two straight wings, each its own section with its own entrance: 1 — the left one, 2 — the right one, moved
+  // «shift» metres back; between them a core of «core» metres for each wing. The layout of the rows is data (Building.Wings), not
+  // the order of the slots: floors[] — from which floor, the depth of a row, for each wing its width and the slots of its front
+  // and back row, from the outer end to the core. Block coordinates: x from the outer end of the left wing, the front facade
+  // looks to +y; the right wing's axis is «shift» less. A wing with no back row (the shops) — one row the whole depth of the wing.
+  const WING = { depth: 16, frontRecess: 1.5, gallery: 1.5, lift: [1.85, 2.5], liftHall: 2.5, pass: 1.8, stair: 2.9 };
+  // The wings of floor n: null — a block without them.
+  function wingsOf(block, n) {
+    const w = block && block.wings; if (!w || !w.floors || !w.floors.length) return null;
+    let f = null; w.floors.forEach((q) => { if (n >= q.fromFloor && (!f || q.fromFloor > f.fromFloor)) f = q; });
+    if (!f || !f.wings || f.wings.length !== 2) return null;
+    return { base: w, floor: f, n, k: slabMould(w, n), typ: w.floors.find((q) => w.slab && q.fromFloor === w.slab.fromFloor) || f };
+  }
+  // Which of the four slab moulds lies on floor n (0 1 2 3 2 1 and again); null — no wave there (the podium).
+  function slabMould(w, n) { const s = w.slab; return s && n >= s.fromFloor ? s.order[(n - s.fromFloor) % s.order.length] : null; }
+  // How far the slab reaches out of a wing's facade: x — metres from the wing's outer end, L — the wing's length (a floor of the
+  // wave), k — the mould. The wave along the facade, its corners rounded (radius) at both ends of the slab.
+  function slabReach(w, wing, back, x, L, k) {
+    const s = w.slab; if (!s || k == null) return 0;
+    const len = L + s.end + s.inner, t = wing === 0 ? x + s.end : L - x + s.inner;
+    const wave = s.base + s.amp * (0.5 + 0.5 * Math.sin(2 * Math.PI * t * s.waves / len + k * s.step + (wing === 1 ? s.rightPhase : 0) + (back ? s.backPhase : 0)));
+    const drop = (e) => (e >= s.radius ? 0 : s.radius - Math.sqrt(Math.max(0, s.radius * s.radius - (s.radius - Math.max(0, e)) * (s.radius - Math.max(0, e)))));
+    return Math.max(0, wave - drop(x + s.end) - drop(L - x + s.inner));
+  }
+  const wingX = (w, wing) => (wing === 0 ? { inner: w.coreX, out: -1 } : { inner: w.coreX + 2 * w.core, out: 1 });
+  const wingAxis = (w, wing) => WING.depth / 2 + (wing === 0 ? w.shift : 0);
+  function wingSection(W, shares) {
+    const { base: w, floor: fl } = W, D = fl.depth, units = new Array(shares.length).fill(null), spare = [], corridors = [];
+    fl.wings.forEach((wg, wi) => {
+      const single = !(wg.back && wg.back.length), half = single ? D / 2 : D + w.corridor / 2, ax = wingAxis(w, wi), { inner, out } = wingX(w, wi), outer = inner + out * wg.width;
+      const typL = W.typ.wings[wi].width;
+      [wg.front, wg.back || []].forEach((slots, ri) => {
+        if (!slots.length) return;
+        const back = ri === 1, ny = back ? 1 : -1, fy = ax - ny * half, sum = slots.reduce((t, q) => t + (shares[q] || 0), 0), k = Math.min(1 / D, sum > 0 ? wg.width / sum : 0);
+        let a = 0;
+        slots.forEach((slot, p) => {
+          const len = (shares[slot] || 0) * k, xa = outer - out * a, xb = outer - out * (a + len), o = { x: ny > 0 ? Math.min(xa, xb) : Math.max(xa, xb), y: fy }, u = { x: ny, y: 0 }, nn = { x: 0, y: ny };
+          const at = (q, t) => ({ x: o.x + u.x * q, y: fy + ny * t });
+          // the outer end of the row: at the start of the unit's frame or at its end; the risers stand on the core's side
+          const outStart = (xa - o.x) * (xa - o.x) < 1e-12, first = p === 0, endStart = first && outStart, endEnd = first && !outStart;
+          const facade = [];
+          if (endStart) facade.push({ a: at(0, D), b: at(0, 0), arc: false });
+          facade.push({ a: at(0, 0), b: at(len, 0), arc: false });
+          if (endEnd) facade.push({ a: at(len, 0), b: at(len, D), arc: false });
+          if (single) facade.push({ a: at(len, D), b: at(0, D), arc: false });
+          const pos = a, fromOuter = (q) => pos + (outStart ? q : len - q), over = typL - wg.width, step = half - (WING.depth / 2);
+          units[slot] = { poly: [at(0, 0), at(len, 0), at(len, D), at(0, D)], facade, stations: [{ o: at(0, 0), i: at(0, D), s: 0, arc: false }, { o: at(len, 0), i: at(len, D), s: len, arc: false }], length: len, depth: D, area: len * D,
+            row: ri, wing: wi, entrance: wi + 1,
+            section: { F: len, D, o, u, n: nn, endStart, endEnd, wetEnd: outStart, wing: wi, back, key: [wi, ri, +pos.toFixed(4), W.k].join(),
+              // the slab in front of the apartment: x of its own frame → how far it reaches from its facade; mould — another floor's
+              reach: w.slab && W.k != null && step < 0.5 ? (q, mould) => Math.max(0, slabReach(w, wi, back, fromOuter(q) + over, typL, mould == null ? W.k : mould) - step) : null,
+              // the terrace of a penthouse at the outer end: the slab of the floor below that the shorter wing leaves open
+              terrace: first && over > 0.5 ? over : 0 } };
+          a += len;
+        });
+        // what a shorter row leaves by the core: storerooms or a common terrace, never an apartment
+        if (wg.width - a > 0.5) { const xa = outer - out * a; spare.push({ wing: wi, back, poly: rectXY(xa, fy, inner, fy + ny * D) }); }
+      });
+      if (!single) corridors.push(rectXY(outer, ax - w.corridor / 2, inner, ax + w.corridor / 2));
+    });
+    return { units, corridors, spare, wings: W };
+  }
+  const rectXY = (xa, ya, xb, yb) => { const x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), y0 = Math.min(ya, yb), y1 = Math.max(ya, yb); return [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }]; };
+  // The core of a wing (1.2): in front four lifts, two against two, the hall between them with a window; behind — the way to the
+  // open-air gallery and, only from it, into the smoke-free stairs (Н1); the pram room; shafts. x of the core from its wing.
+  function wingCore(w, wing) {
+    const { inner, out } = wingX(w, wing), C = w.core, ax = wingAxis(w, wing), H = WING.depth / 2, X = (v) => inner - out * v, Y = (t) => ax + H - t; // t — from the front line of the wing
+    const R = (x0, t0, x1, t1) => rectXY(X(x0), Y(t0), X(x1), Y(t1)), seg = (x0, t0, x1, t1) => ({ a: { x: X(x0), y: Y(t0) }, b: { x: X(x1), y: Y(t1) } });
+    const [lw, ll] = WING.lift, f0 = WING.frontRecess, g0 = WING.depth - WING.gallery, r0 = H + w.corridor / 2 + 0.2, m = 0.1, hall0 = (C - WING.liftHall) / 2;
+    const lifts = [R(m, f0 + 0.15, m + lw, f0 + 0.15 + ll), R(m, f0 + 0.25 + ll, m + lw, f0 + 0.25 + 2 * ll), R(C - m - lw, f0 + 0.15, C - m, f0 + 0.15 + ll), R(C - m - lw, f0 + 0.25 + ll, C - m, f0 + 0.25 + 2 * ll)];
+    const pass = [m + 0.1, m + 0.1 + WING.pass], st = [C - m - WING.stair, C - m];
+    return { entrance: wing + 1, poly: R(0, f0, C, WING.depth), center: { x: X(C / 2), y: Y((f0 + g0) / 2) }, angle: 0, lifts, fireLift: 0,
+      liftHall: R(hall0, f0, C - hall0, f0 + 0.35 + 2 * ll), hall: R(0, H - w.corridor / 2, C, H + w.corridor / 2),
+      pass: R(pass[0], r0, pass[1], g0), pram: R(pass[1] + 0.12, r0, st[0] - 0.12, r0 + 3.4), shafts: [R(pass[1] + 0.12, r0 + 3.5, st[0] - 0.12, g0)],
+      gallery: R(0, g0, C, WING.depth), stair: R(st[0], r0, st[1], g0), stairPoly: R(st[0], r0, st[1], g0),
+      window: seg(hall0 + 0.2, f0, C - hall0 - 0.2, f0), passDoor: seg(pass[0] + 0.1, r0, pass[0] + 1.1, r0), galleryDoor: seg((pass[0] + pass[1]) / 2 - 0.5, g0, (pass[0] + pass[1]) / 2 + 0.5, g0),
+      stairDoor: seg((st[0] + st[1]) / 2 - 0.5, g0, (st[0] + st[1]) / 2 + 0.5, g0), entry: { x: X(C / 2), y: Y(f0) },
+      fireWall: wing === 0 ? seg(C, f0, C, WING.depth) : null };
+  }
+  // The way out of an apartment (m): from its door square to the corridor's axis, along it into the core, to the door of the
+  // way to the open gallery (the exit into the outside air before the Н1 stairs).
+  function wingRoute(w, wing, door) {
+    const c = wingCore(w, wing), ax = wingAxis(w, wing), p = { x: (c.passDoor.a.x + c.passDoor.b.x) / 2, y: (c.passDoor.a.y + c.passDoor.b.y) / 2 };
+    return Math.abs(door.y - ax) + Math.abs(door.x - p.x) + Math.abs(p.y - ax);
+  }
+
+  // The solids of a floor of a winged block: the left and the right wing and the two halves of the core between them (rings).
+  function wingShell(W) {
+    const { base: w, floor: fl } = W;
+    const wing = (k) => { const g = fl.wings[k], half = g.back && g.back.length ? fl.depth + w.corridor / 2 : fl.depth / 2, ax = wingAxis(w, k), { inner, out } = wingX(w, k); return rectXY(inner + out * g.width, ax - half, inner, ax + half); };
+    return { left: wing(0), right: wing(1), core: [0, 1].map((k) => wingCore(w, k).poly) };
+  }
+  // The floor slabs of a winged block (the wave): one ring per wing round its typical length, clockwise like every outline
+  // here; step — metres between the points of the wave; k — the mould. The same slab the balconies of the plans are cut from.
+  function slabRings(W, step, k) {
+    const w = W.base, s = w.slab, mould = k == null ? W.k : k; if (!s || mould == null) return [];
+    return [0, 1].map((wi) => {
+      const L = W.typ.wings[wi].width, ax = wingAxis(w, wi), { inner, out } = wingX(w, wi), outer = inner + out * L, n = Math.max(4, Math.round((L + s.end + s.inner) / (step || 1)));
+      const side = (back) => Array.from({ length: n + 1 }, (_, i) => { const x = -s.end + (L + s.end + s.inner) * i / n; return { x: outer - out * x, y: ax + (back ? -1 : 1) * (WING.depth / 2 + slabReach(w, wi, back, x, L, mould)) }; });
+      const front = side(false), back = side(true), ring = back.concat(front.reverse());
+      return signedArea(ring) > 0 ? ring : ring.reverse();
+    });
+  }
+
+  // wings — the wings of the floor (wingsOf): the rows are laid by the data, not by the outline.
+  // The rows hold every slot of the floor and no other — otherwise (an apartment was added or removed) the floor is cut by its outline.
+  const wingsFit = (W, count) => { const q = W.floor.wings.flatMap((g) => g.front.concat(g.back || [])); return q.length === count && new Set(q).size === count && q.every((x) => x >= 0 && x < count); };
+  function band(raw, depth, shares, wings) {
+    if (wings && wingsFit(wings, shares.length)) { const r = wingSection(wings, shares); return Object.assign(r, { inner: r.corridors[0] || [], total: r.units.reduce((t, u) => t + (u ? u.area : 0), 0), outlineArea: area(expand(raw)) }); }
     const R = rectOf(raw);
     if (R) return section(R, shares, false);
     const ring = expandMarked(raw), n = ring.length;
@@ -316,10 +425,14 @@
 
   // The floor of a block: units in the band along the facade, the corridor (the inner outline) and the lift core — three
   // lifts in a row and the stairs — at the point of the corridor farthest from its walls, turned along its longest edge.
-  // o: { depth (m, 8 by default), lifts (3) }.
+  // o: { depth (m, 8 by default), lifts (3), wings (wingsOf: two wings, two cores — cores[], corridors[], spare[]) }.
   function floor(raw, shares, o) {
     o = o || {};
-    const r = band(raw, o.depth || DEPTH.residential, shares);
+    const r = band(raw, o.depth || DEPTH.residential, shares, o.wings);
+    if (r.wings) {
+      const cores = [0, 1].map((k) => wingCore(o.wings.base, k));
+      return { units: r.units, corridor: r.inner, corridors: r.corridors, core: cores[0], cores, spare: r.spare, total: r.total, outlineArea: r.outlineArea, innerArea: r.corridors.reduce((t, q) => t + area(q), 0), section: true, wings: true };
+    }
     if (r.core && r.rect) {
       // the section: the lifts' slot in the first row (the shafts at the corridor, the lift lobby in front of them), the
       // stairs' slot opposite in the second (a closed stairwell, its door to the corridor)
@@ -359,8 +472,9 @@
     o = o || {};
     const ring = expand(raw), b = bounds(ring), wide = b.x1 - b.x0 >= b.y1 - b.y0;
     const W = 2.5, L = 5.3, lane = 6, spots = [];
+    const avoid = !o.avoid ? [] : Array.isArray(o.avoid[0]) ? o.avoid : [o.avoid];
     const ok = (cx, cy, hw, hh) => [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].every(([dx, dy]) => contains(ring, { x: cx + dx, y: cy + dy }) && ringDist(ring, { x: cx + dx, y: cy + dy }) > 0.4)
-      && !(o.avoid && contains(o.avoid, { x: cx, y: cy }));
+      && !avoid.some((q) => contains(q, { x: cx, y: cy }));
     const a0 = wide ? b.y0 : b.x0, a1 = wide ? b.y1 : b.x1, s0 = wide ? b.x0 : b.y0, s1 = wide ? b.x1 : b.y1;
     for (let row = a0 + 0.6 + L / 2, k = 0; row < a1 - L / 2 && spots.length < count; k++) {
       for (let s = s0 + 0.6 + W / 2; s < s1 - W / 2 && spots.length < count; s += W) {
@@ -383,10 +497,11 @@
   // more than 3 floors); a setback's planDepth (the penthouses) wins from its floor up. FloorPlanMath on the server — the same.
   const DEPTH = { residential: 6, commercial: 7 };
   function depthOf(b, n) {
+    const w = wingsOf(b, n); if (w) return w.floor.depth;
     let d = n <= 2 && (b.floors || b.floorsCount || 0) > 3 ? DEPTH.commercial : DEPTH.residential;
     (b.setbacks || []).forEach((sb) => { if (n >= sb.fromFloor && sb.planDepth) d = sb.planDepth; });
     return d;
   }
 
-  S.geom = { pt, area, depthOf, DEPTH, SECTION, rectOf, section, expandMarked, signedArea, expand, place, bounds, contains, gap, closest, offsetInward, band, floor, parking, pole, footprintOf, ringDist };
+  S.geom = { wingsOf, wingsFit, wingShell, slabRings, wingCore, wingRoute, wingSection, slabReach, slabMould, WING, pt, area, depthOf, DEPTH, SECTION, rectOf, section, expandMarked, signedArea, expand, place, bounds, contains, gap, closest, offsetInward, band, floor, parking, pole, footprintOf, ringDist };
 })();

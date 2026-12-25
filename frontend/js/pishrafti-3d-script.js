@@ -32,7 +32,7 @@
     const units = floors.length ? await S.api.allApartments(floors).catch(() => []) : [];
     const code = b.blockCode || 'P';
     const complex = b.footprint ? { site: null, blocks: [{ id: b.id, code, name: b.name, footprint: b.footprint, position: b.sitePosition || { x: 0, y: 0, rotationDeg: 0 },
-      setbacks: b.setbacks || [], floors: b.floorsCount || Math.max(1, ...floors.map((f) => f.number)), elevators: b.elevators || null, amenities: [] }] } : null;
+      setbacks: b.setbacks || [], wings: b.wings || null, floors: b.floorsCount || Math.max(1, ...floors.map((f) => f.number)), elevators: b.elevators || null, amenities: [] }] } : null;
     const list = units.map((a) => ({ id: a.id, block: complex ? code : null, floor: a.floor, planSlot: a.planSlot, number: a.number, status: a.status, rooms: a.rooms, area: a.area, kind: a.kind }));
     return { building: b, complex, list, floors: Math.max(1, b.floorsCount || 0, ...floors.map((f) => f.number)) };
   }

@@ -28,7 +28,7 @@ async function fromApi(base, org) {
     const apts = [];
     for (let page = 1; ; page++) { const j = await get('/buildings/' + b.id + '/apartments?page=' + page + '&pageSize=1000'); apts.push(...j.items); if (apts.length >= j.totalCount || !j.items.length) break; }
     out.push({
-      code: b.blockCode, name: { ru: b.nameRu, tg: b.nameTg, en: b.nameEn }, floorsCount: b.floorsCount, footprint: b.footprint, setbacks: b.setbacks || [],
+      code: b.blockCode, name: { ru: b.nameRu, tg: b.nameTg, en: b.nameEn }, floorsCount: b.floorsCount, footprint: b.footprint, setbacks: b.setbacks || [], wings: b.wings || null,
       sitePosition: b.sitePosition, facadeAzimuthDeg: b.tour && b.tour.facadeAzimuthDeg != null ? b.tour.facadeAzimuthDeg : null, elevators: b.elevatorsCount || 0,
       floors: floors.sort((p, q) => p.number - q.number).map((f) => ({
         number: f.number, kind: f.isParking ? 'parking' : f.isCommercial ? 'commercial' : 'residential',
@@ -64,7 +64,7 @@ function build(estate) {
   const site = { boundary: estate.sitePlan ? estate.sitePlan.boundary : null, zones: estate.sitePlan ? estate.sitePlan.zones : [], blocks: [] };
 
   for (const b of estate.blocks) {
-    const blockGeo = { footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount, floorsCount: b.floorsCount };
+    const blockGeo = { footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount, floorsCount: b.floorsCount, wings: b.wings || null };
     const ring = S.geom.expand(b.footprint).map(P);
     const rotDeg = (b.sitePosition && b.sitePosition.rotationDeg) || 0;
     // The main facade (the longest edge) and the developer's azimuth of it: the difference turns the north.
@@ -87,10 +87,10 @@ function build(estate) {
       const n = fl[0].number, units = fl[0].units;
       const areas = []; units.forEach((u) => { areas[u.slot] = u.area; });
       const fp = S.geom.footprintOf(blockGeo, n), depth = S.geom.depthOf(blockGeo, n);
-      const floorGeo = S.geom.floor(fp, areas, { depth, lifts: b.elevators || 3 });
+      const floorGeo = S.geom.floor(fp, areas, { depth, lifts: b.elevators || 3, wings: S.geom.wingsOf(blockGeo, n) });
       const top = units.some((u) => u.kind === 'Penthouse');
       const keys = [], unitTf = [];
-      const band = S.geom.band(fp, depth, areas.map((a) => a || 1)).units;
+      const band = S.geom.band(fp, depth, areas.map((a) => a || 1), S.geom.wingsOf(blockGeo, n)).units;
       // Every layout variant of every position (PROMPT_PLANHO_GUNOGUN): a plan each; the apartment takes its own (LayoutCode
       // v1…v3) or the one of its group of floors (S.plans.layoutOf) — manifest.blocks[…].variants.
       const variantKeys = [];
@@ -118,7 +118,7 @@ function build(estate) {
             unitTf[u.slot] = { ang: round(ang, 6), tx: round(tt.x, 4), ty: round(tt.y, 4) };
           }
           if (!plans[key]) {
-            plans[key] = planRecord(S, lay, { problems, unit: band[u.slot].poly.map(P), key, block: b.code, slot: u.slot, rooms: u.rooms, area: u.area, kind: u.kind, terraceArea: u.terraceArea, northBlock, northFromApi: b.facadeAzimuthDeg != null });
+            plans[key] = planRecord(S, lay, { problems, unit: band[u.slot].poly.map(P), key, block: b.code, slot: u.slot, rooms: u.rooms, area: u.area, kind: u.kind, terraceArea: u.terraceArea, floor: n, northBlock, northFromApi: b.facadeAzimuthDeg != null });
             const errsF = collisions(plans[key], plans[key].furniture);
             if (errsF.length) problems.push(`${where}: мебель — ${errsF.join('; ')}`);
             // every bathroom has its tub or its shower (PROMPT_FORMA_CHATGPT v2: 1.5 × 1.7 with a tub, 1.2 × 1.5 with a shower)
@@ -134,7 +134,11 @@ function build(estate) {
       manifest.blocks[b.code].push({ from: Math.min(...floorsList), to: Math.max(...floorsList), floors: floorsList, slots: keys, variants: variantKeys });
       floorsOut.push({
         block: b.code, floors: floorsList, top, footprint: S.geom.expand(fp).map(P), depth,
-        corridor: floorGeo.corridor.map(P), core: { poly: floorGeo.core.poly.map(P), lifts: floorGeo.core.lifts.map((l) => l.map(P)), stair: floorGeo.core.stair.map(P), stairPoly: floorGeo.core.stairPoly ? floorGeo.core.stairPoly.map(P) : null },
+        // two wings — a corridor and a core each (cores[k].entrance), and what a shorter row leaves by the core (spare)
+        corridors: (floorGeo.corridors || [floorGeo.corridor]).map((c) => c.map(P)), spare: (floorGeo.spare || []).map((q) => q.poly.map(P)),
+        cores: (floorGeo.cores || [floorGeo.core]).map((c) => ({ entrance: c.entrance || null, poly: c.poly.map(P), lifts: c.lifts.map((l) => l.map(P)), stair: c.stair.map(P), stairPoly: c.stairPoly ? c.stairPoly.map(P) : null,
+          rooms: c.gallery ? { hall: c.hall.map(P), liftHall: c.liftHall.map(P), pass: c.pass.map(P), pram: c.pram.map(P), gallery: c.gallery.map(P) } : null })),
+        slabs: floorGeo.wings ? S.geom.slabRings(S.geom.wingsOf(blockGeo, n), 1).map((r) => r.map(P)) : [],
         units: units.map((u, k) => ({ slot: u.slot, key: keys[k], tf: unitTf[u.slot], rooms: u.rooms, area: u.area, kind: u.kind, poly: floorGeo.units[u.slot].poly.map(P), numbers: fl.map((f) => f.units.find((x) => x.slot === u.slot).number) })),
         north: northBlock,
       });

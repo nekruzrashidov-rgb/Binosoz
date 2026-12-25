@@ -17,13 +17,17 @@ public class CommercialParkingTests(SitoraApiFactory factory) : IClassFixture<Si
         .Include(b => b.Floors).ThenInclude(f => f.Apartments).OrderBy(b => b.SortOrder).ToListAsync());
 
     [Fact]
-    public async Task Floors_Minus2Minus1Parking_1and2Commercial_ApartmentsFrom3_ThreeLifts()
+    public async Task Floors_Minus2Minus1Parking_1and2Commercial_ApartmentsFrom3_TwoEntrancesByFourLifts()
     {
         // Блок C меняет тест пересчёта цен (одна база на класс) — цены сида сверяются по A и B, остальное — по всем.
         foreach (var b in await BlocksAsync())
         {
             var seededPrices = b.BlockCode != "C";
-            Assert.Equal(3, b.ElevatorsCount);
+            Assert.Equal(8, b.ElevatorsCount);
+            Assert.Equal(2, b.EntrancesCount);
+            Assert.Equal(4, b.LiftsPerEntrance);
+            Assert.All(b.Floors.Where(f => f.Number > 0).SelectMany(f => f.Apartments), a => Assert.InRange(a.Entrance ?? 0, 1, 2));
+            Assert.All(b.Floors.Where(f => f.Number < 0).SelectMany(f => f.Apartments), a => Assert.Null(a.Entrance));
             var numbers = b.Floors.Select(f => f.Number).OrderBy(n => n).ToList();
             Assert.Equal([-2, -1], numbers.Take(2));
             Assert.DoesNotContain(0, numbers);
@@ -60,7 +64,7 @@ public class CommercialParkingTests(SitoraApiFactory factory) : IClassFixture<Si
     {
         var list = await factory.CreateClient().GetFromJsonAsync<PagedResult<BuildingResponse>>("/api/v1/buildings?organization=nekruz&pageSize=100", TestJson.Options);
         var a = list!.Items.Single(b => b.BlockCode == "A");
-        Assert.Equal(3, a.ElevatorsCount);
+        Assert.Equal(8, a.ElevatorsCount);
         Assert.Equal(2 * RichTowerBlocksSeeder.ParkingSpotsPerLevel, a.ParkingSpots);
         Assert.Equal(12, a.CommercialUnits);
         var blocks = await BlocksAsync();

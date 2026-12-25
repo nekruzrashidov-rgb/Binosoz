@@ -77,7 +77,7 @@ public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheet
             var fp = BuildingTourMath.FootprintOf(b, a.Floor) ?? throw new NotFoundException(PlanNotFound);
             var units = await db.Apartments.AsNoTracking().Where(x => x.Floor.BuildingId == b.Id && x.Floor.Number == a.Floor
                     && (x.Kind == ApartmentKind.Residential || x.Kind == ApartmentKind.Penthouse)).OrderBy(x => x.PlanSlot).Select(x => new { x.PlanSlot, x.Area }).ToListAsync(ct);
-            var bands = PlanGenerator.Band(fp, BuildingTourMath.DepthOf(b, a.Floor), units.Select(u => (double)u.Area).ToArray());
+            var bands = PlanGenerator.Band(fp, BuildingTourMath.DepthOf(b, a.Floor), units.Select(u => (double)u.Area).ToArray(), WingMath.Of(b, a.Floor));
             var i = units.FindIndex(u => u.PlanSlot == a.PlanSlot);
             if (i < 0 || i >= bands.Count) throw new NotFoundException(PlanNotFound);
             var variants = PlanGenerator.Variants(bands[i], a.Rooms, i);
