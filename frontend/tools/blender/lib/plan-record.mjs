@@ -37,6 +37,8 @@ export function planRecord(S, lay, info) {
     balcony: bal ? { kind: bal.kind, room: bal.room, poly: bal.poly.map(T), area: round(bal.area, 2) } : null,
     terraceUnplaced: !!(info.terraceArea > 0 && !(bal && bal.kind === 'terrace')),
     north: (() => { const v = rot(info.northBlock, theta - ang); return { x: round(v.x), y: round(v.y), fromApi: info.northFromApi }; })(),
+    // the arrangement of the furniture and the style of the finish (S.plans.lookOf; «мебель и отделка — пример»)
+    look: lay.look || { arr: 0, style: 'modern' }, layout: lay.layoutN || 1,
     apartments: [],
   };
   // Doors: which room the leaf swings into (the room, not the hall; the entrance — into the flat; a small room — out) and

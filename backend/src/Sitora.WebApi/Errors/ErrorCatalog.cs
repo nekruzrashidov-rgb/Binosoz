@@ -237,6 +237,7 @@ public static class ErrorCatalog
         E("Дом изменён другим пользователем", "building_conflict", "Биноро корбари дигар тағйир дод", "The building was changed by another user");
         // ---------- планировки застройщика ----------
         E("Код планировки — от 1 до 32 латинских букв, цифр, дефисов", "invalid_layout_code", "Рамзи нақша — аз 1 то 32 ҳарфи лотинӣ, рақам, дефис", "The layout code is 1 to 32 Latin letters, digits, hyphens");
+        E("Коды v1, v2, v3 заняты вариантами раскладки — выберите другой код", "layout_code_reserved", "Рамзҳои v1, v2, v3 ба вариантҳои тақсимот банданд — рамзи дигар интихоб кунед", "The codes v1, v2, v3 are taken by the layout variants — choose another code");
         E("Планировка — объект JSON с контуром и комнатами", "invalid_layout", "Нақша — объекти JSON бо контур ва ҳуҷраҳо", "A layout is a JSON object with an outline and rooms");
         E("Контур планировки — от 3 до 64 вершин, без самопересечений", "invalid_layout_outline", "Контури нақша — аз 3 то 64 қулла, бе бурриши худ", "The layout outline has 3 to 64 vertices and does not cross itself");
         E("В планировке — от 1 до 30 комнат", "invalid_layout_rooms", "Дар нақша — аз 1 то 30 ҳуҷра", "A layout has 1 to 30 rooms");

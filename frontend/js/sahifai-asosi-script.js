@@ -766,7 +766,7 @@
       const areas = [];
       st.units.forEach((u) => { if (u.block === a.block && u.floor === a.floor && S.isHome(u) && u.planSlot != null) areas[u.planSlot] = u.area; });
       for (let q = 0; q < areas.length; q++) if (!(areas[q] > 0)) return null;
-      return S.plans.forUnit({ footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount }, a.floor, areas, a.planSlot, a.rooms, { terrace: a.kind === 'penthouse' });
+      return S.plans.forUnit({ footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount }, a.floor, areas, a.planSlot, a.rooms, { terrace: a.kind === 'penthouse', layoutCode: a.layoutCode });
     }
     S.site.ownLayout = ownLayout;
     // A card of the list: the apartment's own plan, status and floor, number, type, area, price; it opens it on the model.

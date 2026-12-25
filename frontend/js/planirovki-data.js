@@ -75,8 +75,8 @@
   // Real layouts of the developer (CRM → «Планировки», GET /public/{org}/layouts): code → layout; they are not scaled.
   const REAL = {};
 
-  const INNER = { hall: 1, bath: 1, wc: 1, dressing: 1 };
-  const WET = { bath: 1, wc: 1, kitchen: 1 };
+  const INNER = { hall: 1, bath: 1, bath2: 1, wc: 1, dressing: 1 };
+  const WET = { bath: 1, bath2: 1, wc: 1, kitchen: 1 };
   const P = (p) => ({ x: +p[0], y: +p[1] });
   function area(poly) { let s = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; s += a.x * b.y - b.x * a.y; } return Math.abs(s) / 2; }
   function bbox(poly) { const xs = poly.map((p) => p.x), ys = poly.map((p) => p.y); return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; }
@@ -195,6 +195,7 @@
     const bb = bbox(outline.concat(balcony ? balcony.poly : []));
     const lay = { unplaced, generated: !!own, type: Math.max(0, Math.min(4, type | 0)), code: code && (REAL[code] || CORNER[code]) ? code : null, real: !!real, outline, facade: facadeEdges, rooms, doors, windows, balcony,
       area: area0 > 0 ? area0 : roomsArea, roomsArea, exact, scale: k, x0: bb.x, y0: bb.y, w: bbox(outline).w, d: bbox(outline).h,
+      look: own && own.look ? own.look : null, layoutN: own && own.layout ? own.layout : null, layouts: own && own.layouts ? own.layouts : null,
       section: !!(own && own.section) };
     // Compatibility with the rectangular callers: the facade is y = 0 for the typical ones.
     return lay;
@@ -278,7 +279,10 @@
   // column: its width follows the kitchen's area, so a slanted end of the unit does not swell the kitchen)].
   // variant — which room is the full-depth one at the far end (0 — the living room, k — the k-th bedroom); the others are over
   // the hall. The picker tries every variant on both sides of the unit (a corner falls into the big end room).
-  function program(rooms, L, area, D, variant) {
+  // store — the layout variant with a dressing room: from the last bedroom over the hall (2–3 rooms) or at the far end of the
+  // bedroom (1 room). A big flat (the end room would be wider than 7 m: a penthouse, a big 4-room one) gets a dining room by
+  // the kitchen and, if still wide, a study; a deep one (a penthouse) — the master bedroom's own bathroom (bath2).
+  function program(rooms, L, area, D, variant, store, plain) {
     const n = Math.max(0, Math.min(4, rooms | 0));
     if (n === 0) {
       // Studio: the kitchen nook and the bath at one end, the room, the hall at the entrance under the room.
@@ -300,18 +304,126 @@
     // hall (when a bedroom is the end room) is 3.6 m wide.
     const fixed = 1.6 + kOver + over.length * GEN.bedroom;
     const bw = n === 2 ? Math.min(3.6, GEN.bedroom + Math.max(0, L - fixed - 6) / 3) : n >= 4 ? GEN.bedroom - 0.1 : GEN.bedroom;
-    const owner = n >= 4 ? over.filter((k) => k !== 'living').pop() : null;
+    // The master bedroom: the last bedroom over the hall; in the store variant of a flat without a dining room — the first one
+    // (its dressing room on the other side of the flat).
+    const bedsOver = over.filter((k) => k !== 'living');
+    const owner0 = n >= 4 ? bedsOver[bedsOver.length - 1] : null;
+    // A big flat (the end living room would be wider than 7 m: a penthouse, a big 4-room one): a dining room the whole depth of
+    // the unit next to the living room, open to it — before it (entered from the hall, the living room through it) or, in the
+    // store variant, at the far end; a study over the hall when the hall stays within its 10 %. A deep one (a penthouse) — the
+    // master bedroom's own bathroom (bath2) by its dressing room. Only with the living room at the end.
+    const big = plain !== 2 && plain !== true && n >= 3 && end === 'living' && L - fixed - 1.6 > 7;
+    const owner = n >= 4 && store && !big ? bedsOver[0] : owner0;
+    const storeIn = store && !big && n >= 2 && n <= 3 ? bedsOver[bedsOver.length - 1] || null : null;
+    const hallEst = (kOver + over.reduce((t, k) => t + (k === 'living' ? 3.6 : bw), 0)) * GEN.hall + (deep ? kOver * (Dh - Df) : 0);
+    const ensuite = big && plain !== 1 && n >= 4 && deep && !!owner;
+    const study = big && plain !== 1 && !deep && n >= 4 && L - fixed - 3.6 - 1.6 > 7 && hallEst + 3.4 * GEN.hall <= area * 0.095;
+    // The dining room is as wide as the living room needs to stay about 6 m (3.6–8 m).
+    const dw = plain === 1 ? 3.6 : Math.max(3.6, Math.min(8, L - fixed - (study ? 3.4 : 0) - 1.6 - 6.5 - (ensuite ? GEN.dressing : 0)));
     over.forEach((k) => {
       const w = k === 'living' ? 3.6 : bw;
       // From 4 rooms the master bedroom (the last bedroom over the hall) keeps a dressing room between itself and the hall,
       // entered from it: its column is split, so the hall is no longer than for the bedroom alone.
-      if (k === owner) cols.push([w - GEN.dressing, [k, k, 'hall']], [GEN.dressing, [k, 'dressing', 'hall']]);
+      // A deep master bedroom of a big flat (a penthouse): the dressing room and its own bathroom side by side behind it.
+      if (k === owner && ensuite) cols.push([w - GEN.dressing, [k, k, 'hall']], [GEN.dressing, [k, 'dressing', 'hall']], [GEN.dressing, [k, 'bath2', 'hall']]);
+      else if (k === owner || k === storeIn) cols.push([w - GEN.dressing, [k, k, 'hall']], [GEN.dressing, [k, 'dressing', 'hall']]);
       else cols.push([w, [k, k, 'hall']]);
     });
+    if (study) cols.push([3.4, ['study', 'study', 'hall']]);
+    const farDining = big && store;
+    if (big && !farDining) cols.push([dw, ['dining', 'dining', 'dining']]);
     cols.push(['rest', [end, end, end]]);
-    return { wet, cols, last: owner, variants: all.length };
+    if (farDining) cols.push([dw, ['dining', 'dining', 'dining']]);
+    // A bedroom at the end without a dressing room over the hall (1 room, or 2 with the bedroom at the end): the dressing room
+    // at its far end, behind it — as narrow as 0.9 m when the unit is short.
+    const free = L - (1.6 + kOver) - over.reduce((t, k) => t + (k === 'living' ? 3.6 : bw), 0) - 2.65;
+    const store1 = store && !storeIn && !big && /^bedroom/.test(end) && n <= 2 && free >= 0.9;
+    if (store1) cols.push([Math.min(GEN.dressing, free), [end, 'dressing', 'dressing']]);
+    // via — a room entered from another one, not from the hall: [room, from, width | 'open'].
+    const via = [];
+    if (big) via.push(farDining ? ['dining', 'living', 'open'] : ['living', 'dining', 'open']);
+    const bigOff = (plain === 2 || plain === true) && n >= 3 && end === 'living' && L - fixed - 1.6 > 7;
+    return { wet, cols, last: owner || storeIn || (store1 ? end : null), variants: all.length, big, bigOff, store: !!(storeIn || store1 || farDining || (owner && owner !== owner0)), via,
+      open: cols[2] && /^(living|dining)$/.test(cols[2][1][0]) ? cols[2][1][0] : null };
   }
 
+  // The wet zone of a plan (kitchen, bath — by the risers): their polygons, rounded to the centimetre.
+  const wetSig = (g) => g.rooms.filter((r) => r[0] === 'kitchen' || r[0] === 'bath').map((r) => r[0] + ':' + r[1].map((p) => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ')).join('|');
+  const roomSig = (g) => g.rooms.map((r) => r[0] + ':' + area(r[1].map(P)).toFixed(1)).join('|');
+
+  // The layout variants of a position (PROMPT_PLANHO_GUNOGUN, PR А): the first is the plan the picker finds (every end room
+  // on both sides, the fewest failed checks); the others keep its side, so the kitchen and the bath stand on the same risers
+  // through all the floors, and differ in the dry rooms — another end room (a kitchen-living room when the living room comes
+  // next to the kitchen), a dressing room. A variant with more failed checks than the first, or another wet zone, is not one.
+  // Up to 3; a studio has one (its bath takes the whole depth of the unit).
+  // The variants of a position are the same on every floor of its group and for every card: computed once (the catalog draws
+  // hundreds of apartments; one position takes ~50 ms).
+  const VCACHE = new Map();
+  function variants(unit, rooms, opts) {
+    opts = opts || {};
+    const ck = JSON.stringify([unit.poly, unit.area, unit.depth, rooms | 0, !!opts.mirror, opts.prefer | 0, !!opts.terrace, opts.code || null]);
+    if (VCACHE.has(ck)) return VCACHE.get(ck);
+    if (VCACHE.size > 500) VCACHE.clear();
+    const out = variantsOf(unit, rooms, opts);
+    VCACHE.set(ck, out);
+    return out;
+  }
+  function variantsOf(unit, rooms, opts) {
+    if (unit.section) return sectionVariants(unit, rooms, opts);
+    const prefer = !!opts.mirror, n = Math.max(0, Math.min(4, rooms | 0)), count = n >= 2 ? n : 1, v0 = (opts.prefer | 0) % count;
+    const large = unit.area >= 150 && n >= 3;
+    // The share of the living room in the flat; the score of a plan: the failed checks first, then (150 m² and more) the living
+    // room at the end and not over 40 % of the flat, then the split of a big flat.
+    const share = (g) => g.rooms.filter((r) => r[0] === 'living').reduce((t, r) => t + area(r[1].map(P)), 0) / unit.area;
+    const score = (g, v) => check(layout(rooms, unit.area, null, g), rooms).length * 8 + (large && v !== 0 ? 4 : 0) + (large && share(g) > 0.4 ? 2 : 0) + (g.big ? 0 : 1);
+    let best = null;
+    // plain: 0 — as the rules say, 1 — only a narrow dining room (3.6 m; no study, no own bathroom), 2 — no split (none fits).
+    // A big flat may have its dining room at the far end (store) when it does not fit by the living room.
+    for (let vi = 0; vi < count; vi++) for (const m of [prefer, !prefer]) for (const plain of [0, 1, 2]) for (const store of [false, true]) {
+      const vq = (v0 + vi) % count;
+      const g = generate(unit, rooms, Object.assign({}, opts, { mirror: m, variant: vq, store, plain, pick: false, layout: null }));
+      if (!g || (plain === 2 && !g.bigOff) || (plain === 1 && !g.big) || (store && !g.big)) continue;
+      // a big flat split (a dining room by the living room) wins over the same number of failed checks without it; a flat of
+      // 150 m² and more keeps the living room at the end (a bedroom there would be 40–80 m²)
+      const e = score(g, vq);
+      if (!best || e < best.e) best = { g, e, m, v: vq, plain, store };
+    }
+    if (!best) return [];
+    const list = [best.g], seen = new Set([roomSig(best.g)]), wet0 = wetSig(best.g), cands = [];
+    // a big flat: also the other width of its dining room (as the rules say / narrow)
+    for (const plain of best.g.big ? [best.plain, 1 - best.plain] : [best.plain]) {
+      for (let vi = 0; vi < count; vi++) if (vi || plain !== best.plain) cands.push({ v: (best.v + vi) % count, store: false, plain });
+      for (let vi = 0; vi < count; vi++) cands.push({ v: (best.v + vi) % count, store: !best.store, plain });
+    }
+    for (const c of cands) {
+      if (list.length >= 3) break;
+      const g = generate(unit, rooms, Object.assign({}, opts, { mirror: best.m, variant: c.v, store: c.store, plain: c.plain, pick: false, layout: null }));
+      if (!g || (c.store && !g.store) || (c.plain === 2 && !g.bigOff) || (best.g.big && !g.big) || wetSig(g) !== wet0) continue;
+      if ((best.g.big || (large && best.v === 0)) && c.v !== best.v) continue;
+      if (score(g, c.v) > best.e || (large && share(g) > 0.4)) continue;
+      const sg = roomSig(g); if (seen.has(sg)) continue;
+      seen.add(sg); list.push(g);
+    }
+    list.forEach((g, i) => { g.layout = i + 1; g.layouts = list.length; });
+    return list;
+  }
+
+  // The variant of an apartment: its own (Apartment.LayoutCode «v1»…«v3», CRM), otherwise by the group of floors — 3–8, 9–14,
+  // 15 and up (floors below 3 are in the first) — turned by the position, so two groups one over the other never get the same
+  // variant (when the position has two or more) and the positions of one floor differ.
+  const GROUP = { from: 3, size: 6, count: 3 };
+  function groupOf(floor) { return Math.min(GROUP.count - 1, Math.floor(Math.max(0, (floor | 0) - GROUP.from) / GROUP.size)); }
+  function layoutOf(code, floor, slot, count) {
+    const m = /^v([1-3])$/.exec(String(code || ''));
+    if (m && +m[1] <= count) return +m[1];
+    return count > 0 ? ((groupOf(floor) + (slot | 0)) % count) + 1 : 1;
+  }
+  // The look of a plan — the same on the drawing, the colour plan and in the 3D tour, for every apartment with this plan:
+  // arr — the arrangement of the furniture (0–2: the bed at another wall, a corner or a straight sofa, the table by the
+  // window or in the middle); style — the finish of the example (modern, classic, dark, light). Both follow the position and
+  // the variant, so two neighbours on a floor never share a style (slot + 2·variant differs by an odd number).
+  const STYLES = ['modern', 'classic', 'dark', 'light'];
+  function lookOf(slot, lay) { const k = Math.max(1, lay | 0) - 1; return { arr: ((slot | 0) + k) % 3, style: STYLES[((slot | 0) + 2 * k) % 4] }; }
 
   // ---------- a corridor section (решение владельца 24.12, PROMPT_FORMA_CHATGPT v2) ----------
   // The apartment is a rectangle F (along the facade) × D (to the corridor); every room a rectangle, every wall square.
@@ -340,6 +452,49 @@
   // the axis width the generator gives a room (a bathroom — wide enough for a tub)
   // walls — what the walls on both sides take: a room between rooms 0.12, at a party wall 0.16, at an end wall (the facade) 0.26
   const minW = (key, n, walls) => (key === 'bath' || key === 'bath2' ? RULE.clear.tub[0] + 0.1 : key === 'hall' ? RULE.clear.hall : key === 'dining' ? RULE.clear.bedroom : clearMin(key, n)) + (walls == null ? RULE.walls : walls);
+  // The order of the dry rooms along the facade, after the wet column (PROMPT_PLANHO_GUNOGUN on the section): the rooms over
+  // the hall and the end room. order 0 — the bedrooms over the hall, the living room at the end; 1 — the living room by the
+  // kitchen, the last bedroom at the end; 2 (3–4 rooms) — the living room between the bedrooms. A kitchen-living room (open)
+  // and a one-room flat have one order. null — no such order.
+  function sectionOrder(n, open, v) {
+    const beds = n === 1 ? ['bedroom'] : ['bedroom', 'bedroom2', 'bedroom3'].slice(0, Math.max(0, n - 1));
+    if (n <= 1) return v ? null : { over: [], end: 'bedroom' };
+    if (open) return v ? null : { over: ['living'].concat(beds.slice(0, -1)), end: beds[beds.length - 1] };
+    if (v === 0) return { over: beds, end: 'living' };
+    if (v === 1) return { over: ['living'].concat(beds.slice(0, -1)), end: beds[beds.length - 1] };
+    if (v === 2 && n >= 3) return { over: [beds[0], 'living'].concat(beds.slice(1, -1)), end: beds[beds.length - 1] };
+    return null;
+  }
+  // The plan of a section apartment: the separate kitchen first; a kitchen-living room when the rooms do not fit along the facade.
+  function sectionPick(unit, rooms, opts) {
+    const g = sectionPlan(unit, rooms, Object.assign({}, opts, { open: false, order: 0 }));
+    if ((rooms | 0) < 2 || !checkV2(layout(rooms, unit.area, null, g), rooms).errors.length) return g;
+    const g2 = sectionPlan(unit, rooms, Object.assign({}, opts, { open: true, order: 0 }));
+    return checkV2(layout(rooms, unit.area, null, g2), rooms).errors.length <= checkV2(layout(rooms, unit.area, null, g), rooms).errors.length ? g2 : g;
+  }
+  // The layout variants of a section apartment: the first is its plan (sectionPick); the others keep the wet column — the
+  // kitchen and the bath on the same risers through all the floors (wetSig) — and change the order of the dry rooms. A variant
+  // with more failed checks than the first, a living room over 40 % of the flat, a bedroom at the end over 25 m² or a repeat is
+  // not one.
+  function sectionVariants(unit, rooms, opts) {
+    const n = Math.max(0, Math.min(4, rooms | 0));
+    const errs = (g) => checkV2(layout(rooms, unit.area, null, g), rooms).errors.length;
+    const share = (g, k) => g.rooms.filter((r) => r[0] === k).reduce((t, r) => t + area(r[1].map(P)), 0);
+    const base = sectionPick(unit, rooms, opts), list = [base], e0 = errs(base), wet0 = wetSig(base), seen = new Set([roomSig(base)]);
+    if (n >= 2 && !base.open) {
+      for (let v = 1; v <= 2; v++) {
+        const g = sectionPlan(unit, rooms, Object.assign({}, opts, { open: false, order: v }));
+        if (!g || wetSig(g) !== wet0 || errs(g) > e0) continue;
+        const end = sectionOrder(n, false, v).end;
+        if (share(g, 'living') > 0.4 * unit.area || share(g, end) > 25) continue;
+        const sg = roomSig(g); if (seen.has(sg)) continue;
+        seen.add(sg); list.push(g);
+      }
+    }
+    list.forEach((g, i) => { g.layout = i + 1; g.layouts = list.length; });
+    return list;
+  }
+
   function sectionPlan(unit, rooms, opts) {
     const sec = unit.section, F = sec.F, D = sec.D, n = Math.max(0, Math.min(4, rooms | 0)), h = RULE.hall;
     const mirror = sec.endStart ? true : sec.endEnd ? false : !!opts.mirror;
@@ -364,7 +519,9 @@
       let bDepth = bathD;
       if (n === 1 && F - wk < minW('bedroom', n, endWalls0)) { wb = RULE.clear.shower[0] + THICK.inner / 2 + THICK.party / 2 + 0.14; wk = Math.max(minW('kitchen'), kTarget / Df, wb + bay); bDepth = Math.max(bathD, 2.4); }
       const beds = n === 1 ? ['bedroom'] : ['bedroom', 'bedroom2', 'bedroom3'].slice(0, n - 1);
-      const endKey = n === 1 ? 'bedroom' : open ? beds[beds.length - 1] : 'living', over = n === 1 ? [] : open ? ['living'].concat(beds.slice(0, -1)) : beds;
+      const ord = sectionOrder(n, open, opts.order | 0);
+      if (!ord) return null;
+      const endKey = ord.end, over = ord.over;
       const bedW = Math.max(minW('bedroom', n), (deep - RULE.walls) / R + RULE.walls, 3.0);
       let rest = F - wk - over.reduce((t, k) => t + (k === 'living' ? Math.max(minW('living', n), (deep - RULE.walls) / R + RULE.walls) : bedW), 0);
       // the end room: the whole depth if it keeps the proportion, otherwise over the hall
@@ -373,7 +530,8 @@
       // narrow bedrooms (down to the minimum) when the end room is short of its own minimum
       let bw = bedW;
       const endWalls = sec.endStart || sec.endEnd ? THICK.inner / 2 + THICK.outer / 2 + 0.01 : THICK.inner / 2 + THICK.party / 2 + 0.01;
-      const endMin = Math.max(minW(endKey, n, endWalls), (endDepth - RULE.walls) / R + RULE.walls);
+      // (a bedroom at the end of a variant: 10 cm over its proportion, the end and party walls are thicker than the allowance)
+      const endMin = Math.max(minW(endKey, n, endWalls), (endDepth - RULE.walls) / R + RULE.walls) + ((opts.order | 0) > 0 ? 0.1 : 0);
       const owMin = (k) => Math.max(minW(k, n), (deep - RULE.walls) / R + RULE.walls);
       if (rest < endMin && over.length) { bw = Math.max(minW('bedroom', n), (deep - RULE.walls) / R + RULE.walls, (F - wk - endMin) / over.length); rest = F - wk - over.length * bw; }
       // a kitchen-living room: the bath the whole width under the kitchen (the kitchen has no door to the hall)
@@ -381,7 +539,16 @@
       cells.push(['kitchen', 0, 0, wk, Dk], ['bath', 0, Dk, open ? wk : wb, D]);
       if (!open && wk - wb > 1e-6) cells.push(['hall', wb, Dk, wk, D]);
       let x = wk;
-      over.forEach((k) => { const w = k === 'living' ? Math.max(owMin('living'), F - x - (over.length - 1) * bw - endMin) : bw; cells.push([k, x, 0, x + w, deep], ['hall', x, deep, x + w, D]); x += w; });
+      // a living room over the hall longer than its proportion (a variant of a big flat): the rest goes to a dining room before
+      // it (at least its minimum), open to it, up to 6 m, and the rest of that to a study (entered from the hall)
+      const capL = 2.1 * (deep - RULE.walls) + RULE.walls;
+      over.forEach((k, i) => { let w = k === 'living' ? Math.max(owMin('living'), F - x - (over.length - 1 - i) * bw - endMin) : bw;
+        if (k === 'living' && (opts.order | 0) > 0 && w > capL && w - minW('dining') >= owMin('living')) {
+          let extra = Math.max(w - capL, minW('dining')); w -= extra;
+          const sw = extra > 6 && extra - 6 >= minW('dining') ? extra - 6 : 0;
+          if (sw) { cells.push(['study', x, 0, x + sw, deep], ['hall', x, deep, x + sw, D]); x += sw; extra -= sw; }
+          cells.push(['dining', x, 0, x + extra, deep], ['hall', x, deep, x + extra, D]); x += extra;
+        } cells.push([k, x, 0, x + w, deep], ['hall', x, deep, x + w, D]); x += w; });
       // the end room; split when it is wider than its proportion allows (a dining room before it, open to it)
       let ew = F - x;
       // (and when the living room would take more than 40 % of the flat: the dining room takes the rest over 35 %)
@@ -417,7 +584,7 @@
     // the frame: a point (x, y) of the plan is o + u·x + n·y of the block (u along the facade, n into the unit)
     const ang = Math.atan2(sec.u.y, sec.u.x), c = Math.cos(-ang), sn = Math.sin(-ang);
     const x0 = sec.o.x * c - sec.o.y * sn, y0 = sec.o.x * sn + sec.o.y * c;
-    return { code: null, generated: true, section: true, outline, facade: [...new Set(facade)].sort(), rooms: rr, doors, entrance: hallI, balcony: null, frame: { ang, x0, y0 } };
+    return { code: null, generated: true, section: true, open: n >= 2 && !!opts.open, outline, facade: [...new Set(facade)].sort(), rooms: rr, doors, entrance: hallI, balcony: null, frame: { ang, x0, y0 } };
   }
 
   // The rules of a plan (PROMPT_FORMA_CHATGPT v2, решение владельца 24.12): walls square, every room a rectangle (the hall may be
@@ -476,32 +643,19 @@
   function generate(unit, rooms, opts) {
     opts = opts || {};
     if (unit && unit.section) {
-      // the separate kitchen first; a kitchen-living room when the rooms do not fit along the facade
-      const g = sectionPlan(unit, rooms, Object.assign({}, opts, { open: false }));
-      if ((rooms | 0) < 2 || !checkV2(layout(rooms, unit.area, null, g), rooms).errors.length) return g;
-      const g2 = sectionPlan(unit, rooms, Object.assign({}, opts, { open: true }));
-      return checkV2(layout(rooms, unit.area, null, g2), rooms).errors.length <= checkV2(layout(rooms, unit.area, null, g), rooms).errors.length ? g2 : g;
+      const list = variants(unit, rooms, opts);
+      return list[Math.max(1, Math.min(list.length, opts.layout | 0 || 1)) - 1];
     }
     if (opts.mirror === undefined || opts.pick) {
-      // Every end-room variant on both sides; the fewest failed checks wins (a tie — the first: the living room at the end,
-      // the side by the slot's parity).
-      // The first variant tried is the slot's own (opts.prefer), so equal positions of a symmetric block get different plans.
-      const prefer = !!opts.mirror, n = Math.max(0, Math.min(4, rooms | 0)), count = n >= 2 ? n : 1, v0 = (opts.prefer | 0) % count;
-      let best = null;
-      for (let vi = 0; vi < count; vi++) for (const m of [prefer, !prefer]) {
-        const vq = (v0 + vi) % count;
-        const g = generate(unit, rooms, Object.assign({}, opts, { mirror: m, variant: vq, pick: false }));
-        if (!g) continue;
-        const e = check(layout(rooms, unit.area, null, g), rooms).length;
-        if (!best || e < best.e) best = { g, e };
-      }
-      return best && best.g;
+      const list = variants(unit, rooms, opts);
+      if (!list.length) return null;
+      return list[Math.max(1, Math.min(list.length, opts.layout | 0 || 1)) - 1];
     }
     const D = unit.depth || (S.geom && S.geom.DEPTH.residential) || 6;
     if (!unit.stations || unit.stations.length < 2) return null;
     const st = refine(unit.stations), L = st[st.length - 1].s;
     if (!(L > 0)) return null;
-    const prog = program(rooms, L, unit.area, D, opts.variant);
+    const prog = program(rooms, L, unit.area, D, opts.variant, opts.store, opts.plain);
     const wet = Math.min(prog.wet, D * 0.45), hall = Math.min(GEN.hall, wet);
     const rows = [0, D - wet, D - hall, D].filter((v, i, a) => i === 0 || v - a[i - 1] > 1e-6);
     // Row index of each logical row (a studio has no middle row: its hall is as deep as the bath).
@@ -522,11 +676,13 @@
       return len;
     }
     // From s0 towards dir (+1 / −1): the nearest s where the column is w wide on the facade and on the corridor line.
-    function advance(s0, w, dir) {
-      const lim = dir > 0 ? L : 0;
+    // loose — a room the whole depth by its facade (the dining room of a big flat): only its facade is w wide, a corner may
+    // narrow its corridor side.
+    function advance(s0, w, dir, loose) {
+      const lim = dir > 0 ? L : 0, wide = (a, b) => (loose ? lineLen(a, b, 0) : Math.min(lineLen(a, b, 0), lineLen(a, b, D)));
       let lo = s0, hi = lim;
-      if (Math.min(lineLen(s0, lim, 0), lineLen(s0, lim, D)) < w) return null;
-      for (let it = 0; it < 50; it++) { const mid = (lo + hi) / 2; if (Math.min(lineLen(s0, mid, 0), lineLen(s0, mid, D)) < w) lo = mid; else hi = mid; }
+      if (wide(s0, lim) < w) return null;
+      for (let it = 0; it < 50; it++) { const mid = (lo + hi) / 2; if (wide(s0, mid) < w) lo = mid; else hi = mid; }
       return hi;
     }
     // Area of the cell [s0, s1] × [d0, d1] on the plan.
@@ -536,7 +692,7 @@
     }
     // A column from s0 towards dir: at least w wide (advance) and, for the wet column, as wide as its kitchen's area needs.
     function place(s0, c, dir) {
-      const x = advance(s0, c.w, dir);
+      const x = advance(s0, c.w, dir, c.loose);
       if (x == null || !c.front) return x;
       const lim = dir > 0 ? L : 0, Df = rows[1];
       if (cellArea(s0, x, 0, Df) >= c.front) return x;
@@ -546,7 +702,7 @@
       return hi;
     }
     // Columns: the fixed ones from the unit's ends inwards, the 'rest' column between them; mirrored for the other side.
-    let cols = prog.cols.map((c) => ({ w: c[0], cells: c[1], front: c[2] || 0 }));
+    let cols = prog.cols.map((c) => ({ w: c[0], cells: c[1], front: c[2] || 0, loose: c[1][0] === 'dining' }));
     if (opts.mirror) cols.reverse();
     const ri = cols.findIndex((c) => c.w === 'rest');
     const xs = new Array(cols.length + 1); xs[0] = 0; xs[cols.length] = L;
@@ -555,6 +711,8 @@
     for (let q = cols.length - 1; q > ri && ok; q--) { const x = place(xs[q + 1], cols[q], -1); if (x == null) ok = false; else xs[q] = x; }
     const restMin = prog.restMin || 2.6;
     if (ok && xs[ri + 1] - xs[ri] < restMin) ok = false;
+    // a big flat split that does not fit is no plan (the picker takes the narrower dining room or none)
+    if (!ok && prog.big) return null;
     if (!ok) {
       // A unit too short for its program: the widths shrink in proportion (the checks will say what does not fit).
       const fixedSum = cols.reduce((t, c) => t + (c.w === 'rest' ? 0 : c.w), 0), k = Math.min(1, (L - restMin) / fixedSum);
@@ -599,7 +757,11 @@
     rr.forEach((r, i) => {
       if (i === hallI) return;
       if (r[0] === 'kitchen' && (rooms | 0) === 0) { doors.push([i, idx('living'), 'open']); return; }
-      if (r[0] === 'dressing') { doors.push([idx(prog.last), i, 0.8]); return; }
+      if (r[0] === 'dressing' || r[0] === 'bath2') { doors.push([idx(prog.last), i, 0.8]); return; }
+      const v = prog.via && prog.via.find((x) => x[0] === r[0]);
+      if (v) { doors.push([idx(v[1]), i, v[2]]); return; }
+      // A kitchen-living (or kitchen-dining) room: the kitchen opens to the room next to it, without a door.
+      if (r[0] === 'kitchen' && prog.open) { doors.push([hallI, i, GEN.door]); doors.push([i, idx(prog.open), 'open']); return; }
       doors.push([hallI, i, r[0] === 'bath' || r[0] === 'wc' ? 0.8 : GEN.door]);
     });
     let balcony = null;
@@ -611,7 +773,7 @@
     }
     // frame: the plan's own axes in the block's outline — a point of the plan (x, y) is rot⁻¹(x + x0, y + y0) of the block
     // (the 3D tour stands the apartment exactly where it is in its block: js/rich-site.js)
-    return { code: opts.code || null, generated: true, outline, facade, rooms: rr, doors, entrance: hallI, balcony, frame: { ang, x0, y0 } };
+    return { code: opts.code || null, generated: true, outline, facade, rooms: rr, doors, entrance: hallI, balcony, frame: { ang, x0, y0 }, store: !!prog.store, bigOff: !!prog.bigOff, big: !!prog.big };
   }
 
   // The unit's stations refined: between two stations the facade piece AB and the corridor piece ab are parallel; the feet
@@ -730,11 +892,17 @@
     if (!S.geom || !block || !block.footprint || !areas || !areas.length || slot == null || slot < 0 || slot >= areas.length) return null;
     const plan = S.geom.band(S.geom.footprintOf(block, n), S.geom.depthOf(block, n), areas.map((a) => a || 1));
     const unit = plan.units[slot];
-    return unit ? generate(unit, rooms, Object.assign({ mirror: slot % 2 === 1, prefer: Math.floor(slot / 2), pick: true }, o || {})) : null;
+    if (!unit) return null;
+    o = o || {};
+    const list = variants(unit, rooms, Object.assign({ mirror: slot % 2 === 1, prefer: Math.floor(slot / 2) }, o));
+    if (!list.length) return null;
+    const g = list[layoutOf(o.layoutCode, n, slot, list.length) - 1];
+    g.look = lookOf(slot, g.layout);
+    return g;
   }
 
   S.plans = {
-    layout, walls, validate, check, checkV2, RULE, clearMin, generate, forUnit, area: (poly) => area(poly.map(P)), THICK, COEF, innerRect,
+    layout, walls, validate, check, checkV2, RULE, clearMin, generate, sectionPlan, variants, forUnit, layoutOf, groupOf, lookOf, STYLES, GROUP, wetSig, area: (poly) => area(poly.map(P)), THICK, COEF, innerRect,
     types: [0, 1, 2, 3], corners: Object.keys(CORNER),
     nominalArea: (type) => Math.round(layout(type, 0).roomsArea * 10) / 10,
     // Real layouts from the API: [{ code, layout }]; a layout with a real code is drawn without «концепт».

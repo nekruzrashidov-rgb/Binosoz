@@ -16,10 +16,11 @@ namespace Sitora.Domain.Common;
 public static class BuildingTourMath
 {
     public const double MinWindowWall = 0.9, WindowPairWall = 4.8;
-    private static readonly HashSet<string> NoWindow = ["hall", "bath", "wc", "dressing"];
+    private static readonly HashSet<string> NoWindow = ["hall", "bath", "bath2", "wc", "dressing"];
     private static readonly string[] Sides = ["N", "E", "S", "W"];
 
-    public sealed record UnitInput(Guid Id, int PlanSlot, int Rooms, decimal Area);
+    // LayoutCode — вариант раскладки квартиры (v1…v3, PlanGenerator.LayoutOf); иначе — по группе этажей.
+    public sealed record UnitInput(Guid Id, int PlanSlot, int Rooms, decimal Area, string? LayoutCode = null);
 
     public sealed record Windows(int Count, IReadOnlyList<string>? Sides);
 
@@ -61,11 +62,11 @@ public static class BuildingTourMath
         var rot = b.SitePosition?.RotationDeg ?? 0;
         var delta = b.FacadeAzimuthDeg is { } az ? Normalize(az - MainFacadeAzimuth(b)) : (double?)null;
         var key = string.Join("|", fp.Select(p => string.Join(",", p))) + $"#{depth}#{rot}#{delta}#"
-                  + string.Join(";", ordered.Select(x => $"{x.u.Rooms}:{x.u.Area}"));
+                  + string.Join(";", ordered.Select(x => $"{x.u.Rooms}:{x.u.Area}:{PlanGenerator.LayoutOf(x.u.LayoutCode, floor, x.u.PlanSlot, 3)}")) + $"#{floor}";
 
         if (!Cache.TryGetValue(key, out var byOrder))
         {
-            byOrder = Compute(fp, depth, rot, delta, ordered.Select(x => x.u).ToList());
+            byOrder = Compute(fp, depth, rot, delta, ordered.Select(x => x.u).ToList(), floor);
             if (Cache.Count >= CacheLimit)
                 Cache.Clear();
             Cache[key] = byOrder;
@@ -76,7 +77,7 @@ public static class BuildingTourMath
         return result;
     }
 
-    private static IReadOnlyList<Windows?> Compute(List<double[]> fp, double depth, double rot, double? delta, List<UnitInput> units)
+    private static IReadOnlyList<Windows?> Compute(List<double[]> fp, double depth, double rot, double? delta, List<UnitInput> units, int floor)
     {
         try
         {
@@ -87,7 +88,9 @@ public static class BuildingTourMath
             {
                 if (slot >= bands.Count) { list.Add(null); continue; }
                 var unit = bands[slot];
-                var plan = PlanGenerator.Generate(unit, units[slot].Rooms, slot);
+                var variants = PlanGenerator.Variants(unit, units[slot].Rooms, slot);
+                if (variants.Count == 0) { list.Add(null); continue; }
+                var plan = variants[PlanGenerator.LayoutOf(units[slot].LayoutCode, floor, slot, variants.Count) - 1];
                 // окна — проёмы плана (как на сайте, planirovki-data.js layout: PROMPT_FORMA_CHATGPT v2): на стену комнаты по
                 // фасаду до 4,8 м — одно, длиннее — два; санузел, прихожая и гардеробная без окон
                 var pairs = new HashSet<(int Room, string Side)>();

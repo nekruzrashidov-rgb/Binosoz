@@ -125,6 +125,8 @@ Binosoz/
         │                                 на сервере тот же — PlanGenerator.cs, эталон plans-golden.json), типовые — для дома без блоков;
         │                                 блок-прямоугольник — коридорная секция 16 м (S.geom.section): комнаты прямоугольные, размеры
         │                                 в чистоте и пропорция 1 : 2,2 (checkV2 = PlanGenerator.CheckV2; docs/DECISIONS.md «Форма блоков — простая»)
+        │                                 2–3 варианта раскладки позиции (S.plans.variants, стояки на месте), вариант квартиры —
+        │                                 LayoutCode v1–v3 или по группе этажей 3–8/9–14/15+ (S.plans.layoutOf = PlanGenerator.LayoutOf)
         ├── galereya-script.js, dar-borai-mo-script.js ← /gallery (фото Душанбе + планировки), /about
         ├── eko-pasport-script.js   ← «зелёная» часть (S.eco): эко-паспорт, расходы на энергию, «Зелёный эффект», формы CRM
         ├── siyosati-mahfiyat-script.js ← /privacy: политика конфиденциальности (тексты privacy.*; сверять с кодом при изменениях)

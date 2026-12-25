@@ -1,5 +1,5 @@
 // The apartment inside (PROMPT_3D_KVARTIRA, 20.12): the windows of the facade, furniture on the floor and at the walls, the first
-// look at every room, shadows only of the apartment itself, the note «Мебель — пример»; the yard's hint, the sky and the compass.
+// look at every room, shadows only of the apartment itself, the note «Мебель и отделка — пример»; the yard's hint, the sky and the compass.
 // RT.furniture() — the things and the windows of the apartment, RT.place() — where the visitor is and whose shadows are drawn.
 const { test, expect } = require('@playwright/test');
 const { mockComplex, BLOCKS } = require('./complex-mock');
@@ -71,10 +71,10 @@ test.describe('3D tour flat', () => {
     expect(errors).toEqual([]);
   });
 
-  test('«Мебель — пример» is in sight in every room and on the 3D plan, not in the lobby', async ({ page }) => {
+  test('«Мебель и отделка — пример» is in sight in every room and on the 3D plan, not in the lobby', async ({ page }) => {
     const errors = await open(page);
     await page.evaluate(() => { window.RT.select(1, 10, 4); document.getElementById('goFlat').click(); });
-    for (const i of [1, 0]) { await page.locator('#roomNav button').nth(i).evaluate((b) => b.click()); await expect(page.locator('#flatNote')).toBeVisible(); await expect(page.locator('#flatNote')).toContainText('Мебель — пример'); }
+    for (const i of [1, 0]) { await page.locator('#roomNav button').nth(i).evaluate((b) => b.click()); await expect(page.locator('#flatNote')).toBeVisible(); await expect(page.locator('#flatNote')).toContainText('Мебель и отделка — пример'); }
     await page.locator('#locations button').first().evaluate((b) => b.click()); await expect(page.locator('#flatNote')).toBeHidden();
     expect(errors).toEqual([]);
   });

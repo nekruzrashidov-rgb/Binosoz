@@ -852,7 +852,7 @@
         async function drawApts() {
           const fl = floors.find((f) => String(f.id) === String(floorId)); holder.replaceChildren(S.skeleton(4, 38));
           const list = (await S.api.floorApartments(fl)).sort((a, c) => (a.planSlot || 0) - (c.planSlot || 0));
-          holder.replaceChildren(S.tbl([{ label: '№', render: (a) => h('b', null, a.number) }, { label: t('cat.slot'), render: (a) => a.planSlot }, { label: t('f.rooms'), render: (a) => S.fmt.rooms(a.rooms) }, { label: t('f.area'), r: true, num: true, render: (a) => S.fmt.area(a.area) }, { label: t('cat.pps'), r: true, num: true, render: (a) => S.fmt.n(a.pricePerSqm) }, { label: t('deal.price'), r: true, num: true, render: (a) => S.fmt.money(a.price, a.currency) }, { label: t('deal.stage'), render: (a) => S.statusChip(a.status) }, { label: '', r: true, render: (a) => h('span', { class: 'row', style: { justifyContent: 'flex-end', gap: '6px', flexWrap: 'nowrap' } }, h('button', { class: 'btn ghost sm', onclick: () => aptForm(a, fl, drawApts) }, t('common.edit')), a.status === 'free' || a.status === 'onrequest' ? h('button', { class: 'btn soft sm', onclick: async (e) => { await S.busy(e.currentTarget, async () => { try { await S.api.onRequest(a.id, a.status === 'free'); drawApts(); } catch (er) { S.err(er); } }); } }, a.status === 'free' ? t('cat.toRequest') : t('cat.toFree')) : null) }], list, { empty: t('cat.noApts'), rowClass: (a) => 'apt-st st-' + a.status }));
+          holder.replaceChildren(S.tbl([{ label: '№', render: (a) => h('b', null, a.number) }, { label: t('cat.slot'), render: (a) => a.planSlot }, { label: t('f.rooms'), render: (a) => S.fmt.rooms(a.rooms) }, { label: t('f.area'), r: true, num: true, render: (a) => S.fmt.area(a.area) }, { label: t('cat.pps'), r: true, num: true, render: (a) => S.fmt.n(a.pricePerSqm) }, { label: t('deal.price'), r: true, num: true, render: (a) => S.fmt.money(a.price, a.currency) }, { label: t('deal.stage'), render: (a) => S.statusChip(a.status) }, { label: '', r: true, render: (a) => h('span', { class: 'row', style: { justifyContent: 'flex-end', gap: '6px', flexWrap: 'nowrap' } }, h('button', { class: 'btn ghost sm', onclick: () => aptForm(a, fl, drawApts, { building: b, list }) }, t('common.edit')), a.status === 'free' || a.status === 'onrequest' ? h('button', { class: 'btn soft sm', onclick: async (e) => { await S.busy(e.currentTarget, async () => { try { await S.api.onRequest(a.id, a.status === 'free'); drawApts(); } catch (er) { S.err(er); } }); } }, a.status === 'free' ? t('cat.toRequest') : t('cat.toFree')) : null) }], list, { empty: t('cat.noApts'), rowClass: (a) => 'apt-st st-' + a.status }));
         }
         drawApts();
       },
@@ -1449,13 +1449,51 @@
       } catch (e) { holder.replaceChildren(h('div', { class: 'form-err' }, e.message)); }
     }
 
-    function aptForm(a, floor, done) {
+    // The layout variants of an apartment of a block (PROMPT_PLANHO_GUNOGUN): 2–3 plans of its position with the kitchen and the
+    // bath on the same risers; by default — by the group of floors (3–8, 9–14, 15 and up), here — the apartment's own one
+    // (LayoutCode v1…v3; a developer's own layout code is kept as it is). Owner, ObjectAdmin, Content; the server writes AuditLog.
+    function layoutPicker(a, ctx) {
+      const b = ctx && ctx.building;
+      if (!a || !b || !b.footprint || a.planSlot == null || !S.plans || !S.plans.variants || !S.site || !S.site.drawFloorPlan || !S.isHome || !S.isHome(a)) return null;
+      if (a.layoutCode && !/^v[1-3]$/.test(a.layoutCode)) return null;
+      const areas = []; (ctx.list || []).forEach((u) => { if (u.planSlot != null && S.isHome(u)) areas[u.planSlot] = u.area; });
+      for (let q = 0; q < areas.length; q++) if (!(areas[q] > 0)) return null;
+      const block = { footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount };
+      const unit = S.geom.band(S.geom.footprintOf(block, a.floor), S.geom.depthOf(block, a.floor), areas).units[a.planSlot];
+      if (!unit) return null;
+      const list = S.plans.variants(unit, a.rooms, { mirror: a.planSlot % 2 === 1, prefer: Math.floor(a.planSlot / 2), terrace: a.kind === 'penthouse' });
+      if (list.length < 2) return null;
+      const byFloor = S.plans.layoutOf(null, a.floor, a.planSlot, list.length);
+      let cur = /^v[1-3]$/.test(a.layoutCode || '') ? a.layoutCode : '';
+      const opts = [{ code: '', n: byFloor, label: t('cat.layoutAuto', { n: byFloor }) }].concat(list.map((g, i) => ({ code: 'v' + (i + 1), n: i + 1, label: t('cat.layoutN', { n: i + 1 }) })));
+      const row = h('div', { class: 'layout-picks', role: 'radiogroup', 'aria-label': t('cat.layout') });
+      const draw = () => row.querySelectorAll('button').forEach((x) => { const on = x.dataset.code === cur; x.setAttribute('aria-checked', String(on)); x.tabIndex = on ? 0 : -1; x.classList.toggle('on', on); });
+      // a radio group: the arrows move the choice
+      row.addEventListener('keydown', (e) => {
+        if (!/^Arrow(Right|Left|Down|Up)$/.test(e.key)) return;
+        e.preventDefault();
+        const i = opts.findIndex((o) => o.code === cur), j = (i + (/Right|Down/.test(e.key) ? 1 : opts.length - 1)) % opts.length;
+        cur = opts[j].code; draw(); row.querySelectorAll('button')[j].focus();
+      });
+      opts.forEach((o) => {
+        const canvas = h('canvas', { width: 220, height: 160, 'aria-hidden': 'true' });
+        const btn = h('button', { type: 'button', role: 'radio', class: 'layout-pick', 'data-code': o.code, onclick: () => { cur = o.code; draw(); } }, canvas, h('span', null, o.label));
+        row.appendChild(btn);
+        requestAnimationFrame(() => S.site.drawFloorPlan(canvas, S.roomsKind ? S.roomsKind.group(a.rooms) : a.rooms, a.area, null, { gen: list[o.n - 1] }));
+      });
+      draw();
+      return { node: S.field(t('cat.layout'), row, t('cat.layoutHint')), value: () => cur || null };
+    }
+
+    function aptForm(a, floor, done, ctx) {
       const f = (n, o) => S.input(n, o);
       const num = f('number', { type: 'number', value: a ? a.number : '' }), rooms = f('rooms', { type: 'number', min: 0, max: 6, value: a ? a.rooms : 1 }), area = f('area', { type: 'number', step: '0.1', value: a ? a.area : '' }), pps = f('pricePerSqm', { type: 'number', value: a ? a.pricePerSqm : '' }), slot = f('planSlot', { type: 'number', min: 0, max: 7, value: a && a.planSlot !== null ? a.planSlot : '' }), m3 = f('model3dId', { value: a && a.model3dId ? a.model3dId : '' });
       const form = h('form', { class: 'stack', id: 'aptform', novalidate: true }, h('div', { class: 'grid g2' }, S.field(t('cat.number'), num), S.field(t('f.rooms'), rooms, t('cat.studioHint'))), h('div', { class: 'grid g2' }, S.field(t('f.area') + ' (' + t('u.m2') + ')', area), S.field(t('cat.pps') + ' (TJS)', pps)), h('div', { class: 'grid g2' }, S.field(t('cat.slot'), slot, t('cat.slotHint')), S.field(t('cat.model3d'), m3, t('cat.model3dHint'))));
+      const picker = layoutPicker(a, ctx);
+      if (picker) form.appendChild(picker.node);
       const btn = h('button', { class: 'btn', type: 'submit', form: 'aptform' }, t('common.save'));
       const md = S.modal({ title: a ? t('cat.editApt', { n: a.number }) : t('cat.addApt'), body: form, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), btn] });
-      form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try { const body = { number: +num.value, rooms: +rooms.value, area: +area.value, pricePerSqm: +pps.value, planSlot: slot.value === '' ? undefined : +slot.value, model3dId: m3.value || null }; if (a) await S.api.updateApartment(a.id, body); else await S.api.createApartment(Object.assign(body, { floorId: floor.id })); S.toast(t('common.saved'), 'ok'); md.close(); done && done(); } catch (er) { S.showErrors(form, er); } }); });
+      form.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(form, null); await S.busy(btn, async () => { try { const body = { number: +num.value, rooms: +rooms.value, area: +area.value, pricePerSqm: +pps.value, planSlot: slot.value === '' ? undefined : +slot.value, model3dId: m3.value || null, layoutCode: picker ? picker.value() : (a && a.layoutCode) || null }; if (a) await S.api.updateApartment(a.id, body); else await S.api.createApartment(Object.assign(body, { floorId: floor.id })); S.toast(t('common.saved'), 'ok'); md.close(); done && done(); } catch (er) { S.showErrors(form, er); } }); });
     }
 
     function stageForm(s, bid, done) {

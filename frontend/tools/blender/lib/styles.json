@@ -1,0 +1,7 @@
+{
+  "_": "The finish styles of the example (PROMPT_PLANHO_GUNOGUN): the same colours on the colour plan (Blender, render_plans.py) and in the 3D tour (tour-city home.js). «Мебель и отделка — пример». parquet/tile/oak: [colour 1, colour 2, joint].",
+  "modern": { "parquet": ["#c8a47c", "#ba966d", "#9c7a55"], "tile": ["#e4e0da", "#dcd7cf", "#b9b4ac"], "oak": ["#c49a6c", "#b88c5e"], "wall": "#f3f0ea", "fabric": "#cfc4b4", "fabric2": "#8f8578", "rug": "#d9cfc0" },
+  "classic": { "parquet": ["#9a6a43", "#8c5d39", "#6e4629"], "tile": ["#ece6da", "#e2dacb", "#c4b9a4"], "oak": ["#7a4e2e", "#6c4326"], "wall": "#efe6d6", "fabric": "#b9a07a", "fabric2": "#6f5a45", "rug": "#a8824f" },
+  "dark": { "parquet": ["#5e4a3a", "#544233", "#3a2e24"], "tile": ["#7d7a76", "#73706c", "#55524e"], "oak": ["#4a3a2d", "#403226"], "wall": "#d7d3cd", "fabric": "#5c5f63", "fabric2": "#3a3c3f", "rug": "#6d6a66" },
+  "light": { "parquet": ["#e2cfb3", "#d8c4a6", "#bfa98a"], "tile": ["#f4f3f0", "#ecebe7", "#cfcdc8"], "oak": ["#dcc29e", "#d1b691"], "wall": "#fbfaf7", "fabric": "#e8e2d8", "fabric2": "#b9b2a7", "rug": "#efe8dc" }
+}

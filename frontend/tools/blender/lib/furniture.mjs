@@ -142,11 +142,15 @@ function toilet(r, order) {
   return r.onWall('toilet', [[0.4, 0.65]], order, { prefer: 'end', clear: clear(0.6) }) || r.onWall('toilet', [[0.38, 0.6]], order, { prefer: 'end', clear: clear(0.45) });
 }
 
+// The arrangement of a plan (PROMPT_PLANHO_GUNOGUN; S.plans.lookOf — by the position and the variant): 0 — as the rules
+// rank the walls, 1 — the next wall first, 2 — the other way round. Every rule still holds: only the order of the tries changes.
+const turn = (list, arr) => (arr === 1 && list.length > 1 ? list.slice(1).concat(list[0]) : arr === 2 ? list.slice().reverse() : list);
+
 const RECIPES = {
-  bedroom(r, room) {
+  bedroom(r, room, ctx) {
     const big = room.area >= 11;
     const sizes = big ? [[1.6, 2.0], [1.4, 2.0]] : [[1.4, 2.0], [1.2, 2.0]];
-    const order = r.byLen(r.walls.filter((W) => !W.facade)).sort((p, q) => (r.blank(q) - r.blank(p)) || (q.L - p.L));
+    const order = turn(r.byLen(r.walls.filter((W) => !W.facade)).sort((p, q) => (r.blank(q) - r.blank(p)) || (q.L - p.L)), ctx.arr);
     const clear = (c, w, d, a) => rect(add(c, mul({ x: -Math.sin(a), y: Math.cos(a) }, 0.3)), w + 1.2, d + 0.6, a);
     let bed = r.onWall('bed', sizes, order, { clear });
     if (!bed) bed = r.onWall('bed', sizes, r.byLen(r.walls), { clear });
@@ -161,8 +165,15 @@ const RECIPES = {
     r.onWall('wardrobe', [[2.0, 0.6], [1.6, 0.6], [1.2, 0.6]], r.byLen(r.walls.filter((W) => !bed || W !== bed.wall)), { tall: true, prefer: 'end', clear: (c, w, d, a) => rect(add(c, mul({ x: -Math.sin(a), y: Math.cos(a) }, 0.45)), w, d + 0.9, a) });
   },
   living(r, room, ctx) {
-    const order = r.byLen(r.walls.filter((W) => !W.facade)).concat(r.byLen(r.walls.filter((W) => W.facade)));
+    const order = turn(r.byLen(r.walls.filter((W) => !W.facade)), ctx.arr).concat(r.byLen(r.walls.filter((W) => W.facade)));
     const sofa = r.onWall('sofa', [[2.4, 0.95], [2.2, 0.95], [2.0, 0.95], [1.8, 0.9]], order, { clear: (c, w, d, a) => rect(add(c, mul({ x: -Math.sin(a), y: Math.cos(a) }, 0.5)), w, d + 1.0, a) });
+    if (sofa && ctx.arr === 1 && room.area >= 16) {
+      // A corner sofa: its chaise along the wall at one end of the sofa (the end with room for it), into the room.
+      for (const s of [1, -1]) {
+        const c = add(sofa.c, add(mul(sofa.wall.u, s * (sofa.w / 2 - 0.45)), mul(sofa.wall.n, sofa.d / 2 + 0.8)));
+        if (r.fits(rect(c, 0.9, 0.7, sofa.a + Math.PI / 2), false, null, sofa)) { r.put('chaise', c, 0.9, 0.7, sofa.a + Math.PI / 2); break; }
+      }
+    }
     if (sofa) {
       const n = sofa.wall.n;
       const cc = add(sofa.c, mul(n, sofa.d / 2 + 0.42 + 0.275));
@@ -178,23 +189,41 @@ const RECIPES = {
     }
     if (!ctx.hasDining && ((ctx.diningInLiving && room.area >= 22) || room.area >= 30)) r.free('dining', [[1.2, 0.8, 1.2, 1.9]], { near: sofa ? add(sofa.c, mul(sofa.wall.n, 3.2)) : null });
   },
+  // A dining room (a big flat): the table for six in the middle (arrangement 0, 2) or by the window (1), a sideboard.
+  dining(r, room, ctx) {
+    const win = r.walls.find((W) => W.windows.length);
+    const near = ctx.arr === 1 && win ? add(add(win.p, mul(win.u, (win.windows[0].t0 + win.windows[0].t1) / 2)), mul(win.n, 1.4)) : null;
+    r.free('dining', [[1.8, 0.9, 1.8, 2.1], [1.4, 0.8, 1.4, 1.9], [1.2, 0.8, 1.2, 1.9]], { near });
+    r.onWall('wardrobe', [[1.6, 0.45], [1.2, 0.45]], r.byLen(r.walls.filter((W) => !W.facade)), { tall: true, prefer: 'end' });
+  },
+  // A study: the desk under the window (its chair room in front), a bookcase on a blank wall.
+  study(r) {
+    r.onWall('desk', [[1.4, 0.7], [1.2, 0.6]], r.byLen(r.walls.filter((W) => W.facade)), { clear: (c, w, d, a) => rect(add(c, mul({ x: -Math.sin(a), y: Math.cos(a) }, 0.45)), w, d + 0.9, a) });
+    r.onWall('shelves', [[1.6, 0.35], [1.2, 0.35]], r.byLen(r.walls.filter((W) => !W.facade)), { tall: true, prefer: 'end' });
+  },
   kitchen(r, room, ctx) {
     const order = r.byLen(r.walls.filter((W) => !W.doors.length));
     const sizes = [];
     for (let w = 3.6; w >= 1.6 - 1e-9; w -= 0.2) sizes.push([Math.round(w * 10) / 10, 0.6]);
     const run = r.onWall('kitchen', sizes, order, { prefer: 'end', parts: kitchenParts, clear: (c, w, d, a) => rect(add(c, mul({ x: -Math.sin(a), y: Math.cos(a) }, 0.45)), w, d + 0.9, a) });
-    const t = room.area >= 9.5 ? r.free('dining', [[1.2, 0.8, 1.2, 1.9], [0.9, 0.9, 0.9, 1.9]]) : r.free('dining', [[0.8, 0.8, 0.8, 1.6]]);
+    // The table by the window (arrangement 1) or in the middle of the free floor (0, 2); a flat with a dining room has none here.
+    if (ctx.hasDining) return run;
+    const win = r.walls.find((W) => W.windows.length);
+    const near = ctx.arr === 1 && win ? add(add(win.p, mul(win.u, (win.windows[0].t0 + win.windows[0].t1) / 2)), mul(win.n, 0.9)) : null;
+    const t = room.area >= 9.5 ? r.free('dining', [[1.2, 0.8, 1.2, 1.9], [0.9, 0.9, 0.9, 1.9]], { near }) : r.free('dining', [[0.8, 0.8, 0.8, 1.6]], { near });
     if (!t) ctx.diningInLiving = true;
     return run;
   },
-  bath(r, room) {
+  bath(r, room, ctx) {
     const order = r.byLen(r.walls);
     const tub = () => r.onWall('tub', [[1.7, 0.75], [1.6, 0.7]], order, { prefer: 'end' });
     const shower = () => r.onWall('shower', [[0.9, 0.9], [0.8, 0.8]], order, { prefer: 'end' });
     const sink = () => r.onWall('sink', [[0.6, 0.45], [0.5, 0.4]], order, { clear: (c, w, d, a) => rect(add(c, mul({ x: -Math.sin(a), y: Math.cos(a) }, 0.35)), w, d + 0.7, a) });
     // A bath with a tub when the toilet and the basin still fit, otherwise a shower; the toilet first when nothing else works.
+    // Arrangement 2 — a shower first (a walk-in shower instead of the tub), a master bedroom's own bathroom — a shower too.
     const m = r.mark();
-    const tries = [[tub, () => toilet(r, order), sink], [shower, () => toilet(r, order), sink], [() => toilet(r, order), shower, sink], [() => toilet(r, order), sink]];
+    const showerFirst = ctx.arr === 2 || room.key === 'bath2';
+    const tries = (showerFirst ? [[shower, () => toilet(r, order), sink], [tub, () => toilet(r, order), sink]] : [[tub, () => toilet(r, order), sink], [shower, () => toilet(r, order), sink]]).concat([[() => toilet(r, order), shower, sink], [() => toilet(r, order), sink]]);
     for (const steps of tries) {
       const got = steps.map((f) => !!f());
       if (got[0] && got[1]) break;
@@ -221,17 +250,14 @@ const RECIPES = {
     }
   },
 };
-// A dining room (a big flat of a corridor section): the table in the middle, a sideboard on a blank wall.
-RECIPES.dining = (r) => {
-  r.free('dining', [[1.8, 0.9, 1.8, 2.1], [1.4, 0.8, 1.4, 1.9], [1.2, 0.8, 1.2, 1.9]]);
-  r.onWall('wardrobe', [[1.6, 0.45], [1.2, 0.45]], r.byLen(r.walls.filter((W) => !W.facade)), { tall: true, prefer: 'end' });
-};
-RECIPES.bedroom2 = RECIPES.bedroom; RECIPES.bedroom3 = RECIPES.bedroom;
+RECIPES.bedroom2 = RECIPES.bedroom; RECIPES.bedroom3 = RECIPES.bedroom; RECIPES.bath2 = RECIPES.bath;
 
 // Furniture of a plan: { rooms, doors (with .into), windows, outline, facade } → items with their rectangles.
+// plan.look.arr — the arrangement (0–2), the same for every apartment with this plan.
 export function furnish(plan) {
-  const items = [], ctx = { diningInLiving: false, hasDining: plan.rooms.some((r) => r.key === 'dining') };
-  const order = ['kitchen', 'bath', 'wc', 'hall', 'dressing', 'bedroom', 'bedroom2', 'bedroom3', 'dining', 'living'];
+  const arr = plan.look && plan.look.arr ? plan.look.arr | 0 : 0;
+  const items = [], ctx = { diningInLiving: false, arr, hasDining: plan.rooms.some((r) => r.key === 'dining') };
+  const order = ['kitchen', 'bath', 'bath2', 'wc', 'hall', 'dressing', 'bedroom', 'bedroom2', 'bedroom3', 'study', 'dining', 'living'];
   plan.rooms.slice().sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)).forEach((room) => {
     const recipe = RECIPES[room.key];
     if (!recipe) return;

@@ -47,7 +47,9 @@ public class PlanGeneratorTests
         for (var slot = 0; slot < units.Count; slot++)
         {
             var unit = units[slot];
-            var plan = PlanGenerator.Generate(unit, f.Rooms[slot], slot);
+            // вариант квартиры этого этажа по умолчанию (по группе этажей и позиции; PROMPT_PLANHO_GUNOGUN)
+            var count = PlanGenerator.Variants(unit, f.Rooms[slot], slot).Count;
+            var plan = PlanGenerator.Generate(unit, f.Rooms[slot], slot, PlanGenerator.LayoutOf(null, floor, slot, count));
             var where = $"{block}, этаж {floor}, позиция {slot} ({f.Rooms[slot]} комн., {f.Areas[slot]} м²)";
             Assert.True(Math.Abs(unit.Area - f.Areas[slot]) <= 0.06, where + ": контур = площади из API");
             Assert.InRange(plan.Rooms.Sum(r => r.Area), f.Areas[slot] * 0.99, f.Areas[slot] * 1.01);
@@ -56,9 +58,9 @@ public class PlanGeneratorTests
             Assert.Empty(PlanGenerator.CheckV2(plan, f.Rooms[slot]).Select(e => where + ": " + e));
             signatures.Add(string.Join("|", plan.Rooms.Select(r => r.Key + ":" + r.Area.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))));
         }
-        // на типовом этаже у квартир разные площади — разные планы; 4 одинаковых пентхауса блока B — одинаковые
-        // квартиры одной площади и числа комнат в секции получают один план; разных — столько, сколько разных квартир
-        Assert.Equal(f.Areas.Zip(f.Rooms).Select(x => $"{x.First}:{x.Second}").Distinct().Count(), signatures.Count);
+        // квартиры одной площади и числа комнат в секции — одинаковые прямоугольники; вариант раскладки идёт по группе этажей
+        // со сдвигом по позиции (PROMPT_PLANHO_GUNOGUN), поэтому разных планов не меньше, чем разных квартир
+        Assert.True(signatures.Count >= f.Areas.Zip(f.Rooms).Select(x => $"{x.First}:{x.Second}").Distinct().Count(), $"разных планов {signatures.Count}");
     }
 
     // Реальная типология (м²): студия 26–36, 1-комн. 38–52, 2-комн. 58–78, 3-комн. 82–110, 4-комн. 115–160 (в блоке C угловые
@@ -106,11 +108,15 @@ public class PlanGeneratorTests
             Assert.Equal(f.Areas, g.GetProperty("areas").EnumerateArray().Select(x => x.GetDouble()).ToArray());
             Assert.Equal(f.Rooms, g.GetProperty("rooms").EnumerateArray().Select(x => x.GetInt32()).ToArray());
             var units = PlanGenerator.Band(f.Footprint, f.Depth, f.Areas);
-            foreach (var p in g.GetProperty("plans").EnumerateArray())
+            var plans = g.GetProperty("plans").EnumerateArray().ToList();
+            for (var slot = 0; slot < units.Count; slot++)
+                Assert.True(plans.Count(p => p.GetProperty("slot").GetInt32() == slot) == PlanGenerator.Variants(units[slot], f.Rooms[slot], slot).Count,
+                    $"{f.Block}{slot}: число вариантов на сайте и на сервере");
+            foreach (var p in plans)
             {
                 var slot = p.GetProperty("slot").GetInt32();
                 Assert.Empty(p.GetProperty("errors").EnumerateArray());
-                var plan = PlanGenerator.Generate(units[slot], f.Rooms[slot], slot);
+                var plan = PlanGenerator.Generate(units[slot], f.Rooms[slot], slot, p.GetProperty("layout").GetInt32());
                 // окна (PROMPT_FORMA_CHATGPT v2, PR Б): карточка (BuildingTourMath) = проёмы плана на сайте, фасад тура и чертёж
                 Assert.Equal(p.GetProperty("windows").GetInt32(), BuildingTourMath.WindowCount(units[slot], plan));
                 var site = p.GetProperty("rooms").EnumerateArray().Select(r => (Key: r.GetProperty("key").GetString()!, Area: r.GetProperty("area").GetDouble())).OrderBy(r => r.Key, StringComparer.Ordinal).ToList();
@@ -120,6 +126,78 @@ public class PlanGeneratorTests
                     Assert.True(Math.Abs(s.Area - c.Area) <= 0.05, $"{f.Block}{slot} {s.Key}: сайт {s.Area}, сервер {c.Area:0.00}");
             }
         }
+    }
+
+    // PROMPT_PLANHO_GUNOGUN, PR А на секции (FORMA v2): у позиции 2–3 варианта раскладки (у студии и однокомнатной — один);
+    // кухня и санузел у вариантов одной позиции — те же многоугольники (стояки идут сквозь все этажи), различаются сухие
+    // комнаты; площадь комнат — площадь из API (±1 %), правила соблюдены; варианты не повторяют друг друга.
+    [Theory]
+    [MemberData(nameof(FloorKeys))]
+    public void Variants_SameWetZone_DifferentDryRooms_RulesHold(string block, int floor)
+    {
+        var f = Floors().Single(x => x.Block == block && x.Floor == floor);
+        var units = PlanGenerator.Band(f.Footprint, f.Depth, f.Areas);
+        for (var slot = 0; slot < units.Count; slot++)
+        {
+            var list = PlanGenerator.Variants(units[slot], f.Rooms[slot], slot);
+            var where = $"{block}, этаж {floor}, позиция {slot}";
+            Assert.InRange(list.Count, 1, 3);
+            if (f.Rooms[slot] == 0) Assert.Single(list);
+            Assert.Single(list.Select(PlanGenerator.WetSig).Distinct());
+            Assert.Equal(list.Count, list.Select(p => string.Join("|", p.Rooms.Select(r => r.Key + r.Area.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)))).Distinct().Count());
+            foreach (var p in list)
+            {
+                Assert.Empty(PlanGenerator.CheckV2(p, f.Rooms[slot]).Select(e => where + $", вариант {p.Layout}: " + e));
+                Assert.InRange(p.Rooms.Sum(r => r.Area), f.Areas[slot] * 0.99, f.Areas[slot] * 1.01);
+            }
+        }
+    }
+
+    [Fact]
+    public void Variants_MostPositionsHaveTwoOrThree_BigFlatsAreSplit()
+    {
+        var total = 0;
+        var single = new List<string>();
+        foreach (var f in Floors())
+        {
+            var units = PlanGenerator.Band(f.Footprint, f.Depth, f.Areas);
+            for (var slot = 0; slot < units.Count; slot++)
+            {
+                var list = PlanGenerator.Variants(units[slot], f.Rooms[slot], slot);
+                total += list.Count;
+                if (list.Count == 1 && f.Rooms[slot] > 1) single.Add($"{f.Block}{f.Floor}/{slot} ({f.Rooms[slot]} комн., {f.Areas[slot]} м²)");
+                // Большая квартира: гостиная не больше 40 % площади (ревью PR #45 — пентхаус C, позиция 0: 85 из 161,8 м²).
+                if (f.Areas[slot] >= 150)
+                    foreach (var p in list)
+                        Assert.True(p.Rooms.Where(r => r.Key == "living").Sum(r => r.Area) <= f.Areas[slot] * 0.4,
+                            $"{f.Block}{f.Floor}/{slot}, вариант {p.Layout}: гостиная {p.Rooms.Where(r => r.Key == "living").Sum(r => r.Area):0.0} м² из {f.Areas[slot]}");
+            }
+        }
+        Assert.True(total >= 80, $"вариантов {total}");
+        // один вариант — у студий и однокомнатных (у них одна комната — порядок комнат не меняется)
+        Assert.True(single.Count == 0, "один вариант у: " + string.Join(", ", single));
+    }
+
+    // Вариант по группам этажей (3–8, 9–14, 15 и выше): соседние по вертикали группы — разный вариант; свой код v1…v3 —
+    // его вариант (если он есть у позиции).
+    [Fact]
+    public void LayoutOf_NeighbourGroupsDiffer_OwnCodeWins()
+    {
+        Assert.Equal(0, PlanGenerator.GroupOf(2));
+        Assert.Equal(0, PlanGenerator.GroupOf(8));
+        Assert.Equal(1, PlanGenerator.GroupOf(9));
+        Assert.Equal(1, PlanGenerator.GroupOf(14));
+        Assert.Equal(2, PlanGenerator.GroupOf(15));
+        Assert.Equal(2, PlanGenerator.GroupOf(40));
+        foreach (var count in new[] { 2, 3 })
+            for (var slot = 0; slot < 8; slot++)
+                foreach (var (lo, hi) in new[] { (8, 9), (14, 15) })
+                    Assert.NotEqual(PlanGenerator.LayoutOf(null, lo, slot, count), PlanGenerator.LayoutOf(null, hi, slot, count));
+        Assert.Equal(2, PlanGenerator.LayoutOf("v2", 3, 0, 3));
+        Assert.Equal(1, PlanGenerator.LayoutOf("v3", 3, 0, 2) is var x && x is 1 or 2 ? 1 : 0);
+        Assert.True(PlanGenerator.IsVariantCode("v1"));
+        Assert.False(PlanGenerator.IsVariantCode("v4"));
+        Assert.False(PlanGenerator.IsVariantCode("corner-l"));
     }
 
     private static string SeedSqlDbRoot()
