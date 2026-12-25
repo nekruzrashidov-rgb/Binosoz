@@ -55,8 +55,12 @@ public static class RichTowerFormSql
         L("    FROM (VALUES");
         var specs = RichTowerBlocksSeeder.Blocks.Select(s =>
         {
+            // блок сида всегда с контуром, уступом и местом на участке: без них форму не применить — это ошибка сида
             var x = RichTowerBlocksSeeder.NewBlock(s, Organization.DefaultId, null);
-            return "      ('" + s.Code + "', " + J(x.Footprint) + ", " + J(x.Setbacks) + ", " + J(x.SitePosition!) + ")";
+            var footprint = x.Footprint ?? throw new InvalidOperationException($"Блок {s.Code} сида без контура");
+            var setbacks = x.Setbacks ?? throw new InvalidOperationException($"Блок {s.Code} сида без уступа");
+            var position = x.SitePosition ?? throw new InvalidOperationException($"Блок {s.Code} сида без места на участке");
+            return "      ('" + s.Code + "', " + J(footprint) + ", " + J(setbacks) + ", " + J(position) + ")";
         }).ToList();
         for (var i = 0; i < specs.Count; i++)
             L(specs[i] + (i < specs.Count - 1 ? "," : ""));
