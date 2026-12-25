@@ -112,15 +112,18 @@ public class CatalogService(
         });
     }
 
-    public async Task<PagedResult<ApartmentResponse>> GetApartmentsAsync(Guid floorId, int page, int pageSize, CancellationToken ct = default)
+    public async Task<PagedResult<ApartmentResponse>> GetApartmentsAsync(Guid floorId, int page, int pageSize, CancellationToken ct = default, ApartmentClass? cls = null)
     {
         var p = PageRequest.Normalize(page, pageSize);
-        return Shown(await Cached($"apartments:{floorId}:{PublicOnly}:{p.Page}:{p.PageSize}", async () =>
+        return Shown(await Cached($"apartments:{floorId}:{PublicOnly}:{cls}:{p.Page}:{p.PageSize}", async () =>
         {
             if (!await db.Floors.AnyAsync(f => f.Id == floorId, ct))
                 throw new NotFoundException(FloorNotFound);
 
             var query = db.Apartments.AsNoTracking().Where(a => a.FloorId == floorId);
+            // Фильтр «Класс» — на сервере (KLASS_REMONT_RAQAM, PR Б): свой класс квартиры или класс дома.
+            if (cls is { } c)
+                query = query.Where(a => (a.Class ?? a.Floor.Building.DefaultClass) == c);
             var total = await query.CountAsync(ct);
             var items = await query.OrderBy(a => a.Number)
                 .Skip(p.Skip).Take(p.PageSize)
@@ -156,16 +159,16 @@ public class CatalogService(
     // Все квартиры дома одним запросом (каталог сайта: 3 запроса на ЖК вместо одного на каждый этаж). Поля — те же, что
     // у /floors/{id}/apartments. Гость и покупатель видят только опубликованный дом: скрытый — 404, как несуществующий.
     public const int MaxBuildingApartmentsPageSize = 1000;
-    public async Task<PagedResult<ApartmentResponse>> GetBuildingApartmentsAsync(Guid buildingId, int page, int pageSize, CancellationToken ct = default)
+    public async Task<PagedResult<ApartmentResponse>> GetBuildingApartmentsAsync(Guid buildingId, int page, int pageSize, CancellationToken ct = default, ApartmentClass? cls = null)
     {
         var p = new PageRequest(Math.Max(page, 1), pageSize < 1 ? MaxBuildingApartmentsPageSize : Math.Min(pageSize, MaxBuildingApartmentsPageSize));
         var publicOnly = PublicOnly;
-        return await Cached($"building-apartments:{buildingId}:{publicOnly}:{p.Page}:{p.PageSize}",
-            () => BuildingApartmentsCoreAsync(buildingId, p, publicOnly, !publicOnly, ct));
+        return await Cached($"building-apartments:{buildingId}:{publicOnly}:{cls}:{p.Page}:{p.PageSize}",
+            () => BuildingApartmentsCoreAsync(buildingId, p, publicOnly, !publicOnly, ct, cls));
     }
 
     // includeClosed = false — без проданных и оплаченных (публичный список): фильтр в запросе, счётчик и страницы — честные.
-    private async Task<PagedResult<ApartmentResponse>> BuildingApartmentsCoreAsync(Guid buildingId, PageRequest p, bool publicOnly, bool includeClosed, CancellationToken ct)
+    private async Task<PagedResult<ApartmentResponse>> BuildingApartmentsCoreAsync(Guid buildingId, PageRequest p, bool publicOnly, bool includeClosed, CancellationToken ct, ApartmentClass? cls = null)
     {
         if (!await db.Buildings.AnyAsync(b => b.Id == buildingId && b.Organization.IsActive && (!publicOnly || b.IsPublished), ct))
             throw new NotFoundException(BuildingNotFound);
@@ -173,6 +176,8 @@ public class CatalogService(
         var query = db.Apartments.AsNoTracking().Where(a => a.Floor.BuildingId == buildingId);
         if (!includeClosed)
             query = query.Where(a => a.Status != ApartmentStatus.Sold && !a.PaidHold);
+        if (cls is { } c)
+            query = query.Where(a => (a.Class ?? a.Floor.Building.DefaultClass) == c);
         var total = await query.CountAsync(ct);
         var items = await query.OrderBy(a => a.Floor.Number).ThenBy(a => a.Number).ThenBy(a => a.Id)
             .Skip(p.Skip).Take(p.PageSize)
@@ -877,7 +882,8 @@ public class CatalogService(
             : new Sitora.Domain.DTOs.Documents.BuildingContractInfoDto(b.PermitNumber, b.PermitDate, b.PermitIssuer, b.ObjectDescriptionRu, b.ObjectDescriptionTg, b.Handover),
         new BuildingTourResponse(b.FacadeAzimuthDeg, b.EntrancesCount, b.LiftsPerEntrance, b.FreightLiftsPerEntrance, b.StairType,
             b.CorridorHasWindow, b.CeilingHeightM, b.ParkingUnderground, b.ParkingSpaces, b.ParkingEntranceSide, b.GroundFloorCommercial,
-            null, b.TourDataVerifiedAt));
+            null, b.TourDataVerifiedAt),
+        b.DefaultClass);
 
     private static readonly Expression<Func<Floor, FloorResponse>> ToFloorResponse = f => new FloorResponse(
         f.Id,
@@ -910,5 +916,8 @@ public class CatalogService(
         null,
         null,
         a.Code,
-        a.Status == ApartmentStatus.Sold || a.PaidHold);
+        a.Status == ApartmentStatus.Sold || a.PaidHold,
+        null,
+        a.Class ?? a.Floor.Building.DefaultClass,
+        a.Class);
 }

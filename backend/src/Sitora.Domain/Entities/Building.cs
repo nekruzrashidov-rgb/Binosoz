@@ -59,6 +59,9 @@ public class Building : BaseEntity
     public string? BlockCode { get; set; }
     public int SortOrder { get; set; }
 
+    // Класс квартир дома по умолчанию (KLASS_REMONT_RAQAM, PR Б); у квартиры может быть свой (Apartment.Class). Не задан — без класса.
+    public Sitora.Domain.Enums.ApartmentClass? DefaultClass { get; set; }
+
     // Правило цены (этап «Цена за м² по этажу»): ступени по этажам и цена м² пентхаусов последнего этажа, в валюте
     // PriceCurrency. Меняет руководитель (PUT /buildings/{id}/price-rule), к свободным квартирам — «Пересчитать цены».
     public List<PriceStep>? PriceSteps { get; set; }

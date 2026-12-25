@@ -48,6 +48,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
     public DbSet<ApartmentChangeRequest> ApartmentChangeRequests => Set<ApartmentChangeRequest>();
     public DbSet<IssuedUnitCode> IssuedUnitCodes => Set<IssuedUnitCode>();
     public DbSet<FinishLevel> FinishLevels => Set<FinishLevel>();
+    public DbSet<ApartmentClassInfo> ApartmentClassInfos => Set<ApartmentClassInfo>();
     public DbSet<PaymentPlan> PaymentPlans => Set<PaymentPlan>();
     public DbSet<PaymentScheduleItem> PaymentScheduleItems => Set<PaymentScheduleItem>();
     public DbSet<Payment> Payments => Set<Payment>();
@@ -149,6 +150,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
         builder.Entity<ContractTemplate>().HasQueryFilter(x => ScopeAll || x.OrganizationId == ScopeOrganizationId);
         builder.Entity<ContractNumberCounter>().HasQueryFilter(x => ScopeAll || x.OrganizationId == ScopeOrganizationId);
         builder.Entity<BuyerMessage>().HasQueryFilter(x => ScopeAll || x.OrganizationId == ScopeOrganizationId);
+        builder.Entity<ApartmentClassInfo>().HasQueryFilter(x => ScopeAll || x.OrganizationId == ScopeOrganizationId);
     }
 
     private void ByBuilding<T>(ModelBuilder builder, Expression<Func<T, Guid>> organizationId, Expression<Func<T, Guid>> buildingId)
@@ -176,6 +178,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
         configurationBuilder.Properties<LeadSource>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<BookingStatus>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<DealStage>().HaveConversion<string>().HaveMaxLength(32);
+        configurationBuilder.Properties<ApartmentClass>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<PaymentMethod>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<ScheduleItemKind>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<ScheduleItemStatus>().HaveConversion<string>().HaveMaxLength(32);

@@ -78,6 +78,7 @@ public static class DependencyInjection
         services.TryAddSingleton<IApartmentStatusBroadcaster, NullApartmentStatusBroadcaster>();
         services.AddScoped<ApartmentStatusFeed>();
         services.AddScoped<FinishLevelService>();
+        services.AddScoped<ApartmentClassService>();
         services.AddSingleton<StatsCache>();
         services.AddScoped<IStatsService, StatsService>();
         services.AddScoped<OwnerDashboardService>();

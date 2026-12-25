@@ -400,6 +400,7 @@
         // Live statuses: a booking or a sale anywhere repaints the model, the floor, the list and the counters at once.
         stopLive = S.live ? S.live.watch(st.blocks.map((b) => b.id), liveStatus) : null;
         await loadFinishes();
+        st.classInfo = await S.api.apartmentClasses().catch(() => []);
         // The slider's ends are multiples of its step: max rounded up, min down — the right end keeps the dearest apartments.
         st.maxPrice = Math.ceil(Math.max(...apts.map((a) => a.price), 0) / PRICE_STEP) * PRICE_STEP;
         st.priceCap = st.maxPrice;
@@ -630,7 +631,8 @@
         h('div', { class: 'nr-detail-body' },
           h('div', { class: 'nr-detail-kicker' }, S.unitName(a) + ' · ' + S.floorName({ number: a.floor, parking: a.floor < 0 })),
           a.code ? h('div', { class: 'nr-detail-code' }, t('unit.code'), ' ', h('b', { translate: 'no' }, a.code)) : null,
-          h('h3', { class: 'nr-detail-type' }, S.unitType(a), a.kind === 'penthouse' ? h('span', { class: 'chip warn nr-badge-ph' }, t('kind.penthouseOne')) : null),
+          h('h3', { class: 'nr-detail-type' }, S.unitType(a), a.kind === 'penthouse' ? h('span', { class: 'chip warn nr-badge-ph' }, t('kind.penthouseOne')) : null,
+            a.cls ? h('span', { class: 'nr-class-badge cls-' + a.cls.toLowerCase() }, t('cls.' + a.cls.toLowerCase())) : null),
           h('dl', { class: 'nr-detail-facts' }, h('div', null, h('dt', null, t('nr.cat.area')), h('dd', null, S.fmt.area(a.area))), a.kind === 'parking' || a.status === 'sold' ? null : h('div', null, h('dt', null, t('nr.cat.sqm')), h('dd', null, S.fmt.money(sqmPrice(a), cur()))),
             a.terraceArea ? h('div', null, h('dt', null, t('unit.terrace')), h('dd', null, S.fmt.area(a.terraceArea))) : null,
             a.kind === 'penthouse' ? h('div', null, h('dt', null, t('unit.ceiling')), h('dd', null, t('unit.ceilingEst', { h: String(S.PENTHOUSE_CEILING).replace('.', ',') }))) : null),
@@ -768,6 +770,8 @@
       l = l.filter((a) => a.status !== 'sold' && !a.closed);
       if (st.onlyFree) l = l.filter((a) => a.status === 'free');
       if (st.blockFilter) l = l.filter((a) => a.block === st.blockFilter);
+      // the class (KLASS_REMONT_RAQAM PR Б): the apartment's own or the building's, as the API gives it
+      if (st.aptClass) l = l.filter((a) => a.cls === st.aptClass);
       if (st.rooms !== 'all' && (!st.kind || st.kind === 'penthouse')) l = l.filter((a) => S.roomsKind.match(a, st.rooms));
       if (st.priceCap && (!st.kind || st.kind === 'penthouse')) l = l.filter((a) => a.price <= st.priceCap);
       const cls = st.building && st.building.eco && st.building.eco.energyClass;
@@ -797,7 +801,9 @@
           h('div', { class: 'nr-filter nr-range' }, h('div', { class: 'nr-range-top' }, h('label', { for: 'f-price' }, t('filter.priceTo')), priceVal), price),
           h('div', { class: 'nr-filter' }, S.field(t('filter.sort'), sort)),
           ecoFilter(),
+          classFilter(drawList), finishFilter(drawList),
           h('label', { class: 'check nr-filter nr-check' }, h('input', { type: 'checkbox', checked: st.onlyFree, onchange: (e) => { st.onlyFree = e.target.checked; st.shown = 12; drawList(); } }), t('filter.onlyFree'))),
+        classCompare(),
         grid, more));
       drawList();
     }
@@ -814,6 +820,33 @@
       const opts = [['', t('kind.homes')]].concat(has('penthouse') ? [['penthouse', t('kind.penthouse')]] : []).concat(has('commercial') ? [['commercial', t('kind.commercial')]] : []).concat(has('parking') ? [['parking', t('kind.parking')]] : []);
       return h('div', { class: 'nr-pills nr-kinds', role: 'group', 'aria-label': t('kind.label') }, opts.map(([v, l]) =>
         h('button', { type: 'button', class: 'nr-pill', 'aria-pressed': String((st.kind || '') === v), 'data-kind': v || 'homes', onclick: () => { st.kind = v; st.shown = 12; renderApartments(); } }, l)));
+    }
+    /* ---------- classes and finish in the list (KLASS_REMONT_RAQAM PR Б) ----------
+       «Класс» — only the classes the apartments have (none — no filter); «Отделка» — the levels of the developer: the list's
+       prices are shown with it; «Сравнить классы» — the developer's own descriptions side by side (none — no button). */
+    const CLASSES = ['Economy', 'Comfort', 'Business', 'Vip'];
+    function classFilter(draw) {
+      const have = CLASSES.filter((c) => st.apts.some((a) => a.cls === c));
+      if (!have.length) return null;
+      const s = S.select('aptClass', [['', t('filter.all')]].concat(have.map((c) => [c, t('cls.' + c.toLowerCase())])), st.aptClass || '');
+      s.addEventListener('change', () => { st.aptClass = s.value || null; st.shown = 12; draw(); });
+      return h('div', { class: 'nr-filter' }, S.field(t('cls.filter'), s));
+    }
+    function finishFilter(draw) {
+      const b = st.blocks && st.blocks.find((x) => !st.blockFilter || x.blockCode === st.blockFilter);
+      const all = b ? st.finishes[b.id] || [] : [];
+      if (!all.length) return null;
+      const s = S.select('finishFilter', all.map((l) => [l.id, l.name]), st.finishPick[b.id] || all[0].id);
+      s.addEventListener('change', () => { (st.blocks || []).forEach((x) => { if ((st.finishes[x.id] || []).some((l) => l.id === s.value)) st.finishPick[x.id] = s.value; }); draw(); renderPanel(); renderCalc(); });
+      return h('div', { class: 'nr-filter' }, S.field(t('fin.title'), s));
+    }
+    function classCompare() {
+      const info = (st.classInfo || []).filter((x) => x.description);
+      if (!info.length) return null;
+      const open = () => S.modal({ title: t('cls.compareTitle'), wide: true, body: h('div', { class: 'nr-class-compare', style: { '--n': String(info.length) } },
+        info.map((x) => h('section', { class: 'nr-class-col' }, h('h3', null, h('span', { class: 'nr-class-badge cls-' + String(x.class).toLowerCase() }, t('cls.' + String(x.class).toLowerCase()))),
+          h('p', null, x.description))), h('p', { class: 'hint' }, t('cls.compareNote'))) });
+      return h('div', { class: 'nr-class-compare-row' }, h('button', { class: 'nr-link', type: 'button', onclick: open }, t('cls.compare'), arrow()));
     }
     function ecoFilter() {
       const cls = st.building && st.building.eco && st.building.eco.energyClass;
@@ -844,7 +877,8 @@
           h('span', { class: 'nr-unit-top' }, h('b', null, S.unitName(a)), h('span', { class: 'nr-unit-st' }, h('i', { class: 'nr-dot ' + a.status }), t('status.' + a.status))),
           h('span', { class: 'nr-unit-type' }, S.unitType(a), a.kind === 'penthouse' ? h('span', { class: 'chip warn nr-badge-ph' }, t('kind.penthouseOne')) : null),
           h('span', { class: 'nr-unit-meta' }, (a.blockName ? a.blockName + ' · ' : '') + S.floorName({ number: a.floor, parking: a.floor < 0 }) + ' · ' + S.fmt.area(a.area) + (a.kind === 'parking' || a.status === 'sold' ? '' : ' · ' + S.fmt.money(sqmPrice(a), a.currency) + ' / ' + t('u.m2'))),
-          h('span', { class: 'nr-unit-price' }, a.status === 'sold' ? t('status.sold') : S.fmt.money(a.price, cur()))));
+          a.cls ? h('span', { class: 'nr-class-badge cls-' + a.cls.toLowerCase() }, t('cls.' + a.cls.toLowerCase())) : null,
+          h('span', { class: 'nr-unit-price' }, a.status === 'sold' ? t('status.sold') : S.fmt.money(withFinish(a).total, cur()))));
     }
 
     function scrollTo(id) { const el = document.getElementById(id === 'home' ? 'hero-top' : id); if (el) el.scrollIntoView({ behavior: S.motionOk === false ? 'auto' : 'smooth', block: 'start' }); }

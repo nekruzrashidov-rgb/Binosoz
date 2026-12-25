@@ -1,3 +1,4 @@
+using Sitora.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OutputCaching;
@@ -18,8 +19,8 @@ public class FloorsController(ICatalogService catalog) : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType<PagedResult<ApartmentResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public Task<PagedResult<ApartmentResponse>> Apartments(Guid id, int page = 1, int pageSize = PageRequest.DefaultPageSize, CancellationToken ct = default) =>
-        catalog.GetApartmentsAsync(id, page, pageSize, ct);
+    public Task<PagedResult<ApartmentResponse>> Apartments(Guid id, int page = 1, int pageSize = PageRequest.DefaultPageSize, [FromQuery(Name = "class")] ApartmentClass? cls = null, CancellationToken ct = default) =>
+        catalog.GetApartmentsAsync(id, page, pageSize, ct, cls);
 
     [HttpPost]
     [Authorize(Roles = Roles.CatalogEditors)]

@@ -58,7 +58,9 @@ public record BuildingResponse(
     // Для договора: разрешение на строительство, описание объекта, состояние при передаче (сотрудникам; на сайте — тоже честно).
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Sitora.Domain.DTOs.Documents.BuildingContractInfoDto? ContractInfo = null,
     // Ответы покупателю в 3D-туре: только заданные поля; ничего не задано и коридор не посчитан — поля нет.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BuildingTourResponse? Tour = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BuildingTourResponse? Tour = null,
+    // Класс квартир дома по умолчанию (KLASS_REMONT_RAQAM, PR Б); не задан — поля нет.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ApartmentClass? DefaultClass = null);
 
 // Параметры дома для 3D-тура (GET дома — поле tour). null в JSON не попадает. CorridorLengthM — считается из геометрии
 // этажа (оценка, сайт так и пишет); VerifiedAt — когда руководитель отметил «Проверено» (для CRM).
@@ -213,7 +215,25 @@ public record ApartmentResponse(
     // Закрыта: продана или оплачена (KLASS_REMONT_RAQAM, PR А). Гостю такая квартира приходит только в «карте дома» — серой «Продана».
     bool IsClosed = false,
     // Уровень отделки открытой сделки на квартире — только сотруднику (фильтр и цвет в CRM, XONAI_MAN PR 3).
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FinishName = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FinishName = null,
+    // Класс квартиры: свой или класс дома по умолчанию (KLASS_REMONT_RAQAM, PR Б); OwnClass — только свой (для CRM).
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ApartmentClass? Class = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ApartmentClass? OwnClass = null);
+
+// Описание класса организации (для сайта — на языке запроса, только заполненные; для CRM — все три языка).
+public record ApartmentClassInfoResponse(ApartmentClass Class, string? Description, string? DescriptionRu, string? DescriptionTg, string? DescriptionEn);
+
+public record SaveApartmentClassInfoRequest(ApartmentClass Class, string? DescriptionRu, string? DescriptionTg, string? DescriptionEn);
+
+public record SetBuildingClassRequest(ApartmentClass? DefaultClass);
+
+public record SetApartmentClassRequest(ApartmentClass? Class);
+
+// Массово: класс квартирам выбранных этажей дома (null — «как у дома»).
+public record AssignFloorsClassRequest(IReadOnlyList<Guid> FloorIds, ApartmentClass? Class);
+
+// Продано по классам: сделки с договором и дальше, по действующему классу квартиры и валюте.
+public record ClassSalesRow(ApartmentClass? Class, int Deals, decimal Sum, Currency Currency);
 
 // Планировка застройщика: код, название, JSON в формате сайта (frontend/js/planirovki-data.js), когда изменена.
 public record LayoutResponse(string Code, string Name, System.Text.Json.JsonElement Layout, DateTime UpdatedAt,
