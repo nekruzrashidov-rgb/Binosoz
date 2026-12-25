@@ -18,7 +18,7 @@ test.describe('3D tour', () => { test.describe('living city', () => {
     const errors = await open(page); const s = Object.assign(await state(page)); Object.assign(s, s.placed); // on a slow machine part of them leaves later
     if (isMobile) { expect(s.cars).toBeLessThanOrEqual(6); expect(s.people).toBeGreaterThanOrEqual(8); expect(s.people).toBeLessThanOrEqual(15); expect(s.modelBytes).toBeLessThan(2.5e6); }
     else { expect(s.cars).toBeGreaterThanOrEqual(6); expect(s.people).toBeGreaterThanOrEqual(20); expect(s.people).toBeLessThanOrEqual(40); expect(s.modelBytes).toBeLessThan(6e6); }
-    expect(s.football).toBe(true); expect(s.playground).toBe(true); expect(s.shops).toEqual(['A', 'B', 'C']); expect(s.ramps.map((r) => r.side)).toEqual(['S', 'S', 'S']); expect(errors).toEqual([]);
+    expect(s.football).toBe(true); expect(s.playground).toBe(true); expect(s.shops).toEqual(['A', 'B', 'C']); expect(s.ramps.length).toBe(1); // the one ramp of the site plan (PROMPT_FORMA_CHATGPT) expect(errors).toEqual([]);
   });
   test('no parameters in the API — no shops and no ramps', async ({ page }) => {
     await open(page, {}); const s = await state(page); expect(s.shops).toEqual([]); expect(s.ramps).toEqual([]);
@@ -26,13 +26,16 @@ test.describe('3D tour', () => { test.describe('living city', () => {
   test('two minutes: no crash, nobody hit, nobody in a wall or on the roadway off the zebra, the traffic does not stop', async ({ page }) => {
     await open(page);
     const r = await page.evaluate(() => {
-      const c = window.RT.city, t = c.traffic, P = t.cars, W = c.people(), B = [[-42, -2], [0, -19], [42, -1]], o = { crash: 0, hit: 0, wall: 0, road: 0, idle: 0 }; let idle = 0;
+      // in a wall — inside a block's own outline (RT.site), 0.3 m in from its facade
+      const inside = (g, x, z) => { let k = false; for (let i = 0, j = g.length - 1; i < g.length; j = i++) if (g[i].z > z !== g[j].z > z && x < ((g[j].x - g[i].x) * (z - g[i].z)) / (g[j].z - g[i].z) + g[i].x) k = !k; return k && g.every((a, i) => { const b = g[(i + 1) % g.length], L = Math.hypot(b.x - a.x, b.z - a.z) || 1; return Math.abs((x - a.x) * (b.z - a.z) - (z - a.z) * (b.x - a.x)) / L > 0.3; }); };
+      const G = window.RT.site.blocks.map((b) => b.ground);
+      const c = window.RT.city, t = c.traffic, P = t.cars, W = c.people(), RZ = c.road.z, o = { crash: 0, hit: 0, wall: 0, road: 0, idle: 0 }; let idle = 0;
       for (let i = 0; i < 1800; i++) {
         c.frame(0.066); idle = P.every((a) => a.v < 0.05) ? idle + 1 : 0; o.idle = Math.max(o.idle, idle * 0.066);
         for (const a of P) { const p = a.obj.position; for (const b of P) if (a !== b && a.obj.visible && b.obj.visible && Math.abs(Math.cos(a.yaw - b.yaw)) > 0.9 && (() => { const dx = b.obj.position.x - p.x, dz = b.obj.position.z - p.z, s = Math.sin(a.yaw), k = Math.cos(a.yaw); return Math.abs(dx * s + dz * k) < ((a.length + b.length) / 2) * 0.96 && Math.abs(dx * k - dz * s) < a.half + b.half - 0.35; })()) o.crash++;
           if (a.v > 0.5 && a.obj.visible && p.y > -0.5) for (const q of W.list) { if (q.hidden) continue; const dx = q.x - p.x, dz = q.z - p.z, s = Math.sin(a.yaw), k = Math.cos(a.yaw); if (Math.abs(dx * s + dz * k) < a.length / 2 && Math.abs(dx * k - dz * s) < 0.95) o.hit++; } }
-        for (const q of W.list) { if (q.hidden) continue; const z = Math.abs(q.z); if (!q.phase && z > 45.6 && z < 56.6 && Math.abs(q.x) > 3.6) o.road++; // (a phase — getting on or off at the stop)
-           if (!q.phase && B.some((b) => Math.abs(q.x - b[0]) < 14 && Math.abs(q.z - b[1]) < 11)) o.wall++; }
+        for (const q of W.list) { if (q.hidden) continue; const z = Math.abs(q.z); if (!q.phase && z > RZ - 5.4 && z < RZ + 5.6 && Math.abs(q.x) > 3.6) o.road++; // (a phase — getting on or off at the stop)
+           if (!q.phase && G.some((g) => inside(g, q.x, q.z))) o.wall++; }
       } return o;
     });
     expect(r.idle).toBeLessThan(25); delete r.idle; expect(r).toEqual({ crash: 0, hit: 0, wall: 0, road: 0 });
@@ -40,21 +43,22 @@ test.describe('3D tour', () => { test.describe('living city', () => {
   test('the stop: buses and minibuses pull in, people get on and off', async ({ page }) => {
     await open(page);
     const r = await page.evaluate(() => { const c = window.RT.city, t = c.traffic, w = c.people(), o = { bus: 0, mini: 0, on: 0, off: 0, kerb: 9 }, was = new Map(); let last = null;
-      for (let i = 0; i < 9000; i++) { c.frame(0.05); const v = t.atStop(); if (v) { if (v !== last) o[v.length > 8 ? 'bus' : 'mini']++; o.kerb = Math.min(o.kerb, v.obj.position.z - v.half - 45); } last = v; for (const p of w.list) { if (p.phase !== was.get(p) && (p.phase === 'on' || p.phase === 'off')) o[p.phase]++; was.set(p, p.phase); } } return o; });
+      for (let i = 0; i < 9000; i++) { c.frame(0.05); const v = t.atStop(); if (v) { if (v !== last) o[v.length > 8 ? 'bus' : 'mini']++; o.kerb = Math.min(o.kerb, v.obj.position.z - v.half - (c.road.z - 6)); } last = v; for (const p of w.list) { if (p.phase !== was.get(p) && (p.phase === 'on' || p.phase === 'off')) o[p.phase]++; was.set(p, p.phase); } } return o; });
     expect(r.bus).toBeGreaterThan(0); expect(r.mini).toBeGreaterThan(0); expect(r.on).toBeGreaterThan(0); expect(r.off).toBeGreaterThan(0); expect(r.kerb).toBeGreaterThan(0.1); expect(r.kerb).toBeLessThan(1.6);
   });
   // Real doors (the owner's wish 19.12): the visitor walks, nothing is teleported. b — the block's number, (x, z) — from its middle.
+  // in the block's own frame (c.blocks: the door along local +z), whatever its place and turn on the site
   const stroll = (page, b, x, z, until) => page.evaluate(([n, dx, dz, u]) => {
-    const c = window.RT.city, w = c.walk, B = [[-42, -2], [0, -19], [42, -1]][n]; if (!w.on) c.startWalk(n);
-    if (dx != null) { w.x = B[0] + dx; w.z = B[1] + dz; } w.yaw = u > w.z - B[1] ? 0 : Math.PI; w.v = 0;
+    const c = window.RT.city, w = c.walk, rot = c.blocks[n].rot, L = () => c.toLocal(n, w.x, w.z); if (!w.on) c.startWalk(n);
+    if (dx != null) [w.x, w.z] = c.toWorld(n, dx, dz); const fwd = u > L()[1]; w.yaw = rot + (fwd ? 0 : Math.PI); w.v = 0;
     const out = { max: {}, jump: 0 }; let px = w.x, pz = w.z; w.keys.add('f');
-    for (let i = 0; i < 900 && (u > w.z - B[1] ? w.yaw === 0 : w.z - B[1] > u); i++) {
+    for (let i = 0; i < 900 && (fwd ? L()[1] < u : L()[1] > u); i++) {
       c.frame(0.05); out.jump = Math.max(out.jump, Math.hypot(w.x - px, w.z - pz)); px = w.x; pz = w.z;
-      for (const d of c.rooms.state()) if (Math.abs(d.x - w.x) < 1.2 && 'ABC'[n] === d.block) out.max[d.kind] = Math.max(out.max[d.kind] || 0, d.open);
-      if (w.yaw === 0 && w.z - B[1] >= u) break;
+      for (const d of c.rooms.state()) if (Math.hypot(d.x - w.x, d.z - w.z) < 2.4 && 'ABC'[n] === d.block) out.max[d.kind] = Math.max(out.max[d.kind] || 0, d.open);
     }
     w.keys.clear(); for (let i = 0; i < 6; i++) c.frame(0.05);
-    return Object.assign(out, { x: +(w.x - B[0]).toFixed(2), z: +(w.z - B[1]).toFixed(2), floor: +w.floor.toFixed(2), room: c.rooms.roomAt(w.x, w.z), near: w.exit });
+    const [lx, lz] = L();
+    return Object.assign(out, { x: +lx.toFixed(2), z: +lz.toFixed(2), floor: +w.floor.toFixed(2), room: c.rooms.roomAt(w.x, w.z), near: w.exit });
   }, [b, x, z, until]);
   const wait = (page, sec) => page.evaluate((n) => { for (let i = 0; i < n * 20; i++) window.RT.city.frame(0.05); return window.RT.city.rooms.state(); }, sec);
 
@@ -101,11 +105,11 @@ test.describe('3D tour', () => { test.describe('living city', () => {
     const errors = await open(page);
     for (const [b, x] of [[0, 3], [0, -3], [0, 5.3], [0, 7], [0, 11], [1, 13], [2, -7]]) { const r = await stroll(page, b, x, 14, 6); expect(r.z, 'ABC'[b] + ' x=' + x).toBeGreaterThan(10.8); expect(r.room).toBeNull(); }
     // the same door with its leaves held shut
-    const z = await page.evaluate(() => { const c = window.RT.city, w = c.walk, d = c.rooms.doors.find((q) => q.kind === 'entrance' && q.block === 1); d.update = () => {}; d.open = 0; w.x = 0; w.z = -5; w.yaw = Math.PI; w.keys.add('f'); for (let i = 0; i < 200; i++) c.frame(0.05); w.keys.clear(); return w.z + 19; });
+    const z = await page.evaluate(() => { const c = window.RT.city, w = c.walk, d = c.rooms.doors.find((q) => q.kind === 'entrance' && q.block === 1); d.update = () => {}; d.open = 0; [w.x, w.z] = c.toWorld(1, 0, 14); w.yaw = c.blocks[1].rot + Math.PI; w.keys.add('f'); for (let i = 0; i < 200; i++) c.frame(0.05); w.keys.clear(); return c.toLocal(1, w.x, w.z)[1]; });
     expect(z).toBeGreaterThan(10.8);
-    // the reception desk of the lobby
-    const desk = await page.evaluate(() => { const c = window.RT.city, w = c.walk; w.x = -42; w.z = 0.2; w.yaw = Math.PI / 2; w.keys.add('f'); for (let i = 0; i < 200; i++) c.frame(0.05); w.keys.clear(); return w.x + 42; });
-    expect(desk).toBeLessThan(3.3);
+    // the mailboxes on the lobby's wall (there is no reception desk: the house's data has none)
+    const desk = await page.evaluate(() => { const c = window.RT.city, w = c.walk; [w.x, w.z] = c.toWorld(0, 0, 2.2); w.yaw = c.blocks[0].rot + Math.PI / 2; w.keys.add('f'); for (let i = 0; i < 200; i++) c.frame(0.05); w.keys.clear(); return c.toLocal(0, w.x, w.z)[0]; });
+    expect(desk).toBeLessThan(4.35);
     expect(errors).toEqual([]);
   });
 
@@ -130,10 +134,11 @@ test.describe('3D tour', () => { test.describe('living city', () => {
     await open(page);
     await page.locator('#goWalk').evaluate((b) => b.click()); await expect(page.locator('#walkUI')).toBeVisible(); await expect(page.locator('#walkExit')).toBeVisible();
     const go = (code, sec) => page.evaluate(([c, n]) => { const w = window.RT.city.walk; w.keys.add(c); for (let i = 0; i < n * 20; i++) w.update(0.05); w.keys.clear(); for (let i = 0; i < 10; i++) w.update(0.05); return window.RT.city.state().at; }, [code, sec]);
-    const a = (await state(page)).at; const b = await page.evaluate(() => { const w = window.RT.city.walk; w.x = 20; w.z = 38; w.yaw = Math.PI / 2; return 0; }).then(() => go('f', 3.2));
-    expect(Math.abs(a.y - 1.65)).toBeLessThan(0.05); expect(b.x - 20).toBeGreaterThan(5);
-    await page.evaluate(() => { const w = window.RT.city.walk; w.x = 13; w.z = -4; w.yaw = Math.PI; }); const c = await go('f', 6); // straight at the wall of block B
-    expect(c.z).toBeGreaterThan(-19 + 10.8); expect(c.z).toBeLessThan(-6);
+    const a = (await state(page)).at; const start = await page.evaluate(() => { const c = window.RT.city, w = c.walk; [w.x, w.z] = c.toWorld(1, 0, 22); w.yaw = c.blocks[1].rot + Math.PI / 2; return [w.x, w.z]; }); const b = await go('f', 3.2);
+    expect(Math.abs(a.y - 1.65)).toBeLessThan(0.05); expect(Math.hypot(b.x - start[0], b.z - start[1])).toBeGreaterThan(5);
+    await page.evaluate(() => { const c = window.RT.city, w = c.walk; [w.x, w.z] = c.toWorld(1, 13, 15); w.yaw = c.blocks[1].rot + Math.PI; }); const c0 = await go('f', 6); // straight at the wall of block B
+    const c = await page.evaluate(([x, z]) => { const [lx, lz] = window.RT.city.toLocal(1, x, z); return { x: lx, z: lz }; }, [c0.x, c0.z]);
+    expect(c.z).toBeGreaterThan(10.8); expect(c.z).toBeLessThan(13);
     await page.keyboard.press('Escape'); await expect(page.locator('#walkUI')).toBeHidden(); expect((await state(page)).walking).toBe(false);
   });
   test('the apartment: rooms of the generator, windows to the API side, the sun by the side and the hour, walls stop', async ({ page }) => {
@@ -143,8 +148,12 @@ test.describe('3D tour', () => { test.describe('living city', () => {
     expect(r.i.generated).toBe(true); expect(r.i.side).toBe(r.u.windowSides[0]); expect(r.i.rooms.filter((q) => /^(living|bedroom)/.test(q.key)).length).toBe(Math.max(1, r.u.rooms)); expect(r.nav).toBe(r.i.rooms.length + 1);
     expect(Math.abs(r.i.rooms.reduce((q, x) => q + x.area, 0) - r.u.area) / r.u.area).toBeLessThan(0.05);
     // at noon a flat to the south is sunny, the same flat turned to the north is not
-    const meets = await page.evaluate(() => { const D = window.RT.data.units, k = Object.keys(D).find((q) => q.startsWith('A|9|')), f = (sides) => { const q = window.RT.flat('A', 9, { api: Object.assign(D[k], { windowSides: sides }) }, { x: 0, z: 0, bx: 0, bz: 0, front: true }); const m = q.sun({ x: 0, y: 0.5, z: 0.86 }).meets; const [x, z] = q.move(q.rooms[0].x, q.rooms[0].z); q.dispose(); return [m, Number.isFinite(x + z)]; }; return [f(['S']), f(['N'])]; });
-    expect(meets[0][0]).toBeGreaterThan(0.7); expect(meets[1][0]).toBeLessThan(0.7); expect(meets[0][1]).toBe(true); expect(errors).toEqual([]);
+    // the flat stands where it is in its block (PROMPT_FORMA_CHATGPT): the sun from the side of its windows meets them, from the
+    // opposite side it does not
+    const meets = await page.evaluate(() => { const D = window.RT.data.units, k = Object.keys(D).find((q) => q.startsWith('A|9|')), q = window.RT.flat('A', 9, { api: D[k] }, { x: 0, z: 0, bx: 0, bz: 0, front: true });
+      const dirs = [[0, 0.86], [0.86, 0], [0, -0.86], [-0.86, 0]].map(([x, z]) => ({ x, y: 0.5, z })), m = dirs.map((d) => q.sun(d).meets), i = m.indexOf(Math.max(...m)), op = m[(i + 2) % 4];
+      const [x, z] = q.move(q.rooms[0].x, q.rooms[0].z); q.dispose(); return [[m[i], op], Number.isFinite(x + z)]; });
+    expect(meets[0][0]).toBeGreaterThan(0.7); expect(meets[0][1]).toBeLessThan(0.7); expect(meets[1]).toBe(true); expect(errors).toEqual([]);
   });
   test('reduced motion: people and cars stand still', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page);

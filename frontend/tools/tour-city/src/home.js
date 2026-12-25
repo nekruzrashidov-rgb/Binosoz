@@ -7,7 +7,7 @@ import STYLES from '../../blender/lib/styles.json';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 export const WALL_H = 2.7;
-const TOP = 2.52, LOW = 0.1, DOOR_H = 2.1; // the glass: from the floor slab to the lintel
+const TOP = 2.4, LOW = 0.8, DOOR_H = 2.1; // a window as in a real house (PROMPT_FORMA_CHATGPT v2): the sill at 0.8 m, the lintel at 2.4 m — the same as the facade
 const half = (S, kind) => ((S.plans.THICK[kind] || 0.12) * (kind === 'outer' ? 0.7 : 1)) / 2;
 
 // ---------- shared: textures, materials, shapes (made once, kept for the next apartments) ----------

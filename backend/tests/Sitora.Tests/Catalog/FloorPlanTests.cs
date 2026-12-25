@@ -18,14 +18,14 @@ public class FloorPlanTests(SitoraApiFactory factory) : IClassFixture<SitoraApiF
         foreach (var b in blocks)
         {
             var outline = PlanGeometry.Area(PlanGeometry.Expand(b.Footprint!));
-            var inner = FloorPlanMath.InnerArea(b.Footprint!, FloorPlanMath.Depth);
-            Assert.True(inner > 0, b.BlockCode + ": внутри полосы квартир есть коридор и лифтовой узел");
             foreach (var floor in b.Floors.Where(f => f.Number >= 3 && f.Number < b.FloorsCount))
             {
                 var apts = floor.Apartments.OrderBy(a => a.PlanSlot).ToList();
                 Assert.Equal(8, apts.Count);
-                var sum = (double)apts.Sum(a => a.Area) + inner;
-                Assert.True(Math.Abs(sum - outline) / outline <= 0.05, $"{b.BlockCode} {floor.Number}: {sum:0.0} против {outline:0.0} м²");
+                // коридорная секция (решение владельца 24.12): квартиры + коридор + слоты лифтов и лестницы = прямоугольник этажа
+                var sec = PlanGenerator.Section(b.Footprint!, apts.Select(a => (double)a.Area).ToArray(), false)!;
+                var sum = (double)apts.Sum(a => a.Area) + sec.Length * PlanGenerator.SectionCorridor + (sec.LiftsWidth + sec.StairsWidth) * sec.Depth;
+                Assert.True(Math.Abs(sum - outline) / outline <= 0.01, $"{b.BlockCode} {floor.Number}: {sum:0.0} против {outline:0.0} м²");
                 // Угловые и торцевые (3–4 комнаты) больше всех остальных квартир этажа.
                 var corner = apts.Where(a => a.Rooms >= 3).ToList();
                 Assert.True(corner.Count >= 2, b.BlockCode);

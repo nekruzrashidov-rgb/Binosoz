@@ -28,14 +28,13 @@ test('own plan of every apartment: same type, different plans; rooms = the area;
       expect(Math.abs(r.sum - r.area) / r.area, r.id).toBeLessThanOrEqual(0.01);
       expect(r.errors, r.id).toEqual([]);
     }
-    // 8 different plans on a typical floor; two of one type differ in their rooms and their outline. The 4 penthouses of B
-    // are equal corner units with the living room at the end (PROMPT_PLANHO_GUNOGUN): they differ by their layout variant —
-    // at least two different plans.
-    if (fl.length > 4) expect(new Set(fl.map((r) => r.sig)).size).toBe(fl.length);
-    else expect(new Set(fl.map((r) => r.sig)).size).toBeGreaterThanOrEqual(2);
+    // Different apartments — different plans; in a corridor section (решение владельца 24.12) apartments of the same area and
+    // rooms are equal rectangles, and their layout variant follows the group of floors and the position (PROMPT_PLANHO_GUNOGUN):
+    // at least as many plans as different apartments.
+    expect(new Set(fl.map((r) => r.sig)).size).toBeGreaterThanOrEqual(new Set(fl.map((r) => r.rooms + ':' + r.area)).size);
     const byType = {};
     fl.forEach((r) => { (byType[r.rooms] = byType[r.rooms] || []).push(r); });
-    Object.values(byType).filter((g) => g.length > 1).forEach((g) => { expect(g[0].outline).not.toBe(g[1].outline); expect(g[0].sig).not.toBe(g[1].sig); });
+    Object.values(byType).filter((g) => g.length > 1 && g[0].area !== g[1].area).forEach((g) => { expect(g[0].outline).not.toBe(g[1].outline); expect(g[0].sig).not.toBe(g[1].sig); });
   }
   // At least one floor has two apartments of the same type (the claim «same type, different plans» is really exercised).
   expect(res.some((fl) => fl.some((r, i) => fl.some((q, j) => j !== i && q.rooms === r.rooms)))).toBe(true);
@@ -49,7 +48,8 @@ test('the plan drawing of two apartments of one type on one floor differs; the s
   await expect(page.locator('#apt-grid .nr-unit-card').first()).toBeVisible();
   const b = BLOCKS.find((x) => x.code === 'A');
   const f5 = homes(b, 5), f7 = homes(b, 7), f9 = homes(b, 9);
-  const type = f5.find((a) => f5.filter((q) => q.rooms === a.rooms).length > 1).rooms;
+  // (from 2 rooms: a studio and a one-room flat have one layout variant)
+  const type = f5.find((a) => a.rooms >= 2 && f5.filter((q) => q.rooms === a.rooms).length > 1).rooms;
   const [x, y] = f5.filter((a) => a.rooms === type);
   const same = f7.find((a) => a.planSlot === x.planSlot), next = f9.find((a) => a.planSlot === x.planSlot);
   const imgs = await page.evaluate((list) => list.map((a) => {

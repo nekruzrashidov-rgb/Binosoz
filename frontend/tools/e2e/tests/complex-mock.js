@@ -4,13 +4,12 @@
 // from the plans' golden file the server's test checks (backend/tests/Sitora.Tests/Catalog/plans-golden.json).
 const GOLDEN = require('../../../../backend/tests/Sitora.Tests/Catalog/plans-golden.json').floors;
 const seedFloor = (code, top) => GOLDEN.filter((g) => g.block === code).sort((a, b) => (top ? b.floor - a.floor : a.floor - b.floor))[0];
+// The simple form of the blocks (решение владельца 24.12): rectangles 16 m deep — a corridor section (RichTowerBlocksSeeder).
+const R = (x0, x1) => [[x0, 0], [x1, 0], [x1, 16], [x0, 16]];
 const BLOCKS0 = [
-  { code: 'A', floors: 22, sort: 1, footprint: [[10, 0], [38, 0], [38, 18], [19, 18], [19, 34], [0, 34], [0, 0, 6]], pos: { x: -89, y: -50, rotationDeg: 0 },
-    top: [[10, 2.5], [38, 2.5], [38, 18], [19, 18], [19, 34], [2.5, 34], [2.5, 2.5, 5]], depth: 6.5, start: 4, topStart: 1 },
-  { code: 'B', floors: 20, sort: 2, footprint: [[24, 0], [31, 0], [32.5, -1.5], [37.5, -1.5], [39, 0], [46, 0], [50, 4], [50, 16], [46, 20], [39, 20], [37.5, 21.5], [32.5, 21.5], [31, 20], [19, 20], [17.5, 21.5], [12.5, 21.5], [11, 20], [4, 20], [0, 16], [0, 4], [4, 0], [11, 0], [12.5, -1.5], [17.5, -1.5], [19, 0]],
-    pos: { x: -25, y: -60, rotationDeg: 0 }, top: [[24, 0], [43, 0], [47, 4], [47, 16], [43, 20], [7, 20], [3, 16], [3, 4], [7, 0]], depth: 8, start: 5, topStart: 2 },
-  { code: 'C', floors: 20, sort: 3, footprint: [[21, 0], [42, 0, 8], [42, 28], [27, 28], [27, 15], [15, 15], [15, 28], [0, 28], [0, 0, 8]], pos: { x: 81, y: -55, rotationDeg: 90 },
-    top: [[21, 1.5], [40.5, 1.5, 7], [40.5, 28], [27, 28], [27, 15], [15, 15], [15, 28], [1.5, 28], [1.5, 1.5, 7]], depth: 6.5, start: 6, topStart: 2 },
+  { code: 'A', floors: 22, sort: 1, footprint: R(0, 61), pos: { x: -56.8, y: -66, rotationDeg: 90 }, top: R(2.25, 58.75), depth: 7, start: 4, topStart: 1 },
+  { code: 'B', floors: 20, sort: 2, footprint: R(0, 61.6), pos: { x: -30.8, y: -71, rotationDeg: 0 }, top: R(1, 60.6), depth: 7, start: 5, topStart: 2 },
+  { code: 'C', floors: 20, sort: 3, footprint: R(0, 70.4), pos: { x: 72.8, y: -68, rotationDeg: 90 }, top: R(1, 69.4), depth: 7, start: 6, topStart: 2 },
 ];
 const BLOCKS = BLOCKS0.map((b) => Object.assign(b, { areas: seedFloor(b.code, false).areas, rooms: seedFloor(b.code, false).rooms, topAreas: seedFloor(b.code, true).areas }));
 // Numbering as in the seed (RichTowerBlocksSeeder): homes 1…N from the 3rd floor up, on a floor clockwise from the unit at the
@@ -54,7 +53,21 @@ const floorId = (code, n) => 'f' + code + (n < 0 ? 'm' + -n : n);
 // them after --fill-tour-defaults; without it the API has none (the tour must show nothing of it).
 const TOUR = { facadeAzimuthDeg: 180, entrancesCount: 1, liftsPerEntrance: 2, freightLiftsPerEntrance: 1, stairType: 'Enclosed', corridorHasWindow: true,
   ceilingHeightM: 3.0, parkingUnderground: true, parkingSpaces: 56, parkingEntranceSide: 'S', groundFloorCommercial: true, corridorLengthM: 96 };
-const windowsOf = (u) => (u.kind === 'Residential' || u.kind === 'Penthouse' ? { windows: u.rooms + 1, windowSides: u.planSlot < 4 ? ['S', 'E'] : ['N', 'W'] } : {});
+// The windows of an apartment as the API counts them (BuildingTourMath, PROMPT_FORMA_CHATGPT v2): the openings of its own plan —
+// the site's generator run here (geometriya-blok-script.js, planirovki-data.js); the sides stay a fixed pick of the mock.
+const vm = require('vm'), fs = require('fs'), path = require('path');
+let PLANS = null; const WIN = {};
+function planCount(code, f, slot) {
+  if (!PLANS) { const ctx = { window: {} }; vm.createContext(ctx); for (const n of ['geometriya-blok-script.js', 'planirovki-data.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../../../js', n), 'utf8'), ctx); PLANS = ctx.window.S; }
+  const key = code + '|' + f;
+  if (!WIN[key]) {
+    const b = BLOCKS.find((x) => x.code === code), list = units(b, f).filter((u) => u.kind === 'Residential' || u.kind === 'Penthouse').sort((x, y) => x.planSlot - y.planSlot), areas = list.map((u) => u.area);
+    const geo = { footprint: b.footprint, setbacks: [{ fromFloor: b.floors, footprint: b.top, planDepth: b.depth }], floors: b.floors };
+    WIN[key] = list.map((u, k) => { const g = PLANS.plans.forUnit(geo, f, areas, k, u.rooms, { terrace: u.kind === 'Penthouse' }); return g ? PLANS.plans.layout(u.rooms, u.area, null, g).windows.length : u.rooms + 1; });
+  }
+  return WIN[key][slot];
+}
+const windowsOf = (u) => (u.kind === 'Residential' || u.kind === 'Penthouse' ? { windows: planCount(u.blockCode, +u.id.split('-')[2], u.planSlot), windowSides: u.planSlot < 4 ? ['S', 'E'] : ['N', 'W'] } : {});
 
 // opts.free — every unit is free (tools/renders: a picture shows the concept, not sales).
 // opts.oldHouse — the old house is published too (first in the list); opts.legacy — an older API without

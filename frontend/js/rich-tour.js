@@ -23637,6 +23637,13 @@ void main() {
     function rtStairs(F) {
       let tr = rtTour();
       if (!tr || !tr.stairType) return;
+      // a closed stair (the data's StairType, PROMPT_FORMA_CHATGPT v2): behind a wall and a fire door, not an open flight
+      if (tr.stairType !== "Open") {
+        window.RT && RT.interior && (RT.interior.stairs = tr.stairType);
+        ee(16051683, 3.48, 1.47, F, 0.86, 2.94, 0.18), ee(16051683, 5.34, 1.47, F, 0.86, 2.94, 0.18), ee(16051683, 4.41, 2.52, F, 1, 0.84, 0.18);
+        rtStairDoor(4.41, F + 0.02, 0);
+        return;
+      }
       let go = () => ((Ee = Math.max(Ee, 3)), yn("hall")),
         from = N.children.length, rs = 0.17, td = 0.29, n9 = 10, zs = -6.5, wd = 1.26, xa1 = 3.08 + wd / 2, xb1 = 4.48 + wd / 2, zl = zs - n9 * td, top = n9 * rs, a1 = Math.atan2(rs, td);
       window.RT && RT.interior && (RT.interior.stairs = tr.stairType);
@@ -23667,6 +23674,39 @@ void main() {
       window.RT && RT.interior && (RT.interior.stairCase = { riser: rs, tread: td, width: wd, flights: 2, landing: 1.2 });
       rtTag("stairs", from), (from = N.children.length);
       ae(rtT("sign.stair." + tr.stairType), 4.41, 3.16, -5.79, 1.5, 0.3, 0, go), rtTag("sign stairs", from);
+    }
+    // The stairwell (PROMPT_FORMA_CHATGPT v2, «Лестница»): a closed stair as in the data (StairType) — the fire door from the
+    // corridor, a flight up to the landing, the next flight up to the floor above, handrails, the floor's number on the wall, a
+    // window on the landing when the block's corridor has windows (CorridorHasWindow). Two floors high, seen from the door.
+    function rtWell(be, Ae, Ye) {
+      let tr = rtTour(), rs = 0.161, td = 0.3, n9 = 9, wd = 1.3, zs = 1.5, zl = zs - n9 * td, xa = 0.73, xb = -0.73, TR = 14275786, RI = 10525316,
+        up = (x, y0, z0, dz) => { for (let k = 0; k < n9; k++) { let y = y0 + rs * (k + 1), z = z0 + dz * (k + 0.5) * td; ee(RI, x, y - rs / 2 - 0.02, z, wd, rs + 0.02, td), ee(TR, x, y - 0.015, z, wd, 0.03, td + 0.03); } };
+      up(xa, 0, zs, -1); // the first flight, from the door's side to the landing
+      ee(TR, 0, n9 * rs - 0.08, zl - 0.7, 2.8, 0.16, 1.4); // the landing
+      up(xb, n9 * rs, zl, 1); // the second flight, back to the floor above
+      ee(TR, xb, 2 * n9 * rs - 0.08, zs + 0.75, wd, 0.16, 1.5); // the floor above
+      // the handrails: posts and a rail along the inner edge of each flight
+      let L1 = Math.hypot(n9 * td, n9 * rs), a1 = Math.atan2(rs, td);
+      for (let [x, y0, z0, dz] of [[xa - wd / 2 + 0.05, 0, zs, -1], [xb + wd / 2 - 0.05, n9 * rs, zl, 1]]) {
+        for (let k = 0; k < n9; k += 2) ee(V, x, y0 + rs * (k + 1) + 0.45, z0 + dz * (k + 0.5) * td, 0.035, 0.9, 0.035);
+        ee(le, x, y0 + (n9 * rs) / 2 + 0.98, z0 + (dz * n9 * td) / 2, 0.055, 0.055, L1, 0, 0, dz < 0 ? a1 : -a1);
+      }
+      ee(V, 0, n9 * rs / 2, (zs + zl) / 2, 0.12, n9 * rs * 2, n9 * td); // the wall between the flights
+      // the floor's number and the sign by the door; the fire door itself
+      ae(String(Ee), be / 2 - 0.02, 1.7, Ae / 2 - 0.9, 0.5, 0.42, -Ut / 2), ae(rtT("sign.stair." + ((tr && tr.stairType) || "Enclosed")), 0, 2.45, Ae / 2 - 0.1, 1.2, 0.26, Ut);
+      ee(13421772, 0.73, 1.05, Ae / 2 - 0.07, 1, 2.1, 0.06), ee(b, 0.33, 1.02, Ae / 2 - 0.12, 0.16, 0.03, 0.04);
+      let win = !!(tr && tr.corridorHasWindow === !0);
+      win && (ee(V, 0, n9 * rs + 1.5, -Ae / 2 + 0.1, 1.2, 1.4, 0.04), (ee(11129072, 0, n9 * rs + 1.5, -Ae / 2 + 0.12, 1.08, 1.28, 0.02).userData.rtWindow = 1));
+      ee(le, 0, Ye - 0.05, 0, 1.2, 0.04, 0.2);
+      window.RT && RT.interior && Object.assign(RT.interior, { stairs: (tr && tr.stairType) || null, well: { flights: 2, riser: rs, tread: td, width: wd, landing: 1.4, number: Ee, window: win } });
+    }
+    // The fire door to the stairs on a floor corridor (beside the lifts) or in the lobby: click — the stairwell.
+    function rtStairDoor(x, z, ry) {
+      let from = N.children.length, go = () => yn("stairs");
+      for (let q of [-1, 1]) ee(3817025, x + q * 0.53 * Math.cos(ry), 1.07, z + q * 0.53 * Math.sin(ry), ry ? 0.09 : 0.05, 2.14, ry ? 0.05 : 0.09);
+      Be(ee(13421772, x, 1.05, z, ry ? 0.05 : 1, 2.1, ry ? 1 : 0.05), go).userData.rtStair = 1;
+      ae(rtT("sign.stair." + ((rtTour() && rtTour().stairType) || "Enclosed")), x, 2.4, z, 1.1, 0.24, ry, go), rtTag("door stairs", from);
+      window.RT && RT.interior && (RT.interior.stairDoor = !0);
     }
     // The floor corridor: its doors stand on its walls, 0.9 × 2.1 m, flush, at least 0.6 m from the lifts.
     function rtFlatDoor(x, side, number, run) {
@@ -23892,9 +23932,11 @@ void main() {
       let Z = w === "garage",
         te = w === "lift",
         ye = w === "hall",
-        be = Z ? 28 : te ? 3.2 : ye ? rtHallLen() : 12,
-        Ae = Z ? 22 : te ? 3.4 : ye ? 5 : 12,
-        Ye = Z ? 3.55 : te ? 2.9 : ye ? 3.05 : 3.42,
+        st = w === "stairs",
+        // a cabin as a real one (PROMPT_FORMA_CHATGPT v2): 2.1 × 1.1 m, the freight one 2.1 × 1.5 m
+        be = Z ? 28 : te ? 2.1 : st ? 3 : ye ? rtHallLen() : 12,
+        Ae = Z ? 22 : te ? (rtKind ? 1.5 : 1.1) : st ? 6.2 : ye ? 5 : 12,
+        Ye = Z ? 3.55 : te ? 2.9 : st ? 5.9 : ye ? 3.05 : 3.42,
         qe = -Ae / 2 + 0.12;
       ee(Z ? 7830913 : F ? 14602944 : R ? 9014156 : 13084809, 0, -0.075, 0, be, 0.15, Ae),
         (I = ee(Z ? 5462106 : 16248546, 0, Ye + 0.1, 0, be, 0.21, Ae)),
@@ -23911,30 +23953,39 @@ void main() {
       for (let K of [-1, 1])
         ee(Z ? 8160909 : te ? W : ye ? 16051683 : R ? 7831433 : F ? 15524300 : 16768957, (K * be) / 2, Ye / 2, 0, 0.18, Ye, Ae),
           !te && !Z && ee(De, K * (be / 2 - 0.105), 0.13, 0, 0.04, 0.26, Ae),
-          rtWall(Z ? 8620167 : te ? 6711658 : 16051683, (K * Ae) / 2, be, Ye, te ? 0 : K < 0 ? Math.max(0, rtBankWidth() - 0.24) : Z && rtPark ? 6.2 : 0, 2.94, K < 0 && !Z && !te && !ye && rtHasStairs());
+          rtWall(Z ? 8620167 : te ? 6711658 : 16051683, (K * Ae) / 2, be, Ye, te || st ? 0 : K < 0 ? Math.max(0, rtBankWidth() - 0.24) : Z && rtPark ? 6.2 : 0, 2.94, K < 0 && !Z && !te && !ye && !st && rtHasStairs());
       for (let K = -be / 2 + 1; K < be / 2; K += 2.1)
         for (let pe = -Ae / 2 + 1; pe < Ae / 2; pe += Z ? 5 : 3.9) ee(le, K, Ye - 0.04, pe, Z ? 1.8 : 0.82, 0.045, 0.117);
       if (!Z && !te) {
         for (let K = -be / 2 + 1; K < be / 2; K++) ee(13286309, K, 0.003, 0, 0.009, 0.004, Ae);
         for (let K = -Ae / 2 + 1; K < Ae / 2; K++) ee(13286309, 0, 0.003, K, be, 0.004, 0.009);
       }
+      if (st) { rtWell(be, Ae, Ye); return; }
       if (te) {
+        // the cabin (PROMPT_FORMA_CHATGPT v2): the doors of matte steel in the front wall, the floor's display over them, the panel
+        // of buttons on the side wall by the door at 0.9–1.2 m, the mirror on the back wall, a handrail at 0.9 m round the
+        // back and the sides, a light in the ceiling; the freight cabin has a floor of steel and a wider door
+        let dw = rtKind ? 1.2 : 0.9, zf = -Ae / 2, zb = Ae / 2;
         for (let K of [-1, 1]) {
-          let pe = ee(K === 1 ? 10330783 : 8555403, K * 0.625, 1.24, -1.49, 1.24, 2.48, 0.11);
-          (pe.material = rtSteel()), Ie.push(pe), ee(V, K * 1.29, 1.26, -1.49, 0.08, 2.52, 0.18);
-          for (let me = 0; me < 14; me++) ee(me % 2 ? U : De, K * 1.47, 1.46, -1.32 + me * 0.216, 0.09, 2.88, 0.15);
-          ee(b, K * 1.38, 1.01, 0, 0.062, 0.068, 3.05);
+          let pe = ee(8555403, K * dw / 4, 1.05, zf + 0.07, dw / 2 - 0.01, 2.1, 0.04);
+          (pe.material = rtSteel()), Ie.push(pe);
+          ee(V, K * (dw / 2 + 0.03), 1.07, zf + 0.06, 0.05, 2.14, 0.06);
         }
-        // the hall behind the open doors, the mirror at the back, the floor of steel in the freight lift
-        ee(15919314, 0, 1.4, -4.2, 5, 2.9, 0.05), ee(U, 0, 0.5, -4.15, 5, 0.9, 0.06), ee(13286309, 0, -0.02, -2.9, 3.2, 0.04, 2.6), ee(le, 0, 2.6, -3, 1.6, 0.04, 0.2);
-        ee(rtGlass(), 0, 1.6, 1.6, 2.6, 1.7, 0.02), ee(b, 0, 0.98, 1.55, 2.7, 0.06, 0.06);
-        if (rtKind) for (let K = -9; K <= 9; K++) ee(10332089, K * 0.16, 0.022, 0.1, 0.1, 0.012, 3);
-        Ie.forEach((be0, Ae0) => (be0.position.x = (Ae0 ? 1 : -1) * 1.8));
-        window.RT && RT.interior && ((RT.interior.cabin = rtKind ? "freight" : "passenger"), (RT.interior.doors = 1));
-        for (let K of [-1, 1]) ee(le, K * 1.42, 2.82, 0, 0.045, 0.055, 3), ee(le, K * 1.42, 1.42, -1.46, 0.025, 2.74, 0.03);
-        for (let K = -3; K <= 3; K++) ee(W, 0, 0.01, K * 0.42, 3.15, 0.018, 0.02);
-        ae("RICH TOWER  " + B, 0, 2.655, -1.47, 1.18, 0.29), ee(V, 1.395, 1.42, -1.414, 0.18, 0.75, 0.09);
-        for (let K = 0; K < 5; K++) re(le, 1.396, 1.16 + 0.13 * K, -1.344, 0.073, 0.073, 0.03);
+        ee(V, 0, 2.15, zf + 0.06, dw + 0.1, 0.05, 0.06);
+        // the display of the floor over the door
+        ee(1842204, 0, 2.38, zf + 0.1, 0.42, 0.16, 0.02), ae(String(ge), 0, 2.38, zf + 0.115, 0.36, 0.13);
+        // the panel of buttons by the door
+        ee(13421772, be / 2 - 0.1, 1.05, zf + 0.3, 0.02, 0.5, 0.2);
+        for (let K = 0; K < 6; K++) re(le, be / 2 - 0.115, 0.92 + 0.05 * K, zf + 0.3, 0.035, 0.035, 0.012);
+        // the mirror on the back wall and the handrail at 0.9 m
+        ee(rtGlass(), 0, 1.55, zb - 0.1, be - 0.3, 1.3, 0.02);
+        ee(b, 0, 0.9, zb - 0.13, be - 0.3, 0.04, 0.04);
+        for (let K of [-1, 1]) ee(b, K * (be / 2 - 0.13), 0.9, (zf + zb) / 2 + 0.1, 0.04, 0.04, Ae - 0.5);
+        ee(le, 0, Ye - 0.02, 0, be * 0.6, 0.03, Ae * 0.5);
+        if (rtKind) for (let K = -6; K <= 6; K++) ee(10332089, K * 0.16, 0.022, 0, 0.1, 0.012, Ae - 0.1);
+        // the doors stand open: the leaves behind the walls beside the opening
+        Ie.forEach((be0, Ae0) => (be0.position.x = (Ae0 ? 1 : -1) * (dw * 0.75)));
+        window.RT && RT.interior && ((RT.interior.cabin = rtKind ? "freight" : "passenger"), (RT.interior.doors = 1), (RT.interior.cabinSize = [be, Ae]));
         return;
       }
       if (Z) {
@@ -23984,7 +24035,9 @@ void main() {
         // the doors: the front ones evenly, the ones on the lifts' side to the left and right of the bank
         let front = units1.filter((K) => an(K.i, Ee, K.u).front), back = units1.filter((K) => !an(K.i, Ee, K.u).front).sort((a, c) => an(a.i, Ee, a.u).x - an(c.i, Ee, c.u).x), lim = be / 2 - 2.2, st1 = Math.min(4.6, (lim * 2) / Math.max(1, front.length - 1));
         front.forEach((K, k) => rtFlatDoor((k - (front.length - 1) / 2) * st1, 1, Bn(B.charCodeAt(0) - 65, Ee, K.u).number, run(K)));
-        let left = Math.ceil(back.length / 2), b0 = edge + 1.2, st2 = (n) => (n > 1 ? Math.min(3.6, Math.max(1.4, (lim - b0) / (n - 1))) : 0);
+        // the stairs beside the lifts (PROMPT_FORMA_CHATGPT v2): their fire door to the right of the bank
+        rtHasStairs() && rtStairDoor(edge + 0.9, -2.33, 0);
+        let left = Math.ceil(back.length / 2), b0 = edge + (rtHasStairs() ? 2.4 : 1.2), st2 = (n) => (n > 1 ? Math.min(3.6, Math.max(1.4, (lim - b0) / (n - 1))) : 0);
         back.forEach((K, k) => { let l1 = k < left, n = l1 ? left : back.length - left, q = l1 ? left - 1 - k : k - left; rtFlatDoor((l1 ? -1 : 1) * (b0 + q * st2(n)), -1, Bn(B.charCodeAt(0) - 65, Ee, K.u).number, run(K)); });
         let from = N.children.length;
         ae(rtT("sign.floor", { n: Ee }), 0, 2.58, 2.39, 1.5, 0.42, Ut), rtTag("sign floor", from);
@@ -24023,11 +24076,12 @@ void main() {
           _(-3.39, 0.63, 0, 0.4),
           rtTag("table", from),
           (from = N.children.length),
-          ue(R ? V : U, 4.32, 0.59, 0, 1.97, 1.17, 4.2),
-          ee(k, 4.32, 1.2, 0, 2.14, 0.125, 4.3),
-          ee(V, 4.49, 1.61, -0.39, 0.082, 0.64, 1.02),
-          ae("RICH TOWER", 3.26, 0.73, 0.1, 2.18, 0.61, -Ut / 2),
-          rtTag("reception", from);
+          rtTag("table", from),
+          (from = N.children.length);
+        // no reception desk: the house's data has none (PROMPT_FORMA_CHATGPT v2) — the residents' mailboxes on that wall instead
+        ee(9014156, 4.6, 1.25, 0, 0.32, 1.5, 3.2);
+        for (let K = 0; K < 5; K++) for (let q = -5; q <= 5; q++) ee(K % 2 ? 13286309 : 12233130, 4.43, 0.6 + K * 0.3, q * 0.29, 0.02, 0.27, 0.27), re(le, 4.42, 0.68 + K * 0.3, q * 0.29 + 0.09, 0.02, 0.02, 0.01);
+        ae(rtT("sign.mail"), 4.42, 2.15, 0, 1.6, 0.3, -Ut / 2), rtTag("mailboxes", from), window.RT && RT.interior && (RT.interior.reception = !1, RT.interior.mailboxes = !0);
         for (let K = -3; K <= 3; K++) ee(5268846, K * 1.01, 1.39, 5.87, 0.97, 2.78, 0.089);
         // the way out: the same glass doors as outside, in frames, with handles and a mat
         for (let K of [-3.5, -2.35, -1.2, 0, 1.2, 2.35, 3.5]) Be(ee(V, K, 1.39, 5.8, K === 0 ? 0.05 : 0.08, 2.78, 0.08), () => xr());
@@ -24093,7 +24147,11 @@ void main() {
                   ? [0, 4.55, 0]
                   : Se === "hall"
                     ? [-1, 1.24, -0.38]
-                    : [0, 0.95, 0];
+                    : Se === "lift"
+                      ? [-0.62, rtKind ? 0.58 : 0.38, -0.42] // in the back corner by the mirror, looking at the doors and the panel
+                      : Se === "stairs"
+                        ? [0.55, 2.45, 0] // at the fire door, looking up the flight
+                        : [0, 0.95, 0];
         u.position.set(F * N.scale.x, rtFlat ? 1.6 : 1.65, R * N.scale.z),
           (m = U),
           (h = rtFlat && Se === "flat" ? fe[w][4] : Se === "flat" ? (w === 3 ? -0.41 : w === 4 ? -0.13 : -0.22) : -0.14);
@@ -24124,6 +24182,7 @@ void main() {
       for (let [w, F] of [
         ["lobby", rtT("lobby")],
         ["lift", rtT("loc.lift")],
+        ...(rtHasStairs() ? [["stairs", rtT("loc.stairs")]] : []),
         ["hall", rtT("floorN", { f: Ee })],
         [Ee < 3 ? "shop" : "flat", rtT(Ee < 3 ? "loc.shop" : "loc.flat")],
         ["garage", "P " + tt],
@@ -24186,6 +24245,7 @@ void main() {
             flat: Et().label + (Et().api ? " \xB7 " + dr(Et().area) + " \xB7 " + (Et().price == null ? Et().state : rn(Et().price, Et().cur)) : ""),
             hall: rtT("floorN", { f: Ee }) + (Ee < 3 ? " \xB7 " + rtT("zone.shop") : ""),
             lift: rtT("loc.lift"),
+            stairs: rtT("loc.stairs") + " \xB7 " + rtT("floorN", { f: Ee }),
             lobby: rtT("lobby"),
             garage: rtT("garage", { n: tt }),
           }[w]),
@@ -24389,7 +24449,7 @@ void main() {
           ye = W[Math.round(Z + (te - Z) * U)];
         if (
           ((c("indicator").textContent = (te >= Z ? "\u2191 " : "\u2193 ") + (ye === Re ? "PH \xB7 " + ye : ye < 0 ? "P " + ye : ye)),
-          Ie.forEach((be, Ae) => (be.position.x = (Ae ? 1 : -1) * (0.625 + rtCabin(R) * 1.175))),
+          Ie.forEach((be, Ae) => (be.position.x = (Ae ? 1 : -1) * ((rtKind ? 1.2 : 0.9) / 4 + rtCabin(R) * (rtKind ? 1.2 : 0.9) / 2))),
           window.RT && RT.interior && ((RT.interior.doors = +rtCabin(R).toFixed(2)), (RT.interior.shown = ye)),
           R >= 1)
         ) {

@@ -20,7 +20,7 @@ const floors = input.floors.map((fl) => {
     // every layout variant of the position (PROMPT_PLANHO_GUNOGUN): the first one is the plan of the old golden
     plans: fl.areas.map((area, slot) => S.plans.variants(units[slot], fl.rooms[slot], { mirror: slot % 2 === 1, prefer: Math.floor(slot / 2) }).map((gen) => {
       const lay = S.plans.layout(fl.rooms[slot], area, null, gen);
-      return { slot, layout: gen.layout, errors: S.plans.check(lay, fl.rooms[slot]), rooms: lay.rooms.map((r) => ({ key: r.key, area: Math.round(r.area * 100) / 100 })) };
+      return { slot, layout: gen.layout, errors: S.plans.check(lay, fl.rooms[slot]), windows: lay.windows.length, rooms: lay.rooms.map((r) => ({ key: r.key, area: Math.round(r.area * 100) / 100 })) };
     })).flat(),
   });
 });

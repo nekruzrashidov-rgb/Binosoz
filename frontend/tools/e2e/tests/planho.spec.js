@@ -34,9 +34,9 @@ test('variants: same wet zone, areas from the API, groups and neighbours differ'
     return { bad, positions, multi, plans: data.plans.length };
   });
   expect(res.bad).toEqual([]);
-  expect(res.plans).toBe(80);
-  // all but the studios and three penthouses have two or three variants
-  expect(res.multi).toBeGreaterThanOrEqual(res.positions - 5);
+  expect(res.plans).toBe(86);
+  // all but the studios and the one-room flats (9 positions: one room, one order of rooms) have two or three variants
+  expect(res.multi).toBeGreaterThanOrEqual(res.positions - 9);
 });
 
 test('layoutOf: the groups of floors, the own code of an apartment', async ({ page }) => {

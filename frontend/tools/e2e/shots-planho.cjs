@@ -8,7 +8,7 @@ const { mockComplex } = require('./tests/complex-mock');
 const { mockRest } = require('./tests/tour-helpers');
 const OUT = path.resolve(__dirname, '../../../docs/screens/planho'), BASE = process.argv[2] || 'http://localhost:5530', FRONT = path.resolve(__dirname, '../..');
 const man = JSON.parse(fs.readFileSync(path.join(FRONT, 'img/plans/manifest.json'), 'utf8'));
-const BLOCK = 'A', SLOT = 6;
+const BLOCK = 'A', SLOT = 1; // a 4-room flat: three variants
 const group = man.blocks[BLOCK].find((g) => g.floors.includes(10)), keys = group.variants[SLOT];
 const GROUP = (f) => Math.min(2, Math.floor(Math.max(0, f - 3) / 6)), layoutOf = (code, f) => (code ? +code.slice(1) : ((GROUP(f) + SLOT) % keys.length) + 1);
 

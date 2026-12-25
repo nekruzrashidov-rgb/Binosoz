@@ -18,13 +18,16 @@ test.describe('3D tour flat', () => {
   test.setTimeout(300_000); // the processor of CI draws the scene
   test.beforeEach(async ({ page, isMobile }) => { if (!isMobile) await page.setViewportSize({ width: 800, height: 600 }); });
 
-  test('the windows are the glazing of the facade: from the floor to the lintel, along the whole wall of the room', async ({ page }) => {
+  // Windows as in a real house (PROMPT_FORMA_CHATGPT v2): the plan's own openings — 1 on a wall up to 4.8 m, 2 on a longer one,
+  // 0.6–1.8 m wide, piers ≥ 0.9 m; no window in a bathroom or the hall.
+  test('the windows are the plan\'s openings: 1–2 a wall, 0.6–1.8 m, piers ≥ 0.9 m, none in the bath', async ({ page }) => {
     const errors = await open(page);
     const all = await page.evaluate((L) => L.map((a) => { window.RT.select(...a); document.getElementById('goFlat').click(); return window.RT.furniture().windows; }), FLATS);
     for (const [i, W] of all.entries()) {
       const W1 = W.filter((w) => !w.frosted); expect(W1.length, String(FLATS[i])).toBeGreaterThan(0);
-      for (const w of W1) { expect(w.y0, String(FLATS[i])).toBeLessThanOrEqual(0.12); expect(w.y1).toBeGreaterThanOrEqual(2.5); }
-      for (const k of new Set(W1.map((w) => w.room + '|' + w.wall))) { const own = W1.filter((w) => w.room + '|' + w.wall === k); expect(own.reduce((q, w) => q + w.width, 0) / own[0].wall, FLATS[i] + ' wall ' + k).toBeGreaterThan(0.5); }
+      expect(W.filter((w) => /^(bath|wc|hall)/.test(w.key)), String(FLATS[i])).toEqual([]);
+      for (const w of W1) { expect(w.width, String(FLATS[i])).toBeGreaterThanOrEqual(0.59); expect(w.width, String(FLATS[i])).toBeLessThanOrEqual(1.81); }
+      for (const k of new Set(W1.map((w) => w.room + '|' + w.wall))) { const own = W1.filter((w) => w.room + '|' + w.wall === k); expect(own.length, FLATS[i] + ' wall ' + k).toBeLessThanOrEqual(2); expect(own[0].wall - own.reduce((q, w) => q + w.width, 0), FLATS[i] + ' piers ' + k).toBeGreaterThanOrEqual(0.9 * own.length - 0.01); }
     }
     expect(errors).toEqual([]);
   });

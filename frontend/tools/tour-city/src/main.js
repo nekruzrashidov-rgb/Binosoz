@@ -3,7 +3,7 @@
 import { AdditiveBlending, Box3, Color, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, SphereGeometry, TextureLoader, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './meshopt-decoder.js';
-import { BLOCKS, FIELD, PLAY, PLAZA, ROAD, RAMP_W, STOP, rampSpot, busy, toWorld } from './layout.js';
+import { BLOCKS, FIELD, PLAY, PLAZA, ROAD, RAMP_W, STOP, rampSpot, busy, toWorld, toLocal } from './layout.js';
 const SITE = (window.RT && window.RT.site) || null;
 import { Kit, canvasTexture, plane } from './kit.js';
 import { Lights, Traffic } from './traffic.js';
@@ -129,6 +129,8 @@ async function start(env) {
     // the parking inside (null — the models are not here: the tour keeps its own simple cars)
     garage: (o) => (models.sonata && models.hiace && !dead ? garage({ makeCar, paints, t, kinds: Object.keys(models).filter((n) => n !== 'bus' && n !== 'hiace') }, Object.assign({ phone: mobile, still: reduced }, o)) : null),
     rooms,
+    // the blocks' frames (the door along local +z, x along its facade) and the way to the scene — for the tests
+    blocks: BLOCKS.map((b) => ({ x: b.x, z: b.z, rot: b.rot, code: b.code })), road: ROAD, toWorld: (i, x, z) => toWorld(BLOCKS[i], x, z), toLocal: (i, x, z) => toLocal(BLOCKS[i], x, z),
     startWalk(i) { const b = BLOCKS[i] || BLOCKS[1], [x, z] = toWorld(b, 0, 18.6); walk.start(x, z, b.rot); },
     state: () => ({ cars: traffic.cars.length, people: persons.length, placed: { cars: Math.max(full.cars, traffic.cars.length), people: Math.max(full.people, persons.length) }, level, shown: persons.filter((p) => p.obj.visible).length, football: !!root.getObjectByName('football'), playground: !!root.getObjectByName('playground'), shops: shopBlocks.map((b) => b.code), ramps: ramps.map((r) => ({ block: BLOCKS[r.i].code, side: r.side, x: r.x, z: r.z })), goals: game ? game.goals || 0 : 0, visits: traffic.cars.reduce((a, c) => a + c.visits, 0), transit: traffic.cars.filter((c) => c.transit).length, riding: walkers ? walkers.list.filter((p) => p.riding).length : 0, modelBytes: bytes.n, walking: walk.on, at: walk.on ? { x: walk.x, z: walk.z, y: camera.position.y, yaw: walk.yaw } : null, lights: lights.cars, error: groups.error || null }),
     dispose() { dead = true; walk.dispose(); scene.remove(root); root.traverse((o) => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach((x) => { if (x.map) x.map.dispose(); x.dispose(); }); if (o.skeleton) o.skeleton.dispose(); }); },

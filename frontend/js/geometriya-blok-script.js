@@ -153,7 +153,82 @@
   // Returns every unit's polygon, its facade (the outline's pieces with their direction), its stations — the points along the
   // band { o (on the facade), i (on the corridor), s (metres along the facade from the unit's start) } that map a point (s, d)
   // of the unit to the plan (S.plans.generate builds the rooms in these coordinates) — and the inner outline.
+  // A block of a simple form (решение владельца 24.12, PROMPT_FORMA_CHATGPT v2): a rectangle — a corridor section, as
+  // real houses with a central corridor are built. Two rows of apartments along the long facades, a corridor of 2 m between
+  // them along the whole length (a window at each end); the lifts in the middle of the first row, the stairs opposite them in
+  // the second (each in its own slot, the depth of the row). Every apartment is a rectangle the depth of its row; the ones
+  // at the ends of a row have the end wall as a second facade. The positions go clockwise: the first row from vertex 0, the
+  // second row back. The split between the rows: the one that makes the rows the closest in length (the lifts take 7 m, the
+  // stairs 3.2); a longer outline gives the slack to the lifts' and the stairs' slots (lobby, storerooms), a shorter one
+  // shrinks the apartments. fill — shares are weights (the shops of the podium): the rows are filled. PlanGenerator — the same.
+  const SECTION = { corridor: 2, lifts: 7, stairs: 3.2 };
+  function rectOf(raw) {
+    if (!raw || raw.length !== 4 || raw.some((p) => p.length > 2 && +p[2] > 0)) return null;
+    const P = raw.map(pt);
+    for (let i = 0; i < 4; i++) {
+      const a = P[i], b = P[(i + 1) % 4], c = P[(i + 2) % 4], ux = b.x - a.x, uy = b.y - a.y, vx = c.x - b.x, vy = c.y - b.y;
+      const la = Math.hypot(ux, uy), lb = Math.hypot(vx, vy);
+      if (la < 1e-6 || lb < 1e-6 || Math.abs((ux * vx + uy * vy) / la / lb) > 1e-6) return null;
+    }
+    // the first row along the longer of the edges 0 and 1
+    const k = dist(P[0], P[1]) >= dist(P[1], P[2]) - 1e-9 ? 0 : 1, Q = [0, 1, 2, 3].map((i) => P[(i + k) % 4]);
+    const L = dist(Q[0], Q[1]), W = dist(Q[1], Q[2]), u = unit(Q[1].x - Q[0].x, Q[1].y - Q[0].y), n = unit(Q[3].x - Q[0].x, Q[3].y - Q[0].y);
+    return { Q, L, W, u, n, start: k };
+  }
+  function section(R, shares, fill) {
+    const { Q, L, W, u, n } = R, D = (W - SECTION.corridor) / 2, N = shares.length, C = SECTION;
+    const sum = (a) => a.reduce((t, v) => t + v, 0);
+    // the split: units 0…m−1 in the first row (with the lifts), m…N−1 in the second (with the stairs)
+    let m = 1, bestScore = Infinity;
+    for (let q = 1; q < N; q++) {
+      const A = sum(shares.slice(0, q)), B = sum(shares.slice(q)), sc = Math.abs((A - B) / D + C.lifts - C.stairs);
+      if (sc < bestScore - 1e-9) { bestScore = sc; m = q; }
+    }
+    if (N < 2) m = N;
+    const A = sum(shares.slice(0, m)), B = sum(shares.slice(m));
+    // metres along the facade per unit of share
+    let k = Math.min(A > 0 ? (L - C.lifts) / A : Infinity, B > 0 ? (L - C.stairs) / B : Infinity);
+    if (!fill) k = Math.min(k, 1 / D);
+    const liftsW = L - A * k, stairsW = L - B * k;
+    const units = [];
+    const atA = (s, t) => ({ x: Q[0].x + u.x * s + n.x * t, y: Q[0].y + u.y * s + n.y * t });
+    const atB = (s, t) => ({ x: Q[2].x - u.x * s - n.x * t, y: Q[2].y - u.y * s - n.y * t });
+    // where the lifts' slot goes (after half of the first row) and the stairs' slot (the place in the second row the closest
+    // to opposite the lifts)
+    const liftAt = Math.floor(m / 2);
+    let x0 = 0; for (let i = 0; i < liftAt; i++) x0 += shares[i] * k;
+    const liftMid = x0 + liftsW / 2;
+    let stairAt = 0, bestD = Infinity, acc = 0;
+    for (let j = 0; j <= N - m; j++) { const mid = L - (acc + stairsW / 2); if (Math.abs(mid - liftMid) < bestD) { bestD = Math.abs(mid - liftMid); stairAt = j; } if (j < N - m) acc += shares[m + j] * k; }
+    let liftX = 0, stairX = 0;
+    const row = (i0, i1, at, slotAt, slotW, setSlot) => {
+      let s0 = 0;
+      for (let i = i0; i <= i1; i++) {
+        if (i - i0 === slotAt) { setSlot(s0); s0 += slotW; }
+        if (i === i1) break;
+        const w = shares[i] * k, s1 = s0 + w;
+        const st = [{ o: at(s0, 0), i: at(s0, D), s: 0, arc: false }, { o: at(s1, 0), i: at(s1, D), s: w, arc: false }];
+        const facade = [];
+        // an end of the row: the end wall is a facade too (in the order of the ring)
+        if (s0 < 1e-6) facade.push({ a: at(0, D), b: at(0, 0), arc: false });
+        facade.push({ a: st[0].o, b: st[1].o, arc: false });
+        if (s1 > L - 1e-6) facade.push({ a: at(L, 0), b: at(L, D), arc: false });
+        const o0 = at(s0, 0), ox = at(s0 + 1, 0), oy = at(s0, 1);
+        units.push({ poly: [st[0].o, st[1].o, st[1].i, st[0].i], facade, stations: st, length: w, depth: D, area: w * D, row: i0 === 0 ? 0 : 1,
+          section: { F: w, D, o: o0, u: { x: ox.x - o0.x, y: ox.y - o0.y }, n: { x: oy.x - o0.x, y: oy.y - o0.y }, endStart: s0 < 1e-6, endEnd: s1 > L - 1e-6 } });
+        s0 = s1;
+      }
+    };
+    row(0, m, atA, liftAt, liftsW, (x) => { liftX = x; });
+    row(m, N, atB, stairAt, stairsW, (x) => { stairX = x; });
+    const corridor = [atA(0, D), atA(L, D), atA(L, W - D), atA(0, W - D)];
+    return { units, inner: corridor, total: (L * W - L * C.corridor) - (liftsW + stairsW) * D, outlineArea: L * W,
+      core: { atA, atB, D, liftX, liftsW, stairX, stairsW }, rect: R };
+  }
+
   function band(raw, depth, shares) {
+    const R = rectOf(raw);
+    if (R) return section(R, shares, false);
     const ring = expandMarked(raw), n = ring.length;
     const off = offsetInward(ring, depth), at = off.at;
     const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
@@ -245,6 +320,18 @@
   function floor(raw, shares, o) {
     o = o || {};
     const r = band(raw, o.depth || DEPTH.residential, shares);
+    if (r.core && r.rect) {
+      // the section: the lifts' slot in the first row (the shafts at the corridor, the lift lobby in front of them), the
+      // stairs' slot opposite in the second (a closed stairwell, its door to the corridor)
+      const { atA, atB, D, liftX, liftsW, stairX, stairsW } = r.core, lifts = o.lifts == null ? 3 : o.lifts;
+      const rect = (at, s0, t0, s1, t1) => [at(s0, t0), at(s1, t0), at(s1, t1), at(s0, t1)];
+      const lw = Math.min(liftsW - 0.4, lifts * 2.2), l0 = liftX + (liftsW - lw) / 2;
+      const core = { poly: rect(atA, liftX, 0, liftX + liftsW, D), center: atA(liftX + liftsW / 2, D / 2), angle: Math.atan2(r.rect.u.y, r.rect.u.x),
+        lifts: Array.from({ length: lifts }, (_, k) => rect(atA, l0 + k * lw / lifts + 0.08, D - 2.5, l0 + (k + 1) * lw / lifts - 0.08, D - 0.3)),
+        stairPoly: rect(atB, stairX, 0, stairX + stairsW, D),
+        stair: rect(atB, stairX + 0.2, 0.3, stairX + stairsW - 0.2, D - 0.2) };
+      return { units: r.units, corridor: r.inner, core, total: r.total, outlineArea: r.outlineArea, innerArea: area(r.inner), section: true };
+    }
     const c = pole(r.inner);
     // Direction of the core: along the inner outline's longest edge.
     let ang = 0, len = 0;
@@ -301,5 +388,5 @@
     return d;
   }
 
-  S.geom = { pt, area, depthOf, DEPTH, expandMarked, signedArea, expand, place, bounds, contains, gap, closest, offsetInward, band, floor, parking, pole, footprintOf, ringDist };
+  S.geom = { pt, area, depthOf, DEPTH, SECTION, rectOf, section, expandMarked, signedArea, expand, place, bounds, contains, gap, closest, offsetInward, band, floor, parking, pole, footprintOf, ringDist };
 })();

@@ -164,7 +164,8 @@
     });
     const skyUrl = '/img/rich/sky-' + (RT.mobile ? 2048 : 4096) + '.webp';
     // the block geometry (the same as the catalog's) and the site model — before the bundle, which builds the towers from them
-    const site = load('/js/geometriya-blok-script.js').then(() => load('/js/rich-site.js')).catch(() => null);
+    // and the plan generator: the facade's windows are the apartments' own (PROMPT_FORMA_CHATGPT v2, PR Б)
+    const site = load('/js/geometriya-blok-script.js').then(() => load('/js/planirovki-data.js')).then(() => load('/js/rich-site.js')).catch(() => null);
     try {
       const [sky] = await Promise.all([
         fetchWithProgress(skyUrl, 'sky'),
@@ -257,7 +258,7 @@
     if (failed || RT.disposed || !RT.env) return;
     // The apartment inside comes from the plan generator of the catalog: the same files, loaded here only.
     const add = (src) => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.body.append(e); });
-    const plans = (S.geom ? Promise.resolve() : add('/js/geometriya-blok-script.js')).then(() => add('/js/planirovki-data.js')).then(() => true, () => false);
+    const plans = (S.geom ? Promise.resolve() : add('/js/geometriya-blok-script.js')).then(() => (S.plans ? true : add('/js/planirovki-data.js'))).then(() => true, () => false);
     const s = document.createElement('script');
     s.src = '/js/rich-city.js';
     s.onload = async () => {
