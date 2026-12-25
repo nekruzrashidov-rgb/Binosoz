@@ -91,14 +91,16 @@ test.describe('with the API', () => {
       window.__shots = [];
       document.addEventListener('DOMContentLoaded', () => {
         const el = document.getElementById('cinemaText');
-        const note = () => { const n = parseInt(el.textContent, 10); if (n && window.__shots[window.__shots.length - 1] !== n) window.__shots.push(n); };
+        const note = () => { const n = parseInt(el.textContent, 10); if (n && window.__shots[window.__shots.length - 1] !== n) { window.__shots.push(n); if (n === 1) window.__first = el.textContent; } };
         new MutationObserver(note).observe(el, { childList: true, characterData: true, subtree: true });
       });
     });
     await page.goto('/tour.html?film=1');
     await ready(page);
     await expect(page.locator('body')).toHaveClass(/film/);
-    await expect(page.locator('#cinemaText')).toContainText('Rich Tower');
+    // the first shot's caption, as it was shown: on slow software rendering (CI) the film can already be at shot 2 here
+    await page.waitForFunction(() => window.__shots.length > 0, null, { timeout: 30_000 });
+    expect(await page.evaluate(() => window.__first || '')).toContain('Rich Tower');
     // the whole route, all six shots in order (on slow software rendering the film's clock is moved on), then it ends by itself
     for (let shot = 1; shot < 6; shot++) {
       await page.evaluate((t) => window.RT.filmSeek(t), shot * 6 + 0.5);
