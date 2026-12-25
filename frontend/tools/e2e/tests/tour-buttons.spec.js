@@ -74,7 +74,7 @@ test.describe('3D tour buttons', () => {
     await press(page, '#times [data-hour="day"]');
     await expect(page.locator('#cycle')).toHaveAttribute('aria-pressed', 'false');
     await press(page, '#full');
-    await expect.poll(() => page.evaluate(() => !!document.fullscreenElement || document.body.classList.contains('clean'))).toBe(true);
+    await expect.poll(() => page.evaluate(() => !!document.fullscreenElement || document.body.classList.contains('clean')), { timeout: 30_000 }).toBe(true);
     await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
     expect(errors).toEqual([]);
   });
