@@ -580,11 +580,30 @@ public class CatalogService(
         var organizationId = currentUser.OrganizationId ?? throw new NotFoundException("Организация не найдена");
         var organization = await db.Organizations.FirstAsync(o => o.Id == organizationId, ct);
         var before = organization.SitePlan;
-        organization.SitePlan = request.Boundary is { Count: >= 3 }
-            ? new SitePlan { Boundary = request.Boundary, Zones = request.Zones ?? [] }
+        var plan = request.Boundary is { Count: >= 3 }
+            ? new SitePlan { Boundary = request.Boundary, Zones = request.Zones ?? [], PlaygroundMinDistanceM = request.PlaygroundMinDistanceM }
             : null;
-        audit.Record(nameof(Organization), organization.Id, "SitePlanUpdated", before is null ? null : new { before.Boundary, before.Zones },
-            organization.SitePlan is null ? null : new { organization.SitePlan.Boundary, organization.SitePlan.Zones }, organization.Id);
+        if (plan is not null)
+        {
+            // зоны внутри участка (кроме дороги и въезда), не заходят в дома (кроме входа и ограждения) — PROMPT_GENPLAN_PODYEZD
+            var houses = await db.Buildings.AsNoTracking()
+                .Where(b => b.OrganizationId == organizationId && b.Footprint != null && b.SitePosition != null)
+                .Select(b => new { b.Footprint, b.SitePosition }).ToListAsync(ct);
+            var rings = houses.Where(h => h.Footprint!.Count >= 3)
+                .Select(h => PlanGeometry.Place(PlanGeometry.Expand(h.Footprint!), h.SitePosition!.X, h.SitePosition.Y, h.SitePosition.RotationDeg))
+                .ToList();
+            var bad = SiteMath.Violations(plan, rings);
+            if (bad.Count > 0)
+            {
+                var (code, zone) = bad[0];
+                throw new BusinessRuleException(code == "outside"
+                    ? $"Зона участка вне его контура: зона {zone + 1}"
+                    : $"Зона участка заходит в дом: зона {zone + 1}");
+            }
+        }
+        organization.SitePlan = plan;
+        audit.Record(nameof(Organization), organization.Id, "SitePlanUpdated", before is null ? null : new { before.Boundary, before.Zones, before.PlaygroundMinDistanceM },
+            plan is null ? null : new { plan.Boundary, plan.Zones, plan.PlaygroundMinDistanceM }, organization.Id);
         await SaveAsync("План участка изменён другим пользователем", ct);
         return organization.SitePlan;
     }

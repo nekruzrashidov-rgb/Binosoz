@@ -69,7 +69,8 @@ public class BrandService(
         return new PublicBrandResponse(organization.Id, organization.Name, organization.Slug, organization.LogoUrl,
             organization.PrimaryColor, organization.Phone, organization.Telegram, address, buildings, organization.Email,
             organization.SitePlan is { Boundary.Count: >= 3 } plan ? plan : null, lat, lon, key,
-            own ? organization.AddressTg : null, own ? organization.AddressEn : null);
+            own ? organization.AddressTg : null, own ? organization.AddressEn : null,
+            organization.SitePlan is { Boundary.Count: >= 3 } site ? Sitora.Domain.Common.SiteMath.Distances(site).ToRoad : null);
     }
 
     // Адрес ЖК для сайта и карты, когда у организации он не задан: общий адрес опубликованных домов (блоков). Берётся,

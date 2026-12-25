@@ -1,0 +1,15 @@
+{
+  "note": "Расстояние от детской площадки до дороги (toRoad) и до любой зоны машин (toCars), м: SiteMath.Distances (сервер) = S.genplan.distances (CRM и сайт). Проверяют GenplanTests и e2e genplan.spec.js.",
+  "cases": [
+    { "name": "рядом: дорога справа, рампа по диагонали", "zones": [
+      { "kind": "playground", "polygon": [[0, 0], [10, 0], [10, 10], [0, 10]] },
+      { "kind": "road", "polygon": [[20, -5], [30, -5], [30, 15], [20, 15]] },
+      { "kind": "parking_ramp", "polygon": [[13, 14], [16, 14], [16, 18], [13, 18]] } ], "toRoad": 10, "toCars": 5 },
+    { "name": "площадка заходит на въезд", "zones": [
+      { "kind": "playground", "polygon": [[0, 0], [10, 0], [10, 10], [0, 10]] },
+      { "kind": "driveway", "polygon": [[8, 2], [14, 2], [14, 6], [8, 6]] } ], "toRoad": null, "toCars": 0 },
+    { "name": "нет площадки", "zones": [
+      { "kind": "road", "polygon": [[0, 0], [10, 0], [10, 10], [0, 10]] } ], "toRoad": null, "toCars": null },
+    { "name": "Rich Tower (сид)", "seed": true, "toRoad": 42, "toCars": 42 }
+  ]
+}

@@ -53,5 +53,5 @@ test('/about: the site plan drawing, signed', async ({ page }) => {
   const sec = page.locator('#genplan');
   await expect(sec).toBeVisible();
   await expect(sec.locator('img')).toHaveAttribute('src', '/img/estate/genplan.ru.svg');
-  await expect(sec.locator('figcaption')).toHaveText('Концепт, не проектная документация');
+  await expect(sec.locator('figcaption')).toHaveText('Генплан, концепт, не проектная документация');
 });

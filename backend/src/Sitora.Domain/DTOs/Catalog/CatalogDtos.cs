@@ -120,7 +120,7 @@ public record SaveBuildingShapeRequest(
     List<BuildingSetback>? Setbacks = null);
 
 // PUT /owner/site-plan: план участка ЖК целиком; пустой контур — плана нет.
-public record SaveSitePlanRequest(List<double[]>? Boundary = null, List<SiteZone>? Zones = null);
+public record SaveSitePlanRequest(List<double[]>? Boundary = null, List<SiteZone>? Zones = null, double? PlaygroundMinDistanceM = null);
 
 // PUT /buildings/{id}/location: координаты задаются парой (обе или ни одной), пустое значение — «не задано».
 public record SaveBuildingLocationRequest(decimal? Latitude = null, decimal? Longitude = null, decimal? FloorHeight = null);

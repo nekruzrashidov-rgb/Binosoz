@@ -78,6 +78,16 @@ public static class RichTowerFormSql
         L("    changed := changed + 1;");
         L("  END LOOP;");
         L("  RAISE NOTICE 'Rich Tower: форма блоков — обновлено блоков: %', changed;");
+        // генплан с территорией (PROMPT_GENPLAN_PODYEZD, PR А): план участка прежней версии — на новый; изменённый — нет
+        L("  UPDATE \"Organizations\" SET \"SitePlan\" = " + J(RichTowerBlocksSeeder.SitePlan()) + ", \"UpdatedAt\" = ts");
+        L("  WHERE \"Id\" = org AND \"SitePlan\" = " + J(RichTowerBlocksSeeder.OldSitePlan()) + ";");
+        L("  IF FOUND THEN");
+        L("    INSERT INTO \"AuditLog\" (\"Id\", \"UserId\", \"OrganizationId\", \"ImpersonatedById\", \"Entity\", \"EntityId\", \"Action\", \"Before\", \"After\",");
+        L("                            \"At\", \"Ip\", \"CreatedAt\", \"UpdatedAt\")");
+        L("    VALUES (gen_random_uuid(), NULL, org, NULL, 'Organization', org, 'SitePlanUpdated', " + J(RichTowerBlocksSeeder.OldSitePlan()) + ",");
+        L("            jsonb_build_object('source', 'scripts/seed.sql', 'reason', 'генплан с территорией'), ts, NULL, ts, ts);");
+        L("    RAISE NOTICE 'Rich Tower: генплан участка обновлён';");
+        L("  END IF;");
         L("END $$;");
         L(End);
         return sb.ToString();

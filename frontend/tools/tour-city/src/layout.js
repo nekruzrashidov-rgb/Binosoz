@@ -21,7 +21,8 @@ export function rectWorld(b, r) {
 }
 export const HALF = { x: 14.5, z: 11.5 };
 export const PLAZA = SITE ? { x: SITE.px, z: SITE.pz } : { x: 69, z: 45 };
-export const ROAD = SITE ? { x: SITE.road.x, z: SITE.road.z, half: 6, lane: 2.56 } : { x: 75, z: 51, half: 6, lane: 2.56 };
+// the streets: from the genplan's «road» zones when there are (RT.site.road.fromGenplan), else 6 m outside the plaza
+export const ROAD = SITE ? { x: SITE.road.x, z: SITE.road.z, half: SITE.road.half || 6, lane: 2.56 } : { x: 75, z: 51, half: 6, lane: 2.56 };
 export const FOUNTAIN = SITE ? null : { x: 0, z: 21, r: 8.7 };
 const zr = (r, d) => (r ? { x: r.x, z: r.z, hx: r.hx, hz: r.hz } : d);
 export const FIELD = SITE ? zr(SITE.field, null) : { x: -41, z: -29.5, hx: 12.5, hz: 8 }; // football_field

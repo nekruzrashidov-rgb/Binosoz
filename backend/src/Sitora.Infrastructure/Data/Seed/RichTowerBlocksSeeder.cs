@@ -65,17 +65,50 @@ public static class RichTowerBlocksSeeder
     private static double[][] Rect(double x0, double x1) => [[x0, 0], [x1, 0], [x1, BlockWidth], [x0, BlockWidth]];
 
     // Участок и двор (концепт): детская площадка и мини-футбольное поле — только потому, что они есть в удобствах блоков.
+    // Генплан (PROMPT_GENPLAN_PODYEZD, PR А, docs/DECISIONS.md «Генплан с территорией»): улицы вокруг участка — там же, где их
+    // рисует 3D-тур (оси в 6 м от края площади вокруг участка, ширина 12 м); главная — южная, улица из адреса ЖК; въезд к
+    // рампе с улицы; тротуары вдоль фасадов во двор и входы в подъезды (середина длинного фасада, как дверь в туре);
+    // ограждение по контуру участка — двор закрытый (closed_yard). Детская площадка — во дворе на месте, которое находит
+    // «Сдвинуть» CRM (S.genplan.movePlayground): 42 м до северной улицы и до рампы (было 34 м до рампы). Стройплощадки
+    // нет: даты «до» в данных нет.
     public static SitePlan SitePlan() => new()
     {
         Boundary = [[-100, -75], [105, -75], [105, 22], [-100, 22]],
         Zones =
         [
-            new SiteZone { Kind = "football_field", Polygon = [[-6, -30], [36, -30], [36, -8], [-6, -8]] },
-            new SiteZone { Kind = "playground", Polygon = [[-42, -32], [-24, -32], [-24, -18], [-42, -18]] },
+            new SiteZone { Kind = "road", Polygon = [[-115, 25], [120, 25], [120, 37], [-115, 37]], Main = true,
+                NameRu = "ул. Немата Карабаева", NameTg = "кӯчаи Немат Қарабоев", NameEn = "Nemat Karabaev Street" },
+            new SiteZone { Kind = "road", Polygon = [[-115, -90], [120, -90], [120, -78], [-115, -78]] },
+            new SiteZone { Kind = "road", Polygon = [[-115, -90], [-103, -90], [-103, 37], [-115, 37]] },
+            new SiteZone { Kind = "road", Polygon = [[108, -90], [120, -90], [120, 37], [108, 37]] },
             new SiteZone { Kind = "lawn", Polygon = [[-46, -36], [48, -36], [48, 6], [-46, 6]] },
+            new SiteZone { Kind = "football_field", Polygon = [[-6, -30], [36, -30], [36, -8], [-6, -8]] },
+            new SiteZone { Kind = "playground", Polygon = [[-53, -36], [-35, -36], [-35, -22], [-53, -22]] },
             new SiteZone { Kind = "path", Polygon = [[-46, 8], [48, 8], [48, 12], [-46, 12]] },
+            new SiteZone { Kind = "sidewalk", Polygon = [[-56.8, -66], [-54.8, -66], [-54.8, -5], [-56.8, -5]] },
+            new SiteZone { Kind = "sidewalk", Polygon = [[-30.8, -55], [30.8, -55], [30.8, -53], [-30.8, -53]] },
+            new SiteZone { Kind = "sidewalk", Polygon = [[54.8, -68], [56.8, -68], [56.8, 2.4], [54.8, 2.4]] },
+            new SiteZone { Kind = "entrance", Polygon = [[-56.8, -37.5], [-53.8, -37.5], [-53.8, -33.5], [-56.8, -33.5]] },
+            new SiteZone { Kind = "entrance", Polygon = [[-2, -55], [2, -55], [2, -52], [-2, -52]] },
+            new SiteZone { Kind = "entrance", Polygon = [[53.8, -34.8], [56.8, -34.8], [56.8, -30.8], [53.8, -30.8]] },
             new SiteZone { Kind = "parking_ramp", Polygon = [[-12, 14], [2, 14], [2, 22], [-12, 22]] },
+            new SiteZone { Kind = "driveway", Polygon = [[-12, 22], [2, 22], [2, 25], [-12, 25]] },
+            new SiteZone { Kind = "fence", Polygon = [[-100, -75], [105, -75], [105, 22], [-100, 22]] },
         ]
+    };
+
+    // План участка прежней версии (до генплана): его seed.sql и сидер заменяют на SitePlan(); изменённый застройщиком — нет.
+    public static object OldSitePlan() => new
+    {
+        boundary = new[] { new double[] { -100, -75 }, [105, -75], [105, 22], [-100, 22] },
+        zones = new object[]
+        {
+            new { kind = "football_field", polygon = new[] { new double[] { -6, -30 }, [36, -30], [36, -8], [-6, -8] } },
+            new { kind = "playground", polygon = new[] { new double[] { -42, -32 }, [-24, -32], [-24, -18], [-42, -18] } },
+            new { kind = "lawn", polygon = new[] { new double[] { -46, -36 }, [48, -36], [48, 6], [-46, 6] } },
+            new { kind = "path", polygon = new[] { new double[] { -46, 8 }, [48, 8], [48, 12], [-46, 12] } },
+            new { kind = "parking_ramp", polygon = new[] { new double[] { -12, 14 }, [2, 14], [2, 22], [-12, 22] } },
+        },
     };
 
     public static readonly string[] Amenities = ["underground_parking", "closed_yard", "playground", "football_field", "elevators", "landscaping", "commercial"];
@@ -90,8 +123,22 @@ public static class RichTowerBlocksSeeder
     public static async Task SeedAsync(AppDbContext db, IAuditService audit, ILogger logger)
     {
         var organization = await db.Organizations.IgnoreQueryFilters().FirstOrDefaultAsync(o => o.Id == Organization.DefaultId);
-        if (organization is null || await db.Buildings.IgnoreQueryFilters().AnyAsync(b => b.OrganizationId == organization.Id && b.BlockCode != null))
+        if (organization is null)
             return;
+        if (await db.Buildings.IgnoreQueryFilters().AnyAsync(b => b.OrganizationId == organization.Id && b.BlockCode != null))
+        {
+            // генплан (PROMPT_GENPLAN_PODYEZD): план участка прежней версии сидера — на новый; изменённый застройщиком — нет
+            var web = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+            if (organization.SitePlan is { } old && System.Text.Json.JsonSerializer.Serialize(new { boundary = old.Boundary, zones = old.Zones.Select(z => new { kind = z.Kind, polygon = z.Polygon }) }, web)
+                == System.Text.Json.JsonSerializer.Serialize(OldSitePlan(), web) && old.Zones.All(z => z.NameRu is null && !z.Main && z.Until is null))
+            {
+                organization.SitePlan = SitePlan();
+                audit.Record(nameof(Organization), organization.Id, "SitePlanUpdated", new { old.Boundary, old.Zones },
+                    new { organization.SitePlan.Boundary, organization.SitePlan.Zones, Source = "seed", Reason = "генплан с территорией" }, organization.Id);
+                await db.SaveChangesAsync();
+            }
+            return;
+        }
 
         var random = new Random(RandomSeed);
         foreach (var spec in Blocks)

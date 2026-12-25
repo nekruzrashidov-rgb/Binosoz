@@ -48,10 +48,17 @@
       const url = '/img/estate/genplan.' + S.sheets.lang() + '.svg';
       const sheet = h('button', { type: 'button', class: 'nr-genplan-sheet', 'aria-label': t('galpg.zoom') + ': ' + t('draw.genplan'), onclick: () => S.sheets.lightbox(S.sheets.drawing(url, null, t('draw.genplan')), t('draw.genplan')) },
         h('img', { src: url, width: 420, height: 297, alt: t('draw.genplan'), loading: 'lazy', decoding: 'async' }));
+      // the legend of the zones and the playground's distance to the road — only from the API's site plan (PROMPT_GENPLAN_PODYEZD)
+      const legend = h('div', { class: 'nr-genplan-legend' });
       genplan.replaceChildren(h('div', { class: 'nr-wrap' },
         site.kicker(t('aboutpg.genplan.kicker')), h('h2', { class: 'nr-h2' }, t('aboutpg.genplan.title')), h('p', { class: 'nr-lead' }, t('aboutpg.genplan.text')),
-        h('figure', { class: 'nr-genplan' }, sheet, h('figcaption', { class: 'nr-plan-note' }, t('draw.concept')))));
+        h('figure', { class: 'nr-genplan' }, sheet, h('figcaption', { class: 'nr-plan-note' }, t('gp.caption'))), legend));
       genplan.hidden = false;
+      Promise.resolve(S.brandInfo || S.api.publicBrand()).then((brand) => {
+        if (!alive || !brand || !brand.sitePlan || !S.genplan) return;
+        legend.replaceChildren(S.genplan.legendEl(brand.sitePlan),
+          brand.playgroundToRoadM != null ? h('p', { class: 'nr-genplan-dist' }, t('gp.siteDist', { n: S.fmt.dec(brand.playgroundToRoadM, 0) })) : null);
+      }).catch(() => { /* no brand: the drawing alone */ });
     });
 
     // 4. Construction progress (GET /public/buildings/{id}/progress): stages and percents as the developer keeps them.

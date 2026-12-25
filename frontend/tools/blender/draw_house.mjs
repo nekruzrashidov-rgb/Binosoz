@@ -50,17 +50,41 @@ const azimuth = (v) => { // clockwise from the site's north
 function genplan(lang, no) {
   const t = (k, v) => T(lang, k, v);
   const placed = blocks.map((b) => ({ b, ring: S.geom.place(b.footprint, b.position).map(P), top: b.top ? S.geom.place(b.top, b.position).map(P) : null }));
-  const all = (data.site.boundary || []).map(P).concat(placed.flatMap((x) => x.ring));
+  // the whole territory: the site, the houses and the zones around them (the streets too) — PROMPT_GENPLAN_PODYEZD
+  const all = (data.site.boundary || []).map(P).concat(placed.flatMap((x) => x.ring), ...(data.site.zones || []).map((z) => z.polygon.map(P)));
   const bb = bbox([all]);
-  const scale = 1000, k = 1000 / scale;
+  // the largest standard scale at which the whole territory fits the sheet
+  const scale = [500, 750, 1000, 2000].find((sc) => (bb.x1 - bb.x0) * 1000 / sc <= AREA.x1 - AREA.x0 - 10 && (bb.y1 - bb.y0) * 1000 / sc <= AREA.y1 - AREA.y0 - 80) || 2000, k = 1000 / scale;
   const W = (bb.x1 - bb.x0) * k, H = (bb.y1 - bb.y0) * k;
   const ox = AREA.x0 + (AREA.x1 - AREA.x0 - W) / 2 - bb.x0 * k, oy = AREA.y0 + 30 + (AREA.y1 - AREA.y0 - 60 - H) / 2 - bb.y0 * k;
   const X = (p) => ({ x: ox + p.x * k, y: oy + p.y * k });
   const s = [];
   if (data.site.boundary) s.push(poly(data.site.boundary.map(P).map(X), `fill="none" stroke="${INK}" stroke-width="${MID}" stroke-dasharray="6 1.5 1 1.5"`));
-  const zones = (data.site.zones || []).slice().sort((a, b) => (a.kind === 'lawn' ? -1 : b.kind === 'lawn' ? 1 : 0));
+  const ORDER = ['lawn', 'road', 'driveway', 'parking_surface', 'construction', 'path', 'sidewalk', 'football_field', 'playground', 'parking_ramp', 'entrance', 'fence'];
+  const zones = (data.site.zones || []).slice().sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+  const streetName = (z) => (lang === 'tg' && z.nameTg) || (lang === 'en' && z.nameEn) || z.nameRu || '';
+  // the explication: the zones by kind, their area
+  const expl = {};
   zones.forEach((z) => {
-    const pts = z.polygon.map(P).map(X), c = centroid(pts);
+    const pts = z.polygon.map(P).map(X), c = centroid(pts), b2 = bbox([pts]), vert = b2.y1 - b2.y0 > b2.x1 - b2.x0;
+    if (z.kind !== 'fence') expl[z.kind] = (expl[z.kind] || 0) + Math.abs(S.geom.signedArea(z.polygon.map(P)));
+    if (z.kind === 'road') {
+      // a street: asphalt, the dashed axis, its name along it
+      s.push(poly(pts, `fill="#e4e4e4" stroke="${INK}" stroke-width="${THIN}"`));
+      s.push(vert ? line((b2.x0 + b2.x1) / 2, b2.y0, (b2.x0 + b2.x1) / 2, b2.y1, THIN, ' stroke-dasharray="4 3"') : line(b2.x0, (b2.y0 + b2.y1) / 2, b2.x1, (b2.y0 + b2.y1) / 2, THIN, ' stroke-dasharray="4 3"'));
+      const nm = streetName(z);
+      if (nm) s.push(vert ? `<g transform="rotate(-90 ${c.x.toFixed(2)} ${c.y.toFixed(2)})">${text(c.x, c.y - 1.2, nm, { size: 2.6, anchor: 'middle', halo: true, weight: z.main ? 700 : 400 })}</g>` : text(c.x, c.y - 1.2, nm, { size: 2.6, anchor: 'middle', halo: true, weight: z.main ? 700 : 400 }));
+      return;
+    }
+    if (z.kind === 'driveway' || z.kind === 'parking_surface') { s.push(poly(pts, `fill="#eeeeee" stroke="${INK}" stroke-width="${THIN}"`)); if (z.kind === 'parking_surface') s.push(text(c.x, c.y + 1, 'P', { size: 4, weight: 700, anchor: 'middle' })); return; }
+    if (z.kind === 'sidewalk') { s.push(poly(pts, `fill="#f6f6f6" stroke="${INK}" stroke-width="${THIN}"`)); return; }
+    if (z.kind === 'entrance') { s.push(poly(pts, `fill="${INK}" stroke="${INK}" stroke-width="${THIN}"`)); return; }
+    if (z.kind === 'fence') { s.push(poly(pts, `fill="none" stroke="${INK}" stroke-width="${MID}" stroke-dasharray="0.6 1.4"`)); return; }
+    if (z.kind === 'construction') {
+      s.push(poly(pts, `fill="#ffffff" stroke="${INK}" stroke-width="${MID}" stroke-dasharray="3 1.5"`), hatch([pts], 2, 0.1));
+      s.push(text(c.x, c.y + 0.8, t('draw.zone.construction') + (z.until ? ' · ' + z.until : ''), { size: 2.2, anchor: 'middle', halo: true }));
+      return;
+    }
     if (z.kind === 'lawn') { s.push(poly(pts, `fill="none" stroke="${INK}" stroke-width="${THIN}"`)); for (let x = bbox([pts]).x0 + 2; x < bbox([pts]).x1; x += 4) for (let y = bbox([pts]).y0 + 2; y < bbox([pts]).y1; y += 4) s.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="0.18" fill="${INK}"/>`); return; }
     if (z.kind === 'football_field') {
       const b2 = bbox([pts]);
@@ -87,6 +111,13 @@ function genplan(lang, no) {
   s.push(rectEl(lx, ly, 8, 4, `fill="#ffffff" stroke="${INK}" stroke-width="${THICK}"`), hatch([[{ x: lx, y: ly }, { x: lx + 8, y: ly }, { x: lx + 8, y: ly + 4 }, { x: lx, y: ly + 4 }]], 1.0, 0.12), text(lx + 11, ly + 3, t('draw.block') + ' · ' + t('draw.storeys', { n: '' }).trim(), { size: 2.4 }));
   s.push(line(lx, ly + 9, lx + 8, ly + 9, MID, ' stroke-dasharray="6 1.5 1 1.5"'), text(lx + 11, ly + 10, t('draw.boundary'), { size: 2.4 }));
   s.push(line(lx, ly + 15, lx + 8, ly + 15, THIN, ' stroke-dasharray="1.5 1"'), text(lx + 11, ly + 16, t('draw.topPlan'), { size: 2.4 }));
+  // the explication of the zones (kind, area) to the right of the legend
+  const kinds = ORDER.filter((k) => expl[k] != null);
+  if (kinds.length) {
+    const ex = lx + 70, ey = AREA.y1 - 6 - Math.ceil(kinds.length / 2) * 4.6;
+    s.push(text(ex, ey - 3, t('draw.zones'), { size: 2.6, weight: 700 }));
+    kinds.forEach((k, i) => { const col = i % 2, row = Math.floor(i / 2); s.push(text(ex + col * 70, ey + 2 + row * 4.6, t('draw.zone.' + k) + ' — ' + Math.round(expl[k]).toLocaleString('ru-RU').replace(/\u00a0/g, ' ') + ' ' + (lang === 'en' ? 'm²' : 'м²'), { size: 2.3 })); });
+  }
   return sheet(s.join('\n'), stamp(t, t('draw.genplan'), scale, no), labelsOf(t));
 }
 

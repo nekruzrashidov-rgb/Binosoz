@@ -91,6 +91,10 @@
     const rect = (z) => { if (!z) return null; const b = bbox(z.ring); return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, hx: (b.x1 - b.x0) / 2, hz: (b.z1 - b.z0) / 2, ring: z.ring }; };
     site.field = rect(zone('football_field')); site.play = rect(zone('playground')); site.ramp = rect(zone('parking_ramp'));
     site.lawns = site.zones.filter((z) => z.kind === 'lawn'); site.paths = site.zones.filter((z) => z.kind === 'path');
+    // the territory of the genplan (PROMPT_GENPLAN_PODYEZD): streets, driveways, sidewalks, entrances, parking, construction
+    const of = (k) => site.zones.filter((z) => z.kind === k);
+    site.roads = of('road'); site.driveways = of('driveway'); site.sidewalks = of('sidewalk'); site.entrances = of('entrance');
+    site.parkings = of('parking_surface'); site.constructions = of('construction');
 
     site.blocks = codes.map((code, i) => {
       const d = data.blocks[code], s = d.shape, n = Math.max(1, +s.floors || 1);
@@ -116,8 +120,20 @@
         const score = dot * 30 + Math.min(e.L, 24);
         if (!best || score > best.score) best = { score, e };
       }
-      const e = best ? best.e : edges(blk.ground)[0];
-      blk.door = { x: e.mx, z: e.mz, nx: e.nx, nz: e.nz, angle: e.angle, edge: e, L: e.L };
+      let e = best ? best.e : edges(blk.ground)[0], at = null;
+      // the genplan's entrance at this block (PROMPT_GENPLAN_PODYEZD): the door on the facade it touches, at its middle
+      for (const en of site.entrances) {
+        const c = centroid(en.ring);
+        for (const ed of edges(blk.ground)) {
+          if (ed.L < 8) continue;
+          const u = ((c.x - ed.a.x) * (ed.b.x - ed.a.x) + (c.z - ed.a.z) * (ed.b.z - ed.a.z)) / (ed.L * ed.L);
+          if (u < 0 || u > 1) continue;
+          const px = ed.a.x + (ed.b.x - ed.a.x) * u, pz = ed.a.z + (ed.b.z - ed.a.z) * u, dd = Math.hypot(c.x - px, c.z - pz);
+          if (dd < 4 && (!at || dd < at.dd)) at = { e: ed, x: px, z: pz, dd };
+        }
+      }
+      if (at) e = at.e;
+      blk.door = { x: at ? at.x : e.mx, z: at ? at.z : e.mz, nx: e.nx, nz: e.nz, angle: e.angle, edge: e, L: e.L, fromGenplan: !!at };
     }
 
     // The plaza: the site boundary with 3 m around it; the streets 6 m further (the model's plaza was ±69 × ±45 with the streets at
@@ -125,6 +141,22 @@
     const span = site.boundary ? bbox(site.boundary) : (() => { const r = bbox(site.blocks.flatMap((q) => q.ground)); return { x0: r.x0 - 22, z0: r.z0 - 22, x1: r.x1 + 22, z1: r.z1 + 22 }; })();
     site.px = Math.max(Math.abs(span.x0), Math.abs(span.x1)) + 3; site.pz = Math.max(Math.abs(span.z0), Math.abs(span.z1)) + 3;
     site.road = { x: site.px + 6, z: site.pz + 6, half: 6, lane: 2.56 };
+    // the streets of the genplan (zones «road»): the tour's ring of streets stands on their axes, the plaza reaches their kerb
+    // (PROMPT_GENPLAN_PODYEZD: the same data on the drawing, in the tour and on the site). Strips along x give the axes ±z,
+    // along z — ±x; their half width is the street's.
+    if (site.roads.length) {
+      const along = { x: [], z: [], half: [] };
+      for (const r of site.roads) {
+        const b = bbox(r.ring), w = b.x1 - b.x0, d = b.z1 - b.z0;
+        if (w >= d) { along.z.push(Math.abs((b.z0 + b.z1) / 2)); along.half.push(d / 2); } else { along.x.push(Math.abs((b.x0 + b.x1) / 2)); along.half.push(w / 2); }
+      }
+      const avg = (l) => l.reduce((a, v) => a + v, 0) / l.length;
+      if (along.x.length && along.z.length) {
+        const half = avg(along.half);
+        site.road = { x: avg(along.x), z: avg(along.z), half, lane: 2.56, fromGenplan: true };
+        site.px = site.road.x - half; site.pz = site.road.z - half;
+      }
+    }
 
     // where a building, the pitch, the playground or the ramp stands — trees, lamps and benches keep away from it
     site.busy = (x, z, pad) => {

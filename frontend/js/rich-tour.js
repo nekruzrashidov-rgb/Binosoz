@@ -21433,6 +21433,9 @@ void main() {
       // the lawns just over the paving (0.07) and under the pitch and the playground (0.11): their markings stay seen
       for (let zn of rtS.lawns) rtPoly.push(["Park", zn.ring, 0.04, 0.085, 11775905], ["Park", window.S.richSite.grow(zn.ring, -0.22), 0.04, 0.09, 7508806]);
       for (let zn of rtS.paths) rtPoly.push(["Park", zn.ring, 0.04, 0.08, 15920866]);
+      // the genplan's territory (PROMPT_GENPLAN_PODYEZD): sidewalks, entrances, driveways, surface parking, construction
+      for (let [list, y, col] of [[rtS.sidewalks, 0.08, 14275786], [rtS.driveways, 0.081, 5922402], [rtS.parkings, 0.081, 6975090], [rtS.constructions, 0.082, 13214826], [rtS.entrances, 0.086, 9405560]])
+        for (let zn of list || []) rtPoly.push(["Park", zn.ring, 0.04, y, col]);
       let along = (ring, step, off, fn) => {
         for (let ed of window.S.richSite.edges(ring)) {
           let n = Math.max(1, Math.round(ed.L / step));
