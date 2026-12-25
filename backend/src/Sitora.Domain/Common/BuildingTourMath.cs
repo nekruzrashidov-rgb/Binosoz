@@ -188,7 +188,7 @@ public static class BuildingTourMath
     }
 
     // Длина общей части двух отрезков на одной прямой (как в PlanGenerator).
-    private static double Overlap(PlanGenerator.P p1, PlanGenerator.P p2, PlanGenerator.P q1, PlanGenerator.P q2)
+    internal static double Overlap(PlanGenerator.P p1, PlanGenerator.P p2, PlanGenerator.P q1, PlanGenerator.P q2)
     {
         var l = Math.Sqrt((p2.X - p1.X) * (p2.X - p1.X) + (p2.Y - p1.Y) * (p2.Y - p1.Y));
         if (l < 1e-6) return 0;

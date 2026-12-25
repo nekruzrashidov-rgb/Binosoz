@@ -156,7 +156,7 @@ public class QuestPdfGenerator : IPdfGenerator
                     {
                         table.Cell().PaddingVertical(2).Text($"{number++}");
                         table.Cell().PaddingVertical(2).Text($"{item.DueDate:dd.MM.yyyy}");
-                        table.Cell().PaddingVertical(2).Text(item.Kind == ScheduleItemKind.DownPayment ? "взнос" : "месячный");
+                        table.Cell().PaddingVertical(2).Text(item.Kind == ScheduleItemKind.DownPayment ? "взнос" : item.Kind == ScheduleItemKind.Renovation ? "ремонт" : "месячный");
                         table.Cell().PaddingVertical(2).Text(Money(item.AmountDue));
                         table.Cell().PaddingVertical(2).Text(Money(item.AmountPaid));
                         table.Cell().PaddingVertical(2).Text(StatusText(item));
@@ -309,6 +309,7 @@ public class QuestPdfGenerator : IPdfGenerator
                                     table.Cell().Padding(3).Text(row.DueDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture));
                                     table.Cell().Padding(3).Text(row.Kind == ScheduleItemKind.DownPayment
                                         ? (tg ? "Пардохти аввалия" : "Первоначальный взнос")
+                                        : row.Kind == ScheduleItemKind.Renovation ? (tg ? "Таъмири интихобӣ" : "Ремонт на выбор")
                                         : (tg ? "Пардохти моҳона" : "Ежемесячный платёж"));
                                     table.Cell().Padding(3).AlignRight().Text(Money(row.Amount));
                                 }

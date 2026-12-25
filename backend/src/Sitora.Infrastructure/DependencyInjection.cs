@@ -79,6 +79,7 @@ public static class DependencyInjection
         services.AddScoped<ApartmentStatusFeed>();
         services.AddScoped<FinishLevelService>();
         services.AddScoped<ApartmentClassService>();
+        services.AddScoped<RenovationService>();
         services.AddSingleton<StatsCache>();
         services.AddScoped<IStatsService, StatsService>();
         services.AddScoped<OwnerDashboardService>();

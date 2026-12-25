@@ -193,7 +193,8 @@ public partial class OfficialDocumentService
                     blocks.Add(OfficialBlock.Heading(ctx.T("2. Новый график платежей (приложение к договору)", "2. Ҷадвали нави пардохтҳо (замимаи шартнома)")));
                     blocks.Add(OfficialBlock.Table(ctx.Tg ? ["№", "Сана", "Намуд", $"Маблағ, {now.Currency}"] : ["№", "Дата", "Вид", $"Сумма, {now.Currency}"],
                         now.Schedule.Select((r, n) => (IReadOnlyList<string>)[(n + 1).ToString(CultureInfo.InvariantCulture), r.Date.ToString("dd.MM.yyyy"),
-                            r.Kind == ScheduleItemKind.DownPayment ? ctx.T("Первоначальный взнос", "Пардохти аввалия") : ctx.T("Ежемесячный платёж", "Пардохти моҳона"),
+                            r.Kind == ScheduleItemKind.DownPayment ? ctx.T("Первоначальный взнос", "Пардохти аввалия")
+                                : r.Kind == ScheduleItemKind.Renovation ? ctx.T("Ремонт на выбор", "Таъмири интихобӣ") : ctx.T("Ежемесячный платёж", "Пардохти моҳона"),
                             QuestPdfGenerator.Money(r.Amount)]).ToList(), 3));
                 }
                 blocks.Add(OfficialBlock.Paragraph(ctx.T(

@@ -277,6 +277,7 @@ public class DealService(
                 if (paid > 0 && to.Status is ApartmentStatus.Booked or ApartmentStatus.Sold && !to.PaidHold)
                     to.MarkPaid();
                 PaymentScheduleCalculator.ApplyPriceChange(plan, deal.FinalPrice - oldFinal, paid, DushanbeTime.Today(timeProvider.GetUtcNow().UtcDateTime));
+                db.TrackNewScheduleItems(plan);
                 audit.Record(nameof(PaymentPlan), plan.Id, "Recalculated", planBefore, new { plan.Total, Items = plan.Items.Count, Paid = paid });
             }
 
@@ -458,6 +459,7 @@ public class DealService(
                 var planBefore = new { plan.Total, Items = plan.Items.Count };
                 var paid = await db.Payments.Where(p => p.DealId == id).SumAsync(p => p.AmountInDealCurrency, ct);
                 PaymentScheduleCalculator.ApplyPriceChange(plan, deal.FinalPrice - oldFinal, paid, DushanbeTime.Today(timeProvider.GetUtcNow().UtcDateTime));
+                db.TrackNewScheduleItems(plan);
                 audit.Record(nameof(PaymentPlan), plan.Id, "Recalculated", planBefore, new { plan.Total, Items = plan.Items.Count, Paid = paid });
             }
             var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();

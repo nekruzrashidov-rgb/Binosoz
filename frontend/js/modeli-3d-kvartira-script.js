@@ -308,6 +308,8 @@
       walls: collision.filter(Boolean),
       setCeiling(v) { ceiling.visible = !!v; },
       setFurniture(v) { furn.visible = !!v; },
+      // the renovation configurator (XONAI_MAN PR 4) recolours the walls, the ceiling and each room's floor
+      materials: M,
       textures,
     };
   }

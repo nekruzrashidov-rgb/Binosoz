@@ -430,6 +430,13 @@
       const askedRooms = new URLSearchParams(location.search).get('rooms');
       if (askedRooms && roomOptions(st.apts).some(([v]) => v !== 'all' && v === askedRooms)) st.rooms = askedRooms;
       renderAll();
+      // ?remont=1 (from the cabinet) opens the configurator on the asked apartment; ?remontShare=<token> — a read-only variant
+      if (selected && requested.get('remont') === '1') {
+        const vid = requested.get('variant');
+        if (vid && S.api.isCustomer && S.api.isCustomer()) S.api.myRenovationVariants().then((all) => openRenovation(selected, (all || []).find((v) => String(v.id) === vid) || null), () => openRenovation(selected));
+        else openRenovation(selected);
+      }
+      if (requested.get('remontShare')) openShared(requested.get('remontShare'));
       initHouse();
       if (st.rooms !== 'all') setTimeout(() => scrollTo('apartments'), 100);
       // /apartments#calc from the landing: the calculator exists only now, after the data.
@@ -532,6 +539,34 @@
       const x = terms(); if (!x || !x.months) return null;
       const down = Math.round(price * (x.down || 0) / 100);
       return { monthly: Math.round((price - down) / x.months), down: x.down || 0, months: x.months };
+    }
+
+    /* ---------- the renovation configurator (XONAI_MAN PR 4) ----------
+       Loaded only by the button (with the 3D apartment module); a signed-in buyer of this apartment can save, share, send. */
+    let renoLoading = null;
+    function loadRenovation() {
+      if (S.renovation) return Promise.resolve();
+      if (renoLoading) return renoLoading;
+      const add = (src) => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = no; document.head.append(el); });
+      renoLoading = (S.House3D && S.House3D.interior ? Promise.resolve() : add('/js/modeli-3d-kvartira-script.js')).then(() => add('/js/remont-konfigurator-script.js'))
+        .catch((e) => { renoLoading = null; throw e; });
+      return renoLoading;
+    }
+    async function openRenovation(a, variant) {
+      try { await loadRenovation(); } catch (e) { S.toast(t('rr.loadFail'), 'bad'); return; }
+      const gen = ownLayout(a);
+      const lay = gen && S.plans.layout ? S.plans.layout(a.rooms, a.area, null, gen) : null;
+      S.renovation.open({ apartment: a, buildingId: bidOf(a), layout: lay, canSave: !!(S.api.isCustomer && S.api.isCustomer()), variant: variant || null });
+    }
+    async function openShared(token) {
+      try {
+        const v = await S.api.sharedRenovation(token);
+        await loadRenovation();
+        S.modal({ title: t('rr.sharedTitle', { unit: v.unit }), wide: true, body: h('div', { class: 'stack' },
+          h('ul', { class: 'rr-shared' }, v.estimate.lines.map((l) => h('li', null, S.renovation.roomName(l.room) + ' · ' + t('rr.cat.' + l.category) + ': ' + l.material + ' — ' + (l.sum == null ? t('rr.onRequest') : S.fmt.money(l.sum, l.currency))))),
+          h('p', { class: 'rr-total' }, t('rr.total') + ' ', v.estimate.totals.map((x) => S.fmt.money(x.sum, x.currency)).join(' + ') || t('rr.onRequest')),
+          h('p', { class: 'rr-note' }, t('rr.preliminary')), h('p', { class: 'rr-note' }, t('rr.colorsNote'))) });
+      } catch (e) { S.toast(e.message, 'bad'); }
     }
 
     /* ---------- finish levels (XONAI_MAN PR 3) ----------
@@ -650,6 +685,8 @@
           a.status === 'free'
             ? h('button', { class: 'btn nr-btn nr-btn--primary block', type: 'button', onclick: () => bookModal(a) }, t('book.cta'))
             : h('p', { class: 'nr-detail-off' }, t(a.status === 'sold' ? 'book.soldNote' : a.status === 'booked' ? 'book.bookedNote' : 'book.unavailable')),
+          // «Подобрать ремонт» — with the «под ключ» level picked (XONAI_MAN PR 4)
+          wf.level && String(wf.level.visual).toLowerCase() === 'turnkey' && S.isHome(a) ? h('button', { class: 'btn ghost block rr-open', type: 'button', onclick: () => openRenovation(a) }, t('rr.open')) : null,
           h('div', { class: 'nr-detail-links' },
             a.status === 'sold' ? null : h('button', { class: 'nr-link', type: 'button', onclick: () => { st.calcApt = a; renderCalc(); scrollTo('calc'); } }, t('calc.open'), arrow()),
             h('button', { class: 'nr-link', type: 'button', onclick: () => leadModal(t('lead.aboutApt', { n: a.number }), a.id) }, t('lead.ask'), arrow()))));

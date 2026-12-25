@@ -275,7 +275,7 @@
         const bpick = bsAll.length > 1 ? S.select('building', [['', t('crm.allBuildings')]].concat(bsAll.map((b) => [b.name, b.name])), '', { 'aria-label': t('cust.building') }) : null;
         if (bpick) bpick.addEventListener('change', () => { bfilter = bpick.value; draw(); });
         const search = S.input('q', { type: 'search', placeholder: t('common.search'), 'aria-label': t('common.search') }); search.addEventListener('input', S.debounce(() => { q = search.value.toLowerCase(); draw(); }, 150));
-        const bar = h('div', { class: 'toolbar' }, search, h('div', { class: 'pill-group' }, ['all', ...STAGES].map((s) => h('button', { class: 'pill' + (stage === s ? ' on' : ''), onclick: (e) => { stage = s; S.$$('.pill', bar).forEach((p) => p.classList.remove('on')); e.currentTarget.classList.add('on'); draw(); } }, s === 'all' ? t('filter.all') : t('stage.' + s)))), h('span', { class: 'spacer' }), sales() ? h('button', { class: 'btn', onclick: () => newDealModal(load) }, S.icon('plus'), t('deal.new')) : null);
+        const bar = h('div', { class: 'toolbar' }, search, h('div', { class: 'pill-group' }, ['all', ...STAGES].map((s) => h('button', { class: 'pill' + (stage === s ? ' on' : ''), onclick: (e) => { stage = s; S.$$('.pill', bar).forEach((p) => p.classList.remove('on')); e.currentTarget.classList.add('on'); draw(); } }, s === 'all' ? t('filter.all') : t('stage.' + s)))), h('span', { class: 'spacer' }), sales() ? h('button', { class: 'btn ghost', type: 'button', onclick: () => renovationRequestsModal(load) }, t('rr.requests')) : null, sales() ? h('button', { class: 'btn', onclick: () => newDealModal(load) }, S.icon('plus'), t('deal.new')) : null);
         S.$$('.btn svg', bar).forEach((s) => { s.style.cssText = 'width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2'; });
         if (bpick) bar.insertBefore(h('div', { style: { minWidth: '200px' } }, bpick), bar.children[1] || null);
         body.replaceChildren(bar, holder);
@@ -1066,8 +1066,9 @@
           const bs = await S.api.buildings(); S.crmBuildings = bs;
           const add = S.api.isOwner() ? h('button', { class: 'btn', onclick: () => buildingForm(() => S.crmGo('objects')) }, t('cat.newBuilding')) : null;
           const clsInfo = has('Content') && !ro() ? h('button', { class: 'btn ghost', type: 'button', onclick: () => classInfoModal() }, t('cls.describe')) : null;
+          const renoMat = has('Content') && !ro() ? h('button', { class: 'btn ghost', type: 'button', onclick: () => materialsModal(bs[0]) }, t('rr.materials')) : null;
           if (!bs.length) { body.replaceChildren(S.empty(t('cat.noBuildings'), 'building'), add ? h('div', { class: 'row' }, add) : null); return; }
-          body.replaceChildren(h('div', { class: 'toolbar' }, h('p', { class: 'hint' }, t('obj.hint')), h('span', { class: 'spacer' }), clsInfo, add),
+          body.replaceChildren(h('div', { class: 'toolbar' }, h('p', { class: 'hint' }, t('obj.hint')), h('span', { class: 'spacer' }), renoMat, clsInfo, add),
             h('div', { class: 'obj-grid' }, bs.map((b) => h('button', { class: 'card obj-card', type: 'button', onclick: () => detail(b) },
               h('b', { class: 'obj-name' }, b.name), h('span', { class: 'muted' }, b.address),
               h('span', { class: 'obj-meta' }, h('span', null, t('obj.apts', { n: b.total }) + (b.plannedApartments ? ' / ' + b.plannedApartments : '')), h('span', null, t('obj.free', { n: b.free })), b.completionYear ? h('span', null, t('obj.year', { y: b.completionYear })) : null),
@@ -1412,6 +1413,90 @@
         e.preventDefault(); S.showErrors(form, null);
         await S.busy(btn, async () => { try { await S.api.saveApartmentClasses(rows.map((r) => ({ class: r.cls, descriptionRu: r.ru.value.trim() || null, descriptionTg: r.tg.value.trim() || null, descriptionEn: r.en.value.trim() || null }))); md.close(); S.toast(t('common.saved'), 'ok'); } catch (er) { S.showErrors(form, er); } });
       });
+    }
+
+    /* Renovation (XONAI_MAN PR 4). The developer's material catalogue: category, name (ru/tg/en), colour, texture (WebP
+       ≤ 512 px), the pattern size for the 3D scale, price per m² or piece (empty — «цена по запросу»), in stock, style. */
+    async function materialsModal(b) {
+      if (!b) return;
+      const body = h('div', { class: 'stack' }, S.skeleton(3, 40));
+      const md = S.modal({ title: t('rr.materials'), body, wide: true, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.close'))] });
+      const draw = async () => {
+        const list = await S.api.renovationMaterials(b.id).catch((er) => { S.err(er); return []; });
+        body.replaceChildren(h('div', { class: 'toolbar' }, h('p', { class: 'hint' }, t('rr.materialsHint')), h('span', { class: 'spacer' }),
+          h('button', { class: 'btn', type: 'button', onclick: () => materialForm(null, draw) }, t('rr.addMaterial'))),
+          list.length ? S.tbl([
+            { label: t('rr.col.category'), render: (m) => t('rr.cat.' + m.category) },
+            { label: t('fin.col.name'), render: (m) => h('span', null, h('span', { class: 'rr-dot', style: { background: m.color }, 'aria-hidden': 'true' }), ' ', h('b', null, m.nameRu), m.isActive ? null : h('span', { class: 'muted' }, ' · ' + t('fin.inactive'))) },
+            { label: t('fin.col.price'), r: true, num: true, render: (m) => (m.price == null ? t('rr.onRequest') : S.fmt.money(m.price, m.currency) + ' / ' + t(m.unit === 'M2' ? 'u.m2' : 'rr.piece')) },
+            { label: t('rr.col.stock'), render: (m) => (m.inStock ? t('rr.inStock') : t('rr.outOfStock')) },
+            { label: t('rr.col.style'), render: (m) => (m.style ? t('rr.style.' + m.style) : '—') },
+            { label: '', r: true, render: (m) => h('button', { class: 'btn ghost sm', type: 'button', onclick: () => materialForm(m, draw) }, t('common.edit')) },
+          ], list) : S.empty(t('rr.noMaterials'), 'building'));
+      };
+      draw();
+    }
+
+    function materialForm(m, done) {
+      const v = m || { category: 'WallPaint', nameRu: '', color: '#d9d3c7', unit: 'M2', price: null, currency: 'TJS', inStock: true, style: null, tileSizeM: null, sortOrder: 0, isActive: true };
+      const inp = (n, val, o) => S.input(n, Object.assign({ value: val == null ? '' : val }, o || {}));
+      const cat = S.select('category', ['WallPaint', 'Wallpaper', 'Floor', 'Ceiling', 'Door', 'BathTile', 'KitchenSplash', 'Plumbing', 'Sockets'].map((c) => [c, t('rr.cat.' + c)]), v.category);
+      const nameRu = inp('nameRu', v.nameRu, { maxlength: 100 }), nameTg = inp('nameTg', v.nameTg, { maxlength: 100 }), nameEn = inp('nameEn', v.nameEn, { maxlength: 100 });
+      const color = h('input', { type: 'color', class: 'color-inp', name: 'color', id: 'rm-color', value: v.color || '#d9d3c7' });
+      const unit = S.select('unit', [['M2', t('u.m2')], ['Piece', t('rr.piece')]], v.unit);
+      const price = inp('price', v.price, { type: 'number', min: 0, step: '0.01', inputmode: 'decimal', placeholder: t('rr.onRequest') });
+      const currency = S.select('currency', [['TJS', 'TJS'], ['USD', 'USD']], v.currency);
+      const style = S.select('style', [['', '—'], ['Modern', t('rr.style.Modern')], ['Classic', t('rr.style.Classic')], ['Dark', t('rr.style.Dark')]], v.style || '');
+      const tile = inp('tileSizeM', v.tileSizeM, { type: 'number', min: 0.01, max: 10, step: '0.01', inputmode: 'decimal' });
+      const order = inp('sortOrder', v.sortOrder, { type: 'number', inputmode: 'numeric' });
+      const stock = h('input', { type: 'checkbox', id: 'rm-stock', checked: v.inStock !== false });
+      const active = h('input', { type: 'checkbox', id: 'rm-active', checked: v.isActive !== false });
+      const file = h('input', { type: 'file', id: 'rm-tex', accept: 'image/webp,image/png,image/jpeg' });
+      const form = h('form', { class: 'stack', id: 'rmform', novalidate: true },
+        h('div', { class: 'grid g2' }, S.field(t('rr.col.category'), cat), S.field(t('fin.nameRu'), nameRu)),
+        h('div', { class: 'grid g2' }, S.field(t('fin.nameTg'), nameTg), S.field(t('fin.nameEn'), nameEn)),
+        h('div', { class: 'grid g2' }, h('div', { class: 'field', dataset: { name: 'color' } }, h('label', { for: 'rm-color' }, t('rr.color')), color, h('div', { class: 'ferr' })), S.field(t('rr.unit'), unit)),
+        h('div', { class: 'grid g2' }, S.field(t('fin.col.price'), price, t('rr.priceHint')), S.field(t('fin.currency'), currency)),
+        h('div', { class: 'grid g2' }, S.field(t('rr.col.style'), style, t('rr.styleHint')), S.field(t('rr.tile'), tile, t('rr.tileHint'))),
+        S.field(t('fin.order'), order),
+        h('label', { class: 'row', style: { gap: '8px', fontWeight: 600 }, for: 'rm-stock' }, stock, t('rr.inStock')),
+        h('label', { class: 'row', style: { gap: '8px', fontWeight: 600 }, for: 'rm-active' }, active, t('fin.active')),
+        S.field(t('rr.texture'), file, t('rr.textureHint')));
+      const btn = h('button', { class: 'btn', type: 'submit', form: 'rmform' }, t('common.save'));
+      const md = S.modal({ title: t(m ? 'rr.editMaterial' : 'rr.addMaterial'), body: form, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), btn] });
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault(); S.showErrors(form, null);
+        await S.busy(btn, async () => {
+          try {
+            const saved = await S.api.saveRenovationMaterial(m && m.id, { category: cat.value, nameRu: nameRu.value.trim(), nameTg: nameTg.value.trim() || null, nameEn: nameEn.value.trim() || null,
+              color: color.value, unit: unit.value, price: price.value === '' ? null : Number(price.value), currency: currency.value, inStock: stock.checked, style: style.value || null,
+              tileSizeM: tile.value === '' ? null : Number(tile.value), sortOrder: Number(order.value || 0), isActive: active.checked });
+            if (file.files && file.files[0]) await S.api.uploadRenovationTexture(saved.id, file.files[0]);
+            md.close(); S.toast(t('common.saved'), 'ok'); done && done();
+          } catch (er) { S.showErrors(form, er); }
+        });
+      });
+    }
+
+    // Buyers' renovation requests: approve — the sum goes into the deal's price and a «Ремонт» line of the schedule
+    // (after a contract — an addendum ДС-); reject — with a reason.
+    async function renovationRequestsModal(done) {
+      const body = h('div', { class: 'stack' }, S.skeleton(3, 40));
+      const md = S.modal({ title: t('rr.requests'), body, wide: true, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => { md.close(); done && done(); } }, t('common.close'))] });
+      const draw = async () => {
+        const list = await S.api.renovationRequests(false).catch((er) => { S.err(er); return []; });
+        const act = (r) => (r.status !== 'Sent' ? h('span', { class: 'chip' }, t('rr.status.' + r.status)) : h('span', { class: 'row', style: { gap: '6px', justifyContent: 'flex-end' } },
+          h('button', { class: 'btn sm', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.approveRenovation(r.id); S.toast(t('rr.approved'), 'ok'); draw(); } catch (er) { S.err(er); } }) }, t('rr.approve')),
+          h('button', { class: 'btn ghost sm', type: 'button', onclick: async () => { const why = await S.askReason(t('rr.reject'), t('chg.rejectReason'), true); if (why === null) return; try { await S.api.rejectRenovation(r.id, why); draw(); } catch (er) { S.err(er); } } }, t('rr.reject'))));
+        body.replaceChildren(list.length ? S.tbl([
+          { label: t('deal.customer'), render: (r) => h('b', null, r.customerName) },
+          { label: t('deal.apt'), render: (r) => r.unit },
+          { label: t('rr.variantName'), render: (r) => r.name },
+          { label: t('rr.total'), r: true, num: true, render: (r) => (r.totals.map((x) => S.fmt.money(x.sum, x.currency)).join(' + ') || '—') + (r.hasOnRequest ? ' + ' + t('rr.onRequest') : '') },
+          { label: '', r: true, render: act },
+        ], list) : S.empty(t('rr.noRequests'), 'inbox'), h('p', { class: 'hint' }, t('rr.approveHint')));
+      };
+      draw();
     }
 
     function finishForm(b, l, done) {

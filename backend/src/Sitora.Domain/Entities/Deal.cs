@@ -31,7 +31,21 @@ public class Deal : BaseEntity
     public decimal FinishPrice { get; private set; }
     public string? FinishName { get; private set; }
 
-    public decimal ApartmentPrice => Price - FinishPrice;
+    // Ремонт на выбор (XONAI_MAN PR 4): согласованный вариант покупателя; его сумма тоже входит в Price.
+    public Guid? RenovationVariantId { get; private set; }
+    public decimal RenovationPrice { get; private set; }
+
+    public decimal ApartmentPrice => Price - FinishPrice - RenovationPrice;
+
+    public void SetRenovation(Guid? variantId, decimal price)
+    {
+        if (price < 0)
+            throw new BusinessRuleException("Сумма ремонта не может быть отрицательной");
+        var apartmentPrice = ApartmentPrice;
+        Price = apartmentPrice + FinishPrice + price;
+        RenovationPrice = variantId is null ? 0 : price;
+        RenovationVariantId = variantId;
+    }
 
     public void SetFinish(Guid? levelId, string? name, decimal finishPrice)
     {
@@ -40,9 +54,9 @@ public class Deal : BaseEntity
         if (levelId is null && finishPrice != 0)
             throw new BusinessRuleException("Без уровня отделки цена отделки — ноль");
         var apartmentPrice = ApartmentPrice;
-        if (Discount >= apartmentPrice + finishPrice)
+        if (Discount >= apartmentPrice + finishPrice + RenovationPrice)
             throw new BusinessRuleException("Скидка должна быть не меньше нуля и меньше цены");
-        Price = apartmentPrice + finishPrice;
+        Price = apartmentPrice + finishPrice + RenovationPrice;
         FinishPrice = finishPrice;
         FinishLevelId = levelId;
         FinishName = levelId is null ? null : name;
@@ -56,13 +70,13 @@ public class Deal : BaseEntity
 
     public void SetPrice(decimal price, Currency currency, decimal discount, string? discountReason)
     {
-        if (discount < 0 || discount >= price + FinishPrice)
+        if (discount < 0 || discount >= price + FinishPrice + RenovationPrice)
             throw new BusinessRuleException("Скидка должна быть не меньше нуля и меньше цены");
         if (discount > 0 && string.IsNullOrWhiteSpace(discountReason))
             throw new BusinessRuleException("Укажите причину скидки");
 
         // price — цена квартиры; выбранная отделка остаётся сверху.
-        Price = price + FinishPrice;
+        Price = price + FinishPrice + RenovationPrice;
         Currency = currency;
         Discount = discount;
         DiscountReason = discount > 0 ? discountReason!.Trim() : null;

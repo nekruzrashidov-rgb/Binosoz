@@ -883,3 +883,21 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 
 `ApartmentResponse`: + `class` (действующий), `ownClass` (свой). `BuildingResponse`: + `defaultClass`. Менеджер на изменениях
 класса — 403; каждое изменение — `AuditLog ClassChanged` / `Updated`.
+
+## Ремонт на выбор (XONAI_MAN PR 4)
+
+| Метод | Путь | Кто | Что |
+|---|---|---|---|
+| GET | `/buildings/{id}/renovation-materials` | все | Материалы организации дома (гостю — активные) |
+| POST/PUT | `/renovation-materials`, `/renovation-materials/{id}` | Content, руководители | Материал: `{ category, nameRu/Tg/En, color, unit: M2|Piece, price?, currency, inStock, style?, tileSizeM?, sortOrder, isActive }` |
+| POST/GET | `/renovation-materials/{id}/texture` | Content… / все | Текстура (PNG, JPG, WebP до 1 МБ) |
+| GET | `/apartments/{id}/rooms` | все | Площади комнат: `{ rooms: [{ key, floor, walls, ceiling, windows, doors }], ceilingHeight, heightEstimated }`; нет площадей — 422 `renovation_no_areas` |
+| POST | `/apartments/{id}/renovation/estimate` | все (лимит) | `{ selections: [{ room, category, materialId, quantity? }] }` → `{ lines, totals, hasOnRequest, ceilingHeight, heightEstimated }` |
+| GET/POST/PUT/DELETE | `/cabinet/renovation-variants[/{id}]` | Customer | Свои варианты (квартира своей сделки; чужое — 404); отправленный и согласованный не меняется (422) |
+| POST | `/cabinet/renovation-variants/{id}/send` | Customer | «Отправить застройщику» |
+| GET | `/cabinet/renovation-variants/{id}/pdf` | Customer | PDF-спецификация |
+| GET | `/public/renovation/{token}` | все (лимит) | Вариант «только чтение» без ПДн |
+| GET | `/renovation-requests?pending=` | продажи | Заявки на ремонт |
+| POST | `/renovation-requests/{id}/approve`, `/reject` | продажи | Согласовать (сумма в цену сделки и строка `Renovation` графика; ДС- при договоре) или отклонить с причиной. «Цена по запросу» — 422 `renovation_price_on_request` |
+
+`DealResponse`: цена включает согласованный ремонт. `ScheduleItemKind`: + `Renovation`.

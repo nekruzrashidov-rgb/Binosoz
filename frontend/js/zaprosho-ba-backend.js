@@ -111,7 +111,7 @@
         if (!down) monthly++;
         const raw = String(pick(i, ['status'], 'Pending'));
         const status = raw === 'PartiallyPaid' ? 'Partial' : raw;
-        return { id: pick(i, ['id'], k), number: num(pick(i, ['number', 'order', 'index'], down ? 0 : monthly)), kind: down ? 'Down' : 'Monthly', dueDate: day(pick(i, ['dueDate', 'date'], '')), amountDue: num(pick(i, ['amountDue', 'amount', 'due'], 0)), amountPaid: num(pick(i, ['amountPaid', 'paid'], 0)), status: i.isOverdue && status !== 'Paid' ? 'Overdue' : status, overdue: !!i.isOverdue, eqDue: pick(i, ['amountDueEquivalent'], null), eqPaid: pick(i, ['amountPaidEquivalent'], null) };
+        return { id: pick(i, ['id'], k), number: num(pick(i, ['number', 'order', 'index'], down ? 0 : monthly)), kind: down ? 'Down' : String(pick(i, ['kind'], '')) === 'Renovation' ? 'Renovation' : 'Monthly', dueDate: day(pick(i, ['dueDate', 'date'], '')), amountDue: num(pick(i, ['amountDue', 'amount', 'due'], 0)), amountPaid: num(pick(i, ['amountPaid', 'paid'], 0)), status: i.isOverdue && status !== 'Paid' ? 'Overdue' : status, overdue: !!i.isOverdue, eqDue: pick(i, ['amountDueEquivalent'], null), eqPaid: pick(i, ['amountPaidEquivalent'], null) };
       });
       const eq = s.equivalent || null;
       const total = num(pick(s, ['total', 'totalDue', 'price'], items.reduce((t, i) => t + i.amountDue, 0))), paid = num(pick(s, ['paid', 'totalPaid'], items.reduce((t, i) => t + i.amountPaid, 0)));
@@ -638,6 +638,20 @@
     // The building tells the server which developer the lead is for.
     createLead(b) { return request('POST', '/leads', { auth: false, body: { name: b.name, phone: b.phone, comment: b.comment || null, apartmentId: b.apartmentId || null, buildingId: b.buildingId || S.siteBuildingId || null, source: 'Website' } }); },
     // Finish levels of a building (XONAI_MAN PR 3): a guest gets the active ones of a published building, staff all of their own.
+    // The renovation configurator (XONAI_MAN PR 4)
+    apartmentRooms(id) { return request('GET', '/apartments/' + id + '/rooms'); },
+    renovationMaterials(buildingId) { return request('GET', '/buildings/' + buildingId + '/renovation-materials'); },
+    saveRenovationMaterial(id, b) { return id ? request('PUT', '/renovation-materials/' + id, { body: b }) : request('POST', '/renovation-materials', { body: b }); },
+    uploadRenovationTexture(id, file) { const f = new FormData(); f.append('file', file); return request('POST', '/renovation-materials/' + id + '/texture', { form: f, file }); },
+    renovationEstimate(apartmentId, selections) { return request('POST', '/apartments/' + apartmentId + '/renovation/estimate', { body: { selections } }); },
+    myRenovationVariants() { return request('GET', '/cabinet/renovation-variants'); },
+    saveRenovationVariant(id, b) { return id ? request('PUT', '/cabinet/renovation-variants/' + id, { body: b }) : request('POST', '/cabinet/renovation-variants', { body: b }); },
+    sendRenovationVariant(id) { return request('POST', '/cabinet/renovation-variants/' + id + '/send'); },
+    deleteRenovationVariant(id) { return request('DELETE', '/cabinet/renovation-variants/' + id); },
+    sharedRenovation(token) { return request('GET', '/public/renovation/' + encodeURIComponent(token), { auth: false }); },
+    renovationRequests(pending) { return request('GET', '/renovation-requests', { query: { pending: pending === false ? 'false' : 'true' } }); },
+    approveRenovation(id, comment) { return request('POST', '/renovation-requests/' + id + '/approve', { body: { comment: comment || null } }); },
+    rejectRenovation(id, comment) { return request('POST', '/renovation-requests/' + id + '/reject', { body: { comment } }); },
     // Apartment classes (KLASS_REMONT_RAQAM PR Б): the developer's descriptions for the site; the CRM sets classes.
     apartmentClasses() { return cfgSlug() ? request('GET', '/public/' + encodeURIComponent(cfgSlug()) + '/apartment-classes') : Promise.resolve([]); },
     ownApartmentClasses() { return request('GET', '/owner/apartment-classes'); },

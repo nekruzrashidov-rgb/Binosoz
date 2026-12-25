@@ -80,7 +80,7 @@
       kpi(t('sch.left'), S.fmt.money(sc.remaining, cur)),
       kpi(t('sch.terms'), (sc.down !== null && sc.down !== undefined ? sc.down + '% · ' : '') + (sc.months || sc.items.length - 1) + ' ' + t('u.monthsShort') + (sc.day ? ' · ' + t('sch.day', { d: sc.day }) : '')));
     const cols = [
-      { label: '#', render: (r) => (r.kind === 'Down' || r.number === 0 ? t('sch.down') : r.number) },
+      { label: '#', render: (r) => (r.kind === 'Renovation' ? t('sch.kind.renovation') : r.kind === 'Down' || r.number === 0 ? t('sch.down') : r.number) },
       { label: t('sch.due'), render: (r) => S.fmt.date(r.dueDate) },
       { label: t('sch.amount'), r: true, num: true, render: (r) => S.fmt.money(r.amountDue, cur) },
     ];
