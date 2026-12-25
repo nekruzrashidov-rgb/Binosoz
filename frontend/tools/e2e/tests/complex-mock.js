@@ -126,4 +126,4 @@ function mergeOf(code, floor, slots, adjustment, kind) {
     stairX: kind === 'Vertical' ? 2.5 : null, stairY: kind === 'Vertical' ? 3 : null };
 }
 
-module.exports = { mockComplex, BLOCKS, SITE, units, floorsOf, building, TOUR, mergeOf };
+module.exports = { mockComplex, BLOCKS, SITE, units, floorsOf, building, TOUR, mergeOf, windowsOf };

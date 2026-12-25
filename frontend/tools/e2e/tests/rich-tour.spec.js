@@ -3,7 +3,7 @@
 // The API is mocked (complex-mock.js: the three blocks of the seed, numbering as in the seed). SwiftShader is slow:
 // the tests wait for the tour's own state (window.RT.state()), never for time.
 const { test, expect } = require('@playwright/test');
-const { mockComplex, BLOCKS, units, building, TOUR } = require('./complex-mock');
+const { mockComplex, BLOCKS, units, building, TOUR, windowsOf } = require('./complex-mock');
 
 const { mockRest, watchErrors, ready } = require('./tour-helpers');
 const state = (page) => page.evaluate(() => window.RT.state());
@@ -213,7 +213,7 @@ test.describe('answers for buyers', () => {
     const s = await state(page);
     const u = units(BLOCKS.find((x) => x.code === 'A'), 5).find((x) => String(x.number) === s.number);
     const sides = u.planSlot < 4 ? ['S', 'E'] : ['N', 'W'];
-    await expect(page.locator('#winfo')).toHaveText('Окна: ' + (u.rooms + 1) + ' · ' + sides.map((k) => SIDE[k]).join(', '));
+    await expect(page.locator('#winfo')).toHaveText('Окна: ' + windowsOf(u).windows + ' · ' + sides.map((k) => SIDE[k]).join(', '));
     const facts = page.locator('#bfacts li');
     await expect(facts).toHaveText(['Лифтов: 3 + 1 грузовой · в каждом подъезде', 'Лестница закрытая незадымляемая', 'Потолки 3,0 м', 'Коридор ≈ 42 м (оценка) · с окном',
       'Подземный паркинг: 56 мест · въезд с юга', 'Магазины на 1-м этаже']);
