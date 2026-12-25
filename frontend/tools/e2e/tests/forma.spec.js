@@ -19,6 +19,7 @@ async function open(page) {
 }
 
 test('the towers stand on the API outlines, floor by floor (with the setbacks); the blocks are where the site plan puts them', async ({ page }) => {
+  test.setTimeout(180_000); // ten towers on the CI's software WebGL take more than the default minute
   const errors = await open(page);
   expect(await page.evaluate(() => !!(window.RT && window.RT.site))).toBe(true);
   for (const [i, floors] of [[0, [3, 10, 21, 22]], [1, [3, 12, 20]], [2, [3, 15, 20]]]) {
