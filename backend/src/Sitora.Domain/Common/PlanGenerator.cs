@@ -50,6 +50,8 @@ public static class PlanGenerator
         public double F { get; init; }
         public double D { get; init; }
         public bool Open { get; init; }
+        // Квартира крыла: комнаты по таблице владельца (WingCells).
+        public bool Wing { get; init; }
         public BalconyInfo? Balcony { get; init; }
         // Центр входной двери на стене коридора (x в осях квартиры).
         public double? EntryX { get; init; }
@@ -436,7 +438,7 @@ public static class PlanGenerator
     // зоной — не вариант. У студии один (санузел во всю глубину).
     public static IReadOnlyList<Plan> Variants(Unit unit, int rooms, int slot)
     {
-        if (unit.Sec is not null) return SectionVariants(unit, rooms, slot % 2 == 1);
+        if (unit.Sec is not null) return unit.Sec.WetEnd is null ? SectionVariants(unit, rooms, slot % 2 == 1) : WingVariants(unit, rooms);
         var n = Math.Clamp(rooms, 0, 4);
         var count = n >= 2 ? n : 1;
         var preferMirror = slot % 2 == 1;
@@ -488,9 +490,10 @@ public static class PlanGenerator
     private static string RoomSig(Plan p) =>
         string.Join("|", p.Rooms.Select(r => r.Key + ":" + r.Area.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)));
 
-    // Мокрая зона (кухня, санузел) — их многоугольники до сантиметра.
+    // Мокрая зона (кухня, санузел) — их многоугольники до сантиметра. У квартиры крыла — все санузлы; кухня всегда у стояка
+    // ядра (x = 0), её ширина у вариантов разная.
     public static string WetSig(Plan p) =>
-        string.Join("|", p.Rooms.Where(r => r.Key is "kitchen" or "bath").Select(r => r.Key + ":" + string.Join(" ",
+        string.Join("|", p.Rooms.Where(r => p.Wing ? r.Key is "bath" or "bath2" or "wc" : r.Key is "kitchen" or "bath").Select(r => r.Key + ":" + string.Join(" ",
             r.Poly.Select(q => q.X.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "," + q.Y.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))));
 
     // Вариант квартиры: свой (LayoutCode «v1»…«v3», CRM), иначе по группе этажей — 3–8, 9–14, 15 и выше (ниже 3-го — первая),
@@ -720,6 +723,191 @@ public static class PlanGenerator
         return list.Select((p, i) => p with { Layout = i + 1, Layouts = list.Count }).ToList();
     }
 
+    // ---------- квартира крыла (PROMPT_RICH_TOWER_MAKSIMUM, этап 2; сайт — wingCells) ----------
+    // Комнаты по таблице владельца; x — от ядра (стояки), y — от фасада. Мокрые зоны во всех вариантах на одном месте: кухня,
+    // ванная и WC у x = 0, ванная главной спальни — за ней. order — вариант; null — такого у квартиры нет.
+    private const double WingHall = 1.6, WingBath = 1.7, WingBathW = 1.9, WingBathD = 1.8, WingWc = 1.25, WingKitchen = 2.8, WingKitchenD = 5,
+        WingDine = 3.9, WingDinePent = 3.6, WingEnsuite = 2.15, WingEnsuiteD = 1.9, WingStorageFrom = 175, WingDineFrom = 75, WingPentDining = 25,
+        RoomDoor = 0.8, WetDoor = 0.7;
+
+    // Ширины: каждая от своего минимума до предела, остаток фасада делится по запасу между ними.
+    private static double[]? ShareOut(double[] min, double[] cap, double total)
+    {
+        var left = total - min.Sum();
+        double room = 0;
+        for (var i = 0; i < cap.Length; i++) room += cap[i] - min[i];
+        return left < -1e-9 ? null : min.Select((v, i) => v + (room > 0 ? left * (cap[i] - v) / room : 0)).ToArray();
+    }
+
+    private static (List<(string Key, double X0, double Y0, double X1, double Y1)> Cells, List<(string A, string B, double W)> Doors)? WingCells(int n, double f, double d, double area, int v)
+    {
+        var (deep, pent) = (d - WingHall, d > 7.5);
+        var cells = new List<(string Key, double X0, double Y0, double X1, double Y1)>();
+        var doors = new List<(string A, string B, double W)>();
+        void HallDoor(string key, double w) => doors.Add(("hall", key, w));
+        void Over(string key, double x, double w)
+        {
+            cells.Add((key, x, 0, x + w, deep));
+            cells.Add(("hall", x, deep, x + w, d));
+            HallDoor(key, RoomDoor);
+        }
+        void End(string key, double x)
+        {
+            cells.Add((key, x, 0, f, d));
+            HallDoor(key, RoomDoor);
+        }
+        if (n == 0)
+        {
+            const double bw = 1.8, hw = 1.56;
+            var (y, closet) = (d - 2.2, f - bw - hw);
+            if (v > 1 || (v == 1 && closet < 0.65)) return null;
+            cells.Add(("living", 0, 0, f, y));
+            cells.Add(("bath", 0, y, bw, d));
+            cells.Add(("hall", bw, y, v == 0 ? f : bw + hw, d));
+            if (v == 1) cells.Add(("dressing", bw + hw, y, f, d));
+            HallDoor("living", RoomDoor);
+            HallDoor("bath", WetDoor);
+            if (v == 1) HallDoor("dressing", WetDoor);
+            return (cells, doors);
+        }
+        var dine = pent || n == 3 || (n == 2 && area >= WingDineFrom);
+        var kw = pent ? WingDinePent : dine ? WingDine : WingKitchen;
+        if (n == 1 && v == 1)
+        {
+            kw = 3.2;
+            if (f - kw < 3.3) return null;
+        }
+        if (dine)
+        {
+            var yk = d - WingBathD - WingWc;
+            cells.Add(("kitchen", 0, 0, kw, yk));
+            cells.Add(("bath", 0, yk, WingBathW, yk + WingBathD));
+            cells.Add(("wc", 0, yk + WingBathD, WingBathW, d));
+            cells.Add(("hall", WingBathW, yk, kw, d));
+            HallDoor("kitchen", RoomDoor);
+            HallDoor("bath", WetDoor);
+            HallDoor("wc", WetDoor);
+        }
+        else
+        {
+            cells.Add(("kitchen", 0, 0, kw, WingKitchenD));
+            cells.Add(("bath", 0, WingKitchenD, WingBath, d));
+            cells.Add(("hall", WingBath, WingKitchenD, kw, d));
+            HallDoor("kitchen", RoomDoor);
+            HallDoor("bath", WetDoor);
+        }
+        var rest = f - kw;
+        if (n == 1)
+        {
+            if (v > 1) return null;
+            Over("bedroom", kw, rest);
+            return (cells, doors);
+        }
+        if (n == 2)
+        {
+            if (v == 0)
+            {
+                var lv = Math.Min(Math.Max(3.32, rest * 0.52), rest - 2.52);
+                Over("bedroom", kw, rest - lv);
+                End("living", f - lv);
+                return (cells, doors);
+            }
+            if (v > 1) return null;
+            var full = rest >= 3.4 + 3.2;
+            var b = full ? Math.Max(3.4, Math.Min(3.5, rest * 0.45)) : Math.Max(2.68, rest * 0.42);
+            Over("living", kw, rest - b);
+            if (full) End("bedroom", f - b); else Over("bedroom", f - b, b);
+            return (cells, doors);
+        }
+        if (n == 3)
+        {
+            if (v == 0)
+            {
+                var lv = Math.Max(3.4, Math.Min(5.4, rest * 0.37));
+                var b = (rest - lv) / 2;
+                Over("bedroom", kw, b);
+                Over("bedroom2", kw + b, b);
+                End("living", f - lv);
+                return (cells, doors);
+            }
+            if (v > 2) return null;
+            var be = Math.Max(3.4, Math.Min(3.5, rest * 0.31));
+            var bw = Math.Max(3.04, rest * 0.29);
+            var lw = rest - be - bw;
+            if (v == 1) { Over("living", kw, lw); Over("bedroom", kw + lw, bw); }
+            else { Over("bedroom", kw, bw); Over("living", kw + bw, lw); }
+            End("bedroom2", f - be);
+            return (cells, doors);
+        }
+        // 4 комнаты: две спальни, главная спальня (за ней её ванная и гардеробная), дальше — дневные комнаты
+        if (v > 1) return null;
+        var store = !pent && area >= WingStorageFrom;
+        var din = !pent || f >= WingPentDining;
+        double[] min = pent ? din ? [2.92, 2.92, 3.9, 2.92, 3.0, 3.8] : [2.92, 2.92, 3.9, 2.92, 3.8] : [3.02, 3.02, 4.2, store ? 3.5 : 2.6, 5.2];
+        double[] cap = pent ? din ? [4.0, 4.0, 5.2, 3.4, 5.0, 5.6] : [4.0, 4.0, 5.2, 3.4, 5.6] : [3.8, 3.8, 5.1, 4.2, 5.5];
+        if (ShareOut(min, cap, rest) is not { } w) return null;
+        var x = kw;
+        void Put(string key, int k) { Over(key, x, w[k]); x += w[k]; }
+        void Master()
+        {
+            var (m, y) = (w[2], deep - WingEnsuiteD);
+            cells.Add(("bedroom3", x, 0, x + m, y));
+            cells.Add(("bath2", x, y, x + WingEnsuite, deep));
+            cells.Add(("dressing", x + WingEnsuite, y, x + m, deep));
+            cells.Add(("hall", x, deep, x + m, d));
+            HallDoor("dressing", RoomDoor);
+            doors.Add(("dressing", "bedroom3", RoomDoor));
+            doors.Add(("bedroom3", "bath2", WetDoor));
+            x += m;
+        }
+        if (pent)
+        {
+            Put(v == 0 ? "bedroom" : "study", 0);
+            Put(v == 0 ? "bedroom2" : "bedroom", 1);
+            Master();
+            Put(v == 0 ? "study" : "bedroom2", 3);
+            if (din) { Put("dining", 4); doors.Add(("dining", "living", 0)); }
+            End("living", x);
+            return (cells, doors);
+        }
+        Put("bedroom", 0);
+        Put("bedroom2", 1);
+        Master();
+        // столовая и гостиная открыты друг в друга: одна над прихожей, другая в торце
+        var (first, last, t) = (v == 0 ? "dining" : "living", v == 0 ? "living" : "dining", w[3] + w[4]);
+        var w1 = v == 0 ? w[3] : t - Math.Max(3.4, t - 6.2);
+        cells.Add((first, x, 0, x + w1, deep));
+        cells.Add((last, x + w1, 0, f, d));
+        HallDoor(first, RoomDoor);
+        doors.Add(("dining", "living", 0));
+        if (store)
+        {
+            cells.Add(("hall", x, deep, x + 1.5, d));
+            cells.Add(("storage", x + 1.5, deep, x + w1, d));
+            HallDoor("storage", WetDoor);
+        }
+        else
+        {
+            cells.Add(("hall", x, deep, x + w1, d));
+            HallDoor(last, RoomDoor);
+        }
+        return (cells, doors);
+    }
+
+    // Варианты квартиры крыла: только те, что проходят все проверки (сайт — wingVariants).
+    private static IReadOnlyList<Plan> WingVariants(Unit unit, int rooms)
+    {
+        var list = new List<Plan>();
+        var seen = new HashSet<string>();
+        for (var v = 0; v < 3; v++)
+        {
+            if (SectionPlan(unit, rooms, false, false, v) is not { } g) continue;
+            if (list.Count > 0 && CheckV2(g, rooms).Count > 0) continue;
+            if (seen.Add(RoomSig(g))) list.Add(g);
+        }
+        return list.Select((p, i) => p with { Layout = i + 1, Layouts = list.Count }).ToList();
+    }
+
     public static Plan? SectionPlan(Unit unit, int rooms, bool mirrorWish, bool open0, int order = 0)
     {
         var sec = unit.Sec!;
@@ -729,7 +917,10 @@ public static class PlanGenerator
         const double r = RoomRatio;
         var deep = d - h;
         var open = open0 && n >= 2;
-        if (n == 0)
+        var wing = sec.WetEnd is null ? null : WingCells(n, f, d, unit.Area, order);
+        if (sec.WetEnd is not null && wing is null) return null;
+        if (wing is not null) cells.AddRange(wing.Value.Cells);
+        else if (n == 0)
         {
             var wbS = Math.Max(MinW("bath", n), Math.Min(2.0, f * 0.4));
             var dfS = d - Math.Max(TubLong + WallsAllowance, Math.Min(2.8, 4.2 / wbS));
@@ -844,8 +1035,8 @@ public static class PlanGenerator
         var localRooms = local.Select(l => new Room(l.Key, l.Poly.Select(q => new P(q.S, q.D)).ToList(), Area(l.Poly.Select(q => new P(q.S, q.D)).ToList()))).ToList();
         int Idx(string k) => roomList.FindIndex(q => q.Key == k);
         var hallI = Idx("hall");
-        var doors = new List<Door>();
-        for (var i = 0; i < roomList.Count; i++)
+        var doors = wing is null ? [] : wing.Value.Doors.Select(q => new Door(Idx(q.A), Idx(q.B), q.W, q.W == 0)).ToList();
+        for (var i = 0; i < roomList.Count && wing is null; i++)
         {
             if (i == hallI) continue;
             var key = roomList[i].Key;
@@ -857,7 +1048,7 @@ public static class PlanGenerator
         var facade = new List<int> { 0 };
         if (sec.EndEnd) facade.Add(1);
         if (sec.EndStart) facade.Add(3);
-        return new Plan(roomList, doors, 0, mirror) { Local = localRooms, FacadeEdges = facade.Distinct().Order().ToList(), F = f, D = d, Open = open,
+        return new Plan(roomList, doors, 0, mirror) { Local = localRooms, FacadeEdges = facade.Distinct().Order().ToList(), F = f, D = d, Open = open, Wing = wing is not null,
             Balcony = SectionBalcony(sec, localRooms), EntryX = Entry(localRooms, d, sec.WetEnd is { } we ? we ? f : 0 : null) };
     }
 
@@ -1054,7 +1245,7 @@ public static class PlanGenerator
                 if (!(clear >= ShowerShort - 1e-6 && lng >= ShowerLong - 1e-6)) errs.Add($"bath {clear:0.00}");
             }
             else if (need > 0 && clear < need - 1e-6) errs.Add($"clear:{r.Key} {clear:0.00}<{need}");
-            if (IsLiving(r.Key) && ratio > RoomRatio + 1e-6) errs.Add($"ratio:{r.Key} {ratio:0.00}");
+            if ((IsLiving(r.Key) || (plan.Wing && (r.Key is "kitchen" or "dining" or "study"))) && ratio > RoomRatio + 1e-6) errs.Add($"ratio:{r.Key} {ratio:0.00}");
             if ((IsLiving(r.Key) || r.Key == "kitchen") && !facadeEdges.Any(e => pts.Select((q, i) => (q, pts[(i + 1) % pts.Count])).Any(x => Overlap(e.Item1, e.Item2, x.Item1, x.Item2) >= 1.5)))
                 errs.Add("window:" + r.Key);
             sizes.Add(new RoomSize(r.Key, r.Area, axis, clear, lng, ratio));

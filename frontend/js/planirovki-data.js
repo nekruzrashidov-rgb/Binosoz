@@ -174,7 +174,7 @@
     });
     if (eb) { const m = entryPoint(eb, src.entryX), ux = (eb.q.x - eb.p.x) / eb.L, uy = (eb.q.y - eb.p.y) / eb.L; doors.push(seg({ rooms: [src.entrance, -1], a: { x: m.x - ux * 0.45, y: m.y - uy * 0.45 }, b: { x: m.x + ux * 0.45, y: m.y + uy * 0.45 }, entrance: true })); }
     // the blank pier of a balcony (1.2 m, a refuge from smoke): at one end of the front wall, in the room there
-    const pier = balcony && src.pier ? blankPier(rooms, outline) : null;
+    const pier = balcony && src.pier ? blankPier(rooms, outline, src.wing) : null;
     // Windows: on every room edge that lies on a facade edge (not the inner rooms), about half of it (1–1.8 m) per 3 m;
     // the room with the balcony gets a glazed door to it.
     const windows = [];
@@ -186,11 +186,11 @@
           const L = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y), ux = (o.b.x - o.a.x) / L, uy = (o.b.y - o.a.y) / L;
           // as in a real house (PROMPT_FORMA_CHATGPT v2): 1 window on a wall up to 4.8 m, 2 on a longer one; the piers ≥ 0.9 m
           // (≥ 0.45 at each end of the wall, so two rooms' windows keep 0.9 between them)
-          const n = L >= 4.8 ? 2 : 1, ww = Math.max(0.6, Math.min(1.8, (L - 0.9 * n) / n));
+          const n = L >= 4.8 ? 2 : 1, cap = src.wing ? windowCap(r) : 1.8, ww = Math.max(0.6, Math.min(cap, (L - 0.9 * n) / n));
           const cut = pier && pier.room === r.i && Math.abs(o.a.y) < 1e-6 && Math.abs(o.b.y) < 1e-6 ? pier : null;
           for (let s = 0; s < n; s++) {
             let c = (s + 0.5) * L / n, w = ww;
-            if (cut) { w = pierWindow(L, n); const from = PIER + w / 2 + s * (w + 0.9); c = (o.a.x < o.b.x) === (cut.end === 0) ? from : L - from; }
+            if (cut) { w = pierWindow(L, n, cap); const from = PIER + w / 2 + s * (w + 0.9); c = (o.a.x < o.b.x) === (cut.end === 0) ? from : L - from; }
             const door = balcony && balcony.room === r.i && s === 0 && touches(balcony.poly, o);
             windows.push(seg({ room: r.i, a: { x: o.a.x + ux * (c - w / 2), y: o.a.y + uy * (c - w / 2) }, b: { x: o.a.x + ux * (c + w / 2), y: o.a.y + uy * (c + w / 2) }, door }));
           }
@@ -203,7 +203,7 @@
     const lay = { unplaced, generated: !!own, type: Math.max(0, Math.min(4, type | 0)), code: code && (REAL[code] || CORNER[code]) ? code : null, real: !!real, outline, facade: facadeEdges, rooms, doors, windows, balcony,
       area: area0 > 0 ? area0 : roomsArea, roomsArea, exact, scale: k, x0: bb.x, y0: bb.y, w: bbox(outline).w, d: bbox(outline).h,
       look: own && own.look ? own.look : null, layoutN: own && own.layout ? own.layout : null, layouts: own && own.layouts ? own.layouts : null,
-      section: !!(own && own.section) };
+      section: !!(own && own.section), wing: !!(own && own.wing) };
     // Compatibility with the rectangular callers: the facade is y = 0 for the typical ones.
     return lay;
   }
@@ -216,13 +216,18 @@
     return { x: Math.abs(x1 - entryX) < Math.abs(x0 - entryX) ? x1 - 0.75 : x0 + 0.75, y: m.y };
   }
   const PIER = 1.2;
-  const pierWindow = (L, n) => Math.max(0.6, Math.min(1.8, (L - PIER - 0.45 - 0.9 * (n - 1)) / n));
+  // The windows of a wing's flat: at least 1/8 of the floor, 1.6 m high — a room that needs more gets a wider window (to 2.4 m).
+  const WINDOW_H = 1.6;
+  const windowCap = (r) => { const need = r.area / 8 / WINDOW_H, n = r.w >= 4.8 ? 2 : 1; return Math.max(1.8, Math.min(2.4, need / n + 0.02)); };
+  const pierWindow = (L, n, cap) => Math.max(0.6, Math.min(cap || 1.8, (L - PIER - 0.45 - 0.9 * (n - 1)) / n));
   // The end of the front wall that keeps the pier: a living room or a bedroom first, then the wider window left there.
-  function blankPier(rooms, outline) {
+  function blankPier(rooms, outline, wing) {
     const F = Math.max(...outline.map((p) => p.x)); let best = null;
     rooms.forEach((r) => { if (INNER[r.key]) return; [0, F].forEach((x, end) => {
       if (Math.abs(r.y) > 1e-6 || Math.abs((end ? r.x + r.w : r.x) - x) > 1e-6) return;
-      const score = (LIVING(r.key) ? 10 : 0) + pierWindow(r.w, r.w >= 4.8 ? 2 : 1);
+      const n = r.w >= 4.8 ? 2 : 1, cap = wing ? windowCap(r) : 1.8;
+      // (in a wing: first the end where the room keeps its window ≥ 1/8 of the floor)
+      const score = (wing && pierWindow(r.w, n, cap) * n * WINDOW_H >= r.area / 8 ? 20 : 0) + (LIVING(r.key) ? 10 : 0) + pierWindow(r.w, n, cap);
       if (!best || score > best.score + 1e-9) best = { room: r.i, end, score };
     }); });
     return best;
@@ -300,7 +305,7 @@
   // entrance — 1.4 m from the corridor wall, as short as the doors allow (≤ 10 % of the area); every living room at the
   // facade (a window); bedrooms ≥ 9 m² and ≥ 2.6 m wide; the kitchen 8–14 m² (a studio — a kitchen nook in the room); a
   // dressing room from the master bedroom from 4 rooms; a penthouse — a terrace along its facade (not in the area).
-  const GEN = { hall: 1.4, wet: 2.4, studioWet: 1.8, kitchenOverHall: 1.3, bedroom: 3.0, dressing: 1.3, door: 0.9 };
+  const GEN = { hall: 1.4, wet: 2.4, studioWet: 1.8, kitchenOverHall: 1.3, bedroom: 3.0, dressing: 1.3, door: 0.9, room: 0.8, wetDoor: 0.7 };
 
   // The columns of a program: [width (m along the facade) | 'rest', [row0, row1, row2], kitchen area of row 0 (the wet
   // column: its width follows the kitchen's area, so a slanted end of the unit does not swell the kitchen)].
@@ -375,7 +380,7 @@
   }
 
   // The wet zone of a plan (kitchen, bath — by the risers): their polygons, rounded to the centimetre.
-  const wetSig = (g) => g.rooms.filter((r) => r[0] === 'kitchen' || r[0] === 'bath').map((r) => r[0] + ':' + r[1].map((p) => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ')).join('|');
+  const wetSig = (g) => g.rooms.filter((r) => (g.wing ? /^(bath2?|wc)$/.test(r[0]) : r[0] === 'kitchen' || r[0] === 'bath')).map((r) => r[0] + ':' + r[1].map((p) => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ')).join('|');
   const roomSig = (g) => g.rooms.map((r) => r[0] + ':' + area(r[1].map(P)).toFixed(1)).join('|');
 
   // The layout variants of a position (PROMPT_PLANHO_GUNOGUN, PR А): the first is the plan the picker finds (every end room
@@ -396,7 +401,7 @@
     return out;
   }
   function variantsOf(unit, rooms, opts) {
-    if (unit.section) return sectionVariants(unit, rooms, opts);
+    if (unit.section) return unit.section.wetEnd != null ? wingVariants(unit, rooms, opts) : sectionVariants(unit, rooms, opts);
     const prefer = !!opts.mirror, n = Math.max(0, Math.min(4, rooms | 0)), count = n >= 2 ? n : 1, v0 = (opts.prefer | 0) % count;
     const large = unit.area >= 150 && n >= 3;
     // The share of the living room in the flat; the score of a plan: the failed checks first, then (150 m² and more) the living
@@ -522,13 +527,107 @@
     return list;
   }
 
+  // ---------- a flat of a wing (PROMPT_RICH_TOWER_MAKSIMUM, этап 2) ----------
+  // The rooms by the table of the owner's prompt, x — from the core's side (the risers), y — from the facade. The wet rooms stand
+  // at the same place in every variant: the kitchen, the bath and the WC at x = 0, the master bedroom's bath behind it. order —
+  // the variant; null — this flat has no such one. Returns the cells and the doors by the rooms' keys (PlanGenerator.WingCells).
+  //   studio       — a room with a kitchen niche (≥ 19 m²), the bath, the hall; variant 2 — a wardrobe room in the hall;
+  //   1 room       — the kitchen 14 m², the room over the hall; variant 2 — a kitchen-dining room 16 m²;
+  //   2 rooms      — from 75 m² a kitchen-dining room and a separate WC; variant 2 — the living room by the kitchen;
+  //   3 rooms      — a kitchen-dining room, a bath and a WC, two bedrooms; the living room at the end, by the kitchen or between;
+  //   4 rooms      — the master bedroom with a wardrobe room and a bath, a dining room; from 175 m² a storage-laundry;
+  //                  variant 2 — the dining room at the end;
+  //   a penthouse  — (the row is 8 m deep) + a study, a guest WC; from 25 m along the facade a dining room.
+  const WING = { hall: 1.6, bath: 1.7, bathW: 1.9, bathD: 1.8, wc: 1.25, kitchen: 2.8, kitchenD: 5, dine: 3.9, dinePent: 3.6, ensuite: 2.15, ensuiteD: 1.9, storage: 175, dineFrom: 75, pentDining: 25 };
+  // widths: each from its minimum to its cap, what is left of the facade shared by the room between them
+  function shareOut(min, cap, total) {
+    const left = total - min.reduce((a, b) => a + b, 0), room = cap.reduce((a, b, i) => a + b - min[i], 0);
+    return left < -1e-9 ? null : min.map((v, i) => v + (room > 0 ? left * (cap[i] - v) / room : 0));
+  }
+  function wingCells(n, F, D, area, order) {
+    const W = WING, deep = D - W.hall, cells = [], doors = [], v = order | 0, pent = D > 7.5;
+    const over = (key, x, w) => { cells.push([key, x, 0, x + w, deep], ['hall', x, deep, x + w, D]); if (key !== 'dining' || !doors.length) doors.push(['hall', key, GEN.room]); };
+    const hallDoor = (key, w) => doors.push(['hall', key, w]);
+    if (n === 0) {
+      const y = D - 2.2, bw = 1.8, hw = 1.56, closet = F - bw - hw;
+      if (v > 1 || (v === 1 && closet < 0.65)) return null;
+      cells.push(['living', 0, 0, F, y], ['bath', 0, y, bw, D]);
+      if (v === 0) cells.push(['hall', bw, y, F, D]); else cells.push(['hall', bw, y, bw + hw, D], ['dressing', bw + hw, y, F, D]);
+      hallDoor('living', GEN.room); hallDoor('bath', GEN.wetDoor); if (v === 1) hallDoor('dressing', GEN.wetDoor);
+      return { cells, doors };
+    }
+    const dine = pent || n === 3 || (n === 2 && area >= W.dineFrom);
+    let kw = pent ? W.dinePent : dine ? W.dine : W.kitchen;
+    if (n === 1 && v === 1) { kw = 3.2; if (F - kw < 3.3) return null; }
+    if (dine) {
+      const yk = D - W.bathD - W.wc;
+      cells.push(['kitchen', 0, 0, kw, yk], ['bath', 0, yk, W.bathW, yk + W.bathD], ['wc', 0, yk + W.bathD, W.bathW, D], ['hall', W.bathW, yk, kw, D]);
+      hallDoor('kitchen', GEN.room); hallDoor('bath', GEN.wetDoor); hallDoor('wc', GEN.wetDoor);
+    } else {
+      cells.push(['kitchen', 0, 0, kw, W.kitchenD], ['bath', 0, W.kitchenD, W.bath, D], ['hall', W.bath, W.kitchenD, kw, D]);
+      hallDoor('kitchen', GEN.room); hallDoor('bath', GEN.wetDoor);
+    }
+    const rest = F - kw;
+    const end = (key, x) => { cells.push([key, x, 0, F, D]); hallDoor(key, GEN.room); };
+    if (n === 1) { if (v > 1) return null; over('bedroom', kw, rest); return { cells, doors }; }
+    if (n === 2) {
+      if (v === 0) { const lv = Math.min(Math.max(3.32, rest * 0.52), rest - 2.52); over('bedroom', kw, rest - lv); end('living', F - lv); return { cells, doors }; }
+      if (v > 1) return null;
+      const full = rest >= 3.4 + 3.2, b = full ? Math.max(3.4, Math.min(3.5, rest * 0.45)) : Math.max(2.68, rest * 0.42);
+      over('living', kw, rest - b); if (full) end('bedroom', F - b); else over('bedroom', F - b, b);
+      return { cells, doors };
+    }
+    if (n === 3) {
+      if (v === 0) { const lv = Math.max(3.4, Math.min(5.4, rest * 0.37)), b = (rest - lv) / 2; over('bedroom', kw, b); over('bedroom2', kw + b, b); end('living', F - lv); return { cells, doors }; }
+      if (v > 2) return null;
+      const be = Math.max(3.4, Math.min(3.5, rest * 0.31)), b = Math.max(3.04, rest * 0.29), lv = rest - be - b;
+      if (v === 1) { over('living', kw, lv); over('bedroom', kw + lv, b); } else { over('bedroom', kw, b); over('living', kw + b, lv); }
+      end('bedroom2', F - be); return { cells, doors };
+    }
+    // 4 rooms: bedroom, bedroom2, the master bedroom (its bath and wardrobe room behind it), then the rooms of the day
+    if (v > 1) return null;
+    const store = !pent && area >= W.storage, din = pent ? F >= W.pentDining : true;
+    const min = pent ? [2.92, 2.92, 3.9, 2.92].concat(din ? [3.0] : [], [3.8]) : [3.02, 3.02, 4.2, store ? 3.5 : 2.6, 5.2];
+    const cap = pent ? [4.0, 4.0, 5.2, 3.4].concat(din ? [5.0] : [], [5.6]) : [3.8, 3.8, 5.1, 4.2, 5.5];
+    const w = shareOut(min, cap, rest); if (!w) return null;
+    let x = kw; const master = () => { const m = w[2], y = deep - W.ensuiteD;
+      cells.push(['bedroom3', x, 0, x + m, y], ['bath2', x, y, x + W.ensuite, deep], ['dressing', x + W.ensuite, y, x + m, deep], ['hall', x, deep, x + m, D]);
+      hallDoor('dressing', GEN.room); doors.push(['dressing', 'bedroom3', GEN.room], ['bedroom3', 'bath2', GEN.wetDoor]); x += m; };
+    const put = (key, k) => { over(key, x, w[k]); x += w[k]; };
+    if (pent) {
+      if (v === 0) { put('bedroom', 0); put('bedroom2', 1); master(); put('study', 3); } else { put('study', 0); put('bedroom', 1); master(); put('bedroom2', 3); }
+      if (din) { put('dining', 4); doors.push(['dining', 'living', 'open']); }
+      end('living', x); return { cells, doors };
+    }
+    put('bedroom', 0); put('bedroom2', 1); master();
+    // the dining room and the living room, open to each other: one over the hall, the other at the end
+    const first = v === 0 ? 'dining' : 'living', last = v === 0 ? 'living' : 'dining', T = w[3] + w[4], w1 = v === 0 ? w[3] : T - Math.max(3.4, T - 6.2);
+    cells.push([first, x, 0, x + w1, deep], [last, x + w1, 0, F, D]); hallDoor(first, GEN.room); doors.push(['dining', 'living', 'open']);
+    if (store) { cells.push(['hall', x, deep, x + 1.5, D], ['storage', x + 1.5, deep, x + w1, D]); hallDoor('storage', GEN.wetDoor); } else { cells.push(['hall', x, deep, x + w1, D]); hallDoor(last, GEN.room); }
+    return { cells, doors };
+  }
+  // The variants of a flat of a wing: those that pass every check.
+  function wingVariants(unit, rooms, opts) {
+    const list = [], seen = new Set();
+    for (let v = 0; v < 3; v++) {
+      const g = sectionPlan(unit, rooms, Object.assign({}, opts, { order: v })); if (!g) continue;
+      if (list.length && checkV2(layout(rooms, unit.area, null, g), rooms).errors.length) continue;
+      const sg = roomSig(g); if (seen.has(sg)) continue; seen.add(sg); list.push(g);
+    }
+    list.forEach((g, i) => { g.layout = i + 1; g.layouts = list.length; });
+    return list;
+  }
+
   function sectionPlan(unit, rooms, opts) {
     const sec = unit.section, F = sec.F, D = sec.D, n = Math.max(0, Math.min(4, rooms | 0)), h = RULE.hall;
+    const wing = sec.wetEnd != null ? wingCells(n, F, D, unit.area, opts.order) : null;
+    if (sec.wetEnd != null && !wing) return null;
     // (in a wing every flat has its wet side to the core)
     const mirror = sec.wetEnd != null ? sec.wetEnd : sec.endStart ? true : sec.endEnd ? false : !!opts.mirror;
     const cells = []; // [key, x0, y0, x1, y1]
     const R = RULE.ratio, deep = D - h;
-    if (n === 0) {
+    if (wing) cells.push(...wing.cells);
+    else if (n === 0) {
       const wb = Math.max(minW('bath'), Math.min(2.0, F * 0.4)), Df = D - Math.max(RULE.clear.tub[1] + RULE.walls, Math.min(2.8, 4.2 / wb));
       cells.push(['living', 0, 0, F, Df], ['bath', 0, Df, wb, D], ['hall', wb, Df, F, D]);
     } else {
@@ -596,7 +695,8 @@
     if (hallPoly) rr.push(['hall', hallPoly]);
     const idx = (k) => rr.findIndex((r) => r[0] === k), hallI = idx('hall');
     const doors = [];
-    rr.forEach((r, i) => {
+    if (wing) wing.doors.forEach(([a, b, w]) => doors.push([idx(a), idx(b), w]));
+    else rr.forEach((r, i) => {
       if (i === hallI) return;
       if (r[0] === 'dining') { doors.push([hallI, i, GEN.door]); doors.push([i, idx('living'), 'open']); return; }
       if (r[0] === 'kitchen' && opts.open && (rooms | 0) >= 2 && !(rr[hallI] && touches(rr[hallI][1].map(P), { a: P(r[1][3]), b: P(r[1][2]) }))) { doors.push([i, idx('living'), 'open']); return; }
@@ -612,7 +712,7 @@
     // the frame: a point (x, y) of the plan is o + u·x + n·y of the block (u along the facade, n into the unit)
     const ang = Math.atan2(sec.u.y, sec.u.x), c = Math.cos(-ang), sn = Math.sin(-ang);
     const x0 = sec.o.x * c - sec.o.y * sn, y0 = sec.o.x * sn + sec.o.y * c;
-    return { code: null, generated: true, section: true, open: n >= 2 && !!opts.open, outline, facade: [...new Set(facade)].sort(), rooms: rr, doors, entrance: hallI, frame: { ang, x0, y0 },
+    return { code: null, generated: true, section: true, wing: !!wing, open: n >= 2 && !!opts.open, outline, facade: [...new Set(facade)].sort(), rooms: rr, doors, entrance: hallI, frame: { ang, x0, y0 },
       balcony: sectionBalcony(sec, rr), pier: !!sec.reach, entryX: sec.wetEnd == null ? null : sec.wetEnd ? F : 0 };
   }
 
@@ -675,7 +775,7 @@
         const ent = lay.doors.find((d) => d.entrance);
         if (ent) { const mx = (ent.a.x + ent.b.x) / 2, my = (ent.a.y + ent.b.y) / 2, vert = Math.abs(ent.a.y - ent.b.y) < 1e-6; let d = 0; for (let t = 0.05; t < 6; t += 0.05) { const q = vert ? { x: mx, y: my + (my > b.y + b.h / 2 ? -t : t) } : { x: mx + (mx > b.x + b.w / 2 ? -t : t), y: my }; if (!contains(pts, q)) break; d = t; } if (d - THICK.party / 2 - THICK.inner / 2 < c.hall - 0.05 - 1e-6) errs.push(`hallEntrance ${(d - THICK.party / 2 - THICK.inner / 2).toFixed(2)}<${c.hall}`); }
       }
-      if (LIVING(r.key) && ratio && ratio > RULE.ratio + 1e-6) errs.push(`ratio:${r.key} ${ratio.toFixed(2)}`);
+      if ((LIVING(r.key) || (lay.wing && /^(kitchen|dining|study)$/.test(r.key))) && ratio && ratio > RULE.ratio + 1e-6) errs.push(`ratio:${r.key} ${ratio.toFixed(2)}`);
       if ((LIVING(r.key) || r.key === 'kitchen') && !lay.windows.some((w) => w.room === r.i)) errs.push('window:' + r.key);
       out.push({ key: r.key, area: +r.area.toFixed(2), axis: +axis.toFixed(2), clear: +clear.toFixed(2), long: long && +long.toFixed(2), ratio: ratio && +ratio.toFixed(2), tub });
     });
