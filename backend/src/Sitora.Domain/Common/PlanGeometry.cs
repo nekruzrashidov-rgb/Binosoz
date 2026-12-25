@@ -234,6 +234,9 @@ public static class PlanGeometry
     }
 
     // Пересечение «насквозь» (общая вершина или касание не считаются).
+    // Отрезки ab и cd пересекаются крест-накрест (не касанием концов).
+    public static bool ProperCrossing(P a, P b, P c, P d) => ProperCross(a, b, c, d);
+
     private static bool ProperCross(P a, P b, P c, P d)
     {
         var d1 = Cross(c, d, a);

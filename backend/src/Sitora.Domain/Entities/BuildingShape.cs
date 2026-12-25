@@ -24,11 +24,22 @@ public class SitePlan
 {
     public List<double[]> Boundary { get; set; } = [];
     public List<SiteZone> Zones { get; set; } = [];
+    // Мин. расстояние от детской площадки до дороги, въезда и рампы, м (PROMPT_GENPLAN_PODYEZD): значение по нормам задаёт
+    // застройщик; не задано — проверки нет (не придумываем).
+    public double? PlaygroundMinDistanceM { get; set; }
 }
 
 public class SiteZone
 {
-    // playground | football_field | parking_ramp | path | lawn
+    // playground | football_field | parking_ramp | path | lawn | road (дорога, с названием улицы) | driveway (въезд) |
+    // sidewalk | entrance (вход в подъезд) | construction (стройплощадка, с датой «до») | parking_surface | fence
     public string Kind { get; set; } = string.Empty;
     public List<double[]> Polygon { get; set; } = [];
+    // Название улицы у дороги (ru/tg/en) и признак главной дороги; у остальных зон — пусто.
+    public string? NameRu { get; set; }
+    public string? NameTg { get; set; }
+    public string? NameEn { get; set; }
+    public bool Main { get; set; }
+    // Стройплощадка — до этой даты.
+    public DateOnly? Until { get; set; }
 }

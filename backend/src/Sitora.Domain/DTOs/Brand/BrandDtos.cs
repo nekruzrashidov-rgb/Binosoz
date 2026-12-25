@@ -46,7 +46,10 @@ public record PublicBrandResponse(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string? AddressTg = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    string? AddressEn = null);
+    string? AddressEn = null,
+    // Детская площадка — столько метров от дороги (SiteMath, PROMPT_GENPLAN_PODYEZD): только если на генплане есть обе зоны.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    double? PlaygroundToRoadM = null);
 
 // Точка ЖК на карте (CRM → «Настройки → Компания на сайте»): широта и долгота парой, пусто — убрать.
 public record SaveOrganizationLocationRequest(decimal? Latitude = null, decimal? Longitude = null);

@@ -234,21 +234,38 @@
 <circle cx="259.0" cy="150.0" r="0.18" fill="#111111"/>
 <circle cx="259.0" cy="154.0" r="0.18" fill="#111111"/>
 <circle cx="259.0" cy="158.0" r="0.18" fill="#111111"/>
+<polygon points="100,181 335,181 335,193 100,193" fill="#e4e4e4" stroke="#111111" stroke-width="0.18"/>
+<line x1="100" y1="187" x2="335" y2="187" stroke="#111111" stroke-width="0.18" stroke-dasharray="4 3"/>
+<text x="217.5" y="185.8" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.6" font-weight="700" text-anchor="middle" fill="#ffffff" stroke="#ffffff" stroke-width="0.83" stroke-linejoin="round">Nemat Karabaev Street</text><text x="217.5" y="185.8" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.6" font-weight="700" text-anchor="middle" fill="#111111">Nemat Karabaev Street</text>
+<polygon points="100,66 335,66 335,78 100,78" fill="#e4e4e4" stroke="#111111" stroke-width="0.18"/>
+<line x1="100" y1="72" x2="335" y2="72" stroke="#111111" stroke-width="0.18" stroke-dasharray="4 3"/>
+<polygon points="100,66 112,66 112,193 100,193" fill="#e4e4e4" stroke="#111111" stroke-width="0.18"/>
+<line x1="106" y1="66" x2="106" y2="193" stroke="#111111" stroke-width="0.18" stroke-dasharray="4 3"/>
+<polygon points="323,66 335,66 335,193 323,193" fill="#e4e4e4" stroke="#111111" stroke-width="0.18"/>
+<line x1="329" y1="66" x2="329" y2="193" stroke="#111111" stroke-width="0.18" stroke-dasharray="4 3"/>
+<polygon points="203,178 217,178 217,181 203,181" fill="#eeeeee" stroke="#111111" stroke-width="0.18"/>
+<polygon points="169,164 263,164 263,168 169,168" fill="#ffffff" stroke="#111111" stroke-width="0.18"/>
+<text x="216" y="166.8" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#ffffff" stroke="#ffffff" stroke-width="0.7" stroke-linejoin="round">Path</text><text x="216" y="166.8" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">Path</text>
+<polygon points="158.2,90 160.2,90 160.2,151 158.2,151" fill="#f6f6f6" stroke="#111111" stroke-width="0.18"/>
+<polygon points="184.2,101 245.8,101 245.8,103 184.2,103" fill="#f6f6f6" stroke="#111111" stroke-width="0.18"/>
+<polygon points="269.8,88 271.8,88 271.8,158.4 269.8,158.4" fill="#f6f6f6" stroke="#111111" stroke-width="0.18"/>
 <polygon points="209,126 251,126 251,148 209,148" fill="#ffffff" stroke="#111111" stroke-width="0.35"/>
 <line x1="230" y1="126" x2="230" y2="148" stroke="#111111" stroke-width="0.18"/>
 <circle cx="230.00" cy="137.00" r="4.00" fill="none" stroke="#111111" stroke-width="0.18"/>
 <text x="230" y="137.8" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#ffffff" stroke="#ffffff" stroke-width="0.7" stroke-linejoin="round">Mini football pitch</text><text x="230" y="137.8" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">Mini football pitch</text>
-<polygon points="173,124 191,124 191,138 173,138" fill="#ffffff" stroke="#111111" stroke-width="0.35"/>
-<path d="M173 137.36L173.64 138M173 135.66L175.34 138M173 133.97L177.03 138M173 132.27L178.73 138M173 130.57L180.43 138M173 128.88L182.12 138M173 127.18L183.82 138M173 125.48L185.52 138M173.21 124L187.21 138M174.91 124L188.91 138M176.61 124L190.61 138M178.31 124L191 136.69M180 124L191 135M181.7 124L191 133.3M183.4 124L191 131.6M185.09 124L191 129.91M186.79 124L191 128.21M188.49 124L191 126.51M190.19 124L191 124.81" fill="none" stroke="#111111" stroke-width="0.1"/>
-<text x="182" y="131.8" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#ffffff" stroke="#ffffff" stroke-width="0.7" stroke-linejoin="round">Playground</text><text x="182" y="131.8" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">Playground</text>
-<polygon points="169,164 263,164 263,168 169,168" fill="#ffffff" stroke="#111111" stroke-width="0.18"/>
-<text x="216" y="166.8" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#ffffff" stroke="#ffffff" stroke-width="0.7" stroke-linejoin="round">Path</text><text x="216" y="166.8" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">Path</text>
+<polygon points="162,120 180,120 180,134 162,134" fill="#ffffff" stroke="#111111" stroke-width="0.35"/>
+<path d="M162 133.15L162.85 134M162 131.45L164.55 134M162 129.76L166.24 134M162 128.06L167.94 134M162 126.36L169.64 134M162 124.66L171.34 134M162 122.97L173.03 134M162 121.27L174.73 134M162.43 120L176.43 134M164.12 120L178.12 134M165.82 120L179.82 134M167.52 120L180 132.48M169.21 120L180 130.79M170.91 120L180 129.09M172.61 120L180 127.39M174.31 120L180 125.69M176 120L180 124M177.7 120L180 122.3M179.4 120L180 120.6" fill="none" stroke="#111111" stroke-width="0.1"/>
+<text x="171" y="127.8" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#ffffff" stroke="#ffffff" stroke-width="0.7" stroke-linejoin="round">Playground</text><text x="171" y="127.8" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">Playground</text>
 <polygon points="203,170 217,170 217,178 203,178" fill="#ffffff" stroke="#111111" stroke-width="0.35"/>
 <line x1="205" y1="172.8" x2="215" y2="172.8" stroke="#111111" stroke-width="0.35"/>
 <polygon points="215,172.8 213.4,172 213.4,173.6" fill="#111111"/>
 <line x1="215" y1="175.2" x2="205" y2="175.2" stroke="#111111" stroke-width="0.35"/>
 <polygon points="205,175.2 206.6,174.4 206.6,176" fill="#111111"/>
 <text x="210" y="181" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#ffffff" stroke="#ffffff" stroke-width="0.7" stroke-linejoin="round">Parking ramp</text><text x="210" y="181" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">Parking ramp</text>
+<polygon points="158.2,118.5 161.2,118.5 161.2,122.5 158.2,122.5" fill="#111111" stroke="#111111" stroke-width="0.18"/>
+<polygon points="213,101 217,101 217,104 213,104" fill="#111111" stroke="#111111" stroke-width="0.18"/>
+<polygon points="268.8,121.2 271.8,121.2 271.8,125.2 268.8,125.2" fill="#111111" stroke="#111111" stroke-width="0.18"/>
+<polygon points="115,81 320,81 320,178 115,178" fill="none" stroke="#111111" stroke-width="0.35" stroke-dasharray="0.6 1.4"/>
 <path d="M 158.20 90.00 L 158.20 151.00 L 142.20 151.00 L 142.20 90.00 Z" fill="#ffffff" stroke="#111111" stroke-width="0.6"/>
 <path d="M142.2 150.69L142.51 151M142.2 149.27L143.93 151M142.2 147.86L145.34 151M142.2 146.44L146.76 151M142.2 145.03L148.17 151M142.2 143.61L149.59 151M142.2 142.2L151 151M142.2 140.79L152.41 151M142.2 139.37L153.83 151M142.2 137.96L155.24 151M142.2 136.54L156.66 151M142.2 135.13L158.07 151M142.2 133.71L158.2 149.71M142.2 132.3L158.2 148.3M142.2 130.89L158.2 146.89M142.2 129.47L158.2 145.47M142.2 128.06L158.2 144.06M142.2 126.64L158.2 142.64M142.2 125.23L158.2 141.23M142.2 123.82L158.2 139.82M142.2 122.4L158.2 138.4M142.2 120.99L158.2 136.99M142.2 119.57L158.2 135.57M142.2 118.16L158.2 134.16M142.2 116.74L158.2 132.74M142.2 115.33L158.2 131.33M142.2 113.92L158.2 129.92M142.2 112.5L158.2 128.5M142.2 111.09L158.2 127.09M142.2 109.67L158.2 125.67M142.2 108.26L158.2 124.26M142.2 106.84L158.2 122.84M142.2 105.43L158.2 121.43M142.2 104.02L158.2 120.02M142.2 102.6L158.2 118.6M142.2 101.19L158.2 117.19M142.2 99.77L158.2 115.77M142.2 98.36L158.2 114.36M142.2 96.95L158.2 112.95M142.2 95.53L158.2 111.53M142.2 94.12L158.2 110.12M142.2 92.7L158.2 108.7M142.2 91.29L158.2 107.29M142.33 90L158.2 105.87M143.74 90L158.2 104.46M145.15 90L158.2 103.05M146.57 90L158.2 101.63M147.98 90L158.2 100.22M149.4 90L158.2 98.8M150.81 90L158.2 97.39M152.23 90L158.2 95.97M153.64 90L158.2 94.56M155.05 90L158.2 93.15M156.47 90L158.2 91.73M157.88 90L158.2 90.32" fill="none" stroke="#111111" stroke-width="0.12"/>
 <path d="M 158.20 92.25 L 158.20 148.75 L 142.20 148.75 L 142.20 92.25 Z" fill="none" stroke="#111111" stroke-width="0.18" stroke-dasharray="1.5 1"/>
@@ -276,6 +293,16 @@
 <text x="38" y="237" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.4" font-weight="400" text-anchor="start" fill="#111111">Site boundary</text>
 <line x1="27" y1="242" x2="35" y2="242" stroke="#111111" stroke-width="0.18" stroke-dasharray="1.5 1"/>
 <text x="38" y="243" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.4" font-weight="400" text-anchor="start" fill="#111111">Penthouse floor plan</text>
+<text x="97" y="215" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.6" font-weight="700" text-anchor="start" fill="#111111">Site zones</text>
+<text x="97" y="220" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.3" font-weight="400" text-anchor="start" fill="#111111">Yard, lawn — 3 948 m²</text>
+<text x="167" y="220" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.3" font-weight="400" text-anchor="start" fill="#111111">Road — 8 688 m²</text>
+<text x="97" y="224.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.3" font-weight="400" text-anchor="start" fill="#111111">Driveway — 42 m²</text>
+<text x="167" y="224.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.3" font-weight="400" text-anchor="start" fill="#111111">Path — 376 m²</text>
+<text x="97" y="229.2" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.3" font-weight="400" text-anchor="start" fill="#111111">Sidewalk — 386 m²</text>
+<text x="167" y="229.2" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.3" font-weight="400" text-anchor="start" fill="#111111">Mini football pitch — 924 m²</text>
+<text x="97" y="233.8" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.3" font-weight="400" text-anchor="start" fill="#111111">Playground — 252 m²</text>
+<text x="167" y="233.8" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.3" font-weight="400" text-anchor="start" fill="#111111">Parking ramp — 112 m²</text>
+<text x="97" y="238.4" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.3" font-weight="400" text-anchor="start" fill="#111111">Entrance — 36 m²</text>
 <rect x="230" y="252" width="185" height="40" fill="#ffffff" stroke="#111111" stroke-width="0.6"/>
 <line x1="230" y1="262" x2="415" y2="262" stroke="#111111" stroke-width="0.35"/>
 <line x1="230" y1="272" x2="415" y2="272" stroke="#111111" stroke-width="0.18"/>

@@ -122,7 +122,7 @@ public class SavePriceRuleRequestValidator : AbstractValidator<SavePriceRuleRequ
 // План участка: контур участка и зоны двора известных видов, каждый — по правилам PolygonRules.
 public class SaveSitePlanRequestValidator : AbstractValidator<SaveSitePlanRequest>
 {
-    public static readonly string[] ZoneKinds = ["playground", "football_field", "parking_ramp", "path", "lawn"];
+    public static readonly string[] ZoneKinds = Sitora.Domain.Common.SiteMath.ZoneKinds;
 
     public SaveSitePlanRequestValidator()
     {
@@ -132,7 +132,14 @@ public class SaveSitePlanRequestValidator : AbstractValidator<SaveSitePlanReques
         {
             z.RuleFor(x => x.Kind).Must(k => ZoneKinds.Contains(k)).WithMessage("Неизвестная зона участка");
             PolygonRules.Apply(z.RuleFor(x => (List<double[]>?)x.Polygon));
+            z.RuleFor(x => x.NameRu).MaximumLength(120).WithMessage("Название улицы — не длиннее 120 символов");
+            z.RuleFor(x => x.NameTg).MaximumLength(120).WithMessage("Название улицы — не длиннее 120 символов");
+            z.RuleFor(x => x.NameEn).MaximumLength(120).WithMessage("Название улицы — не длиннее 120 символов");
+            z.RuleFor(x => x.Main).Must(m => !m).When(x => x.Kind != "road").WithMessage("Главной может быть только дорога");
+            z.RuleFor(x => x.Until).Null().When(x => x.Kind != "construction").WithMessage("Дата «до» — только у стройплощадки");
         });
+        RuleFor(x => x.PlaygroundMinDistanceM).InclusiveBetween(0, 500).When(x => x.PlaygroundMinDistanceM is not null)
+            .WithMessage("Расстояние от детской площадки — от 0 до 500 м");
     }
 }
 

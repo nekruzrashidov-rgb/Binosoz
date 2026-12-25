@@ -22,11 +22,8 @@ function numberOf(b, f, k) {
   return (f - 3) * 8 + ring(k, b.start, 8) + 1;
 }
 const AMENITIES = ['underground_parking', 'closed_yard', 'playground', 'football_field', 'elevators', 'landscaping', 'commercial'];
-const SITE = { boundary: [[-100, -75], [105, -75], [105, 22], [-100, 22]], zones: [
-  { kind: 'football_field', polygon: [[-6, -30], [36, -30], [36, -8], [-6, -8]] },
-  { kind: 'playground', polygon: [[-42, -32], [-24, -32], [-24, -18], [-42, -18]] },
-  { kind: 'lawn', polygon: [[-46, -36], [48, -36], [48, 6], [-46, 6]] },
-  { kind: 'parking_ramp', polygon: [[-12, 14], [2, 14], [2, 22], [-12, 22]] }] };
+// the site plan of the seed (RichTowerBlocksSeeder.SitePlan, GenplanTests.SitePlanJson_MatchesTheSeed): roads, entrances, the yard
+const SITE = require('./site-plan.json');
 const id = (b, f, k) => `apt-${b}-${f}-${k}`;
 const bid = (b) => `b0000000-0000-4000-8000-00000000000${b.toLowerCase().charCodeAt(0) - 87}`;
 function units(b, f) {
@@ -94,7 +91,7 @@ async function mockComplex(page, opts) {
     if (fl) return json({ items: floorsOf(fl).map((n) => ({ id: floorId(fl.code, n), buildingId: bid(fl.code), number: n, isParking: n < 0, isCommercial: n > 0 && n <= 2, totalApartments: units(fl, n).length, freeApartments: 3 })), totalCount: fl.floors + 2 });
     const fm = p.match(/^\/floors\/f([ABC])(m?)(\d+)\/apartments$/);
     if (fm) { const b = BLOCKS.find((x) => x.code === fm[1]); const items = units(b, (fm[2] ? -1 : 1) * +fm[3]).map(win); return json({ items, totalCount: items.length, page: 1, pageSize: 100 }); }
-    if (p === '/public/brand') return json({ organizationId: '01a20000-0000-7000-8000-000000000001', name: 'Rich Tower', slug: 'nekruz', buildings: BLOCKS.map(bld), sitePlan: SITE });
+    if (p === '/public/brand') return json({ organizationId: '01a20000-0000-7000-8000-000000000001', name: 'Rich Tower', slug: 'nekruz', buildings: BLOCKS.map(bld), sitePlan: SITE, playgroundToRoadM: 42 }); // 42 — SiteMath.Distances of the seed (genplan-golden.json)
     if (p === '/rates/current') return json({ currency: 'USD', rateToTjs: 10.92, date: '2026-11-26', source: 'NBT' });
     return route.fulfill({ status: 404, contentType: 'application/json', body: '{"title":"Не найдено"}' });
   });

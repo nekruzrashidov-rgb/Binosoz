@@ -250,6 +250,12 @@ public static class ErrorCatalog
         E("План участка изменён другим пользователем", "site_plan_conflict", "Нақшаи қитъаро корбари дигар тағйир дод", "The site plan was changed by another user");
         E("Зон участка — не больше 40", "too_many_site_zones", "Минтақаҳои қитъа — на зиёда аз 40", "No more than 40 site zones");
         E("Неизвестная зона участка", "unknown_site_zone", "Минтақаи номаълуми қитъа", "Unknown site zone");
+        E("Название улицы — не длиннее 120 символов", "street_name_too_long", "Номи кӯча — на зиёда аз 120 аломат", "A street name is at most 120 characters");
+        E("Главной может быть только дорога", "main_zone_not_road", "Танҳо роҳ асосӣ шуда метавонад", "Only a road can be the main one");
+        E("Дата «до» — только у стройплощадки", "until_not_construction", "Санаи «то» — танҳо барои майдони сохтмон", "The «until» date is only for a construction site");
+        E("Расстояние от детской площадки — от 0 до 500 м", "playground_distance_range", "Масофа аз майдончаи кӯдакона — аз 0 то 500 м", "The playground distance is 0 to 500 m");
+        P("Зона участка вне его контура: зона ", "site_zone_outside", "Минтақа берун аз ҳудуди қитъа: минтақаи ", "A zone is outside the site: zone ");
+        P("Зона участка заходит в дом: зона ", "site_zone_in_building", "Минтақа ба бино медарояд: минтақаи ", "A zone runs into a building: zone ");
         // ---------- цена за м² по этажам ----------
         E("Валюта — TJS или USD", "invalid_currency", "Асъор — TJS ё USD", "The currency is TJS or USD");
         E("Ступеней цены — не больше 20", "too_many_price_steps", "Зинаҳои нарх — на зиёда аз 20", "No more than 20 price steps");

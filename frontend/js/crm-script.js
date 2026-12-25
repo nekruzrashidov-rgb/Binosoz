@@ -164,6 +164,8 @@
     add('materials', t('mat.title'), 'box', t('crm.g.finance'), S.materials.canSee() && !has('Content'));
     // Workers (усто) on site and their daily attendance: the owner and the building admin only (not people who sign in).
     add('workers', t('crm.workers'), 'helmet', t('crm.g.catalog'), (S.api.user.roles || []).some((r) => r === 'Owner' || r === 'ObjectAdmin') && !S.isDemo());
+    // The site plan with its territory (PROMPT_GENPLAN_PODYEZD): roads, driveways, entrances, the playground — owner and building admin.
+    add('genplan', t('gp.title'), 'pin', t('crm.g.catalog'), S.genplan && S.genplan.canEdit() && !S.isDemo());
     add('users', t('crm.users'), 'users', t('crm.g.system'), S.api.isLeader());
     add('audit', t('crm.audit'), 'journal', t('crm.g.system'), S.api.isOwner());
     add('contracts', t('ctr.title'), 'scroll', t('crm.g.system'), S.api.isOwner() && !S.isDemo());
@@ -174,8 +176,8 @@
     // people, audit, contracts, settings). The rest stays reachable — «Все разделы» or «Войти как» a staff member;
     // server rights do not change. A link to a hidden section (/crm#leads) opens the full menu.
     const OWNER_CORE = ownerPages
-      ? ['ownOverview', 'ownMoney', 'ownSales', 'ownObjects', 'workers', 'debts', 'reviews', 'users', 'audit', 'contracts', 'settings']
-      : ['dashboard', 'project', 'objects', 'workers', 'debts', 'reviews', 'users', 'audit', 'contracts', 'settings'];
+      ? ['ownOverview', 'ownMoney', 'ownSales', 'ownObjects', 'genplan', 'workers', 'debts', 'reviews', 'users', 'audit', 'contracts', 'settings']
+      : ['dashboard', 'project', 'objects', 'genplan', 'workers', 'debts', 'reviews', 'users', 'audit', 'contracts', 'settings'];
     const FULL_KEY = 'binosoz.crm.fullMenu';
     const shortable = S.api.isOwner() && !S.api.impersonating && items.some((i) => !OWNER_CORE.includes(i.key));
     const fromHash = S.wsHash(items).key;
@@ -884,6 +886,9 @@
           catch (er) { S.modal({ title: t('doc.type.ConstructionReport'), body: S.docs.problem(er, null) }); } }) }, t('odoc.report.btn')) : null;
         body.replaceChildren(...[buildingBar(bs, bid, 'construction'), seg].filter(Boolean), h('div', { class: 'toolbar' }, p3dBtn, reportBtn, h('span', { class: 'spacer' }), h('button', { class: 'btn', onclick: () => stageForm(null, bid, load) }, t('con.add'))), p3dBox, holder, docsBox); load(); loadDocs();
       },
+
+      // The site plan (js/genplan-script.js): zones over the site and the houses; the server checks and audits.
+      async genplan(body) { await S.genplan.editor(body); },
 
       // Materials for an accountant (others open them in «Стройка»).
       async materials(body) {
