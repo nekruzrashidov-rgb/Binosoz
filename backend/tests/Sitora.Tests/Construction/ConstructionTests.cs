@@ -44,6 +44,25 @@ public class ConstructionTests(SitoraApiFactory factory) : IClassFixture<SitoraA
         Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync($"/api/v1/public/buildings/{Guid.NewGuid()}/progress")).StatusCode);
     }
 
+    // «Ход стройки» в 3D-туре (PROMPT_GENPLAN_PODYEZD, PR Б): гостю — дата последнего фото, сами фото — нет.
+    [Fact]
+    public async Task PublicProgress_HasTheDateOfTheLastPhoto_NotThePhoto()
+    {
+        var buildingId = await SeededBuildingIdAsync();
+        var taken = new DateTime(2026, 12, 20, 9, 30, 0, DateTimeKind.Utc);
+        await factory.WithDbAsync(async db =>
+        {
+            var stage = await db.ConstructionStages.FirstAsync(st => st.BuildingId == buildingId);
+            db.ConstructionPhotos.Add(new Sitora.Domain.Entities.ConstructionPhoto { StageId = stage.Id, FileKey = "test/last.jpg", ContentType = "image/jpeg", TakenAt = taken });
+            await db.SaveChangesAsync();
+        });
+        var r = await factory.CreateClient().GetAsync($"/api/v1/public/buildings/{buildingId}/progress");
+        var body = await r.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("last.jpg", body, StringComparison.Ordinal);
+        var progress = System.Text.Json.JsonSerializer.Deserialize<PublicProgressResponse>(body, TestJson.Options)!;
+        Assert.True(progress.LastPhotoAt >= taken);
+    }
+
     [Fact]
     public async Task Progress_HiddenFromCustomersWithoutDealInBuilding()
     {
