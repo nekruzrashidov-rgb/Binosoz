@@ -12,6 +12,11 @@ public sealed class Norms
         public bool Holds(double have, double need) => Op == "max" ? have <= need + 1e-6 : have >= need - 1e-6;
     }
 
+    public sealed record SourceName(string Ru, string Tg, string En)
+    {
+        public string Name(string lang) => lang switch { "tg" => Tg, "en" => En, _ => Ru };
+    }
+
     public sealed record LiftRow(int FromFloors, double MaxArea, int Count);
 
     // Квартира по таблице владельца: наименьшие площади и обязательные помещения; берётся последняя подходящая строка.
@@ -23,7 +28,7 @@ public sealed class Norms
     public sealed record SunRule(double Latitude, int Month, int Day, double SkipHours, double MinPart, double PartsExtra);
 
     public string Note { get; init; } = "";
-    public Dictionary<string, string> Sources { get; init; } = [];
+    public Dictionary<string, SourceName> Sources { get; init; } = [];
     public List<Rule> Rules { get; init; } = [];
     public List<LiftRow> Lifts { get; init; } = [];
     public List<FlatRow> Flats { get; init; } = [];

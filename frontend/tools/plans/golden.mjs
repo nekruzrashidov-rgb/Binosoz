@@ -18,7 +18,7 @@ const entryOf = (lay) => { const d = lay.doors.find((q) => q.entrance); return d
 // the doors and the windows (of a wing's flat): [x, y of the middle, the width] — the norm check on the server measures them (PlanOpenings)
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const mid = (o) => [r3((o.a.x + o.b.x) / 2), r3((o.a.y + o.b.y) / 2), r3(Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y))];
-const openingsOf = (lay) => (lay.wing ? { doors: lay.doors.map(mid), windows: lay.windows.map(mid) } : null);
+const openingsOf = (lay) => (lay.wing ? { doors: lay.doors.map(mid), windows: lay.windows.map(mid), shafts: S.plans.shafts(lay).map((q) => [r3((q[1] + q[3]) / 2), r3((q[2] + q[4]) / 2), r3(q[3] - q[1])]) } : null);
 const floors = input.floors.map((fl) => {
   const units = S.geom.band(fl.footprint, fl.depth, fl.areas, fl.wings ? S.geom.wingsOf({ wings: fl.wings }, fl.floor) : null).units;
   return Object.assign({}, fl, {

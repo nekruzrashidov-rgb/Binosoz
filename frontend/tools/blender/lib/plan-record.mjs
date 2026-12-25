@@ -34,6 +34,7 @@ export function planRecord(S, lay, info) {
     rooms: lay.rooms.map((r) => ({ i: r.i, key: r.key, poly: r.poly.map(T), area: round(r.area, 2), label: T(r.label) })),
     walls: S.plans.walls(lay).map(([x1, y1, x2, y2, , kind]) => ({ a: T([x1, y1]), b: T([x2, y2]), kind })),
     windows: lay.windows.map((w) => ({ room: w.room, a: T(w.a), b: T(w.b), door: !!w.door })),
+    shafts: S.plans.shafts(lay).map(([room, x0, y0, x1, y1]) => ({ room, poly: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(T) })),
     balcony: bal ? { kind: bal.kind, room: bal.room, poly: bal.poly.map(T), area: round(bal.area, 2), floor: info.floor || null } : null,
     terraceUnplaced: !!(info.terraceArea > 0 && !(bal && bal.kind === 'terrace')),
     north: (() => { const v = rot(info.northBlock, theta - ang); return { x: round(v.x), y: round(v.y), fromApi: info.northFromApi }; })(),

@@ -63,6 +63,7 @@ public class NormCheckTests
                 {
                     ("doors", PlanOpenings.Doors(plan).Select(d => new[] { (d.A.X + d.B.X) / 2, (d.A.Y + d.B.Y) / 2, d.Width })),
                     ("windows", PlanOpenings.Windows(plan).Select(w => new[] { (w.A.X + w.B.X) / 2, (w.A.Y + w.B.Y) / 2, w.Width })),
+                    ("shafts", PlanOpenings.Shafts(plan).Select(s => new[] { (s.Box.X0 + s.Box.X1) / 2, (s.Box.Y0 + s.Box.Y1) / 2, s.Box.W })),
                 })
                 {
                     var site = Sorted(p.GetProperty("openings").GetProperty(key).EnumerateArray().Select(o => o.EnumerateArray().Select(v => v.GetDouble()).ToArray()));

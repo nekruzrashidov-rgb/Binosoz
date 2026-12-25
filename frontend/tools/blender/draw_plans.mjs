@@ -164,6 +164,9 @@ function drawPlan(plan, lang) {
     s.push(`<path d="M ${L0.x.toFixed(2)} ${L0.y.toFixed(2)} A ${(width * k).toFixed(2)} ${(width * k).toFixed(2)} 0 0 ${cr > 0 ? 1 : 0} ${B0.x.toFixed(2)} ${B0.y.toFixed(2)}" fill="none" stroke="${INK}" stroke-width="${THIN}" stroke-dasharray="1 0.6"/>`);
   });
 
+  // The ventilation ducts and risers: a box with a cross, at the same place through the typical floors.
+  (plan.shafts || []).forEach((q) => { const [a, b, c, d] = q.poly.map(X); s.push(poly([a, b, c, d], `fill="#ffffff" stroke="${INK}" stroke-width="${MID}"`), line(a.x, a.y, c.x, c.y, THIN), line(b.x, b.y, d.x, d.y, THIN)); });
+
   // Furniture (an example).
   plan.furniture.forEach((it) => {
     const c = X(it.c);
@@ -171,10 +174,16 @@ function drawPlan(plan, lang) {
   });
 
   // Room names and areas.
+  // The names' white backs first, so that none covers the name next to it; a long name in a narrow room is set smaller.
+  const nameSize = (r) => { const b = bbox([r.poly]), name = t('plans.room.' + r.key); return Math.max(1.3, Math.min(r.area < 4 ? 1.9 : 2.4, ((b.x1 - b.x0) * k - 1.6) / (name.length * 0.56))); };
   plan.rooms.forEach((r) => {
     const p = X(r.label), small = r.area < 4;
-    s.push(rectEl(p.x - 9, p.y - (small ? 3.3 : 4.1), 18, small ? 6.2 : 7.6, 'fill="#ffffff" fill-opacity="0.85" stroke="none"'));
-    s.push(text(p.x, p.y - (small ? 0.4 : 0.6), t('plans.room.' + r.key), { size: small ? 1.9 : 2.4, anchor: 'middle' }));
+    const bb = bbox([r.poly]), half = Math.min(9, (bb.x1 - bb.x0) * k / 2 - 0.8);
+    s.push(rectEl(p.x - half, p.y - (small ? 3.3 : 4.1), half * 2, small ? 6.2 : 7.6, 'fill="#ffffff" fill-opacity="0.85" stroke="none"'));
+  });
+  plan.rooms.forEach((r) => {
+    const p = X(r.label), small = r.area < 4;
+    s.push(text(p.x, p.y - (small ? 0.4 : 0.6), t('plans.room.' + r.key), { size: nameSize(r).toFixed(2), anchor: 'middle' }));
     s.push(text(p.x, p.y + (small ? 2.2 : 2.9), num(lang, r.area, 2), { size: small ? 2.1 : 2.8, anchor: 'middle', weight: 700 }));
   });
   if (plan.balcony) {
@@ -218,13 +227,14 @@ function drawPlan(plan, lang) {
 function schedule(plan, lang) {
   const t = (k) => T(lang, k);
   const rows = plan.rooms.map((r, i) => [String(i + 1), t('plans.room.' + r.key), num(lang, r.area, 2)]);
-  const x = 25, y = 251, rh = 4.2, cols = rows.length > 7 ? 2 : 1, per = Math.ceil(rows.length / cols), cw = 98;
+  const x = 25, y = 251, cols = rows.length > 5 ? 2 : 1, per = Math.ceil(rows.length / cols), cw = 98;
+  const rh = Math.min(4.2, 21.5 / (per + 1)); // the total and the note stay inside the frame of the sheet
   const s = [text(x, y + 2.6, t('draw.expl'), { size: 2.8, weight: 700 })];
   for (let c = 0; c < cols; c++) {
     const cx = x + c * (cw + 4), part = rows.slice(c * per, (c + 1) * per);
     s.push(rectEl(cx, y + 4, cw, rh * (part.length + 1), `fill="none" stroke="${INK}" stroke-width="${MID}"`));
     s.push(line(cx, y + 4 + rh, cx + cw, y + 4 + rh, MID), line(cx + 8, y + 4, cx + 8, y + 4 + rh * (part.length + 1), THIN), line(cx + 78, y + 4, cx + 78, y + 4 + rh * (part.length + 1), THIN));
-    s.push(text(cx + 4, y + 7.1, '№', { size: 2.2, anchor: 'middle' }), text(cx + 10, y + 7.1, t('draw.room'), { size: 2.2 }), text(cx + 96, y + 7.1, t('draw.m2'), { size: 2.2, anchor: 'end' }));
+    s.push(text(cx + 4, y + 2.9 + rh, '№', { size: 2.2, anchor: 'middle' }), text(cx + 10, y + 2.9 + rh, t('draw.room'), { size: 2.2 }), text(cx + 96, y + 2.9 + rh, t('draw.m2'), { size: 2.2, anchor: 'end' }));
     part.forEach((r, i) => {
       const ry = y + 4 + rh * (i + 2) - 1.1;
       if (i) s.push(line(cx, ry - rh + 1.1, cx + cw, ry - rh + 1.1, 0.1));

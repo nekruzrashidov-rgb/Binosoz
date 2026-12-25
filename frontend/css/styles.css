@@ -454,6 +454,20 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tbl tbody tr.click { cursor: pointer; }
 .tbl tbody tr:hover { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
 .tbl td.r, .tbl th.r { text-align: right; }
+.norms-tbl .nowrap { white-space: nowrap; }
+.norms-tbl { font-variant-numeric: tabular-nums; }
+.norms-rules td:first-child { min-width: 170px; }
+/* A phone: a rule is a card — its name and the result first, then the norm, ours and the source, nothing off the screen. */
+@media (max-width: 640px) {
+  .norms .tbl.norms-rules thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .norms .tbl.norms-rules, .norms .tbl.norms-rules tbody { display: block; min-width: 0; }
+  .norms .tbl.norms-rules tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .norms .tbl.norms-rules tr:last-child { border-bottom: 0; }
+  .norms .tbl.norms-rules td { display: block; padding: 0; border: 0; min-width: 0; }
+  .norms .tbl.norms-rules td:last-child { grid-row: 1; grid-column: 2; }
+  .norms .tbl.norms-rules td[data-label] { grid-column: 1 / -1; font-size: 13.5px; }
+  .norms .tbl.norms-rules td[data-label]::before { content: attr(data-label) ': '; color: var(--muted); }
+}
 .tbl tr.rev td { color: var(--muted); }
 .tbl tr.cash-rev td { background: rgba(127, 127, 127, 0.08); }
 .tbl tr.cash-rev td:nth-child(5) { text-decoration: line-through; }

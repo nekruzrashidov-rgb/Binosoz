@@ -243,6 +243,18 @@
     else if (Math.abs(dx) < E) Object.assign(o, { axis: 'y', at: o.a.x, from: Math.min(o.a.y, o.b.y), to: Math.max(o.a.y, o.b.y) });
     return o;
   }
+  // The ventilation ducts and risers of a wing's flat (PlanOpenings.Shafts on the server, the golden compares them): 0.3 × 0.3 m on
+  // the core's side of the kitchen and of every bathroom — [the room, x0, y0, x1, y1]; a WC's and its bath's stand side by side.
+  function shafts(lay) {
+    if (!lay.wing) return [];
+    const k = 0.3, F = lay.w, D = lay.d, wet = lay.rooms.find((r) => r.key === 'kitchen' || r.key === 'bath'), left = !wet || wet.x < F / 2, wc = lay.rooms.some((r) => r.key === 'wc');
+    const fac = (p, q) => lay.facade.some(([a, b]) => overlap(a, b, p, q)), half = (on, p, q) => (on ? (fac(p, q) ? THICK.outer : THICK.party) : THICK.inner) / 2, P2 = (x, y) => ({ x, y });
+    return lay.rooms.filter((r) => /^(kitchen|bath2?|wc)$/.test(r.key)).map((r) => {
+      const x0 = r.x + half(r.x < 1e-6, P2(0, 0), P2(0, D)), x1 = r.x + r.w - half(r.x + r.w > F - 1e-6, P2(F, 0), P2(F, D)), y0 = r.y + half(r.y < 1e-6, P2(0, 0), P2(F, 0)), y1 = r.y + r.h - half(r.y + r.h > D - 1e-6, P2(0, D), P2(F, D));
+      const x = left ? x0 : x1 - k, y = r.key === 'kitchen' || (r.key === 'bath' && wc) ? y1 - k : r.key === 'bath' ? (y0 + y1 - k) / 2 : y0;
+      return [r.i, x, y, x + k, y + k];
+    });
+  }
   const touches = (poly, o) => edges(poly.map((p) => p)).some(([p, q]) => overlap(p, q, o.a, o.b));
 
   // Walls as segments [x1, y1, x2, y2, outer, kind] with the door openings cut out (windows stay in the wall: the 3D model
@@ -1159,7 +1171,7 @@
   }
 
   S.plans = {
-    layout, walls, validate, check, checkV2, RULE, clearMin, generate, sectionPlan, variants, mergePlans, forMerge, STAIR, sharedWall, MIN_SHARED_WALL, forUnit, layoutOf, groupOf, lookOf, STYLES, WINDOW_H, GROUP, wetSig, area: (poly) => area(poly.map(P)), THICK, COEF, innerRect,
+    layout, walls, shafts, validate, check, checkV2, RULE, clearMin, generate, sectionPlan, variants, mergePlans, forMerge, STAIR, sharedWall, MIN_SHARED_WALL, forUnit, layoutOf, groupOf, lookOf, STYLES, WINDOW_H, GROUP, wetSig, area: (poly) => area(poly.map(P)), THICK, COEF, innerRect,
     types: [0, 1, 2, 3], corners: Object.keys(CORNER),
     nominalArea: (type) => Math.round(layout(type, 0).roomsArea * 10) / 10,
     // Real layouts from the API: [{ code, layout }]; a layout with a real code is drawn without «концепт».
