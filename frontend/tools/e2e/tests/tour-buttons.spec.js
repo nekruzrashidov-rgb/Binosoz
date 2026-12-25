@@ -155,7 +155,7 @@ test.describe('3D tour buttons', () => {
     await rooms.nth(2).evaluate((b) => b.click());
     await expect(rooms.nth(2)).toHaveClass(/on/);
     for (const on of ['false', 'true']) { await press(page, '#lamps'); await expect(page.locator('#lamps')).toHaveAttribute('aria-pressed', on); }
-    for (const [i, name] of [[2, 'hall'], [1, 'lift'], [4, 'garage'], [0, 'lobby']]) {
+    for (const [i, name] of [[3, 'hall'], [2, 'stairs'], [1, 'lift'], [5, 'garage'], [0, 'lobby']]) {
       await page.locator('#locations button').nth(i).evaluate((b) => b.click());
       await place(page, name);
     }

@@ -31,14 +31,14 @@ test.describe('3D tour rooms', () => {
     const errors = await inside(page, 0, 9);
     for (const [b, B] of BLOCKS.entries()) for (const f of [1, 2, 3, 9, B.floors]) {
       await page.evaluate(([x, y]) => { window.RT.select(x, y, 1); document.getElementById('lobbyAlt').click(); }, [b, f]);
-      if (f === 1) { expect(await page.evaluate(() => window.RT.clashes()), B.code + ' lobby').toEqual([]); await place(page, 4, 'garage'); expect(await page.evaluate(() => window.RT.clashes()), B.code + ' parking').toEqual([]); }
-      await place(page, 2, 'hall');
+      if (f === 1) { expect(await page.evaluate(() => window.RT.clashes()), B.code + ' lobby').toEqual([]); await place(page, 5, 'garage'); expect(await page.evaluate(() => window.RT.clashes()), B.code + ' parking').toEqual([]); }
+      await place(page, 3, 'hall');
       expect(await page.evaluate(() => window.RT.clashes()), B.code + ' floor ' + f).toEqual([]);
     }
     expect(errors).toEqual([]);
   });
 
-  test('the lobby: three lifts of one height with a sign and a call panel each; the stairs have real steps, a landing and a second flight', async ({ page }) => {
+  test('the lobby: three lifts of one height with a sign and a call panel each; the stairs (behind a fire door) have real steps, a landing and a second flight', async ({ page }) => {
     const errors = await inside(page, 1, 9);
     const t = await things(page);
     const lifts = t.filter((x) => /^lift/.test(x.o)), signs = t.filter((x) => /^sign lift/.test(x.o));
@@ -49,12 +49,16 @@ test.describe('3D tour rooms', () => {
     expect(i.liftDoors.map((d) => d.y)).toEqual([0, 0, 0]);
     expect(i.liftDoors.map((d) => d.w)).toEqual([1.1, 1.1, 1.4]);
     expect(i.liftDoors.every((d) => d.leaves === 2 && d.panel && d.display)).toBe(true);
-    const s = i.stairCase;
+    // the stairs are closed (StairType Enclosed): a fire door in the lobby, the flights in the stairwell (PROMPT_FORMA_CHATGPT v2)
+    expect(i.stairs).toBe('Enclosed'); expect(i.stairDoor).toBe(true);
+    expect(t.some((x) => x.o === 'mailboxes') && !t.some((x) => x.o === 'reception')).toBe(true);
+    expect(t.some((x) => x.o === 'plant 1')).toBe(true);
+    await place(page, 2, 'stairs');
+    const s = (await I(page)).well;
     expect(s.width).toBeGreaterThanOrEqual(1.2);
     expect(s.riser).toBeGreaterThanOrEqual(0.15); expect(s.riser).toBeLessThanOrEqual(0.17);
     expect(s.tread).toBeGreaterThanOrEqual(0.28); expect(s.tread).toBeLessThanOrEqual(0.3);
     expect(s.flights).toBe(2); expect(s.landing).toBeGreaterThanOrEqual(1.2);
-    expect(t.some((x) => x.o === 'plant 1')).toBe(true);
     expect(errors).toEqual([]);
   });
 
@@ -62,8 +66,8 @@ test.describe('3D tour rooms', () => {
     const errors = await inside(page, 1, 1);
     for (const f of [1, 5, 20]) {
       await page.evaluate((y) => { window.RT.select(1, y, 1); document.getElementById('lobbyAlt').click(); }, f);
-      await place(page, 2, 'hall');
-      const t = await things(page), doors = t.filter((x) => /^door/.test(x.o)), lifts = t.filter((x) => /^lift/.test(x.o));
+      await place(page, 3, 'hall');
+      const t = await things(page), doors = t.filter((x) => /^door/.test(x.o) && x.o !== 'door stairs'), lifts = t.filter((x) => /^lift/.test(x.o));
       expect(doors.length, 'floor ' + f).toBe(f <= 2 ? 6 : f === 20 ? 4 : 8);
       const x0 = Math.min(...lifts.map((x) => x.x0)), x1 = Math.max(...lifts.map((x) => x.x1));
       for (const d of doors) {
@@ -72,6 +76,8 @@ test.describe('3D tour rooms', () => {
         if (d.z1 < 0) expect(Math.max(x0 - d.x1, d.x0 - x1), d.o + ' from the lifts').toBeGreaterThanOrEqual(0.59);
       }
       expect(t.find((x) => x.o === 'sign floor').z0).toBeGreaterThan(2); // on the wall opposite the lifts
+      // the stairs' fire door beside the lifts, on the same wall (PROMPT_FORMA_CHATGPT v2)
+      const sd = t.find((x) => x.o === 'door stairs'); expect(sd, 'floor ' + f + ' stairs door').toBeTruthy(); expect(sd.z1).toBeLessThan(-2.2); expect(sd.x0).toBeGreaterThanOrEqual(x1 - 0.01);
     }
     expect(errors).toEqual([]);
   });
@@ -138,7 +144,7 @@ test.describe('3D tour rooms', () => {
     const errors = await inside(page, 1, 1);
     for (const [w, h] of sizes) {
       await page.setViewportSize({ width: w, height: h });
-      for (const [n, name] of [[0, 'lobby'], [2, 'hall'], [3, 'flat']]) {
+      for (const [n, name] of [[0, 'lobby'], [3, 'hall'], [4, 'flat']]) {
         if (name === 'flat') { await page.evaluate(() => { window.RT.select(0, 22, 1); document.getElementById('goFlat').click(); }); await expect(page.locator('#roomNav')).toBeVisible(); } else { await page.evaluate(() => { window.RT.select(1, 1, 1); document.getElementById('lobbyAlt').click(); }); await place(page, n, name); }
         await page.waitForTimeout(400);
         const r = await page.evaluate(() => {

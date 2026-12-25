@@ -15,7 +15,7 @@ namespace Sitora.Domain.Common;
 // Без FacadeAzimuthDeg стороны не отдаются (число окон — да: оно от стороны света не зависит).
 public static class BuildingTourMath
 {
-    public const double MinWindowWall = 0.9;
+    public const double MinWindowWall = 0.9, WindowPairWall = 4.8;
     private static readonly HashSet<string> NoWindow = ["hall", "bath", "wc", "dressing"];
     private static readonly string[] Sides = ["N", "E", "S", "W"];
 
@@ -88,7 +88,10 @@ public static class BuildingTourMath
                 if (slot >= bands.Count) { list.Add(null); continue; }
                 var unit = bands[slot];
                 var plan = PlanGenerator.Generate(unit, units[slot].Rooms, slot);
+                // окна — проёмы плана (как на сайте, planirovki-data.js layout: PROMPT_FORMA_CHATGPT v2): на стену комнаты по
+                // фасаду до 4,8 м — одно, длиннее — два; санузел, прихожая и гардеробная без окон
                 var pairs = new HashSet<(int Room, string Side)>();
+                var count = WindowCount(unit, plan);
                 for (var r = 0; r < plan.Rooms.Count; r++)
                 {
                     var room = plan.Rooms[r];
@@ -102,7 +105,7 @@ public static class BuildingTourMath
                 }
                 var sides = delta is null ? null : pairs.GroupBy(p => p.Side)
                     .OrderByDescending(g => g.Count()).ThenBy(g => Array.IndexOf(Sides, g.Key)).Select(g => g.Key).ToList();
-                list.Add(new Windows(pairs.Count, sides));
+                list.Add(new Windows(count, sides));
             }
             return list;
         }
@@ -188,6 +191,23 @@ public static class BuildingTourMath
     }
 
     // Длина общей части двух отрезков на одной прямой (как в PlanGenerator).
+    // Окна квартиры — проёмы её плана (как на сайте, planirovki-data.js layout; PROMPT_FORMA_CHATGPT v2): на стену комнаты по
+    // фасаду до 4,8 м — одно, длиннее — два; санузел, прихожая и гардеробная без окон.
+    public static int WindowCount(PlanGenerator.Unit unit, PlanGenerator.Plan plan)
+    {
+        var count = 0;
+        foreach (var room in plan.Rooms)
+        {
+            if (NoWindow.Contains(room.Key)) continue;
+            foreach (var (a, b) in unit.Facade)
+            {
+                var wall = room.Poly.Select((p, i) => Overlap(a, b, p, room.Poly[(i + 1) % room.Poly.Count])).DefaultIfEmpty(0).Max();
+                if (wall > 0) count += wall >= WindowPairWall ? 2 : 1;
+            }
+        }
+        return count;
+    }
+
     private static double Overlap(PlanGenerator.P p1, PlanGenerator.P p2, PlanGenerator.P q1, PlanGenerator.P q2)
     {
         var l = Math.Sqrt((p2.X - p1.X) * (p2.X - p1.X) + (p2.Y - p1.Y) * (p2.Y - p1.Y));

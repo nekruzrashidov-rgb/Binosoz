@@ -159,6 +159,31 @@
       }).filter(Boolean));
     };
     site.unitAt = (i, f, x, z) => site.units(i, f).find((u) => inside(u.ring, x, z)) || null;
+    // The windows of a floor (PROMPT_FORMA_CHATGPT v2, PR Б): the openings of its apartments' own plans (S.plans — the same plan
+    // as the catalog, the drawing and the apartment inside), in the scene: [{ a, b, slot }]. null — no plans for this floor (no
+    // data or no generator): the tower keeps the model's own glazing.
+    const wcache = {};
+    site.windows = (i, f) => {
+      const blk = site.blocks[i]; if (!blk || !window.S.plans || !window.S.plans.forUnit) return null;
+      const key = i + '|' + f; if (key in wcache) return wcache[key];
+      const list = Object.keys(data.units || {}).filter((k) => k.startsWith(blk.code + '|' + f + '|')).map((k) => data.units[k]).filter((u) => u.slot != null && u.area > 0 && /^(residential|penthouse)$/i.test(u.kind || ''));
+      if (!list.length) return (wcache[key] = null);
+      const bySlot = list.slice().sort((a, b) => a.slot - b.slot), areas = bySlot.map((u) => u.area), out = [];
+      const geo = { footprint: blk.shape.footprint, setbacks: blk.shape.setbacks, floors: blk.shape.floors };
+      try {
+        bySlot.forEach((u, k) => {
+          const gen = window.S.plans.forUnit(geo, f, areas, k, u.rooms, { terrace: /penthouse/i.test(u.kind || ''), layoutCode: u.layoutCode });
+          if (!gen || !gen.frame) return;
+          const lay = window.S.plans.layout(u.rooms, u.area, null, gen), { ang, x0, y0 } = gen.frame, c = Math.cos(ang), sn = Math.sin(ang);
+          const toBlock = (p) => { const x = p.x + x0, y = p.y + y0; return { x: x * c - y * sn, y: x * sn + y * c }; };
+          for (const w of lay.windows) {
+            const [a, b] = g.place([toBlock(w.a), toBlock(w.b)], blk.shape.sitePosition).map((p) => W({ x: p.x, z: p.y }));
+            out.push({ a, b, slot: u.slot, door: !!w.door });
+          }
+        });
+      } catch (e) { return (wcache[key] = null); }
+      return (wcache[key] = out);
+    };
     // A unit's polygon reaching d metres out of the facade (the tour's highlight must be seen outside the glass): its vertices on
     // the block's outline move out along the outline (the same miter as grow), the inner ones stay — neighbours still meet.
     site.reach = (i, f, ring, d) => {
@@ -188,9 +213,19 @@
   // The facade of each edge is ChatGPT's (rich-tour.js «ue»): glass every 1.5 m with mullions, dark slab edges, white belts every
   // third floor, balconies with glass rails and planters on long edges, white and copper fins, the podium of floors 1–2 with
   // shop glass, a parapet with a rail on the roof. A facet of a rounded corner gets the glass and the slabs only.
+  // With the apartments' plans (RT.site.windows) the facade is the plans' own (PROMPT_FORMA_CHATGPT v2, PR Б): every window
+  // is a window of a plan — the same place and width, the sill at 0.8 m, the lintel at 2.4 m — and the rest is wall; no
+  // balconies (the concept plans have none), the belts, the slab edges and the corner posts of ChatGPT stay.
+  const SILL = 0.8, LINTEL = 2.4, WALL = 0xd9d2c4;
   function tower(blk, e) {
     const { O, D, L, Gl, R, P, c, rnd, ot, It } = e, J = c.white, xe = c.dark, Le = c.copper, rt = c.lightWarm, et = c.lightCool;
     const pick = (l) => l[Math.floor(rnd() * l.length)];
+    const site = window.RT && window.RT.site, winsOf = (f) => (site && site.windows ? site.windows(blk.i, f) : null);
+    // the plan windows of floor f on edge ed: their spans along the edge's local x (from its end b to its start a)
+    const onEdge = (ed, wins) => {
+      const k = ed.L, ux = (ed.a.x - ed.b.x) / k, uz = (ed.a.z - ed.b.z) / k, off = (p) => Math.abs((p.x - ed.mx) * uz - (p.z - ed.mz) * ux), at = (p) => (p.x - ed.mx) * ux + (p.z - ed.mz) * uz;
+      return wins.filter((w) => off(w.a) < 0.35 && off(w.b) < 0.35).map((w) => { const x0 = at(w.a), x1 = at(w.b); return { x0: Math.max(-k / 2, Math.min(x0, x1)), x1: Math.min(k / 2, Math.max(x0, x1)) }; }).filter((q) => q.x1 - q.x0 > 0.3);
+    };
     for (const lv of blk.levels) {
       const lo = lv.from === 1 ? 3 : lv.from, hi = lv.to, eds = edges(lv.ring);
       for (const ed of eds) {
@@ -199,19 +234,37 @@
         // (local +x of the frame runs from the edge's end b to its start a)
         const ext = (d) => (ed.convexA ? d : -d) * 0.5 + (ed.convexB ? d : -d) * 0.5, sh = (d) => ((ed.convexA ? d : -d) - (ed.convexB ? d : -d)) / 4;
         O(ed.mx, ed.mz, ed.angle);
-        const floors = hi - lo + 1, h0 = It + (lo - 1) * ot;
+        const floors = hi - lo + 1, h0 = It + (lo - 1) * ot, planned = floors > 0 && !!winsOf(lo);
         if (floors > 0) D(xe, 0, h0 + (floors * ot) / 2, -0.23, k, floors * ot, 0.4);
+        // the wall of the plans' facade (the windows stand in it)
+        if (planned) D(WALL, 0, h0 + (floors * ot) / 2, 0.0, k, floors * ot, 0.08);
         const panes = Math.max(1, Math.floor(k / 1.5)), pw = k / panes;
-        const balc = k >= 14 ? [-1, 1] : k >= 8 ? [0] : [], bw = k >= 20 ? 6.3 : 4.8;
+        const balc = planned ? [] : k >= 14 ? [-1, 1] : k >= 8 ? [0] : [], bw = k >= 20 ? 6.3 : 4.8;
         for (let f = lo; f <= hi; f++) {
           const y = It + (f - 1) * ot;
           D(7430222, sh(0.4), y + 0.22, 0.04, k + ext(0.4), 0.44, 0.23); D(xe, sh(0.4), y + ot - 0.16, 0.03, k + ext(0.4), 0.32, 0.21);
-          for (let p = 0; p < panes; p++) {
-            const x = -k / 2 + (p + 0.5) * pw, lit = rnd() < 0.36;
-            Gl(pick(lit ? [16760179, 16768670, 15045456, 16768935] : [2178901, 2504516, 3164250, 6454404, 2571861]), x, y + 1.68, 0.08, pw - 0.035, 2.79);
-            if (p) D(xe, x - pw / 2, y + 1.72, 0.115, 0.087, 2.87, 0.16);
+          const wins = planned ? winsOf(f) : null;
+          if (wins) {
+            // the corridor's window at the end wall (CorridorHasWindow): the middle of a short edge of the section
+            const tr = window.RT && RT.data && RT.data.blocks && RT.data.blocks[blk.code] && RT.data.blocks[blk.code].tour;
+            if (tr && tr.corridorHasWindow === true && Math.abs(k - (blk.shape.footprint ? Math.min(...edges(lv.ring).map((q) => q.L)) : 0)) < 0.01) {
+              Gl(2504516, 0, y + 1.6, 0.09, 1.12, 1.54); for (const s of [-1, 1]) D(xe, s * 0.6, y + 1.6, 0.1, 0.07, 1.6, 0.1); D(J, 0, y + 0.77, 0.14, 1.32, 0.05, 0.2);
+            }
+            // the plans' windows: the glass, the frame, the sill
+            for (const q of onEdge(ed, wins)) {
+              const w = q.x1 - q.x0, x = (q.x0 + q.x1) / 2, lit = rnd() < 0.36, h = LINTEL - SILL;
+              Gl(pick(lit ? [16760179, 16768670, 15045456, 16768935] : [2178901, 2504516, 3164250, 6454404, 2571861]), x, y + SILL + h / 2, 0.09, w - 0.08, h - 0.06);
+              for (const s of [-1, 1]) D(xe, x + (s * w) / 2, y + SILL + h / 2, 0.1, 0.07, h, 0.1);
+              D(xe, x, y + LINTEL, 0.1, w + 0.07, 0.07, 0.1); D(J, x, y + SILL - 0.03, 0.14, w + 0.12, 0.05, 0.2);
+            }
+          } else {
+            for (let p = 0; p < panes; p++) {
+              const x = -k / 2 + (p + 0.5) * pw, lit = rnd() < 0.36;
+              Gl(pick(lit ? [16760179, 16768670, 15045456, 16768935] : [2178901, 2504516, 3164250, 6454404, 2571861]), x, y + 1.68, 0.08, pw - 0.035, 2.79);
+              if (p) D(xe, x - pw / 2, y + 1.72, 0.115, 0.087, 2.87, 0.16);
+            }
+            D(xe, 0, y + 2.57, 0.107, k, 0.048, 0.12);
           }
-          D(xe, 0, y + 2.57, 0.107, k, 0.048, 0.12);
           for (const s of balc) {
             const w = balc.length === 1 ? Math.min(bw, k - 2.4) : bw, A = w + 1.44, x = s ? s * (k / 2 - A / 2 - 0.3) : 0;
             if (A > k - 0.4) continue;
@@ -224,7 +277,7 @@
           if (f % 3 === 0 || f === hi) D(J, sh(0.47), y + 0.065, 0.24, k + ext(0.47) - 0.3, 0.31, 0.47);
         }
         const H = floors * ot, yM = h0 + H / 2;
-        if (k >= 12 && floors > 2) {
+        if (!planned && k >= 12 && floors > 2) {
           for (const s of [-1, 1]) {
             const x = s * (k / 2 - (k >= 20 ? 6.3 : 4.8));
             D(J, x, yM, 0.77, 0.64, H, 1.62); D(Le, x - s * 0.45, yM, 0.42, 0.18, H, 0.87); L(rt, x + s * 0.326, yM, 1.57, 0.038, H, 0.08);

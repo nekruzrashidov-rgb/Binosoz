@@ -107,9 +107,9 @@ test.describe('3D tour', () => { test.describe('living city', () => {
     // the same door with its leaves held shut
     const z = await page.evaluate(() => { const c = window.RT.city, w = c.walk, d = c.rooms.doors.find((q) => q.kind === 'entrance' && q.block === 1); d.update = () => {}; d.open = 0; [w.x, w.z] = c.toWorld(1, 0, 14); w.yaw = c.blocks[1].rot + Math.PI; w.keys.add('f'); for (let i = 0; i < 200; i++) c.frame(0.05); w.keys.clear(); return c.toLocal(1, w.x, w.z)[1]; });
     expect(z).toBeGreaterThan(10.8);
-    // the reception desk of the lobby
+    // the mailboxes on the lobby's wall (there is no reception desk: the house's data has none)
     const desk = await page.evaluate(() => { const c = window.RT.city, w = c.walk; [w.x, w.z] = c.toWorld(0, 0, 2.2); w.yaw = c.blocks[0].rot + Math.PI / 2; w.keys.add('f'); for (let i = 0; i < 200; i++) c.frame(0.05); w.keys.clear(); return c.toLocal(0, w.x, w.z)[0]; });
-    expect(desk).toBeLessThan(3.3);
+    expect(desk).toBeLessThan(4.35);
     expect(errors).toEqual([]);
   });
 

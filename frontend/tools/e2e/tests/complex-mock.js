@@ -53,7 +53,21 @@ const floorId = (code, n) => 'f' + code + (n < 0 ? 'm' + -n : n);
 // them after --fill-tour-defaults; without it the API has none (the tour must show nothing of it).
 const TOUR = { facadeAzimuthDeg: 180, entrancesCount: 1, liftsPerEntrance: 2, freightLiftsPerEntrance: 1, stairType: 'Enclosed', corridorHasWindow: true,
   ceilingHeightM: 3.0, parkingUnderground: true, parkingSpaces: 56, parkingEntranceSide: 'S', groundFloorCommercial: true, corridorLengthM: 96 };
-const windowsOf = (u) => (u.kind === 'Residential' || u.kind === 'Penthouse' ? { windows: u.rooms + 1, windowSides: u.planSlot < 4 ? ['S', 'E'] : ['N', 'W'] } : {});
+// The windows of an apartment as the API counts them (BuildingTourMath, PROMPT_FORMA_CHATGPT v2): the openings of its own plan —
+// the site's generator run here (geometriya-blok-script.js, planirovki-data.js); the sides stay a fixed pick of the mock.
+const vm = require('vm'), fs = require('fs'), path = require('path');
+let PLANS = null; const WIN = {};
+function planCount(code, f, slot) {
+  if (!PLANS) { const ctx = { window: {} }; vm.createContext(ctx); for (const n of ['geometriya-blok-script.js', 'planirovki-data.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../../../js', n), 'utf8'), ctx); PLANS = ctx.window.S; }
+  const key = code + '|' + f;
+  if (!WIN[key]) {
+    const b = BLOCKS.find((x) => x.code === code), list = units(b, f).filter((u) => u.kind === 'Residential' || u.kind === 'Penthouse').sort((x, y) => x.planSlot - y.planSlot), areas = list.map((u) => u.area);
+    const geo = { footprint: b.footprint, setbacks: [{ fromFloor: b.floors, footprint: b.top, planDepth: b.depth }], floors: b.floors };
+    WIN[key] = list.map((u, k) => { const g = PLANS.plans.forUnit(geo, f, areas, k, u.rooms, { terrace: u.kind === 'Penthouse' }); return g ? PLANS.plans.layout(u.rooms, u.area, null, g).windows.length : u.rooms + 1; });
+  }
+  return WIN[key][slot];
+}
+const windowsOf = (u) => (u.kind === 'Residential' || u.kind === 'Penthouse' ? { windows: planCount(u.blockCode, +u.id.split('-')[2], u.planSlot), windowSides: u.planSlot < 4 ? ['S', 'E'] : ['N', 'W'] } : {});
 
 // opts.free — every unit is free (tools/renders: a picture shows the concept, not sales).
 // opts.oldHouse — the old house is published too (first in the list); opts.legacy — an older API without

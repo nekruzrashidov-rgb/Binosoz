@@ -111,6 +111,8 @@ public class PlanGeneratorTests
                 var slot = p.GetProperty("slot").GetInt32();
                 Assert.Empty(p.GetProperty("errors").EnumerateArray());
                 var plan = PlanGenerator.Generate(units[slot], f.Rooms[slot], slot);
+                // окна (PROMPT_FORMA_CHATGPT v2, PR Б): карточка (BuildingTourMath) = проёмы плана на сайте, фасад тура и чертёж
+                Assert.Equal(p.GetProperty("windows").GetInt32(), BuildingTourMath.WindowCount(units[slot], plan));
                 var site = p.GetProperty("rooms").EnumerateArray().Select(r => (Key: r.GetProperty("key").GetString()!, Area: r.GetProperty("area").GetDouble())).OrderBy(r => r.Key, StringComparer.Ordinal).ToList();
                 var server = plan.Rooms.Select(r => (r.Key, r.Area)).OrderBy(r => r.Key, StringComparer.Ordinal).ToList();
                 Assert.Equal(site.Select(r => r.Key), server.Select(r => r.Key));

@@ -20,7 +20,7 @@ const floors = input.floors.map((fl) => {
     plans: fl.areas.map((area, slot) => {
       const gen = S.plans.generate(units[slot], fl.rooms[slot], { mirror: slot % 2 === 1, prefer: Math.floor(slot / 2), pick: true });
       const lay = S.plans.layout(fl.rooms[slot], area, null, gen);
-      return { slot, errors: S.plans.check(lay, fl.rooms[slot]), rooms: lay.rooms.map((r) => ({ key: r.key, area: Math.round(r.area * 100) / 100 })) };
+      return { slot, errors: S.plans.check(lay, fl.rooms[slot]), windows: lay.windows.length, rooms: lay.rooms.map((r) => ({ key: r.key, area: Math.round(r.area * 100) / 100 })) };
     }),
   });
 });

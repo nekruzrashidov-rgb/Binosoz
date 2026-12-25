@@ -96,7 +96,7 @@ export class Rooms {
     this.areas.push({ x0: b.x - 4.35, x1: b.x + 4.35, z0: z1, z1: z0 }, { x0: b.x - 5.85, x1: b.x + 5.85, z0: cz - 5.35, z1: z1 });
     this.add(g, { x: b.x, z: z0, w: 2.2, block: i, kind: 'entrance' }); this.add(g, { x: b.x, z: z1, w: 2.2, block: i, kind: 'lobby' });
     // what stands in the lobby (the tour's own plan of it) and in the vestibule
-    const box = (x, z, hx, hz) => this.boxes.push({ x: b.x + x, z: cz + z, hx, hz }); box(-5, 0.3, 0.85, 2.5); box(-3.39, 0, 0.6, 0.6); box(4.32, 0, 1.05, 2.15); box(-4.29, -4.9, 0.4, 0.4); box(5.3, -3.45, 0.32, 0.32); for (const s of [-1, 1]) { box(s * 5.2, 4.9, 0.35, 0.35); box(s * 3.5, (z0 + z1) / 2 - cz, 0.3, 0.3); }
+    const box = (x, z, hx, hz) => this.boxes.push({ x: b.x + x, z: cz + z, hx, hz }); box(-5, 0.3, 0.85, 2.5); box(-3.39, 0, 0.6, 0.6); box(4.6, 0, 0.2, 1.65); /* the mailboxes (no reception desk: PROMPT_FORMA_CHATGPT v2) */ box(-4.29, -4.9, 0.4, 0.4); box(5.3, -3.45, 0.32, 0.32); for (const s of [-1, 1]) { box(s * 5.2, 4.9, 0.35, 0.35); box(s * 3.5, (z0 + z1) / 2 - cz, 0.3, 0.3); }
     for (const s of [-1, 1]) this.boxes.push({ x: b.x + s * 3.57, z: b.z + 13.37, hx: 0.12, hz: 0.12 });
   }
   shop(g, b, s, kind, t) {
