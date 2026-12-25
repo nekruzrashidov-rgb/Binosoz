@@ -113,7 +113,7 @@ public class Building3dMapperTests
 
         // Тот же вид, что plans-golden.json: контур, глубина, площади и комнаты по слотам.
         Assert.True(input.FootprintEstimated);
-        Assert.Equal(FloorPlanMath.Depth, input.Depth);
+        Assert.Equal(7, input.Depth);
         Assert.Equal([45.2, 64.5, 88, 30.4, 44, 66, 90.6, 32], input.Areas);
         Assert.Equal([1, 2, 3, 0, 1, 2, 3, 0], input.Rooms);
         Assert.Equal(4, input.Footprint.Length);
@@ -146,7 +146,7 @@ public class Building3dMapperTests
     [InlineData(1200)]
     public void RectFootprint_BandAreaMatchesTotal(double total)
     {
-        var (ring, depth) = Building3dMapper.RectFootprint(total, FloorPlanMath.Depth);
+        var (ring, depth) = Building3dMapper.RectFootprint([total / 2, total / 2]);
         var units = PlanGenerator.Band(ring, depth, [total / 2, total / 2]);
         Assert.InRange(units.Sum(u => u.Area), total * 0.98, total * 1.02);
     }

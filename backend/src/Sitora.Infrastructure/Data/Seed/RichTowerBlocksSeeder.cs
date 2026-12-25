@@ -11,8 +11,11 @@ namespace Sitora.Infrastructure.Data.Seed;
 // ЖК «Rich Tower» — три блока на одном участке (docs/DECISIONS.md, «Rich Tower: 3 блока»). Это КОНЦЕПТ до проекта
 // застройщика: формы, места, этажность и планировки — данные, их меняют в CRM («Каталог» → блок → «Форма и место на
 // участке»), сайт везде подписывает «Визуализация, концепт — не проектная документация».
-// Блоки стоят буквой «П» вокруг общего двора, разрывы 26 и 28 м: A — Г-образный со скруглённым внешним углом (22 этажа),
-// B — вытянутый с эркерами и срезанными торцами (20), C — П-образный со скруглёнными углами, открытый во двор (20).
+// Форма блоков — простая, как у настоящих жилых домов (решение владельца 24.12, PROMPT_FORMA_CHATGPT v2, отменяет 22.12):
+// каждый блок — прямоугольник 16 м в глубину, коридорная секция (два ряда квартир глубиной 7 м, коридор 2 м, лифты и
+// лестница в середине, PlanGenerator.Section). Блоки стоят буквой «П» вокруг общего двора: A (22 этажа) — на западе, B (20) —
+// на севере, C (20) — на востоке. Площади, комнаты, номера и цены квартир — прежние (Areas, Rooms, TopAreas, Terraces, Shops
+// — как было до 24.12), длина блока подобрана под них; уступ пентхаусов — тот же прямоугольник, короче с торцов.
 // Работает в Development; на проде те же блоки создаёт backend/scripts/seed.sql (RichTowerBlocksSql). Блоки уже есть — ничего не меняет.
 public static class RichTowerBlocksSeeder
 {
@@ -20,13 +23,12 @@ public static class RichTowerBlocksSeeder
     public const string ConceptNoteTg = "Консепсия: шакл, ҷойгиршавӣ ва нақшаҳои блок — визуализатсия то лоиҳаи сохтмончӣ, ҳуҷҷати лоиҳавӣ нест.";
     public const string ConceptNoteEn = "Concept: the block's shape, placement and layouts are a visualisation before the developer's project, not design documentation.";
 
-    // UnitWeights — квартиры типового этажа по порядку раскладки: доли площади полосы (глубина 6 м, FloorPlanMath.Depth),
-    // подобраны так, что площади лежат в реальной типологии (студия 26–36 м², 1-комн. 38–52, 2-комн. 58–78, 3-комн. 82–110,
-    // 4-комн. 115–160; в блоке C угловые крупнее — решение владельца), а углы контура приходятся на большие комнаты: у каждой
-    // позиции своя планировка внутри её контура (PlanGenerator, на сайте — S.plans.generate) проходит все проверки.
-    // Комнат — по площади и длине фасада (RoomsFor). Top* — последний этаж: контур уступа, глубина полосы, доли 4 пентхаусов.
+    // Areas/Rooms — квартиры типового этажа по порядку раскладки (PlanSlot): площадь и комнаты, в реальной типологии (студия
+    // 26–36 м², 1-комн. 38–52, 2-комн. 58–78, 3-комн. 82–110, 4-комн. 115–160; в блоке C крупнее — решение владельца). Top* —
+    // последний этаж: контур уступа и 4 пентхауса (площади, террасы — терраса в площадь не входит). Shops — магазины 1–2 этажей.
+    // Площади заданы явно: форма блока их не меняет (решение владельца 24.12).
     public record BlockSpec(string Code, int Floors, int SortOrder, double[][] Footprint, SitePlacement Position, int TopFrom, double[][] Top,
-        double[] UnitWeights, double TopDepth, double[] TopWeights, int StartSlot, int TopStartSlot);
+        decimal[] Areas, int[] Rooms, decimal[] TopAreas, decimal[] Terraces, decimal[] Shops, int StartSlot, int TopStartSlot);
 
     // Комнат у квартиры: по площади (студия до 37 м², 1-комн. до 56, 2-комн. до 80, 3-комн. до 113, больше — 4) и не больше,
     // чем помещается вдоль полосы (длина по средней линии, PlanGenerator.Length): на жилую комнату ~3 м плюс кухня и санузел ≈ 5,5 м.
@@ -45,23 +47,22 @@ public static class RichTowerBlocksSeeder
     // Контуры — метры, обход по часовой стрелке на плане (x вправо, y вниз), первая вершина — начало раскладки квартир.
     public static readonly BlockSpec[] Blocks =
     [
-        new("A", 22, 1,
-            [[10, 0], [38, 0], [38, 18], [19, 18], [19, 34], [0, 34], [0, 0, 6]],
-            new SitePlacement { X = -89, Y = -50, RotationDeg = 0 }, 22,
-            [[10, 2.5], [38, 2.5], [38, 18], [19, 18], [19, 34], [2.5, 34], [2.5, 2.5, 5]],
-            [42.9, 158.2, 69.5, 49.2, 163.1, 32.9, 62.2, 157.2], 6.5, [48, 51, 51, 50], 4, 1),
-        new("B", 20, 2,
-            [[24, 0], [31, 0], [32.5, -1.5], [37.5, -1.5], [39, 0], [46, 0], [50, 4], [50, 16], [46, 20], [39, 20], [37.5, 21.5], [32.5, 21.5],
-             [31, 20], [19, 20], [17.5, 21.5], [12.5, 21.5], [11, 20], [4, 20], [0, 16], [0, 4], [4, 0], [11, 0], [12.5, -1.5], [17.5, -1.5], [19, 0]],
-            new SitePlacement { X = -25, Y = -60, RotationDeg = 0 }, 20,
-            [[24, 0], [43, 0], [47, 4], [47, 16], [43, 20], [7, 20], [3, 16], [3, 4], [7, 0]],
-            [40.4, 50.3, 157.4, 106.6, 27.9, 51, 156, 93.3], 8, [50, 50, 50, 50], 5, 2),
-        new("C", 20, 3,
-            [[21, 0], [42, 0, 8], [42, 28], [27, 28], [27, 15], [15, 15], [15, 28], [0, 28], [0, 0, 8]],
-            new SitePlacement { X = 81, Y = -55, RotationDeg = 90 }, 20,
-            [[21, 1.5], [40.5, 1.5, 7], [40.5, 28], [27, 28], [27, 15], [15, 15], [15, 28], [1.5, 28], [1.5, 1.5, 7]],
-            [52.1, 189.4, 116.5, 82.3, 82.2, 116.5, 189.1, 50.5], 6.5, [39, 51, 55, 55], 6, 2),
+        new("A", 22, 1, Rect(0, 61), new SitePlacement { X = -56.8, Y = -66, RotationDeg = 90 }, 22, Rect(2.25, 58.75),
+            [41.7m, 154m, 67.6m, 47.9m, 158.7m, 32m, 60.5m, 153m], [1, 4, 2, 1, 4, 0, 2, 4],
+            [167.9m, 178.4m, 178.4m, 174.9m], [41.2m, 43.8m, 43.8m, 42.9m], [161.5m, 107.7m, 134.6m, 161.5m, 107.7m, 134.6m], 4, 1),
+        new("B", 20, 2, Rect(0, 61.6), new SitePlacement { X = -30.8, Y = -71, RotationDeg = 0 }, 20, Rect(1, 60.6),
+            [41.1m, 51.1m, 160m, 108.4m, 28.4m, 51.9m, 158.6m, 94.9m], [1, 1, 4, 3, 0, 1, 4, 3],
+            [184m, 184m, 184m, 184m], [39.8m, 39.8m, 39.8m, 39.8m], [157.2m, 104.8m, 131m, 157.2m, 104.8m, 131m], 5, 2),
+        new("C", 20, 3, Rect(0, 70.4), new SitePlacement { X = 72.8, Y = -68, RotationDeg = 90 }, 20, Rect(1, 69.4),
+            [49m, 178m, 109.5m, 77.3m, 77.2m, 109.5m, 177.7m, 47.4m], [1, 4, 3, 2, 2, 3, 4, 1],
+            [161.8m, 211.6m, 228.2m, 228.2m], [26.5m, 34.6m, 37.3m, 37.3m], [187.6m, 125.1m, 156.3m, 187.6m, 125.1m, 156.3m], 6, 2),
     ];
+
+    // Глубина корпуса (м): коридорная секция — две квартиры по 7 м и коридор 2 м (решение владельца 24.12).
+    public const double BlockWidth = 16;
+
+    // Прямоугольник блока от x0 до x1 вдоль длины, глубиной BlockWidth; обход по часовой (x вправо, y вниз).
+    private static double[][] Rect(double x0, double x1) => [[x0, 0], [x1, 0], [x1, BlockWidth], [x0, BlockWidth]];
 
     // Участок и двор (концепт): детская площадка и мини-футбольное поле — только потому, что они есть в удобствах блоков.
     public static SitePlan SitePlan() => new()
@@ -84,7 +85,6 @@ public static class RichTowerBlocksSeeder
     // Подземный паркинг −1/−2 под каждым блоком, по 28 мест на уровень; 1–2 этажи — 6 магазинов на этаж; 3 лифта в блоке.
     public const int ParkingLevels = 2, ParkingSpotsPerLevel = 28, CommercialFloors = 2, Elevators = 3;
     public const decimal ParkingSpotArea = 13.25m;
-    private static readonly double[] ShopWeights = [1.2, 0.8, 1.0, 1.2, 0.8, 1.0];
 
     [SuppressMessage("Security", "CA5394", Justification = "Генератор с фиксированным зерном нужен для одинаковых статусов квартир при каждом запуске; к безопасности отношения не имеет.")]
     public static async Task SeedAsync(AppDbContext db, IAuditService audit, ILogger logger)
@@ -129,7 +129,7 @@ public static class RichTowerBlocksSeeder
                 SortOrder = spec.SortOrder,
                 Footprint = spec.Footprint.Select(p => p.ToArray()).ToList(),
                 SitePosition = spec.Position,
-                Setbacks = [new BuildingSetback { FromFloor = spec.TopFrom, Footprint = spec.Top.Select(p => p.ToArray()).ToList(), PlanDepth = spec.TopDepth }],
+                Setbacks = [new BuildingSetback { FromFloor = spec.TopFrom, Footprint = spec.Top.Select(p => p.ToArray()).ToList(), PlanDepth = (BlockWidth - PlanGenerator.SectionCorridor) / 2 }],
                 Amenities = [.. Amenities],
                 // Цена за м² по этажам в USD (PriceDefaults): 3–6 — 1 200, 7–19 — до 900, выше — 900, пентхаусы — 1 400.
                 PriceCurrency = PriceDefaults.Currency,
@@ -154,7 +154,7 @@ public static class RichTowerBlocksSeeder
                 building.Floors.Add(floor);
             }
             // 1–2 — коммерция: помещения с витринами на улицу вдоль фасада, квартир на них нет.
-            var shops = FloorPlanMath.UnitAreas(spec.Footprint, FloorPlanMath.CommercialDepth, ShopWeights);
+            var shops = spec.Shops;
             for (var level = 1; level <= CommercialFloors; level++)
             {
                 var floor = new Floor { Number = level };
@@ -168,23 +168,19 @@ public static class RichTowerBlocksSeeder
                 }
                 building.Floors.Add(floor);
             }
-            // Площади квартир — доли полосы этажа (FloorPlanMath): сумма с коридором и лифтовым узлом = площадь этажа.
-            var areas = FloorPlanMath.UnitAreas(spec.Footprint, FloorPlanMath.Depth, spec.UnitWeights);
-            var facades = PlanGenerator.Band(spec.Footprint, FloorPlanMath.Depth, areas.Select(a => (double)a).ToArray()).Select(PlanGenerator.Length).ToArray();
+            var areas = spec.Areas;
             var homes = (spec.Floors - CommercialFloors - 1) * areas.Length;
             // Последний этаж — 4 пентхауса по 4 комнаты (гостиная-кухня и 3 спальни) на уступе; терраса — кольцо между контуром
             // блока и контуром уступа, по долям площади; в цену м² терраса не входит.
             {
-                var penthouses = FloorPlanMath.UnitAreas(spec.Top, spec.TopDepth, spec.TopWeights);
-                var terrace = PlanGeometry.Area(PlanGeometry.Expand(spec.Footprint)) - PlanGeometry.Area(PlanGeometry.Expand(spec.Top));
-                var sum = penthouses.Sum();
+                var penthouses = spec.TopAreas;
                 var floor = new Floor { Number = spec.Floors };
                 for (var slot = 0; slot < penthouses.Length; slot++)
                 {
                     var penthouse = new Apartment
                     {
                         Number = homes + OrderOnFloor(slot, spec.TopStartSlot, penthouses.Length) + 1, Rooms = 4, PlanSlot = slot, Kind = ApartmentKind.Penthouse,
-                        TerraceArea = Math.Round((decimal)terrace * penthouses[slot] / sum, 1, MidpointRounding.AwayFromZero)
+                        TerraceArea = spec.Terraces[slot]
                     };
                     penthouse.SetPricing(penthouses[slot], PriceDefaults.PenthousePricePerM2, building.PriceCurrency);
                     if (Sold(0.15))
@@ -199,7 +195,7 @@ public static class RichTowerBlocksSeeder
                 var soldProbability = Math.Max(0, 0.6 - (floorNumber - 1) * 0.04);
                 for (var slot = 0; slot < areas.Length; slot++)
                 {
-                    var (rooms, area) = (RoomsFor(areas[slot], facades[slot]), areas[slot]);
+                    var (rooms, area) = (spec.Rooms[slot], areas[slot]);
                     var apartment = new Apartment { Number = (floorNumber - CommercialFloors - 1) * areas.Length + OrderOnFloor(slot, spec.StartSlot, areas.Length) + 1, Rooms = rooms, PlanSlot = slot };
                     apartment.SetPricing(area, PriceRules.PricePerM2(building, floorNumber, floorNumber == spec.Floors)!.Value, building.PriceCurrency);
                     if (random is not null)

@@ -24,7 +24,7 @@ public class PlanGeneratorTests
             {
                 var homes = b.Floors.Single(f => f.Number == n).Apartments.OrderBy(a => a.PlanSlot).ToList();
                 var top = n == spec.Floors;
-                yield return new FloorInput(spec.Code, n, top ? spec.TopDepth : FloorPlanMath.Depth, top ? spec.Top : spec.Footprint,
+                yield return new FloorInput(spec.Code, n, (RichTowerBlocksSeeder.BlockWidth - PlanGenerator.SectionCorridor) / 2, top ? spec.Top : spec.Footprint,
                     homes.Select(a => (double)a.Area).ToArray(), homes.Select(a => a.Rooms).ToArray());
             }
         }
@@ -51,11 +51,14 @@ public class PlanGeneratorTests
             var where = $"{block}, этаж {floor}, позиция {slot} ({f.Rooms[slot]} комн., {f.Areas[slot]} м²)";
             Assert.True(Math.Abs(unit.Area - f.Areas[slot]) <= 0.06, where + ": контур = площади из API");
             Assert.InRange(plan.Rooms.Sum(r => r.Area), f.Areas[slot] * 0.99, f.Areas[slot] * 1.01);
-            Assert.Empty(PlanGenerator.Check(unit, plan, f.Rooms[slot]).Select(e => where + ": " + e));
-            Assert.True(plan.Rooms.Single(r => r.Key == "hall").Area <= f.Areas[slot] * 0.10 + 1e-6, where + ": прихожая ≤ 10 %");
+            // правила версии 2 (решение владельца 24.12): прямые углы, комнаты-прямоугольники, размеры в чистоте, пропорция
+            Assert.NotNull(unit.Sec);
+            Assert.Empty(PlanGenerator.CheckV2(plan, f.Rooms[slot]).Select(e => where + ": " + e));
             signatures.Add(string.Join("|", plan.Rooms.Select(r => r.Key + ":" + r.Area.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))));
         }
-        Assert.Equal(units.Count, signatures.Count);
+        // на типовом этаже у квартир разные площади — разные планы; 4 одинаковых пентхауса блока B — одинаковые
+        // квартиры одной площади и числа комнат в секции получают один план; разных — столько, сколько разных квартир
+        Assert.Equal(f.Areas.Zip(f.Rooms).Select(x => $"{x.First}:{x.Second}").Distinct().Count(), signatures.Count);
     }
 
     // Реальная типология (м²): студия 26–36, 1-комн. 38–52, 2-комн. 58–78, 3-комн. 82–110, 4-комн. 115–160 (в блоке C угловые

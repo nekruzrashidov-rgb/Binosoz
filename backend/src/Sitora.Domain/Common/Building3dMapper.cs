@@ -97,26 +97,18 @@ public static class Building3dMapper
         var rooms = apartments.Select(a => a.Rooms).ToArray();
         if (footprint is { Count: >= 3 })
             return new PlanInput(depth, footprint.Select(p => p.ToArray()).ToArray(), areas, rooms, false);
-        var (ring, d) = RectFootprint(areas.Sum(), depth);
+        var (ring, d) = RectFootprint(areas);
         return new PlanInput(d, ring, areas, rooms, true);
     }
 
-    // Прямоугольный этаж, полоса квартир глубиной depth вдоль всего периметра (коридор внутри) с площадью total:
-    // 2·D·(L + W) − 4·D² = total, ширина W = 2·D + 2 (коридор 2 м). Маленький этаж — квадрат; совсем маленький — полоса мельче.
-    public static (double[][] Ring, double Depth) RectFootprint(double total, double depth)
+    // Контура нет — оценка по площадям: коридорная секция (решение владельца 24.12) — прямоугольник 16 м в глубину (квартиры
+    // по 7 м, коридор 2 м), длина — сколько нужно рядам с лифтами и лестницей (PlanGenerator.SectionLength).
+    public static (double[][] Ring, double Depth) RectFootprint(IReadOnlyList<double> areas)
     {
-        var d = depth;
-        var w = 2 * d + 2;
-        var l = (total + 4 * d * d) / (2 * d) - w;
-        if (l < w)
-        {
-            if (total <= 4 * d * d * 1.05)
-                d = Math.Round(0.45 * Math.Sqrt(total), 2);
-            w = l = (total + 4 * d * d) / (4 * d);
-        }
-        l = Math.Round(l, 2);
-        w = Math.Round(w, 2);
-        return ([[0, 0], [l, 0], [l, w], [0, w]], d);
+        const double width = 16;
+        var d = (width - PlanGenerator.SectionCorridor) / 2;
+        var l = Math.Ceiling(PlanGenerator.SectionLength(areas, d) * 100) / 100;
+        return ([[0, 0], [l, 0], [l, width], [0, width]], d);
     }
 
     // ---------- чтение полей ----------

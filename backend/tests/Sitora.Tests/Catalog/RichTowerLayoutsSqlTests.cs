@@ -66,7 +66,9 @@ public class RichTowerLayoutsSqlTests(ProdLikeFactory factory) : IClassFixture<P
 
         // Повторный запуск — без изменений.
         await SeedSqlDb.ExecAsync(cs, block);
-        await SeedSqlDb.ExecAsync(cs, sql);
+        // весь seed.sql: блок формы (решение владельца 24.12) не применяется, пока у проданной квартиры площадь не из сида
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => SeedSqlDb.ExecAsync(cs, sql));
+        Assert.Contains("Форма блоков не применена", ex.Message, StringComparison.Ordinal);
         Assert.Equal(auditBefore + 1, int.Parse(await SeedSqlDb.ScalarAsync(cs, "SELECT count(*) FROM \"AuditLog\" WHERE \"Entity\" = 'Apartment' AND \"Action\" = 'Updated'")));
         Assert.Equal(Organization.DefaultId.ToString(), await SeedSqlDb.ScalarAsync(cs, $"SELECT \"OrganizationId\"::text FROM \"AuditLog\" WHERE \"EntityId\" = '{free}' AND \"Action\" = 'Updated'"));
         Assert.Equal(nameof(ApartmentKind.Residential), await SeedSqlDb.ScalarAsync(cs, $"SELECT \"Kind\" FROM \"Apartments\" WHERE \"Id\" = '{free}'"));

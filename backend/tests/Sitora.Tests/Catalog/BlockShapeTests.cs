@@ -39,15 +39,18 @@ public class BlockShapeTests(SitoraApiFactory factory) : IClassFixture<SitoraApi
     private static async Task<string> CodeAsync(HttpResponseMessage r) => (await ErrorAsync(r)).Code;
 
     [Fact]
-    public async Task Seed_Creates3Blocks_22_20_20_NotRectangles_AtLeast20mApart_WithSitePlan()
+    public async Task Seed_Creates3Blocks_22_20_20_Rectangles_AtLeast20mApart_WithSitePlan()
     {
-        var blocks = await BlocksAsync();
+        // (другой тест класса меняет порядок блоков — по букве)
+        var blocks = (await BlocksAsync()).OrderBy(b => b.BlockCode, StringComparer.Ordinal).ToList();
         Assert.Equal(["A", "B", "C"], blocks.Select(b => b.BlockCode));
         Assert.Equal([22, 20, 20], blocks.Select(b => b.FloorsCount));
         foreach (var b in blocks)
         {
-            // Формы — не прямоугольники: больше 4 вершин или скругления.
-            Assert.True(b.Footprint!.Count > 4 || b.Footprint.Any(p => p.Length > 2), b.BlockCode);
+            // Форма — простая (решение владельца 24.12): прямоугольник 16 м в глубину, без скруглений — коридорная секция.
+            Assert.Equal(4, b.Footprint!.Count);
+            Assert.DoesNotContain(b.Footprint, p => p.Length > 2);
+            Assert.NotNull(PlanGenerator.Section(b.Footprint, [50, 50], false));
             Assert.True(PlanGeometry.IsSimple(PlanGeometry.Vertices(b.Footprint)), b.BlockCode);
             // Уступ — на последнем этаже (пентхаусы), внутри контура.
             var top = Assert.Single(b.Setbacks!);
@@ -97,11 +100,11 @@ public class BlockShapeTests(SitoraApiFactory factory) : IClassFixture<SitoraApi
             new { blockCode = "B", sortOrder = 2, footprint = b.Footprint, sitePosition = new { x, y, rotationDeg = 0 }, setbacks = setbacks ?? b.Setbacks };
 
         // На месте блока A — пересечение.
-        var overlap = await content.PutAsJsonAsync($"/api/v1/buildings/{b.Id}/shape", Shape(-80, -45));
+        var overlap = await content.PutAsJsonAsync($"/api/v1/buildings/{b.Id}/shape", Shape(-80, -40));
         Assert.Equal(HttpStatusCode.BadRequest, overlap.StatusCode);
         Assert.Equal("blocks_overlap", await CodeAsync(overlap));
         // В 10 м от блока A — меньше 20 м.
-        var close = await content.PutAsJsonAsync($"/api/v1/buildings/{b.Id}/shape", Shape(-41, -50));
+        var close = await content.PutAsJsonAsync($"/api/v1/buildings/{b.Id}/shape", Shape(-46.8, -40));
         Assert.Equal(HttpStatusCode.BadRequest, close.StatusCode);
         var (closeCode, closeDetail) = await ErrorAsync(close);
         Assert.Equal("blocks_too_close", closeCode);
@@ -136,13 +139,19 @@ public class BlockShapeTests(SitoraApiFactory factory) : IClassFixture<SitoraApi
         Assert.Equal("C", guest.GetProperty("blockCode").GetString());
         Assert.Equal(7, guest.GetProperty("sortOrder").GetInt32());
         Assert.Equal(c.SitePosition.X + 5, guest.GetProperty("sitePosition").GetProperty("x").GetDouble());
-        Assert.True(guest.GetProperty("footprint").GetArrayLength() > 4);
+        Assert.Equal(4, guest.GetProperty("footprint").GetArrayLength());
         Assert.True(await factory.WithDbAsync(db => db.AuditLogs.AnyAsync(a => a.EntityId == c.Id && a.Action == "ShapeUpdated")));
 
         Assert.Equal(HttpStatusCode.OK, (await content.PutAsJsonAsync($"/api/v1/buildings/{c.Id}/shape", new { blockCode = "C" })).StatusCode);
         var plain = await factory.CreateClient().GetFromJsonAsync<JsonElement>($"/api/v1/buildings/{c.Id}");
         Assert.False(plain.TryGetProperty("footprint", out _));
         Assert.False(plain.TryGetProperty("sitePosition", out _));
+
+        // блок C — как был: другие тесты класса смотрят на форму сида
+        Assert.Equal(HttpStatusCode.OK, (await content.PutAsJsonAsync($"/api/v1/buildings/{c.Id}/shape", new
+        {
+            blockCode = "C", sortOrder = c.SortOrder, footprint = c.Footprint, sitePosition = c.SitePosition, setbacks = c.Setbacks
+        })).StatusCode);
     }
 
     [Fact]

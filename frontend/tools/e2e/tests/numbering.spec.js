@@ -7,14 +7,15 @@ const { mockComplex, BLOCKS } = require('./complex-mock');
 test.describe('numbering of the blocks', () => {
   test.setTimeout(120000);
 
-  test('the first number of a floor is the unit nearest to the lift hall, the ring goes clockwise', async ({ page }) => {
+  // The simple form (решение владельца 24.12): the numbers stay as they were (start slots of the seed), the positions of a
+  // corridor section go clockwise around its corridor; the lifts are in the middle of the first row, not by the first number.
+  test('the positions of a floor go clockwise around the corridor; the numbering keeps its start slots', async ({ page }) => {
     await mockComplex(page);
     await page.goto('/apartments');
     await page.waitForFunction(() => window.S && window.S.geom && window.S.geom.floor);
     const res = await page.evaluate((blocks) => blocks.map((b) => {
       const near = (fp, areas, depth) => {
-        const f = window.S.geom.floor(fp, areas, { depth, lifts: 3 }); const c = f.core.center;
-        const d = f.units.map((u) => Math.min(...u.poly.map((p) => Math.hypot(p.x - c.x, p.y - c.y))));
+        const f = window.S.geom.floor(fp, areas, { depth, lifts: 3 }); const c = f.corridor.reduce((s, p) => ({ x: s.x + p.x / f.corridor.length, y: s.y + p.y / f.corridor.length }), { x: 0, y: 0 });
         // Winding of the unit centres around the core in plan coordinates (y down): +1 turn — clockwise on the plan.
         const cen = f.units.map((u) => u.poly.reduce((s, p) => ({ x: s.x + p.x / u.poly.length, y: s.y + p.y / u.poly.length }), { x: 0, y: 0 }));
         let turn = 0;
@@ -22,14 +23,15 @@ test.describe('numbering of the blocks', () => {
           const a0 = Math.atan2(cen[i].y - c.y, cen[i].x - c.x); const a1 = Math.atan2(cen[(i + 1) % cen.length].y - c.y, cen[(i + 1) % cen.length].x - c.x);
           let da = a1 - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; turn += da;
         }
-        return { start: d.indexOf(Math.min(...d)), clockwise: Math.round(turn / (2 * Math.PI)) === 1 };
+        return { units: f.units.length, clockwise: Math.round(turn / (2 * Math.PI)) === 1 };
       };
-      return { code: b.code, typ: near(b.footprint, b.areas, 7), top: near(b.top, [1, 1, 1, 1], b.depth) };
+      return { code: b.code, typ: near(b.footprint, b.areas, 7), top: near(b.top, b.topAreas, b.depth) };
     }), BLOCKS);
     for (const r of res) {
       const b = BLOCKS.find((x) => x.code === r.code);
-      expect(r.typ, r.code).toEqual({ start: b.start, clockwise: true });
-      expect(r.top, r.code + ' top').toEqual({ start: b.topStart, clockwise: true });
+      expect(r.typ, r.code).toEqual({ units: 8, clockwise: true });
+      expect(r.top, r.code + ' top').toEqual({ units: 4, clockwise: true });
+      expect([b.start, b.topStart], r.code).toEqual({ A: [4, 1], B: [5, 2], C: [6, 2] }[r.code]);
     }
   });
 

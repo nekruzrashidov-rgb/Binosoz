@@ -122,7 +122,9 @@ Binosoz/
         ├── masolehho-crm-script.js    ← CRM «Материалы»: по этажам и квартирам, итоги, форма (вкладка «Стройки»; у бухгалтера — свой пункт)
         ├── hamyon-script.js           ← демо-кошелёк: вкладка кабинета «Кошелёк» и CRM «Кошельки»
         ├── planirovki-data.js         ← планировки: своя у каждой квартиры блока — генератор внутри её контура (S.plans.generate,
-        │                                 на сервере тот же — PlanGenerator.cs, эталон plans-golden.json), типовые — для дома без блоков
+        │                                 на сервере тот же — PlanGenerator.cs, эталон plans-golden.json), типовые — для дома без блоков;
+        │                                 блок-прямоугольник — коридорная секция 16 м (S.geom.section): комнаты прямоугольные, размеры
+        │                                 в чистоте и пропорция 1 : 2,2 (checkV2 = PlanGenerator.CheckV2; docs/DECISIONS.md «Форма блоков — простая»)
         ├── galereya-script.js, dar-borai-mo-script.js ← /gallery (фото Душанбе + планировки), /about
         ├── eko-pasport-script.js   ← «зелёная» часть (S.eco): эко-паспорт, расходы на энергию, «Зелёный эффект», формы CRM
         ├── siyosati-mahfiyat-script.js ← /privacy: политика конфиденциальности (тексты privacy.*; сверять с кодом при изменениях)
@@ -138,6 +140,7 @@ Binosoz/
         ├── offline-lang.js            ← язык offline.html без API (в прекэше Service Worker)
         ├── rich.js                    ← главная: знак комплекса, переключатель «День / Вечер / Ночь» (кадры тура), ссылки в 3D-тур
         ├── rich-tour-boot.js          ← tour.html: тексты tour.*, проверка WebGL, данные S.api, прогресс, ленивый бандл; хук window.RT
+        ├── rich-site.js               ← участок 3D-тура из базы (RT.site): блоки по sitePosition и контурам с уступами, двор из sitePlan, квартиры этажа
         └── rich-tour.js               ← бандл тура ChatGPT (Three.js r180 внутри, без исходника; отформатирован prettier) —
                                           только tour.html; docs/DECISIONS.md «Rich Tower: дизайн ChatGPT…»
     └── tools/                  ← только разработка, НЕ публикуется (.vercelignore, .dockerignore):
@@ -146,6 +149,7 @@ Binosoz/
         ├── check-contrast.js      проверка контраста WCAG AA
         ├── qr/                    QR-код сайта в SVG: cd frontend/tools/qr && npm ci && npm run build
         ├── renders/               кадры 3D-модели для сайта: serve-web на 5500, затем node frontend/tools/renders/render.mjs
+        ├── blender/               чертежи и сцены квартир; lib/plan-record.mjs — запись плана и мебель (один источник с 3D-туром)
         ├── context/build.mjs      окружение дома из OSM: node frontend/tools/context/build.mjs --id <id> --lat .. --lon ..
         └── e2e/                   Playwright: cd frontend/tools/e2e && npm ci && npm test
 ```

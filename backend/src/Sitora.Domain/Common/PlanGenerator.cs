@@ -12,13 +12,25 @@ public static class PlanGenerator
 
     public sealed record Station(P O, P I, double S);
 
-    public sealed record Unit(IReadOnlyList<P> Poly, IReadOnlyList<(P A, P B)> Facade, IReadOnlyList<Station> Stations, double Depth, double Area);
+    // Sec — квартира коридорной секции (прямоугольный блок, решение владельца 24.12): F вдоль фасада × D до коридора, O — угол
+    // на фасаде, U — вдоль фасада, N — внутрь; EndStart/EndEnd — торец ряда (торцевая стена — тоже фасад).
+    public sealed record SectionInfo(double F, double D, P O, P U, P N, bool EndStart, bool EndEnd);
+
+    public sealed record Unit(IReadOnlyList<P> Poly, IReadOnlyList<(P A, P B)> Facade, IReadOnlyList<Station> Stations, double Depth, double Area, SectionInfo? Sec = null);
 
     public sealed record Room(string Key, IReadOnlyList<P> Poly, double Area);
 
     public sealed record Door(int A, int B, double Width, bool Open);
 
-    public sealed record Plan(IReadOnlyList<Room> Rooms, IReadOnlyList<Door> Doors, int Variant, bool Mirror);
+    // Local — у квартиры секции: комнаты в её собственной системе (x вдоль фасада, y от фасада), F × D, рёбра-фасады контура
+    // [(0,0),(F,0),(F,D),(0,D)] — для проверок CheckV2.
+    public sealed record Plan(IReadOnlyList<Room> Rooms, IReadOnlyList<Door> Doors, int Variant, bool Mirror)
+    {
+        public IReadOnlyList<Room>? Local { get; init; }
+        public IReadOnlyList<int>? FacadeEdges { get; init; }
+        public double F { get; init; }
+        public double D { get; init; }
+    }
 
     private const double Hall = 1.4, Wet = 2.4, StudioWet = 1.8, KitchenOverHall = 1.3, Bedroom = 3.0, Dressing = 1.3, DoorWidth = 0.9;
     private static readonly HashSet<string> Inner = ["hall", "bath", "wc", "dressing"];
@@ -29,7 +41,104 @@ public static class PlanGenerator
     // кусков: вдоль ребра фасада точка коридора — основание перпендикуляра (у выпуклого угла она стоит в углу коридора, фасад
     // обходит угол), у вогнутого угла стоит точка фасада, а точка коридора обходит внутренний угол. Разрез между квартирами —
     // по перпендикуляру к фасаду или по лучу из угла, никогда не наискось; куски замощают полосу без остатка.
-    public static IReadOnlyList<Unit> Band(IReadOnlyList<double[]> footprint, double depth, IReadOnlyList<double> shares)
+    public static IReadOnlyList<Unit> Band(IReadOnlyList<double[]> footprint, double depth, IReadOnlyList<double> shares) =>
+        Section(footprint, shares, false)?.Units ?? BandRing(footprint, depth, shares);
+
+    // ---------- коридорная секция (S.geom.section) ----------
+
+    // Блок простой формы — прямоугольник: два ряда квартир вдоль длинных фасадов, коридор 2 м между ними по всей длине, лифты
+    // в середине первого ряда, лестница напротив во втором (каждое — в своём слоте глубиной ряда). Квартира — прямоугольник
+    // глубиной ряда; у крайних в ряду торцевая стена — тоже фасад. Позиции — по часовой: первый ряд от вершины 0, второй назад.
+    // Разбиение на ряды — ближе всего по длине (лифты 7 м, лестница 3,2); длиннее контур — запас слотам лифтов и лестницы,
+    // короче — квартиры сжимаются. fill — доли (магазины подиума): ряды заполняются. Сайт — то же (geometriya-blok-script.js).
+    public const double SectionCorridor = 2, SectionLifts = 7, SectionStairs = 3.2;
+
+    public sealed record SectionLayout(IReadOnlyList<Unit> Units, double Length, double Width, double Depth, double LiftsWidth, double StairsWidth);
+
+    public static SectionLayout? Section(IReadOnlyList<double[]> footprint, IReadOnlyList<double> shares, bool fill)
+    {
+        if (footprint.Count != 4 || footprint.Any(p => p.Length > 2 && p[2] > 0)) return null;
+        var pts = footprint.Select(p => new P(p[0], p[1])).ToList();
+        for (var i = 0; i < 4; i++)
+        {
+            var (a, b, c) = (pts[i], pts[(i + 1) % 4], pts[(i + 2) % 4]);
+            var (ux, uy, vx, vy) = (b.X - a.X, b.Y - a.Y, c.X - b.X, c.Y - b.Y);
+            var (la, lb) = (Math.Sqrt(ux * ux + uy * uy), Math.Sqrt(vx * vx + vy * vy));
+            if (la < 1e-6 || lb < 1e-6 || Math.Abs((ux * vx + uy * vy) / la / lb) > 1e-6) return null;
+        }
+        var k0 = Dist(pts[0], pts[1]) >= Dist(pts[1], pts[2]) - 1e-9 ? 0 : 1;
+        var q = Enumerable.Range(0, 4).Select(i => pts[(i + k0) % 4]).ToList();
+        var (len, wid) = (Dist(q[0], q[1]), Dist(q[1], q[2]));
+        var u = new P((q[1].X - q[0].X) / len, (q[1].Y - q[0].Y) / len);
+        var nn = new P((q[3].X - q[0].X) / wid, (q[3].Y - q[0].Y) / wid);
+        var d = (wid - SectionCorridor) / 2;
+        var count = shares.Count;
+        double Sum(int from, int to) { double t = 0; for (var i = from; i < to; i++) t += shares[i]; return t; }
+        var m = 1;
+        var bestScore = double.MaxValue;
+        for (var qq = 1; qq < count; qq++)
+        {
+            var sc = Math.Abs((Sum(0, qq) - Sum(qq, count)) / d + SectionLifts - SectionStairs);
+            if (sc < bestScore - 1e-9) { bestScore = sc; m = qq; }
+        }
+        if (count < 2) m = count;
+        var (sa, sb) = (Sum(0, m), Sum(m, count));
+        var k = Math.Min(sa > 0 ? (len - SectionLifts) / sa : double.MaxValue, sb > 0 ? (len - SectionStairs) / sb : double.MaxValue);
+        if (!fill) k = Math.Min(k, 1 / d);
+        var (liftsW, stairsW) = (len - sa * k, len - sb * k);
+        P AtA(double sx, double t) => new(q[0].X + u.X * sx + nn.X * t, q[0].Y + u.Y * sx + nn.Y * t);
+        P AtB(double sx, double t) => new(q[2].X - u.X * sx - nn.X * t, q[2].Y - u.Y * sx - nn.Y * t);
+        var liftAt = m / 2;
+        double x0 = 0;
+        for (var i = 0; i < liftAt; i++) x0 += shares[i] * k;
+        var liftMid = x0 + liftsW / 2;
+        var (stairAt, bestD, acc) = (0, double.MaxValue, 0.0);
+        for (var j = 0; j <= count - m; j++)
+        {
+            var mid = len - (acc + stairsW / 2);
+            if (Math.Abs(mid - liftMid) < bestD) { bestD = Math.Abs(mid - liftMid); stairAt = j; }
+            if (j < count - m) acc += shares[m + j] * k;
+        }
+        var units = new List<Unit>();
+        void Row(int i0, int i1, Func<double, double, P> at, int slotAt, double slotW, P dir, P inward)
+        {
+            double s0 = 0;
+            for (var i = i0; i <= i1; i++)
+            {
+                if (i - i0 == slotAt) s0 += slotW;
+                if (i == i1) break;
+                var w = shares[i] * k;
+                var s1 = s0 + w;
+                var st = new List<Station> { new(at(s0, 0), at(s0, d), 0), new(at(s1, 0), at(s1, d), w) };
+                var facade = new List<(P A, P B)>();
+                if (s0 < 1e-6) facade.Add((at(0, d), at(0, 0)));
+                facade.Add((st[0].O, st[1].O));
+                if (s1 > len - 1e-6) facade.Add((at(len, 0), at(len, d)));
+                var poly = new List<P> { st[0].O, st[1].O, st[1].I, st[0].I };
+                units.Add(new Unit(poly, facade, st, d, w * d, new SectionInfo(w, d, at(s0, 0), dir, inward, s0 < 1e-6, s1 > len - 1e-6)));
+                s0 = s1;
+            }
+        }
+        Row(0, m, AtA, liftAt, liftsW, u, nn);
+        Row(m, count, AtB, stairAt, stairsW, new P(-u.X, -u.Y), new P(-nn.X, -nn.Y));
+        return new SectionLayout(units, len, wid, d, liftsW, stairsW);
+    }
+
+    // Длина секции, которая вмещает квартиры этих площадей (глубина ряда d) с лифтами и лестницей — то же разбиение, что в Section.
+    public static double SectionLength(IReadOnlyList<double> areas, double d)
+    {
+        double Sum(int from, int to) { double t = 0; for (var i = from; i < to; i++) t += areas[i]; return t; }
+        var (m, best) = (1, double.MaxValue);
+        for (var q = 1; q < areas.Count; q++)
+        {
+            var sc = Math.Abs((Sum(0, q) - Sum(q, areas.Count)) / d + SectionLifts - SectionStairs);
+            if (sc < best - 1e-9) { best = sc; m = q; }
+        }
+        if (areas.Count < 2) m = areas.Count;
+        return Math.Max(Sum(0, m) / d + SectionLifts, Sum(m, areas.Count) / d + SectionStairs);
+    }
+
+    private static IReadOnlyList<Unit> BandRing(IReadOnlyList<double[]> footprint, double depth, IReadOnlyList<double> shares)
     {
         var ring = FloorPlanMath.Ring(footprint).Select(p => new P(p.X, p.Y)).ToList();
         var n = ring.Count;
@@ -243,6 +352,7 @@ public static class PlanGenerator
     // первый вариант, сторона по чётности позиции).
     public static Plan Generate(Unit unit, int rooms, int slot)
     {
+        if (unit.Sec is not null) return SectionGenerate(unit, rooms, slot % 2 == 1);
         var n = Math.Clamp(rooms, 0, 4);
         var count = n >= 2 ? n : 1;
         var preferMirror = slot % 2 == 1;
@@ -380,6 +490,276 @@ public static class PlanGenerator
         }
         return new Plan(roomList, doors, variant, mirror);
     }
+
+
+    // ---------- квартира коридорной секции (S.plans: sectionPlan, checkV2) ----------
+
+    // Минимальные размеры в чистоте — между готовыми стенами (решение владельца 24.12, как в нормах): кухня 1,8; прихожая 1,4
+    // у входа; коридор в квартире 0,9; уборная 0,8 (от 1,2 в глубину); санузел 1,5 × 1,7 с ванной или 1,2 × 1,5 с душем;
+    // спальня 2,4; гостиная 3,0; комната однокомнатной (и студии) 2,8; жилая комната не длиннее 1 : 2,2. Генератор задаёт
+    // комнаты по осям стен с 0,2 м на стены.
+    public const double ClearKitchen = 1.8, ClearHall = 1.4, ClearCorridor = 0.9, ClearBedroom = 2.4, ClearLiving = 3.0, ClearSingle = 2.8,
+        TubShort = 1.5, TubLong = 1.7, ShowerShort = 1.2, ShowerLong = 1.5, RoomRatio = 2.2, WallsAllowance = 0.2, HallDepth = 1.6;
+
+    private static bool IsLiving(string key) => key.StartsWith("bedroom", StringComparison.Ordinal) || key == "living";
+
+    public static double ClearMin(string key, int rooms) => key switch
+    {
+        "kitchen" => ClearKitchen,
+        "bath" or "bath2" => ShowerShort,
+        "hall" => ClearCorridor,
+        _ when IsLiving(key) => rooms <= 1 ? ClearSingle : key == "living" ? ClearLiving : ClearBedroom,
+        _ => 0,
+    };
+
+    // walls — сколько берут стены по сторонам: между комнатами 0,12, у межквартирной 0,16, у торцевой (фасад) 0,26
+    private static double MinW(string key, int rooms, double walls = WallsAllowance) =>
+        (key is "bath" or "bath2" ? TubShort + 0.1 : key == "hall" ? ClearHall : key == "dining" ? ClearBedroom : ClearMin(key, rooms)) + walls;
+
+    private static Plan SectionGenerate(Unit unit, int rooms, bool mirror)
+    {
+        var g = SectionPlan(unit, rooms, mirror, false);
+        if (rooms < 2) return g;
+        var e1 = CheckV2(g, rooms).Count;
+        if (e1 == 0) return g;
+        var g2 = SectionPlan(unit, rooms, mirror, true);
+        return CheckV2(g2, rooms).Count <= e1 ? g2 : g;
+    }
+
+    public static Plan SectionPlan(Unit unit, int rooms, bool mirrorWish, bool open0)
+    {
+        var sec = unit.Sec!;
+        var (f, d, n, h) = (sec.F, sec.D, Math.Clamp(rooms, 0, 4), HallDepth);
+        var mirror = sec.EndStart || (!sec.EndEnd && mirrorWish);
+        var cells = new List<(string Key, double X0, double Y0, double X1, double Y1)>();
+        const double r = RoomRatio;
+        var deep = d - h;
+        var open = open0 && n >= 2;
+        if (n == 0)
+        {
+            var wbS = Math.Max(MinW("bath", n), Math.Min(2.0, f * 0.4));
+            var dfS = d - Math.Max(TubLong + WallsAllowance, Math.Min(2.8, 4.2 / wbS));
+            cells.Add(("living", 0, 0, f, dfS));
+            cells.Add(("bath", 0, dfS, wbS, d));
+            cells.Add(("hall", wbS, dfS, f, d));
+        }
+        else
+        {
+            var bathD = Math.Min(2.8, Math.Max(TubLong + WallsAllowance + 0.1, d - 5.6));
+            var df = d - bathD;
+            var kTarget = Math.Max(9, Math.Min(13, unit.Area * 0.13));
+            var bay = ClearCorridor + Thick.Inner;
+            var wb = MinW("bath", n);
+            var wk = Math.Max(MinW("kitchen", n), Math.Max(kTarget / df, open ? wb : wb + bay));
+            var bDepth = bathD;
+            var endWalls0 = sec.EndStart || sec.EndEnd ? Thick.Inner / 2 + Thick.Outer / 2 + 0.01 : Thick.Inner / 2 + Thick.Party / 2 + 0.01;
+            if (n == 1 && f - wk < MinW("bedroom", n, endWalls0))
+            {
+                wb = ShowerShort + Thick.Inner / 2 + Thick.Party / 2 + 0.14;
+                wk = Math.Max(MinW("kitchen", n), Math.Max(kTarget / df, wb + bay));
+                bDepth = Math.Max(bathD, 2.4);
+            }
+            var beds = n == 1 ? new List<string> { "bedroom" } : new[] { "bedroom", "bedroom2", "bedroom3" }.Take(n - 1).ToList();
+            var endKey = n == 1 ? "bedroom" : open ? beds[^1] : "living";
+            var over = n == 1 ? new List<string>() : open ? new List<string> { "living" }.Concat(beds.Take(beds.Count - 1)).ToList() : beds;
+            double RatioMin(double depth) => (depth - WallsAllowance) / r + WallsAllowance;
+            var bedW = Math.Max(Math.Max(MinW("bedroom", n), RatioMin(deep)), 3.0);
+            var rest = f - wk - over.Sum(k => k == "living" ? Math.Max(MinW("living", n), RatioMin(deep)) : bedW);
+            var endFull = rest >= d / r;
+            var endDepth = endFull ? d : deep;
+            var bw = bedW;
+            var endWalls = sec.EndStart || sec.EndEnd ? Thick.Inner / 2 + Thick.Outer / 2 + 0.01 : Thick.Inner / 2 + Thick.Party / 2 + 0.01;
+            var endMin = Math.Max(MinW(endKey, n, endWalls), RatioMin(endDepth));
+            double OwMin(string k) => Math.Max(MinW(k, n), RatioMin(deep));
+            if (rest < endMin && over.Count > 0)
+            {
+                bw = Math.Max(Math.Max(MinW("bedroom", n), RatioMin(deep)), (f - wk - endMin) / over.Count);
+            }
+            var dk = d - bDepth;
+            cells.Add(("kitchen", 0, 0, wk, dk));
+            cells.Add(("bath", 0, dk, open ? wk : wb, d));
+            if (!open && wk - wb > 1e-6) cells.Add(("hall", wb, dk, wk, d));
+            var x = wk;
+            foreach (var k in over)
+            {
+                var w = k == "living" ? Math.Max(OwMin("living"), f - x - (over.Count - 1) * bw - endMin) : bw;
+                cells.Add((k, x, 0, x + w, deep));
+                cells.Add(("hall", x, deep, x + w, d));
+                x += w;
+            }
+            var ew = f - x;
+            // (и когда гостиная заняла бы больше 40 % квартиры: столовая берёт всё сверх 35 %)
+            var liveW = 0.35 * unit.Area / endDepth;
+            if (endKey == "living" && (ew > endDepth * r || (n >= 3 && ew > 0.4 * unit.Area / endDepth)))
+            {
+                var dw = Math.Max(MinW("dining", n), Math.Max(ew > endDepth * r ? ew - endDepth * r + 0.5 : 0, ew - liveW));
+                cells.Add(("dining", x, 0, x + dw, endDepth));
+                if (!endFull) cells.Add(("hall", x, deep, x + dw, d));
+                x += dw;
+            }
+            cells.Add((endKey, x, 0, f, endDepth));
+            if (!endFull) cells.Add(("hall", x, deep, f, d));
+        }
+        double X(double v) => mirror ? f - v : v;
+        List<(double S, double D)> RectP((string Key, double X0, double Y0, double X1, double Y1) c)
+        {
+            var (a, b) = (X(c.X0), X(c.X1));
+            var (x0, x1) = (Math.Min(a, b), Math.Max(a, b));
+            return [(x0, c.Y0), (x1, c.Y0), (x1, c.Y1), (x0, c.Y1)];
+        }
+        var xs = new[] { 0.0, f }.Concat(cells.SelectMany(c => new[] { X(c.X0), X(c.X1) })).OrderBy(v => v).ToList();
+        xs = xs.Where((v, i) => i == 0 || v - xs[i - 1] > 1e-9).ToList();
+        var ys = new[] { 0.0, d }.Concat(cells.SelectMany(c => new[] { c.Y0, c.Y1 })).OrderBy(v => v).ToList();
+        ys = ys.Where((v, i) => i == 0 || v - ys[i - 1] > 1e-9).ToList();
+        var local = new List<(string Key, List<(double S, double D)> Poly)>();
+        foreach (var c in cells.Where(c => c.Key != "hall")) local.Add((c.Key, RectP(c)));
+        var hallCells = cells.Where(c => c.Key == "hall").ToList();
+        if (hallCells.Count > 0)
+        {
+            var segs = new List<((double S, double D) A, (double S, double D) B)>();
+            foreach (var c in hallCells)
+            {
+                var pts = RectP(c);
+                for (var e = 0; e < 4; e++) segs.AddRange(SplitEdge(pts[e], pts[(e + 1) % 4], xs.ToArray(), ys));
+            }
+            local.Add(("hall", TracePoly(segs)));
+        }
+        P ToBlock((double S, double D) q) => new(sec.O.X + sec.U.X * q.S + sec.N.X * q.D, sec.O.Y + sec.U.Y * q.S + sec.N.Y * q.D);
+        var roomList = local.Select(l => new Room(l.Key, l.Poly.Select(ToBlock).ToList(), Area(l.Poly.Select(q => new P(q.S, q.D)).ToList()))).ToList();
+        var localRooms = local.Select(l => new Room(l.Key, l.Poly.Select(q => new P(q.S, q.D)).ToList(), Area(l.Poly.Select(q => new P(q.S, q.D)).ToList()))).ToList();
+        int Idx(string k) => roomList.FindIndex(q => q.Key == k);
+        var hallI = Idx("hall");
+        var doors = new List<Door>();
+        for (var i = 0; i < roomList.Count; i++)
+        {
+            if (i == hallI) continue;
+            var key = roomList[i].Key;
+            if (key == "dining") { doors.Add(new Door(hallI, i, DoorWidth, false)); doors.Add(new Door(i, Idx("living"), 0, true)); continue; }
+            if (key == "kitchen" && open && !(hallI >= 0 && CommonEdge(localRooms[hallI].Poly, localRooms[i].Poly) >= 0.05)) { doors.Add(new Door(i, Idx("living"), 0, true)); continue; }
+            if (key == "living" && Idx("dining") >= 0 && !(hallI >= 0 && CommonEdge(localRooms[hallI].Poly, localRooms[i].Poly) >= 0.05)) continue;
+            doors.Add(new Door(hallI, i, key == "bath" ? 0.8 : DoorWidth, false));
+        }
+        var facade = new List<int> { 0 };
+        if (sec.EndEnd) facade.Add(1);
+        if (sec.EndStart) facade.Add(3);
+        return new Plan(roomList, doors, 0, mirror) { Local = localRooms, FacadeEdges = facade.Distinct().Order().ToList(), F = f, D = d };
+    }
+
+    // Правила плана секции (сайт — checkV2): стены под прямым углом, каждая комната — прямоугольник (прихожая может быть «Г»),
+    // размеры в чистоте, жилая комната не длиннее 1 : 2,2, окно у жилых комнат и кухни (они у фасада), двери.
+    public sealed record RoomSize(string Key, double Area, double Axis, double Clear, double? Long, double? Ratio);
+
+    public static List<string> CheckV2(Plan plan, int rooms) => CheckV2(plan, rooms, out _);
+
+    public static List<string> CheckV2(Plan plan, int rooms, out List<RoomSize> sizes)
+    {
+        var errs = new List<string>();
+        sizes = [];
+        if (plan.Local is null) { errs.Add("notSection"); return errs; }
+        var (f, d) = (plan.F, plan.D);
+        var outline = new List<P> { new(0, 0), new(f, 0), new(f, d), new(0, d) };
+        var facadeEdges = plan.FacadeEdges!.Select(i => (outline[i], outline[(i + 1) % 4])).ToList();
+        double Half(P a, P b)
+        {
+            var onOut = outline.Select((q, i) => (q, outline[(i + 1) % 4])).Any(e => Overlap(e.Item1, e.Item2, a, b) >= 0.05);
+            if (!onOut) return Thick.Inner / 2;
+            return facadeEdges.Any(e => Overlap(e.Item1, e.Item2, a, b) >= 0.05) ? Thick.Outer / 2 : Thick.Party / 2;
+        }
+        foreach (var r in plan.Local)
+        {
+            var pts = r.Poly;
+            var square = pts.Select((q, i) => (q, pts[(i + 1) % pts.Count])).All(e => Math.Abs(e.Item1.X - e.Item2.X) < 1e-6 || Math.Abs(e.Item1.Y - e.Item2.Y) < 1e-6);
+            if (!square) errs.Add("slanted:" + r.Key);
+            var rect = pts.Count == 4 && square;
+            if (!rect && r.Key != "hall") errs.Add("notRect:" + r.Key);
+            var (x0, x1, y0, y1) = (pts.Min(q => q.X), pts.Max(q => q.X), pts.Min(q => q.Y), pts.Max(q => q.Y));
+            double SideHalf(Func<P, P, bool> on)
+            {
+                var hs = pts.Select((q, i) => (q, pts[(i + 1) % pts.Count])).Where(e => on(e.Item1, e.Item2)).Select(e => Half(e.Item1, e.Item2)).ToList();
+                return hs.Count > 0 ? hs.Max() : Thick.Inner / 2;
+            }
+            double axis, clear;
+            double? lng = null, ratio = null;
+            if (rect)
+            {
+                var cx = x1 - x0 - SideHalf((a, b) => Math.Abs(a.X - x0) < 1e-6 && Math.Abs(b.X - x0) < 1e-6) - SideHalf((a, b) => Math.Abs(a.X - x1) < 1e-6 && Math.Abs(b.X - x1) < 1e-6);
+                var cy = y1 - y0 - SideHalf((a, b) => Math.Abs(a.Y - y0) < 1e-6 && Math.Abs(b.Y - y0) < 1e-6) - SideHalf((a, b) => Math.Abs(a.Y - y1) < 1e-6 && Math.Abs(b.Y - y1) < 1e-6);
+                axis = Math.Min(x1 - x0, y1 - y0);
+                clear = Math.Min(cx, cy);
+                lng = Math.Max(cx, cy);
+                ratio = lng / clear;
+            }
+            else
+            {
+                axis = Chord(pts);
+                clear = axis - Thick.Inner;
+            }
+            var need = ClearMin(r.Key, rooms);
+            if (r.Key is "bath" or "bath2")
+            {
+                if (!(clear >= ShowerShort - 1e-6 && lng >= ShowerLong - 1e-6)) errs.Add($"bath {clear:0.00}");
+            }
+            else if (need > 0 && clear < need - 1e-6) errs.Add($"clear:{r.Key} {clear:0.00}<{need}");
+            if (IsLiving(r.Key) && ratio > RoomRatio + 1e-6) errs.Add($"ratio:{r.Key} {ratio:0.00}");
+            if ((IsLiving(r.Key) || r.Key == "kitchen") && !facadeEdges.Any(e => pts.Select((q, i) => (q, pts[(i + 1) % pts.Count])).Any(x => Overlap(e.Item1, e.Item2, x.Item1, x.Item2) >= 1.5)))
+                errs.Add("window:" + r.Key);
+            sizes.Add(new RoomSize(r.Key, r.Area, axis, clear, lng, ratio));
+        }
+        foreach (var door in plan.Doors)
+        {
+            if (door.A < 0 || door.B < 0) { errs.Add("door"); continue; }
+            var common = CommonEdge(plan.Local[door.A].Poly, plan.Local[door.B].Poly);
+            if (common < 0.05) { errs.Add("door"); continue; }
+            if (!door.Open && Math.Min(door.Width, common - 0.3) < 0.7 - 1e-6) errs.Add("doorWidth");
+        }
+        if (rooms > 0 && plan.Local.All(q => q.Key != "kitchen")) errs.Add("kitchen");
+        return errs;
+    }
+
+    // Самая узкая хорда прямоугольного многоугольника (прихожая «Г»): поперёк каждой полосы между линиями его вершин.
+    private static double Chord(IReadOnlyList<P> pts)
+    {
+        var xs = pts.Select(q => Math.Round(q.X, 6)).Distinct().Order().ToList();
+        var ys = pts.Select(q => Math.Round(q.Y, 6)).Distinct().Order().ToList();
+        var best = double.MaxValue;
+        void Scan(List<double> along, List<double> across, bool vertical)
+        {
+            for (var i = 1; i < along.Count; i++)
+            {
+                var mid = (along[i - 1] + along[i]) / 2;
+                double run = 0;
+                double? last = null;
+                for (var j = 1; j < across.Count; j++)
+                {
+                    var c = (across[j - 1] + across[j]) / 2;
+                    var inside = Contains(pts, vertical ? new P(mid, c) : new P(c, mid));
+                    if (inside)
+                    {
+                        if (last is not null && Math.Abs(last.Value - across[j - 1]) > 1e-6) { best = Math.Min(best, run); run = 0; }
+                        run += across[j] - across[j - 1];
+                        last = across[j];
+                    }
+                }
+                if (run > 0) best = Math.Min(best, run);
+            }
+        }
+        Scan(xs, ys, true);
+        Scan(ys, xs, false);
+        return best;
+    }
+
+    private static bool Contains(IReadOnlyList<P> ring, P p)
+    {
+        var inside = false;
+        for (int i = 0, j = ring.Count - 1; i < ring.Count; j = i++)
+        {
+            var (a, b) = (ring[i], ring[j]);
+            if ((a.Y > p.Y) != (b.Y > p.Y) && p.X < (b.X - a.X) * (p.Y - a.Y) / (b.Y - a.Y) + a.X) inside = !inside;
+        }
+        return inside;
+    }
+
+    private static class Thick { public const double Outer = 0.4, Party = 0.2, Inner = 0.12; }
 
     // Длина квартиры вдоль полосы по средней линии (м): сколько комнат помещается окнами на фасад (RoomsFor в сидере).
     public static double Length(Unit unit) => unit.Stations.Count < 2 ? 0 : Refine(unit.Stations)[^1].S;

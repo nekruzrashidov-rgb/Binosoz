@@ -176,7 +176,7 @@ const RECIPES = {
         if (r.onWall('tv', [[1.6, 0.4], [1.2, 0.4]], [W], { prefer: t })) break;
       }
     }
-    if ((ctx.diningInLiving && room.area >= 22) || room.area >= 30) r.free('dining', [[1.2, 0.8, 1.2, 1.9]], { near: sofa ? add(sofa.c, mul(sofa.wall.n, 3.2)) : null });
+    if (!ctx.hasDining && ((ctx.diningInLiving && room.area >= 22) || room.area >= 30)) r.free('dining', [[1.2, 0.8, 1.2, 1.9]], { near: sofa ? add(sofa.c, mul(sofa.wall.n, 3.2)) : null });
   },
   kitchen(r, room, ctx) {
     const order = r.byLen(r.walls.filter((W) => !W.doors.length));
@@ -221,12 +221,17 @@ const RECIPES = {
     }
   },
 };
+// A dining room (a big flat of a corridor section): the table in the middle, a sideboard on a blank wall.
+RECIPES.dining = (r) => {
+  r.free('dining', [[1.8, 0.9, 1.8, 2.1], [1.4, 0.8, 1.4, 1.9], [1.2, 0.8, 1.2, 1.9]]);
+  r.onWall('wardrobe', [[1.6, 0.45], [1.2, 0.45]], r.byLen(r.walls.filter((W) => !W.facade)), { tall: true, prefer: 'end' });
+};
 RECIPES.bedroom2 = RECIPES.bedroom; RECIPES.bedroom3 = RECIPES.bedroom;
 
 // Furniture of a plan: { rooms, doors (with .into), windows, outline, facade } → items with their rectangles.
 export function furnish(plan) {
-  const items = [], ctx = { diningInLiving: false };
-  const order = ['kitchen', 'bath', 'wc', 'hall', 'dressing', 'bedroom', 'bedroom2', 'bedroom3', 'living'];
+  const items = [], ctx = { diningInLiving: false, hasDining: plan.rooms.some((r) => r.key === 'dining') };
+  const order = ['kitchen', 'bath', 'wc', 'hall', 'dressing', 'bedroom', 'bedroom2', 'bedroom3', 'dining', 'living'];
   plan.rooms.slice().sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)).forEach((room) => {
     const recipe = RECIPES[room.key];
     if (!recipe) return;

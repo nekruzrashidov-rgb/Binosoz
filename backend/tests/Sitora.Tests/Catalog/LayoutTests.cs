@@ -74,19 +74,26 @@ public class LayoutTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFact
         Assert.All(apts.Items, x => Assert.Null(x.LayoutCode));
     }
 
-    // Сверка: квартиры типового этажа + коридор + ядро с 3 лифтами = площадь этажа; у пентхаусов — по контуру уступа.
+    // Сверка (коридорная секция, решение владельца 24.12): квартиры этажа + коридор + слоты лифтов и лестницы = площадь
+    // прямоугольника; площадь каждой квартиры в секции — её площадь из базы (±0,05 м²), у пентхаусов — по контуру уступа.
     [Fact]
     public void FloorAreas_AddUp_ForEveryBlock()
     {
         foreach (var spec in RichTowerBlocksSeeder.Blocks)
         {
-            var floor = PlanGeometry.Area(PlanGeometry.Expand(spec.Footprint));
-            var band = FloorPlanMath.BandArea(spec.Footprint, FloorPlanMath.Depth);
-            var units = (double)FloorPlanMath.UnitAreas(spec.Footprint, FloorPlanMath.Depth, spec.UnitWeights).Sum();
-            Assert.InRange(units, band * 0.97, band + 1); // площади квартир округлены до 0,1 м²
-            Assert.True(floor > band, spec.Code + ": внутри полосы — коридор и ядро");
-            var top = (double)FloorPlanMath.UnitAreas(spec.Top, spec.TopDepth, spec.TopWeights).Sum();
-            Assert.InRange(top, FloorPlanMath.BandArea(spec.Top, spec.TopDepth) * 0.97, FloorPlanMath.BandArea(spec.Top, spec.TopDepth) + 1);
+            foreach (var (fp, areas) in new[] { (spec.Footprint, spec.Areas), (spec.Top, spec.TopAreas) })
+            {
+                var sec = PlanGenerator.Section(fp, areas.Select(a => (double)a).ToArray(), false)!;
+                Assert.NotNull(sec);
+                Assert.Equal(RichTowerBlocksSeeder.BlockWidth, sec.Width, 6);
+                Assert.Equal(7, sec.Depth, 6);
+                for (var i = 0; i < areas.Length; i++)
+                    Assert.True(Math.Abs(sec.Units[i].Area - (double)areas[i]) <= 0.05, $"{spec.Code}/{i}: {sec.Units[i].Area:0.00} ≠ {areas[i]}");
+                var floor = PlanGeometry.Area(PlanGeometry.Expand(fp));
+                var parts = sec.Units.Sum(u => u.Area) + sec.Length * PlanGenerator.SectionCorridor + (sec.LiftsWidth + sec.StairsWidth) * sec.Depth;
+                Assert.Equal(floor, parts, 3);
+                Assert.True(sec.LiftsWidth >= PlanGenerator.SectionLifts - 1e-6 && sec.StairsWidth >= PlanGenerator.SectionStairs - 1e-6, spec.Code + ": лифты и лестница помещаются");
+            }
         }
     }
 }

@@ -21185,7 +21185,42 @@ void main() {
       (t.drawingBufferColorSpace = lt._getDrawingBufferColorSpace(e)), (t.unpackColorSpace = lt._getUnpackColorSpace());
     }
   };
-  var Ft = [
+  // PROMPT_FORMA_CHATGPT: the blocks from the database (RT.site, rich-site.js) — their places, outlines and floors; no data —
+  // ChatGPT's three towers. rtPX/rtPZ — half the plaza, rtRX/rtRZ — the streets' axes (the model's ±69 × ±45 and ±75, ±51).
+  var rtS = (window.RT && RT.site) || null,
+    rtPX = rtS ? rtS.px : 69,
+    rtPZ = rtS ? rtS.pz : 45,
+    rtRX = rtS ? rtS.road.x : 75,
+    rtRZ = rtS ? rtS.road.z : 51;
+  // The units of the model with the database's site: every apartment, shop and penthouse of RT.data by its plan slot (the same
+  // rows as ChatGPT's list below: block, floor, slot, number, rooms, area, kind).
+  function rtRows() {
+    let U = (window.RT && RT.data && RT.data.units) || {},
+      out = [];
+    for (let k of Object.keys(U)) {
+      let [c, f, no] = k.split("|"),
+        i = "ABC".indexOf(c),
+        a = U[k];
+      if (i < 0 || a.slot == null) continue;
+      out.push([i, +f, +a.slot, isNaN(+no) ? no : +no, a.rooms || 0, a.area || 30, /commercial/i.test(a.kind) ? "Commercial" : /penthouse/i.test(a.kind) ? "Penthouse" : "Residential"]);
+    }
+    return out;
+  }
+  // a unit of the database's site: its polygon on the floor, the way out of its windows (rich-site.js)
+  function rtU(i, f, u) {
+    return rtS ? rtS.units(i, f).find((q) => q.slot === u) || null : null;
+  }
+  // A highlight (a floor, a unit) as the prism of a polygon in the scene; the outline (a child LineSegments) follows.
+  function rtShape(m, ring, y0, y1) {
+    let geo = new Wt();
+    geo.setAttribute("position", new qt(window.S.richSite.prism(ring, y0, y1, { bottom: !0 }), 3)), geo.computeVertexNormals(), (geo.userData.rt = !0);
+    m.geometry.userData.rt && m.geometry.dispose(), (m.geometry = geo), m.position.set(0, 0, 0), m.scale.set(1, 1, 1);
+    for (let c of m.children) c.isLineSegments && (c.geometry.userData.rt && c.geometry.dispose(), (c.geometry = new $s(geo)), (c.geometry.userData.rt = !0));
+    m.visible = !0;
+  }
+  var Ft = rtS
+    ? rtS.blocks.map((b) => ({ x: b.x, z: b.z, n: b.n, letter: b.code, b }))
+    : [
       { x: -42, z: -2, n: 22, letter: "A" },
       { x: 0, z: -19, n: 20, letter: "B" },
       { x: 42, z: -1, n: 20, letter: "C" },
@@ -21349,7 +21384,32 @@ void main() {
         D(xe, 0, Y + 1.49, V + 1.54, k + 3.12, 0.059, 0.06);
       for (let le = -3; le <= 3; le++) j(le * 2.4, Y + 0.4, V + 0.41, 1.45);
     }
-    for (let { x: k, z: V, n: b, letter: X } of Ft) {
+    // a tower of the database: ChatGPT's facade along each edge of its outline (window.S.richSite.tower), the slabs as polygons
+    let rtE = {
+        O,
+        D: (c, ...a) => D(c, ...a),
+        L: (c, ...a) => $(c, ...a),
+        Gl: (c, x, y, zz, w, h) => oe(c, x, y, zz, w, h),
+        R: (x, y, zz, w, h) => ne(x, y, zz, w, h),
+        P: (x, y, zz, w) => j(x, y, zz, w),
+        T: (x, y, zz, w) => re(x, y, zz, w),
+        c: { white: J, dark: xe, copper: Le, lightWarm: rt, lightCool: et, step: Ce },
+        rnd: t,
+        ot,
+        It,
+      },
+      rtPoly = [];
+    for (let F of Ft) {
+      if (!F.b) continue;
+      I = "Tower " + F.letter;
+      window.S.richSite.tower(F.b, rtE);
+      let sign = window.S.richSite.roof(F.b, rtE);
+      f.push([sign.x, sign.y, sign.z, F.letter, sign.angle]);
+      rtPoly.push([I, window.S.richSite.grow(F.b.ground, 2.6), 0, 0.36, 14669512]);
+      for (let lv of F.b.levels) rtPoly.push([I, lv.ring, It + lv.to * ot - 0.1, It + lv.to * ot + 0.37, 10064778]);
+    }
+    for (let { x: k, z: V, n: b, letter: X, b: rtB } of Ft) {
+      if (rtB) continue;
       I = "Tower " + X;
       let Q = It + b * ot;
       for (let q = 0; q < 4; q++) O(k, V, (q * Math.PI) / 2), ue(q % 2 ? 18 : 24, q % 2 ? 12 : 9, b, !(q % 2));
@@ -21363,6 +21423,40 @@ void main() {
       }
       f.push([k, Q + 1.99, V + 3.14, X]), D(14669512, 0, 0.18, 0, 29, 0.36, 23), D(Ce, 0, 0.1, 11.88, 10, 0.2, 1.62);
     }
+    // The yard of the database: the plaza of the site's size, the lawns and paths of the site plan, trees along the boundary and
+    // the lawns, lamps along the paths and benches at the playground — on free ground only (RT.site.busy). ChatGPT's fountain,
+    // pergolas and flower beds are not in the data and are left out.
+    function rtYard() {
+      O(), (I = "Park"), D(12236196, 0, -0.14, 0, 2 * rtPX, 0.32, 2 * rtPZ), D(14998215, 0, 0.042, 0, 2 * rtPX - 11, 0.055, 2 * rtPZ - 11);
+      for (let k = -Math.floor((rtPX - 6) / 3); k <= Math.floor((rtPX - 6) / 3); k++) D(11643291, k * 3, 0.073, 0, 0.023, 0.01, 2 * rtPZ - 11);
+      for (let k = -Math.floor((rtPZ - 6) / 3); k <= Math.floor((rtPZ - 6) / 3); k++) D(11643291, 0, 0.073, k * 3, 2 * rtPX - 11, 0.01, 0.023, 12);
+      // the lawns just over the paving (0.07) and under the pitch and the playground (0.11): their markings stay seen
+      for (let zn of rtS.lawns) rtPoly.push(["Park", zn.ring, 0.04, 0.085, 11775905], ["Park", window.S.richSite.grow(zn.ring, -0.22), 0.04, 0.09, 7508806]);
+      for (let zn of rtS.paths) rtPoly.push(["Park", zn.ring, 0.04, 0.08, 15920866]);
+      let along = (ring, step, off, fn) => {
+        for (let ed of window.S.richSite.edges(ring)) {
+          let n = Math.max(1, Math.round(ed.L / step));
+          for (let q = 0; q < n; q++) {
+            let u = (q + 0.5) / n, x = ed.a.x + (ed.b.x - ed.a.x) * u + ed.nx * off, zz = ed.a.z + (ed.b.z - ed.a.z) * u + ed.nz * off;
+            rtS.busy(x, zz, 1.2) || fn(x, zz, ed);
+          }
+        }
+      };
+      rtS.boundary && along(rtS.boundary, 7, -3.2, (x, zz) => re(x, 0.34, zz, 4 + t() * 5, t() < 0.3));
+      for (let zn of rtS.lawns) along(zn.ring, 9, -2.2, (x, zz) => re(x, 0.34, zz, 3.5 + t() * 4, t() < 0.25));
+      for (let zn of rtS.lawns.concat(rtS.paths)) along(zn.ring, 14, 1.6, (x, zz) => { he(xe, x, 2.05, zz, 0.114, 4, 0.114), z(v, "light", et, x, 4.13, zz, 0.49, 0.56, 0.49), d.push([x, 4.1, zz]); });
+      if (rtS.play)
+        for (let sd of [-1, 1]) {
+          let bx = rtS.play.x + sd * (rtS.play.hx + 2.2), bz = rtS.play.z;
+          if (rtS.busy(bx, bz, 0.4)) continue;
+          O(bx, bz, Math.PI / 2);
+          for (let b of [0, 0.18, 0.36, 0.54]) D(je, 0, 0.61, b - 0.27, 3.2, 0.096, 0.15);
+          for (let b of [-1, 1]) D(xe, b, 0.36, 0, 0.09, 0.58, 0.65);
+          O();
+        }
+    }
+    if (rtS) rtYard();
+    else {
     O(), (I = "Park"), D(12236196, 0, -0.14, 0, 138, 0.32, 90), D(14998215, 0, 0.042, 4, 127, 0.055, 73);
     for (let k = -20; k <= 20; k++) D(11643291, k * 3, 0.073, 4, 0.023, 0.01, 73);
     for (let k = -10; k <= 12; k++) D(11643291, 0, 0.073, k * 3, 127, 0.01, 0.023, 12);
@@ -21442,14 +21536,15 @@ void main() {
           z(v, "solid", [16030309, 16770227, 13322336][V % 3], b, 0.85, X, 0.32, 0.28, 0.34);
       }
     }
+    }
     I = "Streets";
     for (let k of [-1, 1]) {
-      let V = k * 51,
-        b = k * 75;
-      D(4475218, 0, -0.098, V, i ? 900 : 162, 0.17, 12), D(4475218, b, -0.11, 0, 12, 0.17, 90);
-      for (let X = -17; X <= 17; X++) D(14866876, X * 4, 0.002, V, 2, 0.015, 0.11);
-      for (let X = -10; X <= 10; X++) D(14866876, b, 0.002, X * 4, 0.11, 0.015, 2);
-      for (let X of [-4.6, 4.6]) D(16048312, 0, 0.002, V + X, 139, 0.01, 0.1), D(16048312, b + X, 0.002, 0, 0.1, 0.01, 90);
+      let V = k * rtRZ,
+        b = k * rtRX;
+      D(4475218, 0, -0.098, V, i ? 900 : 2 * rtRX + 12, 0.17, 12), D(4475218, b, -0.11, 0, 12, 0.17, 2 * rtPZ);
+      for (let X = -Math.floor((rtPX - 1) / 4); X <= Math.floor((rtPX - 1) / 4); X++) D(14866876, X * 4, 0.002, V, 2, 0.015, 0.11);
+      for (let X = -Math.floor((rtPZ - 5) / 4); X <= Math.floor((rtPZ - 5) / 4); X++) D(14866876, b, 0.002, X * 4, 0.11, 0.015, 2);
+      for (let X of [-4.6, 4.6]) D(16048312, 0, 0.002, V + X, 2 * rtPX + 1, 0.01, 0.1), D(16048312, b + X, 0.002, 0, 0.1, 0.01, 2 * rtPZ);
       for (let X = -5; X <= 5; X++) D(15920866, 0, 0.008, V + X * 0.88, 4.7, 0.015, 0.45);
     }
     if (i) {
@@ -21457,8 +21552,8 @@ void main() {
       let k = 4344148;
       for (let X of [-1, 1])
         for (let Q = 0; Q < 5; Q++) {
-          let q = X * (75 + Q * 100),
-            Y = X * (51 + Q * 92);
+          let q = X * (rtRX + Q * 100),
+            Y = X * (rtRZ + Q * 92);
           D(k, q, -0.098, 0, 12, 0.15, 915), Q && D(k, 0, -0.091, Y, 940, 0.162, 12);
           for (let le = -47; le < 48; le++)
             Q < 2 &&
@@ -21508,10 +21603,10 @@ void main() {
       for (let X = -4; X <= 4; X++)
         for (let Q = -4; Q <= 4; Q++) {
           if (X === 0 && Q === 0) continue;
-          let q = X === 0 ? 0 : Math.sign(X) * (125 + 100 * (Math.abs(X) - 1)),
-            Y = Q === 0 ? 0 : Math.sign(Q) * (97 + 92 * (Math.abs(Q) - 1)),
-            le = X === 0 ? 138 : 88,
-            ce = Q === 0 ? 90 : 80;
+          let q = X === 0 ? 0 : Math.sign(X) * (rtRX + 50 + 100 * (Math.abs(X) - 1)),
+            Y = Q === 0 ? 0 : Math.sign(Q) * (rtRZ + 46 + 92 * (Math.abs(Q) - 1)),
+            le = X === 0 ? 2 * rtPX : 88,
+            ce = Q === 0 ? 2 * rtPZ : 80;
           D(12433575, q, -0.097, Y, le, 0.172, ce), D(8294494, q, -0.051, Y, le - 5, 0.09, ce - 5);
           for (let ze of [-1, 1])
             D(11840670, q + ze * (le / 2 - 4), 0.014, Y, 1.7, 0.04, ce - 8),
@@ -21526,8 +21621,8 @@ void main() {
               he(13740611, 0, 20.6, Y - 12, 0.33, 4, 0.33),
               he(J, 0, 0.37, Y + 15, 18, 0.54, 18),
               he(3251379, 0, 0.66, Y + 15, 17, 0.12, 17),
-              he(12896709, 79, 32, -64, 0.53, 64, 0.53),
-              he(J, 79, 1.36, -64, 5.6, 2.7, 5.6);
+              he(12896709, rtRX + 4, 32, Y + 33, 0.53, 64, 0.53),
+              he(J, rtRX + 4, 1.36, Y + 33, 5.6, 2.7, 5.6);
             for (let ze of [-1, 1]) for (let Ne = -4; Ne < 5; Ne++) re(ze * 35, 0.03, Y + Ne * 7, 9, 1);
           } else if (X === 0 && Q === 1) {
             D(14733238, 0, 0.036, Y, 23, 0.11, 80);
@@ -21543,7 +21638,7 @@ void main() {
                 let _ = q + ((Ne - (ze - 1) / 2) * (le - 8)) / ze,
                   H = Y + A * 17,
                   ie = 2 + Math.floor(t() ** 1.7 * (de ? 13 : 18));
-                Math.hypot(_, H) < 157 && (ie = Math.min(6, ie)), Math.abs(_) < 90 && H > 0 && H < 210 && (ie = Math.min(4, ie));
+                Math.hypot(_, H) < 157 * (rtRX / 75) && (ie = Math.min(6, ie)), Math.abs(_) < rtRX + 15 && H > 0 && H < rtRZ + 159 && (ie = Math.min(4, ie));
                 let fe = de ? Math.floor(t() * 5) : 4;
                 V(_, H, 16 + t() * 10, 13 + t() * 9, ie, fe);
               }
@@ -21553,7 +21648,7 @@ void main() {
               let A = q + Ne * le * 0.13,
                 _ = Y + ze * (ce / 2 - 7);
               if (
-                (de && Math.hypot(A, _) < 167
+                (de && Math.hypot(A, _) < 167 * (rtRX / 75)
                   ? re(A, 0.01, _, 5 + t() * 5, Ne % 3 === 0)
                   : z(h, "green", ee([5600578, 7176258, 3759421]), A, 3, _, 7, 9, 7, t()),
                 de)
@@ -21597,8 +21692,8 @@ void main() {
         X = k < 6 || (k >= 12 && k < 16) || (k >= 20 && k % 6 < 3) ? 1 : -1;
       c.push({
         name: I,
-        x: k < 12 ? -78 + 26 * (k % 6) + t() * 11 : k < 20 ? -70 + (k % 4) * 41 + t() * 8 : (k < 26 ? -75 : 75) + X * 2.68,
-        z: k < 12 ? (k < 6 ? 48.2 : 53.86) : k < 20 ? -51 - 2.75 * X : -88 + (k % 3) * 56 + t() * 16,
+        x: k < 12 ? -78 + 26 * (k % 6) + t() * 11 : k < 20 ? -70 + (k % 4) * 41 + t() * 8 : (k < 26 ? -rtRX : rtRX) + X * 2.68,
+        z: k < 12 ? (k < 6 ? rtRZ - 2.8 : rtRZ + 2.86) : k < 20 ? -rtRZ - 2.75 * X : -88 + (k % 3) * 56 + t() * 16,
         dir: X,
         axis: b,
       });
@@ -21643,6 +21738,14 @@ void main() {
       }
       a[b].add(le);
     }
+    // the slabs of the database's towers: the ground plinth and the roof of each outline, as polygons (window.S.richSite.prism)
+    for (let [grp, ring, y0, y1, col] of rtPoly) {
+      let geo = new Wt();
+      geo.setAttribute("position", new qt(window.S.richSite.prism(ring, y0, y1), 3)), geo.computeVertexNormals();
+      let m = new _t(geo, new Un({ color: col, side: sn }));
+      (m.name = "slab"), (m.castShadow = !0), (m.receiveShadow = !0);
+      a[grp] || ((a[grp] = new Gt()), (a[grp].name = grp), n.add(a[grp])), a[grp].add(m);
+    }
     for (let k of [...l, ...c])
       (k.obj = a[k.name]),
         k.obj.position.set(k.x, k.name.startsWith("Car") ? 0 : 0.1, k.z),
@@ -21655,7 +21758,7 @@ void main() {
     dr = (i) => (i == null ? "\u2014" : String(+(+i).toFixed(2)).replace(".", ",") + " " + rtT("m2")),
     // The model's units: block, floor, place on the floor, number, rooms, the module size (m², only for the 3D geometry,
     // never shown) and the kind. Prices, areas and statuses come only from the API (RT.data, rtApply below).
-    ha = [
+    ha = (rtS ? rtRows() : [
       [0, 1, 0, 1, 0, 162.4, "Commercial"],
       [0, 1, 1, 2, 0, 108.3, "Commercial"],
       [0, 1, 2, 3, 0, 135.3, "Commercial"],
@@ -22128,7 +22231,7 @@ void main() {
       [2, 20, 3, 138, 4, 228.2, "Penthouse"],
       [2, 20, 0, 139, 4, 161.8, "Penthouse"],
       [2, 20, 1, 140, 4, 211.6, "Penthouse"],
-    ].map(([i, e, t, n, s, r, l]) => {
+    ]).map(([i, e, t, n, s, r, l]) => {
       let u = l === "Commercial",
         d = l === "Penthouse",
         f = u ? 0 : Math.max(1, s),
@@ -22206,7 +22309,7 @@ void main() {
     return Jn(i, e).find((n) => n.u === t);
   }
   function zl(i, e, t) {
-    return Bn(i, e, t) ? t : Jn(i, e)[0].u;
+    return Bn(i, e, t) ? t : (Jn(i, e)[0] || { u: 0 }).u;
   }
   function an(i, e, t) {
     let n = Jn(i, e),
@@ -23962,7 +24065,9 @@ void main() {
     function ki() {
       if (((u.aspect = innerWidth / innerHeight), (u.fov = g === 0 ? 46 : rtFlat && Se === "flat" ? (innerWidth < 670 ? 75 : 70) : innerWidth < 670 ? 87 : 76), u.updateProjectionMatrix(), !g)) {
         let w = Math.max(1.16, 1.22 / u.aspect) * (rtFlat ? Math.max(0.7, rtFlat.size / 10.5) : Se === "flat" ? Math.max(0.86, Et().w / 9.8) : 1);
-        u.position.set(5.4 * w, 13.8 * w, 8.5 * w), (f.maxDistance = 37 * w), f.target.set(0, 0.85, 0), f.update();
+        // the generated apartment: from the side of its main facade, as the drawing shows it (the facade at the bottom)
+        rtFlat && rtFlat.face && Se === "flat" ? u.position.set(rtFlat.face.nx * 10.07 * w, 13.8 * w, rtFlat.face.nz * 10.07 * w) : u.position.set(5.4 * w, 13.8 * w, 8.5 * w),
+          (f.maxDistance = 37 * w), f.target.set(0, 0.85, 0), f.update();
       }
     }
     function Vi(w) {
@@ -24002,6 +24107,8 @@ void main() {
           (jn(xi, rtT("room.plan"), () => Vi(0), !w), jn(xi, rtT("room.shopIn"), () => Vi(1), !!w)),
         (xi.hidden = Se !== "flat" && Se !== "shop"),
         (c("flatNote").hidden = Se !== "flat"),
+        // a penthouse's terrace: its area from the API, its place is not known (no terrace is built)
+        (c("flatNote").textContent = rtT("flat.note") + ((T) => (T && T.ph && T.api && T.api.terraceArea > 0 ? " · " + rtT("flat.terrace", { a: dr(T.api.terraceArea) }) : ""))(Bn(B.charCodeAt(0) - 65, Ee, Ge))),
         requestAnimationFrame(() => { let a1 = xi.querySelector(".on"); a1 && (xi.scrollLeft = a1.offsetLeft - (xi.clientWidth - a1.offsetWidth) / 2); }), // the chosen room is whole in the list
         (c("moveHint").textContent = rtT(w === 0 || (Se !== "lift" && matchMedia("(pointer:coarse)").matches) ? "hint.look" : Se === "lift" ? "hint.lift" : "hint.walk")),
         Se === "hall" &&
@@ -24370,7 +24477,15 @@ void main() {
     let a = Math.PI,
       o = new Gt();
     i.add(o);
-    for (let g of Ft)
+    for (let g of Ft.filter((q) => q.b)) {
+      let d = g.b.door,
+        T = r(512, 64, (P, C) => {
+          (P.textAlign = "center"), (P.fillStyle = "#ffdfa9"), (P.font = "bold 54px Georgia"), P.fillText("RICH TOWER   \xB7   " + g.letter, C / 2, 53, C - 24);
+        }),
+        y = new _t(new nn(4.37, 0.55), new Pt({ map: T, transparent: !0, depthWrite: !1 }));
+      y.position.set(d.x + d.nx * 4.76, 3.74, d.z + d.nz * 4.76), (y.rotation.y = d.angle), o.add(y);
+    }
+    for (let g of Ft.filter((q) => !q.b))
       for (let x of [1, -1])
         for (let m = 0; m < 2; m++)
           for (let h = -1; h <= 1; h++) {
@@ -24530,6 +24645,8 @@ vec3 skyColor(vec3 D){
   Tt.shadowMap.needsUpdate = !0;
   Ct.fog = new Vr(16767933, 0.0029);
   function Zl(i, e, t = "") {
+    // a material the scene does not use (the database's yard has no fountain — no «water»)
+    if (!Ah[i]) return;
     (Ah[i].onBeforeCompile = (n) => {
       Object.assign(n.uniforms, ma),
         (n.vertexShader =
@@ -24654,9 +24771,9 @@ varying vec3 wp;varying vec2 tex;
   var sf = ga(768, 128, (i, e, t) => {
     (i.textAlign = "center"), (i.fillStyle = "#ffdda0"), (i.font = "bold 93px Georgia"), i.fillText("RICH TOWER", e / 2, 96);
   });
-  for (let [i, e, t] of a_) {
+  for (let [i, e, t, , ang] of a_) {
     let n = new _t(new nn(9.2, 1.54), new Pt({ map: sf, transparent: !0, depthWrite: !1 }));
-    n.position.set(i, e, t + 0.2), Ct.add(n);
+    ang == null ? n.position.set(i, e, t + 0.2) : (n.position.set(i, e, t), (n.rotation.y = ang)), Ct.add(n);
   }
   var Jl = ga(128, 128, (i) => {
       let e = i.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -24677,14 +24794,14 @@ varying vec3 wp;varying vec2 tex;
   var rtBlobs = af(
     [
       ...s_.map(([i, e, t]) => [i, 0.37, e, t * 2.2, t * 2.2]),
-      ...Ft.map(({ x: i, z: e }) => [i, 0.096, e, 53, 47]),
+      ...Ft.map(({ x: i, z: e, b }) => (b ? [i, 0.096, e, 2 * b.hx + 16, 2 * b.hz + 14] : [i, 0.096, e, 53, 47])),
       [0, 0.093, 21, 27, 27],
     ],
     2104345,
     0.61,
     oi,
   );
-  var l_ = af([...tf.map(([i, , e]) => [i, 0.11, e, 9, 9]), ...Ft.map(({ x: i, z: e }) => [i, 0.13, e + 14, 15, 10])], 16757829, 0.38, di),
+  var l_ = af([...tf.map(([i, , e]) => [i, 0.11, e, 9, 9]), ...Ft.map(({ x: i, z: e, b }) => (b ? [b.door.x + b.door.nx * 3, 0.13, b.door.z + b.door.nz * 3, 15, 10] : [i, 0.13, e + 14, 15, 10]))], 16757829, 0.38, di),
     Ih = new Ys({ map: Jl, transparent: !0, depthWrite: !1, blending: di, color: 16760689 });
   for (let i of tf) {
     let e = new $i(Ih);
@@ -24705,13 +24822,15 @@ varying vec3 wp;varying vec2 tex;
       for (let n = -3; n <= 3; n++) i.fillText("\u2605", 384 + Math.sin(n * 0.48) * 81, 213 - Math.cos(n * 0.48) * 71);
     }),
     Xl = new _t(new nn(18, 9, 36, 8), new Pt({ map: c_, side: sn }));
-  Xl.position.set(88, 59.9, -64);
+  Xl.position.set(rtRX + 13, 59.9, -(rtRZ + 13));
   Ct.add(Xl);
   var Gl = new Float32Array(3 * 1600),
     Fh = new Wt();
   Fh.setAttribute("position", new qt(Gl, 3));
   var of = new Wr(Fh, new Ks({ map: Jl, color: 13761279, size: 0.31, transparent: !0, opacity: 0.83, depthWrite: !1, blending: di }));
   of.frustumCulled = !1;
+  // the fountain is ChatGPT's: not in the database's yard
+  of.visible = !rtS;
   Ct.add(of);
   var { shopSigns: h_, pedestrian: u_ } = Gd(Ct, ef, i_, Ih, rf, ga);
   // Windows at night: lit only in sold units (warm light, each its own brightness); free and booked units and units
@@ -24728,6 +24847,17 @@ varying vec3 wp;varying vec2 tex;
       let f = Math.floor((v.y - It) / ot) + 1,
         U = f >= 1 && f <= F.n ? Jn(k, f) : [];
       if (!U.length) continue;
+      if (F.b) {
+        let near = null,
+          best = 1e9;
+        for (let q of rtS.units(k, f)) {
+          let d = window.S.richSite.ringDist(q.ring, v.x, v.z);
+          d < best && ((best = d), (near = q));
+        }
+        let T = near && best < 3 && U.find((q) => q.u === near.slot);
+        T && out.push([j, T, Xd()]);
+        continue;
+      }
       let c = U.length / 2,
         dx = v.x - F.x,
         dz = v.z - F.z;
@@ -24775,7 +24905,7 @@ varying vec3 wp;varying vec2 tex;
       e.setZ(t, n * (Math.sin(i * 3 - n * 0.65 + e.getY(t) * 0.2) * 0.081 + 0.022 * Math.cos(n * 1.7 - i * 4)));
     }
     (e.needsUpdate = !0), Xl.material.color.setScalar(1 - _n * 0.52), v_(i), M_(i), u_(i, _n, Kn);
-    for (let t = 0; t < 1600; t++) {
+    for (let t = 0; r_.length && t < 1600; t++) {
       let [n, s, r] = r_[t % 24],
         a = (i * 0.67 + t * 0.61803) % 1,
         o = t >= 1200,
@@ -24917,7 +25047,17 @@ varying vec3 wp;varying vec2 tex;
   _a.material = Vn.material.clone();
   _a.material.opacity = 0.16;
   Ct.add(_a);
-  var Zd = Ft.map(({ x: i, z: e, n: t }) => {
+  var Zd = Ft.map(({ x: i, z: e, n: t, b }) => {
+      if (b) {
+        let parts = b.levels.map((lv) => window.S.richSite.prism(lv.ring, It + (lv.from - 1) * ot, It + lv.to * ot, { bottom: !0 })),
+          all = new Float32Array(parts.reduce((a, q) => a + q.length, 0)),
+          o = 0;
+        for (let q of parts) all.set(q, o), (o += q.length);
+        let geo = new Wt();
+        geo.setAttribute("position", new qt(all, 3));
+        let n = new _t(geo, new Pt({ side: sn }));
+        return n.updateMatrixWorld(), n;
+      }
       let n = new _t(new Yt(27.5, ot * t, 21.56));
       return n.position.set(i, It + (ot * t) / 2, e), n.updateMatrixWorld(), n;
     }),
@@ -24934,9 +25074,17 @@ varying vec3 wp;varying vec2 tex;
       a = Math.min(n.n, Math.max(1, Math.ceil((e.point.y - It) / ot))),
       o = Jn(t, a),
       c = o.length / 2;
+    if (n.b) {
+      // the unit under the pointer: inside its polygon, otherwise the nearest one (the pointer on a slab's edge)
+      let list = rtS.units(t, a),
+        U = rtS.unitAt(t, a, e.point.x, e.point.z) || list.reduce((m, q) => (!m || window.S.richSite.ringDist(q.ring, e.point.x, e.point.z) < window.S.richSite.ringDist(m.ring, e.point.x, e.point.z) ? q : m), null),
+        T = U && o.find((q) => q.u === U.slot);
+      return T ? { i: t, f: a, u: T.u } : o.length ? { i: t, f: a, u: o[0].u } : null;
+    }
     return { i: t, f: a, u: o[(r >= 0 ? 0 : c) + Math.max(0, Math.min(c - 1, Math.floor(((s + 13.8) * c) / 27.6)))].u };
   }
   function cf(i, e, t) {
+    if (Ft[e].b) return rtShape(i, window.S.richSite.grow(Ft[e].b.ringAt(t), 1.8), It + (t - 1) * ot, It + t * ot);
     (i.visible = !0), i.position.set(Ft[e].x, It + (t - 0.5) * ot, Ft[e].z);
   }
   // The units of the chosen floor, coloured by their status in the catalog (RT.data): free, booked, sold, on request;
@@ -24957,7 +25105,12 @@ varying vec3 wp;varying vec2 tex;
     let F = Ft[st];
     Jn(st, ct).forEach((T, j) => {
       let p = an(st, ct, T.u),
-        b = rtBoxes[j];
+        b = rtBoxes[j],
+        U = rtU(st, ct, T.u);
+      if (b && U) {
+        rtShape(b, window.S.richSite.grow(rtS.reach(st, ct, U.ring, 1.75), -0.12), It + (ct - 1) * ot + 0.1, It + ct * ot - 0.1), b.material.color.setHex(RT_COL[T.status || "none"]), (b.material.opacity = T.u === Xt ? 0.82 : 0.5);
+        return;
+      }
       b &&
         ((b.visible = !0),
         (b.scale.x = 27.6 / p.n - 0.22),
@@ -24996,7 +25149,7 @@ varying vec3 wp;varying vec2 tex;
         m = new _t(new nn(36, 9), new Pt({ map: rtTex(rtT("side." + k).toUpperCase(), 1024, 256), transparent: !0, opacity: 0.6, depthWrite: !1 }));
       m.rotation.x = -Math.PI / 2;
       m.rotation.z = k === "E" ? -Math.PI / 2 : k === "W" ? Math.PI / 2 : 0;
-      m.position.set(dx * 112, 0.06, -4 + dz * 92), (m.renderOrder = 2), (m.userData.rtSide = k), rtSidesG.add(m);
+      m.position.set(dx * (rtRX + 37), 0.06, -4 + dz * (rtRZ + 41)), (m.renderOrder = 2), (m.userData.rtSide = k), rtSidesG.add(m);
     }
   }
   rtBuildSides();
@@ -25012,7 +25165,9 @@ varying vec3 wp;varying vec2 tex;
     let holes = [];
     for (let i = 0; i < 3; i++) {
       let tr = rtTourOf(i);
-      if (!tr || tr.parkingUnderground !== !0 || !RT_DIR[tr.parkingEntranceSide]) continue;
+      if (!tr || tr.parkingUnderground !== !0 || !RT_DIR[tr.parkingEntranceSide] || (rtS && !rtS.rampSpot())) continue;
+      // the site plan has one ramp: the first block with the underground parking gets it
+      if (rtS && holes.length) continue;
       let side = tr.parkingEntranceSide,
         q = rtRampSpot(i, side),
         g = new Gt(),
@@ -25065,6 +25220,7 @@ varying vec3 wp;varying vec2 tex;
   }
   // From the street on the API's side down under the plaza (the same plan as frontend/tools/tour-city/src/layout.js).
   function rtRampSpot(i, side) {
+    if (rtS) return rtS.rampSpot();
     let s = side === "S" || side === "E" ? 1 : -1;
     if (side === "S" || side === "N") return { x: (side === "S" ? [-39.2, 6.6, 39.2] : [-23, 8, 23])[i], z: 44.6 * s, dx: 0, dz: -s, len: side === "S" ? 13 : 11 };
     return { x: 68.6 * s, z: [-12, 0, 12][i], dx: -s, dz: 0, len: 11 };
@@ -25081,8 +25237,12 @@ varying vec3 wp;varying vec2 tex;
       F = Ft[i],
       p = an(i, f, u),
       y = It + (f - 1) * ot + 1.55,
-      px = dx ? F.x + dx * 14.6 : F.x + p.x,
-      pz = dz ? F.z + dz * 11.7 : F.z + (p.front ? 5.45 : -5.45),
+      U = rtU(i, f, u),
+      // the database's unit: out of its own glass (past the balcony's rail); the look — to the API's side when the windows face
+      // it, otherwise along the windows
+      _ = U && dx * U.ox + dz * U.oz < 0.2 && ((dx = U.ox), (dz = U.oz)),
+      px = U ? U.fx + U.ox * 1.9 : dx ? F.x + dx * 14.6 : F.x + p.x,
+      pz = U ? U.fz + U.oz * 1.9 : dz ? F.z + dz * 11.7 : F.z + (p.front ? 5.45 : -5.45),
       d = window.RT && RT.data && RT.data.blocks && RT.data.blocks["ABC"[i]],
       fh = d && d.floorHeight ? +d.floorHeight : 3;
     pr(Nt(px, y, pz), Nt(px + dx * 60, y - 3, pz + dz * 60)), (rtWinSide = sd);
@@ -25122,6 +25282,8 @@ varying vec3 wp;varying vec2 tex;
     Math.abs(az - rtCompassAz) > 0.5 && ((rtCompassAz = az), (c.style.transform = "rotate(" + -az.toFixed(1) + "deg)"));
   }
   function rtHoverAt(e) {
+    let U = rtU(e.i, e.f, e.u);
+    if (U) return rtShape(rtHover, rtS.reach(e.i, e.f, U.ring, 1.85), It + (e.f - 1) * ot - 0.01, It + e.f * ot + 0.01);
     let p = an(e.i, e.f, e.u);
     (rtHover.visible = !0), (rtHover.scale.x = 27.6 / p.n), rtHover.position.set(Ft[e.i].x + p.x, It + (e.f - 0.5) * ot, Ft[e.i].z + (p.front ? 5.45 : -5.45));
   }
@@ -25182,7 +25344,30 @@ varying vec3 wp;varying vec2 tex;
     let e = St.aspect,
       t = Math.max(1, 1.31 / Math.max(e, 0.91)),
       n = innerWidth > 730 && !(window.RT && RT.embedded) ? 1 : 0;
-    if (((ht.maxDistance = Math.max(325, 210 * t)), (ht.minDistance = st >= 0 ? 26 : [1, 2].includes(Oi) ? 10 : 63), st >= 0)) {
+    let k = rtS ? rtPX / 69 : 1;
+    if (((ht.maxDistance = Math.max(325, 210 * t) * k), (ht.minDistance = st >= 0 ? 26 : [1, 2].includes(Oi) ? 10 : 63), st >= 0 && rtU(st, ct, Xt))) {
+      // the database's block: the camera stands out of the unit's windows, a little aside; the block's middle a little off the
+      // screen's middle on a wide screen (the card is on the right)
+      let F = Ft[st],
+        U = rtU(st, ct, Xt),
+        c = It + (ct - 0.5) * ot,
+        l = Math.max(70, 75 / Math.max(0.91, e)) * Math.max(1, (F.b.hx + F.b.hz) / 25.5),
+        sx = U.oz,
+        sz = -U.ox,
+        tx = U.fx - sx * (n ? 12 : 0),
+        tz = U.fz - sz * (n ? 12 : 0);
+      if (on) {
+        ht.minDistance = 18;
+        let d = Math.max(35, 42 / Math.max(0.91, e));
+        pr(Nt(F.x + U.ox * d * 0.59 + sx * 11, c + d * 0.91, F.z + U.oz * d * 0.59 + sz * 11), Nt(F.x - sx * (n ? 7 : 0), c - (n ? 0 : 6), F.z - sz * (n ? 7 : 0)), i);
+        return;
+      }
+      ct < 3
+        ? pr(Nt(U.fx + U.ox * 55 + sx * 11, 6.7, U.fz + U.oz * 55 + sz * 11), Nt(tx, c - 4.8, tz), i)
+        : pr(Nt(U.fx + U.ox * l + sx * 7, Math.max(c + 6, 15), U.fz + U.oz * l + sz * 7), Nt(tx, c - l * 0.088 * Math.max(1, 0.91 / e), tz), i);
+      return;
+    }
+    if (st >= 0) {
       let { x: s, z: r, n: a } = Ft[st],
         o = s - (n ? 14 : 0),
         c = It + (ct - 0.5) * ot,
@@ -25202,7 +25387,15 @@ varying vec3 wp;varying vec2 tex;
         : st === 1 && (u.x = s + 3),
         pr(u, Nt(o, c - (n ? 0 : (ct < 3 ? 55 : l) * 0.088 * Math.max(1, 0.91 / e)), r), i);
     } else
-      Oi === 0
+      rtS
+        ? Oi === 0
+          ? pr(Nt(45 * t * k, (35 + 12 * t) * k, 184 * t * k), Nt(0, 36.6, -3), i)
+          : Oi === 1
+            ? pr(Nt(rtS.yard.x + 5, 4.6, rtPZ - 4), Nt(rtS.yard.x, 3.6, rtS.yard.z), i)
+            : Oi === 2
+              ? pr(Nt(rtPX - 7, 6, rtRZ + 8), Nt(rtPX - 27, 5.2, 8), i)
+              : pr(Nt(0, 213 * t * k, 11), Nt(0, 0, 0), i)
+        : Oi === 0
         ? pr(Nt(45 * t, 35 + 12 * t, 184 * t), Nt(0, 36.6, -3), i)
         : Oi === 1
           ? pr(Nt(5, 4.6, 43), Nt(0, 3.6, 13), i)
@@ -25239,8 +25432,9 @@ varying vec3 wp;varying vec2 tex;
     let i = Ft[st];
     cf(Vn, st, ct),
       (mi.visible = !0),
-      (mi.scale.x = 3 / an(st, ct, Xt).n),
-      mi.position.set(i.x + an(st, ct, Xt).x, Vn.position.y, i.z + (an(st, ct, Xt).front ? 5.45 : -5.45)),
+      rtU(st, ct, Xt)
+        ? rtShape(mi, rtS.reach(st, ct, rtU(st, ct, Xt).ring, 1.9), It + (ct - 1) * ot - 0.02, It + ct * ot + 0.03)
+        : ((mi.scale.x = 3 / an(st, ct, Xt).n), mi.position.set(i.x + an(st, ct, Xt).x, Vn.position.y, i.z + (an(st, ct, Xt).front ? 5.45 : -5.45))),
       on && (Vn.visible = !1),
       (Ke("block").textContent = rtT("block", { c: i.letter })),
       (Ke("level").textContent = ct + " / " + i.n),
@@ -25308,6 +25502,34 @@ varying vec3 wp;varying vec2 tex;
   var ya = new Gt(),
     on = !1;
   for (let i of Ft) {
+    if (i.b) {
+      let e = [],
+        t = [],
+        R = window.S.richSite,
+        n = (r, x, y, z, sx, sy, sz) => {
+          let q = new yt();
+          q.position.set(x, y, z), q.scale.set(sx, sy, sz), q.updateMatrix(), e.push([q.matrix, gr(r)]);
+        };
+      for (let r = 0; r <= i.n; r++) {
+        let a = It + ot * r,
+          o = r === 0 ? It : ot,
+          ring = i.b.ringAt(Math.max(1, Math.min(i.n, r || 1))),
+          bb = R.bbox(ring),
+          pole = window.S.geom.pole(ring.map((q) => ({ x: q.x, y: q.z })));
+        for (let x = Math.ceil(bb.x0 / 6) * 6; x <= bb.x1; x += 6) for (let z = Math.ceil(bb.z0 / 6) * 6; z <= bb.z1; z += 6) R.inside(ring, x, z) && R.ringDist(ring, x, z) > 0.5 && n(13419959, x, a - o / 2, z, 0.47, o, 0.47);
+        r > 0 && n(7109763, pole.x, a - o / 2, pole.y, 4.9, o, 4.7);
+        t.push(e.length);
+        for (let x = bb.x0 + 1.5; x < bb.x1; x += 3) for (let z = bb.z0 + 1.5; z < bb.z1; z += 3) R.inside(ring, x, z) && n(15394005, x, a, z, 3, 0.23, 3);
+      }
+      let s = new ci(new Yt(), new Un(), e.length);
+      e.forEach(([r, a], o) => {
+        s.setMatrixAt(o, r), s.setColorAt(o, a);
+      }),
+        (s.userData = { limits: t, total: e.length }),
+        (s.receiveShadow = s.castShadow = !0),
+        ya.add(s);
+      continue;
+    }
     let n = function (r, a, o, c, l, u, d, f = 0) {
         let p = new yt();
         p.position.set(a + i.x, o, c + i.z), p.scale.set(l, u, d), (p.rotation.z = f), p.updateMatrix(), e.push([p.matrix, gr(r)]);
@@ -25416,8 +25638,8 @@ varying vec3 wp;varying vec2 tex;
     }
   }
   var y_ = [-1, 1].map((i) => {
-    let e = 75 + i * 2.56,
-      t = 51 + i * 2.56,
+    let e = rtRX + i * 2.56,
+      t = rtRZ + i * 2.56,
       n = e - 7,
       s = t - 7,
       r = new $r(),
@@ -25447,7 +25669,7 @@ varying vec3 wp;varying vec2 tex;
   function M_(i) {
     for (let e = 0; e < 22; e++) {
       let t = i * 0.113 + e * 0.024,
-        n = 72 + (e % 6) * 1.8;
+        n = (72 + (e % 6) * 1.8) * (rtRX / 75);
       for (let s of [-1, 1]) {
         let r = 0.66 * Math.sin(8.3 * i + e * 2.73),
           a = s * 0.48 * Math.cos(r);
@@ -25464,7 +25686,17 @@ varying vec3 wp;varying vec2 tex;
     }
     Yl.instanceMatrix.needsUpdate = !0;
   }
-  var S_ = [
+  var rtK = rtS ? rtPX / 69 : 1,
+    rtY = rtS ? rtS.yard : { x: 0, z: 21 },
+    rtFlm = (a) => (rtS ? a.map((v, j) => (j === 1 ? v * Math.max(1, rtK * 0.9) : v * rtK)) : a);
+  var S_ = rtS ? [
+    [rtT("film.1"), rtFlm([96, 78, 155]), rtFlm([14, 42, 180]), [0, 29, -8], [0, 31, -12], 0],
+    [rtT("film.2"), [-rtPX * 0.5, 3.3, rtRZ + 10], [rtPX * 0.1, 4.8, rtRZ + 9], [-rtPX * 0.15, 3, rtPZ + 2], [rtPX * 0.35, 5, rtPZ - 7], 0],
+    [rtT("film.3y"), [rtY.x + 8, 2.7, rtPZ - 5], [rtY.x - 6, 5.7, rtPZ - 9], [rtY.x, 3, rtY.z], [rtY.x, 7, rtY.z - 9], 1],
+    [rtT("film.4"), ...(() => { let b = rtS.blocks[1].door, p = (k, s, y) => [b.x + b.nx * k + b.nz * s, y, b.z + b.nz * k - b.nx * s]; return [p(12, 4, 1.9), p(7, 6, 2.4), p(8, 10, 1.8), p(8, 18, 2)]; })(), 1],
+    [rtT("film.5"), rtFlm([68, 23, 88]), rtFlm([43, 36, 122]), [26 * rtK, 21, 1], [4, 29, -3], 2],
+    [rtT("film.6"), rtFlm([-22, 73, 160]), rtFlm([-96, 76, 129]), [0, 30, -5], [0, 31, 0], 2],
+  ] : [
     [
       rtT("film.1"),
       [96, 78, 155],
@@ -25669,6 +25901,34 @@ varying vec3 wp;varying vec2 tex;
     (RT.clashes = () => gi.clashes()),
     (RT.things = () => gi.things()),
     (RT.place = () => gi.place()),
+    // For the tests (PROMPT_FORMA_CHATGPT): the panes of a tower on floor f — how far each is from the API's outline of that floor
+    // (S.geom: the footprint or its setback, placed on the site) and how much of the outline has glass. null — ChatGPT's towers.
+    (RT.towerCheck = (i, f) => {
+      let F = Ft[i];
+      if (!F || !F.b) return null;
+      let g = window.S.geom,
+        ring = g.place(g.expand(g.footprintOf(F.b.shape, f)), F.b.shape.sitePosition).map((p) => ({ x: p.x - rtS.cx, z: p.y - rtS.cz })),
+        M = Rh["Tower " + F.letter].children.find((c) => c.name === "glass"),
+        m4 = new at(),
+        v = new L(),
+        far = 0,
+        n = 0,
+        hit = ring.map(() => 0),
+        y = It + (f - 1) * ot + 1.68;
+      for (let j = 0; j < M.count; j++) {
+        M.getMatrixAt(j, m4), v.setFromMatrixPosition(m4);
+        if (Math.abs(v.y - y) > 0.1) continue;
+        let best = 1e9, e = -1;
+        ring.forEach((a, k) => {
+          let b = ring[(k + 1) % ring.length], ux = b.x - a.x, uz = b.z - a.z, q = Math.max(0, Math.min(1, ((v.x - a.x) * ux + (v.z - a.z) * uz) / (ux * ux + uz * uz || 1))), d = Math.hypot(v.x - a.x - ux * q, v.z - a.z - uz * q);
+          d < best && ((best = d), (e = k));
+        });
+        (far = Math.max(far, best)), n++, e >= 0 && (hit[e] = 1);
+      }
+      let long = ring.filter((a, k) => Math.hypot(ring[(k + 1) % ring.length].x - a.x, ring[(k + 1) % ring.length].z - a.z) >= 1.5).length,
+        covered = ring.filter((a, k) => hit[k] && Math.hypot(ring[(k + 1) % ring.length].x - a.x, ring[(k + 1) % ring.length].z - a.z) >= 1.5).length;
+      return { panes: n, far: +far.toFixed(3), edges: long, covered };
+    }),
     (RT.furniture = () => gi.furniture()),
     (RT.plansReady = () => gi.plans()),
     (RT.rooms = () => gi.rooms()),

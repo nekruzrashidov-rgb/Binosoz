@@ -18,22 +18,25 @@ const SIZES = [800, 1600, 2400];
 // What runs in the page: cam(from, to) — the camera of the street; steps(seconds, until) — the city lives on for a while;
 // turn(dx, dy) — the visitor inside looks around.
 const HELP = `
+  // the site of the database is larger than ChatGPT's plaza (PROMPT_FORMA_CHATGPT): the wide cameras move out with it
+  window.K = RT.site ? RT.site.px / 69 : 1; window.sc = (a) => a.map((v, i) => (i === 1 ? v * Math.max(1, K * 0.9) : v * K));
   window.cam = (a, b) => { const { camera, controls } = RT.env; controls.minDistance = 0.5; camera.position.set(...a); controls.target.set(...b); controls.update(); };
   window.steps = (s, until) => { for (let i = 0; i < s * 20; i++) { RT.city.frame(0.05); if (until && until()) return true; } return false; };
   window.walk = (key, ms) => new Promise((r) => { dispatchEvent(new KeyboardEvent('keydown', { code: key })); setTimeout(() => { dispatchEvent(new KeyboardEvent('keyup', { code: key })); r(0); }, ms); });
   window.turn = (dx, dy) => { const c = RT.env.canvas; c.setPointerCapture = () => {}; const e = (t, x, y) => c.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, pointerId: 1, button: 0, bubbles: true })); e('pointerdown', 300, 300); e('pointermove', 300 + dx, 300 + dy); e('pointerup', 300 + dx, 300 + dy); };
   0`;
 // name → [time of day, aspect (width / height), what to set up, seconds to wait before the picture]
-const WIDE = 16 / 9, TALL = 4 / 5, HERO = 'cam([34, 27, 168], [-30, 30, -4]); 0';
+const WIDE = 16 / 9, TALL = 4 / 5, HERO = 'cam(sc([34, 27, 168]), sc([-30, 30, -4])); 0';
 const SHOTS = {
   // the hero of the home page: one camera, three times of day; the towers on the right, the text on the left
   'hero-day': ['day', WIDE, HERO], 'hero-evening': ['evening', WIDE, HERO], 'hero-night': ['night', WIDE, HERO],
-  'evening-wide': ['evening', WIDE, 'cam([62, 30, 150], [0, 30, -4]); 0'],
-  'evening-tall': ['evening', TALL, 'cam([64, 24, 152], [0, 34, 0]); 0'],
-  'night-tall': ['night', TALL, 'cam([-58, 22, 138], [2, 33, 0]); 0'],
-  'night-wide': ['night', WIDE, 'cam([-70, 16, 112], [0, 22, 0]); 0'],
-  'yard-wide': ['day', WIDE, 'steps(25); cam([-24, 5.4, -43], [-44, 0.6, -27]); 0'],
-  'street-wide': ['day', WIDE, 'steps(90, () => { const c = RT.city.traffic.atStop(); return c && c.length > 8 && c.stand > 4; }); cam([13, 3.6, 59], [30, 2.2, 45]); 0'],
+  'evening-wide': ['evening', WIDE, 'cam(sc([62, 30, 150]), sc([0, 30, -4])); 0'],
+  'evening-tall': ['evening', TALL, 'cam(sc([64, 24, 152]), sc([0, 34, 0])); 0'],
+  'night-tall': ['night', TALL, 'cam(sc([-58, 22, 138]), sc([2, 33, 0])); 0'],
+  'night-wide': ['night', WIDE, 'cam(sc([-70, 16, 112]), sc([0, 22, 0])); 0'],
+  // the pitch of the yard (the site plan's; ChatGPT's — at −41, −29.5)
+  'yard-wide': ['day', WIDE, 'steps(25); { const f = RT.site && RT.site.field ? RT.site.field : { x: -41, z: -29.5 }; cam([f.x + 17, 5.4, f.z - 13.5], [f.x - 3, 0.6, f.z + 2.5]); } 0'],
+  'street-wide': ['day', WIDE, 'steps(90, () => { const c = RT.city.traffic.atStop(); return c && c.length > 8 && c.stand > 4; }); { const z = RT.site ? RT.site.pz : 45; cam([13, 3.6, z + 14], [30, 2.2, z]); } 0'],
   'parking-wide': ['day', WIDE, "RT.select(1, 9, 1); document.getElementById('goPark').click(); for (let i = 0; i < 400; i++) { RT.park().tick(0.05); const s = RT.park().state(); if (s.at && s.moving === 'in' && s.at[2] < 13.6) break; } turn(600, -12); 0", 0.5],
   'lobby-wide': ['day', WIDE, "RT.select(1, 9, 1); document.getElementById('lobbyAlt').click(); walk('KeyW', 1500).then(() => { RT.callLift(2); return 0; })", 2.35],
   'window-wide': ['day', WIDE, 'RT.select(1, 14, 2); RT.windowView(); 0', 2.5],

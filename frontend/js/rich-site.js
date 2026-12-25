@@ -1,0 +1,286 @@
+/* The site of the 3D tour from the database (PROMPT_FORMA_CHATGPT): the blocks stand where the API puts them (sitePosition), each
+   with its own outline by floor (footprint, setbacks — the same as the drawings of PR #45 and the catalog's plan), the units of
+   a floor are the plan generator's (S.geom.band, the same cut as PlanGeometry.cs on the server), the yard's zones — the site plan.
+   rich-tour.js builds its towers, the plaza, the streets and the choice of a floor and an apartment from RT.site; rich-city.js
+   (tools/tour-city) — the people, the cars, the doors. No shape in the API — RT.site is null and the tour keeps ChatGPT's
+   three towers (the fallback). Coordinates of the scene: metres, x — east, z — south; the site plan's y is the scene's z
+   (BuildingTourMath: azimuth 0 — towards −y), the middle of the site boundary is the origin.
+   Loaded by rich-tour-boot.js before the bundle (needs S.geom of geometriya-blok-script.js). */
+(function () {
+  'use strict';
+  const S = (window.S = window.S || {});
+  const G = () => S.geom;
+
+  // ---------- plane geometry (x, z) ----------
+  const signed = (r) => { let s = 0; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; s += a.x * b.z - b.x * a.z; } return s / 2; };
+  const inside = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i].z > z !== r[j].z > z && x < ((r[j].x - r[i].x) * (z - r[i].z)) / (r[j].z - r[i].z) + r[i].x) c = !c; return c; };
+  const segD = (x, z, a, b) => { const ux = b.x - a.x, uz = b.z - a.z, q = Math.max(0, Math.min(1, ((x - a.x) * ux + (z - a.z) * uz) / (ux * ux + uz * uz || 1))); return Math.hypot(x - a.x - ux * q, z - a.z - uz * q); };
+  const ringDist = (r, x, z) => Math.min(...r.map((a, i) => segD(x, z, a, r[(i + 1) % r.length])));
+  const bbox = (r) => { const xs = r.map((p) => p.x), zs = r.map((p) => p.z); return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) }; };
+  const centroid = (r) => { let a = 0, x = 0, z = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length], c = p.x * q.z - q.x * p.z; a += c; x += (p.x + q.x) * c; z += (p.z + q.z) * c; } return Math.abs(a) < 1e-9 ? { x: r[0].x, z: r[0].z } : { x: x / (3 * a), z: z / (3 * a) }; };
+  // Positive orientation (signed area > 0 in the (x, z) coordinates): the inside is on the left of a→b, the outward normal is (dz, −dx).
+  const ccw = (r) => (signed(r) < 0 ? r.slice().reverse() : r.slice());
+  // Neighbouring points closer than 2 cm are one point (the arcs of rounded corners are already plain vertices).
+  const clean = (r) => r.filter((p, i) => { const q = r[(i + 1) % r.length]; return Math.hypot(p.x - q.x, p.z - q.z) > 0.02; });
+
+  // Edges of a ring with their outward normals; convex — the corner at the start / end turns outwards.
+  function edges(ring) {
+    const r = ccw(ring), n = r.length;
+    return r.map((a, i) => {
+      const b = r[(i + 1) % n], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
+      const p = r[(i - 1 + n) % n], q = r[(i + 2) % n], turn = (o, s, t) => (s.x - o.x) * (t.z - s.z) - (s.z - o.z) * (t.x - s.x);
+      return { a, b, L, ux, uz, nx: uz, nz: -ux, mx: (a.x + b.x) / 2, mz: (a.z + b.z) / 2, angle: Math.atan2(uz, -ux) /* the scene's rotation.y that turns local +z to the normal */,
+        convexA: turn(p, a, b) > 0, convexB: turn(a, b, q) > 0 };
+    });
+  }
+
+  // Ear clipping: triangles of a simple polygon (no holes) as index triples. Enough for outlines of up to a few hundred points.
+  function triangulate(ring) {
+    const r = ccw(ring), idx = r.map((_, i) => i), out = [];
+    const area2 = (a, b, c) => (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
+    const inTri = (p, a, b, c) => area2(a, b, p) >= 0 && area2(b, c, p) >= 0 && area2(c, a, p) >= 0;
+    let guard = 0;
+    while (idx.length > 3 && guard++ < 5000) {
+      let cut = false;
+      for (let k = 0; k < idx.length; k++) {
+        const i0 = idx[(k - 1 + idx.length) % idx.length], i1 = idx[k], i2 = idx[(k + 1) % idx.length], a = r[i0], b = r[i1], c = r[i2];
+        if (area2(a, b, c) <= 1e-9) continue; // a reflex (or flat) corner is not an ear
+        if (idx.some((j) => j !== i0 && j !== i1 && j !== i2 && inTri(r[j], a, b, c))) continue;
+        out.push([i0, i1, i2]); idx.splice(k, 1); cut = true; break;
+      }
+      if (!cut) break;
+    }
+    if (idx.length === 3) out.push(idx.slice());
+    return { ring: r, tris: out };
+  }
+
+  // A prism of a ring from y0 to y1 as flat triangles (x, y, z): the top (and the bottom) and the sides.
+  function prism(ring, y0, y1, o) {
+    o = o || {}; const { ring: r, tris } = triangulate(ring), p = [];
+    const v = (q, y) => p.push(q.x, y, q.z);
+    for (const [a, b, c] of tris) { v(r[a], y1); v(r[c], y1); v(r[b], y1); if (o.bottom) { v(r[a], y0); v(r[b], y0); v(r[c], y0); } }
+    if (o.sides !== false) for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; v(a, y0); v(b, y0); v(b, y1); v(a, y0); v(b, y1); v(a, y1); }
+    return new Float32Array(p);
+  }
+
+  // The ring moved outwards by d metres (d < 0 — inwards), by the same offset as the floor band.
+  function grow(ring, d) {
+    const g = G(); if (!g || !d) return ring.slice();
+    const off = g.offsetInward(ring.map((p) => ({ x: p.x, y: p.z })), -d);
+    return clean(off.inner.map((p) => ({ x: p.x, z: p.y })));
+  }
+
+  // ---------- the site from the API's data ----------
+  // data: RT.data ({ blocks: { A: { shape: { footprint, setbacks, floors, sitePosition }, tour } }, units, sitePlan }).
+  function build(data) {
+    const g = G(); if (!g || !data || !data.blocks) return null;
+    const codes = Object.keys(data.blocks).filter((c) => /^[ABC]$/.test(c)).sort();
+    const shaped = codes.filter((c) => { const s = data.blocks[c].shape; return s && s.footprint && s.footprint.length >= 3 && s.sitePosition; });
+    // the three blocks of the model, each with its place — otherwise the old towers
+    if (codes.length !== 3 || shaped.length !== 3) return null;
+    const plan = data.sitePlan && data.sitePlan.boundary && data.sitePlan.boundary.length >= 3 ? data.sitePlan : null;
+    const placeRaw = (raw, pos) => g.place(g.expand(raw), pos).map((p) => ({ x: p.x, z: p.y }));
+    // the origin: the middle of the site boundary (no site plan — of the blocks)
+    const all = plan ? plan.boundary.map((p) => ({ x: +p[0], z: +p[1] })) : shaped.flatMap((c) => placeRaw(data.blocks[c].shape.footprint, data.blocks[c].shape.sitePosition));
+    const bb0 = bbox(all), cx = (bb0.x0 + bb0.x1) / 2, cz = (bb0.z0 + bb0.z1) / 2;
+    const W = (p) => ({ x: p.x - cx, z: p.z - cz });
+    const site = { cx, cz, triangulate, prism, grow, edges, inside, ringDist, bbox, centroid, ccw };
+    site.boundary = plan ? clean(plan.boundary.map((p) => W({ x: +p[0], z: +p[1] }))) : null;
+    site.zones = plan ? (plan.zones || []).map((z) => ({ kind: z.kind, ring: clean((z.polygon || []).map((p) => W({ x: +p[0], z: +p[1] }))) })).filter((z) => z.ring.length >= 3) : [];
+    const zone = (k) => site.zones.find((z) => z.kind === k) || null;
+    const rect = (z) => { if (!z) return null; const b = bbox(z.ring); return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, hx: (b.x1 - b.x0) / 2, hz: (b.z1 - b.z0) / 2, ring: z.ring }; };
+    site.field = rect(zone('football_field')); site.play = rect(zone('playground')); site.ramp = rect(zone('parking_ramp'));
+    site.lawns = site.zones.filter((z) => z.kind === 'lawn'); site.paths = site.zones.filter((z) => z.kind === 'path');
+
+    site.blocks = codes.map((code, i) => {
+      const d = data.blocks[code], s = d.shape, n = Math.max(1, +s.floors || 1);
+      const ringAt = (f) => clean(placeRaw(g.footprintOf(s, f), s.sitePosition)).map(W);
+      // floors with one outline go together: [from, to, ring]
+      const levels = []; let prev = null;
+      for (let f = 1; f <= n; f++) { const fp = g.footprintOf(s, f); if (fp !== prev) { levels.push({ from: f, to: f, ring: ringAt(f) }); prev = fp; } else levels[levels.length - 1].to = f; }
+      const ground = levels[0].ring, b = bbox(ground), c = centroid(ground);
+      return { code, i, n, shape: s, ground, levels, ringAt, x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, cx: c.x, cz: c.z, box: b, hx: (b.x1 - b.x0) / 2, hz: (b.z1 - b.z0) / 2, tour: d.tour || null };
+    });
+
+    // The yard: the middle of the playground, the pitch and the lawns — towards it the main door of each block looks. The API
+    // has no entrances yet (PROMPT_GENPLAN_PODYEZD, PR Б): until then the door stands in the middle of the longest facade
+    // that looks to the yard (an assumption of the model, written in docs/DECISIONS.md).
+    const yardRings = site.zones.filter((z) => /playground|football_field|lawn/.test(z.kind)).map((z) => z.ring);
+    const yard = yardRings.length ? yardRings.map(centroid).reduce((a, p, _, l) => ({ x: a.x + p.x / l.length, z: a.z + p.z / l.length }), { x: 0, z: 0 }) : { x: 0, z: 0 };
+    site.yard = yard;
+    for (const blk of site.blocks) {
+      let best = null;
+      for (const e of edges(blk.ground)) {
+        if (e.L < 8) continue;
+        const dx = yard.x - e.mx, dz = yard.z - e.mz, l = Math.hypot(dx, dz) || 1, dot = (e.nx * dx + e.nz * dz) / l;
+        const score = dot * 30 + Math.min(e.L, 24);
+        if (!best || score > best.score) best = { score, e };
+      }
+      const e = best ? best.e : edges(blk.ground)[0];
+      blk.door = { x: e.mx, z: e.mz, nx: e.nx, nz: e.nz, angle: e.angle, edge: e, L: e.L };
+    }
+
+    // The plaza: the site boundary with 3 m around it; the streets 6 m further (the model's plaza was ±69 × ±45 with the streets at
+    // ±75 and ±51 — the same distances).
+    const span = site.boundary ? bbox(site.boundary) : (() => { const r = bbox(site.blocks.flatMap((q) => q.ground)); return { x0: r.x0 - 22, z0: r.z0 - 22, x1: r.x1 + 22, z1: r.z1 + 22 }; })();
+    site.px = Math.max(Math.abs(span.x0), Math.abs(span.x1)) + 3; site.pz = Math.max(Math.abs(span.z0), Math.abs(span.z1)) + 3;
+    site.road = { x: site.px + 6, z: site.pz + 6, half: 6, lane: 2.56 };
+
+    // where a building, the pitch, the playground or the ramp stands — trees, lamps and benches keep away from it
+    site.busy = (x, z, pad) => {
+      pad = pad == null ? 1.5 : pad;
+      for (const q of site.blocks) if (x > q.box.x0 - pad - 3 && x < q.box.x1 + pad + 3 && z > q.box.z0 - pad - 3 && z < q.box.z1 + pad + 3 && (inside(q.ground, x, z) || ringDist(q.ground, x, z) < pad + 2.6)) return true;
+      for (const r of [site.field, site.play, site.ramp]) if (r && (inside(r.ring, x, z) || ringDist(r.ring, x, z) < pad)) return true;
+      return false;
+    };
+
+    // The units of a floor (world polygons by plan slot) from the generator — the same cut as the catalog's plan and the server.
+    const cache = {};
+    site.units = (i, f) => {
+      const blk = site.blocks[i]; if (!blk) return [];
+      const key = i + '|' + f; if (cache[key]) return cache[key];
+      const list = Object.keys(data.units || {}).filter((k) => k.startsWith(blk.code + '|' + f + '|')).map((k) => data.units[k]).filter((u) => u.slot != null && u.area > 0);
+      if (!list.length) return (cache[key] = []);
+      const bySlot = list.slice().sort((a, b) => a.slot - b.slot), areas = bySlot.map((u) => u.area);
+      let cut; try { cut = g.band(g.footprintOf(blk.shape, f), g.depthOf(blk.shape, f), areas); } catch (e) { cut = null; }
+      if (!cut) return (cache[key] = []);
+      return (cache[key] = bySlot.map((u, k) => {
+        const piece = cut.units[k]; if (!piece) return null;
+        const ring = clean(g.place(piece.poly, blk.shape.sitePosition).map((p) => W({ x: p.x, z: p.y })));
+        const fac = (piece.facade || []).map((s) => g.place([s.a, s.b], blk.shape.sitePosition).map((p) => W({ x: p.x, z: p.y })));
+        // the way out of the windows: the facade pieces' outward normals, weighted by length
+        let ox = 0, oz = 0; const pcs = [];
+        for (const [a, b] of fac) { const l = Math.hypot(b.x - a.x, b.z - a.z); if (l < 0.05) continue; let nx = (b.z - a.z) / l, nz = -(b.x - a.x) / l; const px = (a.x + b.x) / 2, pz = (a.z + b.z) / 2; if (inside(blk.ground, px + nx * 0.3, pz + nz * 0.3) && !inside(blk.ground, px - nx * 0.3, pz - nz * 0.3)) { nx = -nx; nz = -nz; } ox += nx * l; oz += nz * l; pcs.push({ l, nx, nz, px, pz }); }
+        const ol = Math.hypot(ox, oz) || 1, c = centroid(ring);
+        // a point on the facade itself (a unit round a corner averages to a point inside the block): the middle of the piece that
+        // looks most the way of the unit's windows, the longer the better
+        const pc = pcs.reduce((m, q) => { const sc = (q.nx * ox + q.nz * oz) / ol * Math.min(q.l, 4); return !m || sc > m.sc ? { sc, q } : m; }, null);
+        return { slot: u.slot, number: String(u.number), ring, facade: fac, x: c.x, z: c.z, ox: ox / ol, oz: oz / ol, fx: pc ? pc.q.px : c.x, fz: pc ? pc.q.pz : c.z };
+      }).filter(Boolean));
+    };
+    site.unitAt = (i, f, x, z) => site.units(i, f).find((u) => inside(u.ring, x, z)) || null;
+    // A unit's polygon reaching d metres out of the facade (the tour's highlight must be seen outside the glass): its vertices on
+    // the block's outline move out along the outline (the same miter as grow), the inner ones stay — neighbours still meet.
+    site.reach = (i, f, ring, d) => {
+      const blk = site.blocks[i], R = ccw(blk.ringAt(f)), out = grow(R, d), eds = edges(R);
+      return ring.map((q) => {
+        const v = R.findIndex((p) => Math.hypot(p.x - q.x, p.z - q.z) < 0.05);
+        if (v >= 0) { let best = out[0], bd = 1e9; for (const p of out) { const e = Math.hypot(p.x - q.x, p.z - q.z); if (e < bd) { bd = e; best = p; } } return { x: best.x, z: best.z }; }
+        const e = eds.find((ed) => segD(q.x, q.z, ed.a, ed.b) < 0.05);
+        return e ? { x: q.x + e.nx * d, z: q.z + e.nz * d } : { x: q.x, z: q.z };
+      });
+    };
+    // The ramp into the parking: the «parking_ramp» zone, from the plaza's edge nearest to it inwards across the zone (the top of
+    // the ramp at the edge; dx/dz — downhill). The same for rich-tour.js and rich-city.js.
+    site.rampSpot = () => {
+      const r = site.ramp; if (!r) return null;
+      const PX = site.px, PZ = site.pz, [, dx, dz] = [[PZ - (r.z + r.hz), 0, -1], [r.z - r.hz + PZ, 0, 1], [PX - (r.x + r.hx), -1, 0], [r.x - r.hx + PX, 1, 0]].sort((a, b) => a[0] - b[0])[0];
+      return dz ? { x: r.x, z: dz < 0 ? Math.min(r.z + r.hz, PZ - 0.4) : Math.max(r.z - r.hz, -PZ + 0.4), dx: 0, dz, len: Math.max(8, 2 * r.hz) }
+        : { x: dx < 0 ? Math.min(r.x + r.hx, PX - 0.4) : Math.max(r.x - r.hx, -PX + 0.4), z: r.z, dx, dz: 0, len: Math.max(8, 2 * r.hx) };
+    };
+    return site;
+  }
+
+  // ---------- a tower in the style of ChatGPT's tour, along any outline ----------
+  // e: the emitters of rich-tour.js (Nd): O(x, z, angle) — the local frame; D/L(color, x, y, z, sx, sy, sz, rotY) — solid and
+  // lit boxes; G(color, x, y, z, w, h) — a glass pane; R(x, y, z, w, h) — a glass rail; P(x, y, z, s) — a planter; T(x, y, z, s) —
+  // a tree; c — the palette; rnd — the model's seeded random; ot — floor height, It — the ground floor's level.
+  // The facade of each edge is ChatGPT's (rich-tour.js «ue»): glass every 1.5 m with mullions, dark slab edges, white belts every
+  // third floor, balconies with glass rails and planters on long edges, white and copper fins, the podium of floors 1–2 with
+  // shop glass, a parapet with a rail on the roof. A facet of a rounded corner gets the glass and the slabs only.
+  function tower(blk, e) {
+    const { O, D, L, Gl, R, P, c, rnd, ot, It } = e, J = c.white, xe = c.dark, Le = c.copper, rt = c.lightWarm, et = c.lightCool;
+    const pick = (l) => l[Math.floor(rnd() * l.length)];
+    for (const lv of blk.levels) {
+      const lo = lv.from === 1 ? 3 : lv.from, hi = lv.to, eds = edges(lv.ring);
+      for (const ed of eds) {
+        const k = ed.L; if (k < 0.3) continue;
+        // the slabs and belts reach over a convex corner and stop short of a concave one, so the corners stay closed
+        // (local +x of the frame runs from the edge's end b to its start a)
+        const ext = (d) => (ed.convexA ? d : -d) * 0.5 + (ed.convexB ? d : -d) * 0.5, sh = (d) => ((ed.convexA ? d : -d) - (ed.convexB ? d : -d)) / 4;
+        O(ed.mx, ed.mz, ed.angle);
+        const floors = hi - lo + 1, h0 = It + (lo - 1) * ot;
+        if (floors > 0) D(xe, 0, h0 + (floors * ot) / 2, -0.23, k, floors * ot, 0.4);
+        const panes = Math.max(1, Math.floor(k / 1.5)), pw = k / panes;
+        const balc = k >= 14 ? [-1, 1] : k >= 8 ? [0] : [], bw = k >= 20 ? 6.3 : 4.8;
+        for (let f = lo; f <= hi; f++) {
+          const y = It + (f - 1) * ot;
+          D(7430222, sh(0.4), y + 0.22, 0.04, k + ext(0.4), 0.44, 0.23); D(xe, sh(0.4), y + ot - 0.16, 0.03, k + ext(0.4), 0.32, 0.21);
+          for (let p = 0; p < panes; p++) {
+            const x = -k / 2 + (p + 0.5) * pw, lit = rnd() < 0.36;
+            Gl(pick(lit ? [16760179, 16768670, 15045456, 16768935] : [2178901, 2504516, 3164250, 6454404, 2571861]), x, y + 1.68, 0.08, pw - 0.035, 2.79);
+            if (p) D(xe, x - pw / 2, y + 1.72, 0.115, 0.087, 2.87, 0.16);
+          }
+          D(xe, 0, y + 2.57, 0.107, k, 0.048, 0.12);
+          for (const s of balc) {
+            const w = balc.length === 1 ? Math.min(bw, k - 2.4) : bw, A = w + 1.44, x = s ? s * (k / 2 - A / 2 - 0.3) : 0;
+            if (A > k - 0.4) continue;
+            D(J, x, y + 0.08, 0.84, A, 0.26, 1.69); D(9593151, x, y - 0.081, 0.84, A, 0.065, 1.63);
+            R(x, y + 0.725, 1.631, A, 1.02); D(xe, x, y + 1.25, 1.64, A, 0.05, 0.05);
+            for (let q = -2; q <= 2; q++) D(xe, x + (q * A) / 5, y + 0.72, 1.645, 0.036, 1.02, 0.043);
+            if (rnd() < 0.55) P(x + (s || 1) * (A / 2 - 0.45), y + 0.22, 1.18, 0.94);
+            if (f % 3 === 0 || f === hi) L(rt, x, y - 0.123, 1.698, A - 0.3, 0.088, 0.056);
+          }
+          if (f % 3 === 0 || f === hi) D(J, sh(0.47), y + 0.065, 0.24, k + ext(0.47) - 0.3, 0.31, 0.47);
+        }
+        const H = floors * ot, yM = h0 + H / 2;
+        if (k >= 12 && floors > 2) {
+          for (const s of [-1, 1]) {
+            const x = s * (k / 2 - (k >= 20 ? 6.3 : 4.8));
+            D(J, x, yM, 0.77, 0.64, H, 1.62); D(Le, x - s * 0.45, yM, 0.42, 0.18, H, 0.87); L(rt, x + s * 0.326, yM, 1.57, 0.038, H, 0.08);
+          }
+          for (let q = -2; q <= 2; q++) D(Le, q * 0.35, yM, 0.43, 0.15, H, 0.76);
+          if (k >= 16) for (const q of [-2, -1, 1, 2]) D(J, q * 2.13, yM, 0.32, 0.23, H, 0.64);
+        }
+        if (ed.convexA && floors > 0) D(xe, k / 2 - 0.05, yM, 0, 0.21, H, 0.39);
+        // the podium: floors 1–2 under the first outline
+        if (lv.from === 1) {
+          for (let f = 0; f < 2; f++) {
+            const y = It + f * ot, kk = k + ext(3);
+            D(xe, sh(1.4), y + 1.55, 0.75, kk, 3.1, 1.65);
+            const sp = Math.max(1, Math.floor(kk / 1.5)), sw = kk / sp;
+            for (let p = 0; p < sp; p++) { const x = sh(1.4) - kk / 2 + (p + 0.5) * sw; Gl(p % 4 === 0 ? 11893063 : p % 3 ? 16767645 : 16759922, x, y + 1.43, 1.61, sw - 0.01, 2.76); if (p) D(xe, x - sw / 2, y + 1.44, 1.65, 0.082, 2.88, 0.16); }
+            D(xe, sh(1.4), y + 2.18, 1.66, kk, 0.067, 0.1); D(5257003, sh(1.4), y + 2.77, 1.78, kk, 0.61, 0.42);
+            if (kk >= 6) for (let q = -1; q <= 1; q++) for (const z of [-1, 1]) D(Le, sh(1.4) + (q * kk) / 3 + (z * kk) / 6, y + 1.52, 1.74, 0.22, 3.05, 0.56);
+            D(J, sh(2.2), y + 3.11, 1.24, k + ext(4.4), 0.31, 2); L(rt, sh(2.2), y + 2.922, 2.21, k + ext(4.4), 0.083, 0.072);
+          }
+        }
+        // the parapet of this outline's roof (the setback's terrace or the top)
+        const top = It + hi * ot;
+        D(J, sh(1.7), top + 0.14, 0.7, k + ext(3.4), 0.44, 2); L(et, sh(1.7), top - 0.105, 1.68, k + ext(3.4), 0.06, 0.052);
+        R(sh(1.5), top + 0.88, 1.54, k + ext(3.1), 1.15); D(xe, sh(1.5), top + 1.49, 1.54, k + ext(3.1), 0.059, 0.06);
+        if (k >= 6) for (let q = -Math.floor(k / 6); q <= Math.floor(k / 6); q++) if (Math.abs(q * 2.4) < k / 2 - 1) P(q * 2.4, top + 0.4, 0.41, 1.45);
+      }
+    }
+    // the entrance: a canopy over the door and the name (rich-tour.js draws the name)
+    const d = blk.door; O(d.x, d.z, d.angle);
+    D(xe, 0, 3.29, 3.02, 7.45, 0.27, 3.37); L(rt, 0, 3.15, 4.71, 7.42, 0.055, 0.038);
+    for (const s of [-1, 1]) D(Le, s * 3.57, 1.76, 4.37, 0.18, 2.94, 0.21);
+    D(c.step, 0, 0.1, 2.4, 10, 0.2, 1.62);
+    O(0, 0, 0);
+  }
+
+  // The roof machinery and the garden of the top outline (the machine room along its longest edge, trees in the free part).
+  function roof(blk, e) {
+    const { O, D, P, T, c, rnd, ot, It } = e, top = blk.levels[blk.levels.length - 1], ring = top.ring, y = It + blk.n * ot;
+    const g = G(), pole = g ? g.pole(ring.map((p) => ({ x: p.x, y: p.z }))) : { x: blk.cx, y: blk.cz, d: 6 };
+    let a = 0, len = 0; for (const ed of edges(ring)) if (ed.L > len) { len = ed.L; a = ed.angle; }
+    O(pole.x, pole.y, a + Math.PI / 2);
+    const w = Math.min(13, Math.max(5, pole.d * 1.6)), dd = Math.min(8, Math.max(4, pole.d * 1.1));
+    D(3226948, 0, y + 1.94, 0, w, 3.3, dd); D(c.white, 0, y + 3.74, 0, w + 2, 0.41, dd + 2);
+    for (let q = -Math.floor(w / 3); q <= Math.floor(w / 3); q++) for (const s of [-1, 1]) D(c.copper, q * 1.45, y + 1.94, s * (dd / 2 + 0.06), 0.12, 3.26, 0.18);
+    O(0, 0, 0);
+    const b = bbox(ring); let n = 0;
+    for (let t = 0; t < 60 && n < 8; t++) {
+      const x = b.x0 + rnd() * (b.x1 - b.x0), z = b.z0 + rnd() * (b.z1 - b.z0);
+      if (!inside(ring, x, z) || ringDist(ring, x, z) < 2.6 || Math.hypot(x - pole.x, z - pole.y) < Math.max(w, dd) * 0.75 + 2) continue;
+      T(x, y + 0.36, z, 3 + rnd() * 1.5); n++;
+    }
+    for (let t = 0; t < 30; t++) { const x = b.x0 + rnd() * (b.x1 - b.x0), z = b.z0 + rnd() * (b.z1 - b.z0); if (inside(ring, x, z) && ringDist(ring, x, z) < 2 && ringDist(ring, x, z) > 1) P(x, y + 0.4, z, 1.2); }
+    // the name on the machine room's face (rich-tour.js puts the sign there)
+    const A = a + Math.PI / 2, q = dd / 2 + 0.2;
+    return { x: pole.x + Math.sin(A) * q, y: y + 1.99, z: pole.y + Math.cos(A) * q, angle: A };
+  }
+
+  S.richSite = { build, tower, roof, triangulate, prism, grow, edges, inside, ringDist, bbox, centroid };
+})();

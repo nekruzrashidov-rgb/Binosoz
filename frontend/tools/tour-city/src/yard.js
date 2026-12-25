@@ -1,7 +1,8 @@
 // The yard (only with the amenity in the API): a football pitch with goals and nets, a playground; and the street furniture.
 import { BufferGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
 import { Kit, canvasTexture, plane } from './kit.js';
-import { FIELD, PLAY, PLAZA, ROAD, STOP, RAMP_W } from './layout.js';
+import { FIELD, PLAY, PLAZA, ROAD, STOP, RAMP_W, OUTLINES, busy } from './layout.js';
+const edgeOnly = ([x, z]) => !busy(x, z, 0.8) && (!OUTLINES || Math.abs(z) > PLAZA.z - 6); // with the database's yard — only along the plaza's edge
 
 export function football() {
   const g = new Group(), { hx, hz } = FIELD; g.position.set(FIELD.x, 0, FIELD.z); g.name = 'football';
@@ -71,25 +72,26 @@ export function street(ramps, t) {
   const gaps = (side) => ramps.filter((r) => (side.x ? r.dx && Math.sign(r.x) === side.x : r.dz && Math.sign(r.z) === side.z)).map((r) => [side.x ? r.z : r.x, RAMP_W / 2 + 0.6]);
   const line = (from, to, holes, put) => { const h = holes.map(([c, w]) => [c - w, c + w]).sort((a, b) => a[0] - b[0]); let a = from; for (const [x, y] of h.concat([[to, to]])) { if (x > a) put((a + x) / 2, x - a); a = Math.max(a, y); } };
   for (const s of [-1, 1]) {
-    line(-PLAZA.x, PLAZA.x, gaps({ z: s }).concat([[0, 2.7]]), (c, l) => k.box(curb, c, 0.05, s * 45.02, l, 0.22, 0.28));
-    line(-PLAZA.z, PLAZA.z, gaps({ x: s }), (c, l) => k.box(curb, s * 69.02, 0.05, c, 0.28, 0.22, l));
-    line(-PLAZA.x, PLAZA.x, [[0, 2.7]], (c, l) => k.box(curb, c, 0.02, s * 57.05, l, 0.2, 0.28));
+    line(-PLAZA.x, PLAZA.x, gaps({ z: s }).concat([[0, 2.7]]), (c, l) => k.box(curb, c, 0.05, s * (PLAZA.z + 0.02), l, 0.22, 0.28));
+    line(-PLAZA.z, PLAZA.z, gaps({ x: s }), (c, l) => k.box(curb, s * (PLAZA.x + 0.02), 0.05, c, 0.28, 0.22, l));
+    line(-PLAZA.x, PLAZA.x, [[0, 2.7]], (c, l) => k.box(curb, c, 0.02, s * (ROAD.z + 6.05), l, 0.2, 0.28));
   }
   const lamps = [];
   for (const s of [-1, 1]) for (const x of [-1, 1]) for (const far of [0, 1]) { // a traffic light at every corner of both zebras
-    const px = x * 3.1, pz = s * (far ? 57.6 : 44.5), ry = x > 0 ? Math.PI / 2 : -Math.PI / 2; k.cyl(dark, px, 1.6, pz, 0.11, 3.2, 0.11); k.box(dark, px, 3.1, pz, 0.3, 0.95, 0.28);
+    const px = x * 3.1, pz = s * (far ? ROAD.z + 6.6 : PLAZA.z - 0.5), ry = x > 0 ? Math.PI / 2 : -Math.PI / 2; k.cyl(dark, px, 1.6, pz, 0.11, 3.2, 0.11); k.box(dark, px, 3.1, pz, 0.3, 0.95, 0.28);
     const face = far ? -1 : 1; // the pedestrian signal looks across the road
     k.box(dark, px, 2.25, pz + s * face * 0.02, 0.28, 0.5, 0.2);
     lamps.push({ x: px, z: pz, car: x, s, walk: s * face });
   }
-  for (const [x, z] of [[-22, 42.6], [12, 42.6], [-12, 42.6], [53, 42.6], [-56, 42.6], [15.2, 8], [-15.2, 8], [-27.5, -20], [27.5, -20]]) { k.cyl(0x3e5350, x, 0.5, z, 0.46, 0.8, 0.46).cyl(dark, x, 0.93, z, 0.5, 0.07, 0.5); }
-  for (const [x, z, r] of [[-18, 42.9, Math.PI], [18, 42.9, Math.PI], [-52, 42.9, Math.PI], [-20.5, -20, Math.PI / 2], [20.5, -20, -Math.PI / 2]]) { k.at(x, 0.06, z); bench(k, r); } k.at();
+  const E = PLAZA.z - 2.4; // the bins and benches along the plaza's edge (ChatGPT's yard ones only where the ground is free)
+  for (const [x, z] of [[-22, E], [12, E], [-12, E], [53, E], [-56, E], [15.2, 8], [-15.2, 8], [-27.5, -20], [27.5, -20]].filter(edgeOnly)) { k.cyl(0x3e5350, x, 0.5, z, 0.46, 0.8, 0.46).cyl(dark, x, 0.93, z, 0.5, 0.07, 0.5); }
+  for (const [x, z, r] of [[-18, E + 0.3, Math.PI], [18, E + 0.3, Math.PI], [-52, E + 0.3, Math.PI], [-20.5, -20, Math.PI / 2], [20.5, -20, -Math.PI / 2]].filter(edgeOnly)) { k.at(x, 0.06, z); bench(k, r); } k.at();
   // the bus stop
   k.at(STOP.x, 0.06, STOP.z); for (const x of [-2, 2]) k.box(dark, x, 1.25, -0.55, 0.09, 2.5, 0.09).box(dark, x, 1.25, 0.6, 0.09, 2.5, 0.09); k.box(0x27413f, 0, 2.55, 0.05, 4.6, 0.12, 1.8); k.box(0x9fc2c6, 0, 1.35, -0.58, 4, 1.8, 0.03); bench(k, 0);
   k.cyl(dark, 3.4, 1.4, 0.9, 0.07, 2.8, 0.07).box(0x1f6fb2, 3.4, 2.6, 0.9, 0.62, 0.62, 0.05).box(0xffffff, 3.4, 2.62, 0.93, 0.4, 0.26, 0.02); k.at();
   // pavement along the streets: paving of another tone on the plaza's edge
   const cut = (side) => gaps(side).map(([c]) => [c, RAMP_W / 2 + 0.27]);
-  for (const s of [-1, 1]) { line(-68.8, 68.8, cut({ z: s }), (c, l) => k.box(0xc7bfae, c, 0.035, s * 42.8, l, 0.06, 4.1)); line(-40.7, 40.7, cut({ x: s }), (c, l) => k.box(0xc7bfae, s * 66.9, 0.03, c, 4, 0.06, l)); }
+  for (const s of [-1, 1]) { line(-(PLAZA.x - 0.2), PLAZA.x - 0.2, cut({ z: s }), (c, l) => k.box(0xc7bfae, c, 0.035, s * (PLAZA.z - 2.2), l, 0.06, 4.1)); line(-(PLAZA.z - 4.3), PLAZA.z - 4.3, cut({ x: s }), (c, l) => k.box(0xc7bfae, s * (PLAZA.x - 2.1), 0.03, c, 4, 0.06, l)); }
   g.add(k.build()); return { group: g, lamps };
 }
 // Warm pools of light under the lamps at night (additive rings, no real lights: they are dear on a phone).
