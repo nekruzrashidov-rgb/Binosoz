@@ -629,6 +629,13 @@
     // leads & bookings
     // The building tells the server which developer the lead is for.
     createLead(b) { return request('POST', '/leads', { auth: false, body: { name: b.name, phone: b.phone, comment: b.comment || null, apartmentId: b.apartmentId || null, buildingId: b.buildingId || S.siteBuildingId || null, source: 'Website' } }); },
+    // Объединение квартир (PROMPT_PLANHO_GUNOGUN, PR Б)
+    merges(buildingId) { return request('GET', '/buildings/' + buildingId + '/merges').then((r) => r || []); },
+    merge(id) { return request('GET', '/merges/' + id); },
+    bookMerge(id, b) { return request('POST', '/merges/' + id + '/bookings', { body: { name: b.name || null, phone: b.phone || null, customerId: b.customerId || null, comment: b.comment || null } }); },
+    saveMergeSettings(buildingId, allowMerge) { return request('PUT', '/buildings/' + buildingId + '/merge-settings', { body: { allowMerge } }); },
+    createMerge(buildingId, body) { return request('POST', '/buildings/' + buildingId + '/merges', { body }); },
+    deleteMerge(id) { return request('DELETE', '/merges/' + id); },
     book(aptId, b) { return request('POST', '/apartments/' + aptId + '/bookings', { body: { name: b.name || null, phone: b.phone || null, customerId: b.customerId || null, comment: b.comment || null } }); },
     async leads() { return (await all('/leads')).map(M.lead); },
     updateLead(id, b) {

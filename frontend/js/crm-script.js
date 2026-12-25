@@ -165,7 +165,9 @@
     // Workers (усто) on site and their daily attendance: the owner and the building admin only (not people who sign in).
     add('workers', t('crm.workers'), 'helmet', t('crm.g.catalog'), (S.api.user.roles || []).some((r) => r === 'Owner' || r === 'ObjectAdmin') && !S.isDemo());
     // The site plan with its territory (PROMPT_GENPLAN_PODYEZD): roads, driveways, entrances, the playground — owner and building admin.
+    // Not a row of the menu (the owner's full menu must fit 1080 px): «Генплан участка» on «Объекты» opens it, #genplan too.
     add('genplan', t('gp.title'), 'pin', t('crm.g.catalog'), S.genplan && S.genplan.canEdit() && !S.isDemo());
+    items.filter((it) => it.key === 'genplan').forEach((it) => { it.nav = false; });
     add('users', t('crm.users'), 'users', t('crm.g.system'), S.api.isLeader());
     add('audit', t('crm.audit'), 'journal', t('crm.g.system'), S.api.isOwner());
     add('contracts', t('ctr.title'), 'scroll', t('crm.g.system'), S.api.isOwner() && !S.isDemo());
@@ -646,8 +648,10 @@
             const cv = h('canvas', { class: 'nr-block-floor fp-block', width: 360, height: 220, role: 'img', tabindex: 0, 'aria-label': t('plans.blockFloor', { b: b.name, n: floor }) });
             const list = h('div', { class: 'fp-units' }, apts.map((a) => h('button', { type: 'button', class: 'btn sm ghost fp-unit st-' + a.status, onclick: () => openApt(a) }, S.aptShort(a) + ' · ' + unitLabel(a))));
             stage.replaceChildren(h('p', { class: 'fp-scheme-note' }, t('plans.blockFloorNote')), cv, list);
-            requestAnimationFrame(() => {
-              const hit = S.site.drawBlockFloor(cv, b, floor, apts, null);
+            requestAnimationFrame(async () => {
+              // the merges of apartments of this floor: one frame each (PROMPT_PLANHO_GUNOGUN, PR Б)
+              const merges = b.allowMerge ? (await S.api.merges(b.id).catch(() => [])).filter((m) => m.apartments.some((x) => x.floor === floor)).map((m) => m.apartments.map((x) => x.id)) : [];
+              const hit = S.site.drawBlockFloor(cv, b, floor, apts, null, merges);
               if (hit) cv.addEventListener('click', (e) => { const r = cv.getBoundingClientRect(); const a = hit((e.clientX - r.left) * (360 / r.width), (e.clientY - r.top) * (220 / r.height)); if (a) openApt(a); });
             });
             return;
@@ -850,7 +854,7 @@
           b.isPublished === false ? S.chip('warn', t('cat.hidden')) : null, h('p', { class: 'hint' }, t('cat.onSiteHint')));
         // The developer's layouts (JSON with a preview): apartments with their code are drawn by them on the site.
         const layoutsForm = S.blockForms ? S.blockForms.layouts() : null;
-        body.replaceChildren(buildingBar(bs, bid, 'catalog'), pubCard, bform, locationForm(b), tourForm(b), shapeForm, priceForm, layoutsForm, amenForm, ecoForm, h('h3', { style: { marginTop: '10px' } }, t('cat.apts')), tools, holder);
+        body.replaceChildren(buildingBar(bs, bid, 'catalog'), pubCard, bform, locationForm(b), tourForm(b), mergeForm(b, floors), shapeForm, priceForm, layoutsForm, amenForm, ecoForm, h('h3', { style: { marginTop: '10px' } }, t('cat.apts')), tools, holder);
         async function drawApts() {
           const fl = floors.find((f) => String(f.id) === String(floorId)); holder.replaceChildren(S.skeleton(4, 38));
           const list = (await S.api.floorApartments(fl)).sort((a, c) => (a.planSlot || 0) - (c.planSlot || 0));
@@ -1070,8 +1074,9 @@
           body.replaceChildren(S.skeleton(3, 80));
           const bs = await S.api.buildings(); S.crmBuildings = bs;
           const add = S.api.isOwner() ? h('button', { class: 'btn', onclick: () => buildingForm(() => S.crmGo('objects')) }, t('cat.newBuilding')) : null;
+          const gp = S.genplan && S.genplan.canEdit() && !S.isDemo() ? h('button', { class: 'btn ghost', type: 'button', onclick: () => S.crmGo('genplan') }, t('gp.open')) : null;
           if (!bs.length) { body.replaceChildren(S.empty(t('cat.noBuildings'), 'building'), add ? h('div', { class: 'row' }, add) : null); return; }
-          body.replaceChildren(h('div', { class: 'toolbar' }, h('p', { class: 'hint' }, t('obj.hint')), h('span', { class: 'spacer' }), add),
+          body.replaceChildren(h('div', { class: 'toolbar' }, h('p', { class: 'hint' }, t('obj.hint')), h('span', { class: 'spacer' }), gp, add),
             h('div', { class: 'obj-grid' }, bs.map((b) => h('button', { class: 'card obj-card', type: 'button', onclick: () => detail(b) },
               h('b', { class: 'obj-name' }, b.name), h('span', { class: 'muted' }, b.address),
               h('span', { class: 'obj-meta' }, h('span', null, t('obj.apts', { n: b.total }) + (b.plannedApartments ? ' / ' + b.plannedApartments : '')), h('span', null, t('obj.free', { n: b.free })), b.completionYear ? h('span', null, t('obj.year', { y: b.completionYear })) : null),
@@ -2062,6 +2067,86 @@
   // «Параметры дома» для 3D-тура (PROMPT_3D_ZINDA): лифты, лестница, коридор, паркинг, магазины, азимут фасада. Править —
   // руководители (владелец, руководитель дома); остальные видят значения только для чтения. Пока руководитель не нажал
   // «Проверено», горит плашка: значения могли прийти из --fill-tour-defaults.
+  // The merge of apartments (PROMPT_PLANHO_GUNOGUN, PR Б): «Разрешить объединение» at the building, the pairs and triples the
+  // developer allows (neighbours on a floor, or two one above the other with the place of the stair), the surcharge or the
+  // discount on its own line. Leaders change it (the server checks again and writes AuditLog); others see the list.
+  function mergeForm(b, floors) {
+    const canEdit = S.api.isLeader() && !S.api.isReadOnly();
+    const card = h('div', { class: 'card stack merge-form' });
+    const allow = h('input', { type: 'checkbox', checked: !!b.allowMerge, disabled: !canEdit });
+    const list = h('ul', { class: 'crm-merge-list' });
+    const numbers = (m) => m.apartments.map((x) => S.aptShort(Object.assign({ block: m.blockCode }, x))).join(' + ');
+    async function load() {
+      if (!b.allowMerge) { list.replaceChildren(); return; }
+      const ms = await S.api.merges(b.id).catch(() => []);
+      list.replaceChildren(...(ms.length ? ms.map((m) => h('li', { 'data-merge-id': m.id },
+        h('span', null, h('b', null, numbers(m)), ' · ', t(m.kind === 'Vertical' ? 'mergef.vertical' : 'mergef.horizontal'), ' · ', S.fmt.area(m.totalArea), ' · ', S.fmt.money(m.price, m.currency),
+          Number(m.adjustment) ? ' (' + (m.adjustment < 0 ? '−' : '+') + S.fmt.money(Math.abs(m.adjustment), m.currency) + ')' : ''),
+        h('span', { class: 'row' }, S.chip(m.available ? 'good' : 'warn', t(m.available ? 'mergef.free' : 'mergef.busy')),
+          canEdit ? h('button', { class: 'btn ghost sm', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { await S.api.deleteMerge(m.id); S.toast(t('mergef.deleted'), 'ok'); load(); } catch (er) { S.err(er); } }) }, t('mergef.delete')) : null)))
+        : [h('li', { class: 'muted' }, t('mergef.none'))]));
+    }
+    allow.addEventListener('change', async () => {
+      try { const r = await S.api.saveMergeSettings(b.id, allow.checked); b.allowMerge = r.allowMerge; S.toast(t(b.allowMerge ? 'mergef.on' : 'mergef.off'), 'ok'); draw(); }
+      catch (er) { allow.checked = !allow.checked; S.err(er); }
+    });
+    // the form of a new merge: the kind, the floor, the apartments (a two-level — the lower one, the upper is the same slot above)
+    const kind = S.select('kind', [['Horizontal', t('mergef.horizontal')], ['Vertical', t('mergef.vertical')]], 'Horizontal');
+    const homeFloors = (floors || []).filter((f) => f.number > 2).sort((x, y) => x.number - y.number);
+    const floorSel = S.select('floor', homeFloors.map((f) => [String(f.number), t('floor.n', { n: f.number })]), homeFloors[0] ? String(homeFloors[0].number) : '');
+    const pick = h('div', { class: 'crm-merge-pick', role: 'group', 'aria-label': t('mergef.apartments') });
+    const sx = S.input('stairX', { type: 'number', step: '0.1', min: 0, inputmode: 'decimal', placeholder: '2.5' });
+    const sy = S.input('stairY', { type: 'number', step: '0.1', min: 0, inputmode: 'decimal', placeholder: '3.0' });
+    const adj = S.input('adjustment', { type: 'number', step: '1', inputmode: 'decimal', value: '0' });
+    const reason = S.input('adjustmentReason', { maxlength: 300, placeholder: t('mergef.reasonPh') });
+    const stairBox = h('div', { class: 'grid g2', hidden: true }, S.field(t('mergef.stairX'), sx), S.field(t('mergef.stairY'), sy));
+    let picked = [];
+    async function loadFloor() {
+      picked = [];
+      const f = homeFloors.find((x) => String(x.number) === floorSel.value);
+      const apts = f ? (await S.api.floorApartments(f).catch(() => [])).filter((a) => S.isHome(a)).sort((x, y) => (x.planSlot || 0) - (y.planSlot || 0)) : [];
+      pick.replaceChildren(...apts.map((a) => {
+        const btn = h('button', { class: 'btn ghost sm', type: 'button', 'aria-pressed': 'false', 'data-apartment-id': a.id, onclick: () => {
+          const on = btn.getAttribute('aria-pressed') !== 'true';
+          btn.setAttribute('aria-pressed', String(on));
+          picked = on ? picked.concat([a]) : picked.filter((x) => x.id !== a.id);
+        } }, S.aptShort(a) + ' · ' + S.fmt.area(a.area));
+        return btn;
+      }));
+    }
+    kind.addEventListener('change', () => { stairBox.hidden = kind.value !== 'Vertical'; });
+    floorSel.addEventListener('change', loadFloor);
+    const add = h('button', { class: 'btn', type: 'submit' }, t('mergef.add'));
+    const form = h('form', { class: 'stack', novalidate: true, hidden: !b.allowMerge || !canEdit },
+      h('div', { class: 'grid g3' }, S.field(t('mergef.kind'), kind), S.field(t('mergef.floor'), floorSel), S.field(t('mergef.adjustment'), adj, t('mergef.adjustmentHint'))),
+      S.field(t('mergef.apartments'), pick, t('mergef.apartmentsHint')), stairBox, S.field(t('mergef.reason'), reason), h('div', { class: 'row' }, add));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); S.showErrors(form, null);
+      await S.busy(add, async () => {
+        try {
+          let ids = picked.sort((x, y) => (x.planSlot || 0) - (y.planSlot || 0)).map((x) => x.id);
+          if (kind.value === 'Vertical' && picked.length === 1) {
+            const up = homeFloors.find((x) => x.number === Number(floorSel.value) + 1);
+            const upper = up ? (await S.api.floorApartments(up)).find((a) => a.planSlot === picked[0].planSlot) : null;
+            ids = upper ? [picked[0].id, upper.id] : ids;
+          }
+          const num = (el) => (el.value.trim() === '' ? null : Number(el.value.replace(',', '.')));
+          await S.api.createMerge(b.id, { apartmentIds: ids, kind: kind.value, stairX: kind.value === 'Vertical' ? num(sx) : null, stairY: kind.value === 'Vertical' ? num(sy) : null,
+            adjustment: num(adj) || 0, adjustmentReason: reason.value.trim() || null });
+          S.toast(t('mergef.added'), 'ok'); loadFloor(); load();
+        } catch (er) { S.showErrors(form, er); }
+      });
+    });
+    function draw() {
+      form.hidden = !b.allowMerge || !canEdit;
+      card.replaceChildren(h('h3', null, t('mergef.title')), h('p', { class: 'muted' }, t('mergef.hint')),
+        h('label', { class: 'check' }, allow, t('mergef.allow')), b.allowMerge ? list : null, form);
+      load(); if (!form.hidden) loadFloor();
+    }
+    draw();
+    return card;
+  }
+
   function tourForm(b) {
     const canEdit = S.api.isLeader();
     const tr = b.tour || {};

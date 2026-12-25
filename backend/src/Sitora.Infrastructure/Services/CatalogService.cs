@@ -849,7 +849,8 @@ public class CatalogService(
             : new Sitora.Domain.DTOs.Documents.BuildingContractInfoDto(b.PermitNumber, b.PermitDate, b.PermitIssuer, b.ObjectDescriptionRu, b.ObjectDescriptionTg, b.Handover),
         new BuildingTourResponse(b.FacadeAzimuthDeg, b.EntrancesCount, b.LiftsPerEntrance, b.FreightLiftsPerEntrance, b.StairType,
             b.CorridorHasWindow, b.CeilingHeightM, b.ParkingUnderground, b.ParkingSpaces, b.ParkingEntranceSide, b.GroundFloorCommercial,
-            null, b.TourDataVerifiedAt));
+            null, b.TourDataVerifiedAt),
+        b.AllowMerge);
 
     private static readonly Expression<Func<Floor, FloorResponse>> ToFloorResponse = f => new FloorResponse(
         f.Id,

@@ -21,6 +21,9 @@ public class Booking : BaseEntity
     // число активных броней с одного адреса, чтобы один человек не снял с продажи весь дом.
     public string? ClientIp { get; set; }
 
+    // Бронь объединения квартир: одна на все его квартиры (ApartmentId — первая из них, остальные тоже «Забронирована»).
+    public Guid? MergeId { get; set; }
+
     public DateTime ExpiresAt { get; set; }
     public BookingStatus Status { get; private set; } = BookingStatus.Active;
     public string? CancelReason { get; private set; }

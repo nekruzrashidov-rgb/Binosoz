@@ -57,6 +57,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
     public DbSet<SmsCode> SmsCodes => Set<SmsCode>();
     public DbSet<ConstructionStage> ConstructionStages => Set<ConstructionStage>();
     public DbSet<Worker> Workers => Set<Worker>();
+    public DbSet<ApartmentMerge> ApartmentMerges => Set<ApartmentMerge>();
     public DbSet<WorkerAttendance> WorkerAttendance => Set<WorkerAttendance>();
     public DbSet<ConstructionMaterial> ConstructionMaterials => Set<ConstructionMaterial>();
     public DbSet<ConstructionPhoto> ConstructionPhotos => Set<ConstructionPhoto>();
@@ -108,6 +109,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
         ByBuilding<ConstructionPhoto>(builder, x => x.Stage.Building.OrganizationId, x => x.Stage.BuildingId);
         ByBuilding<ConstructionMaterial>(builder, x => x.Apartment.Floor.Building.OrganizationId, x => x.Apartment.Floor.BuildingId);
         ByBuilding<Worker>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
+        ByBuilding<ApartmentMerge>(builder, x => x.Building.OrganizationId, x => x.BuildingId);
         ByBuilding<WorkerAttendance>(builder, x => x.Worker.Building.OrganizationId, x => x.Worker.BuildingId);
 
         // Запись без дома (заявка без BuildingId, клиент без HomeBuildingId) — «ничья»: её видят все сотрудники продаж

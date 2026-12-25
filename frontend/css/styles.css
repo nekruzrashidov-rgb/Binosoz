@@ -3719,3 +3719,15 @@ svg .gp-z-fence{fill:none;stroke:var(--ink-2);stroke-width:.6;stroke-dasharray:1
 .gp-bad{color:var(--bad);margin:0}
 .gp-warn p{margin:0}
 @media(max-width:900px){.gp-editor{grid-template-columns:1fr}}
+
+/* ---------- Объединение квартир (PROMPT_PLANHO_GUNOGUN, PR Б) ---------- */
+.nr-merge{display:grid;gap:8px;margin:14px 0 0;padding:12px 14px;border:1px solid var(--field-line);border-radius:var(--r-md);background:var(--surface)}
+.nr-merge-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px}
+.nr-merge-row p{margin:0;color:var(--ink-2)}
+.nr-merge-pics{display:flex;flex-wrap:wrap;gap:12px}
+.nr-merge-level{margin:0;flex:1 1 260px;min-width:0}
+.nr-merge-level figcaption{margin-top:4px;font-size:13px;color:var(--muted)}
+.nr-merge-plan{width:100%;height:auto;border-radius:var(--r-lg)}
+.crm-merge-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.crm-merge-list li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid var(--field-line);border-radius:var(--r-md)}
+.crm-merge-pick{display:flex;flex-wrap:wrap;gap:6px}

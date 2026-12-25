@@ -22,6 +22,12 @@ const floors = input.floors.map((fl) => {
       const lay = S.plans.layout(fl.rooms[slot], area, null, gen);
       return { slot, layout: gen.layout, errors: S.plans.check(lay, fl.rooms[slot]), windows: lay.windows.length, rooms: lay.rooms.map((r) => ({ key: r.key, area: Math.round(r.area * 100) / 100 })) };
     })).flat(),
+    // the merges of neighbours (PROMPT_PLANHO_GUNOGUN, PR Б): every pair of slots sharing 2 m of wall, the first variants
+    merges: fl.areas.slice(0, -1).map((_, k) => k).filter((k) => S.plans.sharedWall(units[k].poly, units[k + 1].poly) >= S.plans.MIN_SHARED_WALL).map((k) => {
+      const list = [k, k + 1].map((sl) => ({ unit: units[sl], gen: S.plans.variants(units[sl], fl.rooms[sl], { mirror: sl % 2 === 1, prefer: Math.floor(sl / 2) })[0] }));
+      const g = S.plans.mergePlans(list, 'Horizontal');
+      return { slots: [k, k + 1], rooms: g.rooms.map((r) => ({ key: r[0], area: Math.round(S.plans.area(r[1]) * 100) / 100 })), opening: g.doors[g.doors.length - 1].slice(0, 2) };
+    }),
   });
 });
 writeFileSync(dir + 'plans-golden.json', JSON.stringify({ floors }, null, 1) + '\n');

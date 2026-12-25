@@ -18,4 +18,6 @@ public record BookingResponse(
     DateTime CreatedAt,
     // Блок ЖК и вид помещения — номер для людей «Блок A, кв. 45» (UnitNames); у дома без блока BlockCode = null.
     string? BlockCode = null,
-    ApartmentKind ApartmentKind = ApartmentKind.Residential);
+    ApartmentKind ApartmentKind = ApartmentKind.Residential,
+    // Бронь объединения квартир (одна на все его квартиры); у обычной брони — null.
+    Guid? MergeId = null);

@@ -445,7 +445,11 @@ public partial class ContractService(
         IReadOnlyList<ContractScheduleRow> Schedule,
         int? Months,
         Organization Organization,
-        Building Building);
+        Building Building,
+        // Сделка на объединение квартир (PROMPT_PLANHO_GUNOGUN, PR Б): все его квартиры по порядку; у обычной — null.
+        IReadOnlyList<MergeUnit>? Merge = null);
+
+    private sealed record MergeUnit(ApartmentKind Kind, int Number, int Floor, int Rooms, decimal Area);
 
     private async Task<(ContractTemplate Template, DealSource Source)> LoadAsync(Guid dealId, Guid templateId, CancellationToken ct)
     {
@@ -463,7 +467,7 @@ public partial class ContractService(
                 d.Apartment.Floor.Building.BlockCode, d.Apartment.Kind, d.Apartment.Number, Floor = d.Apartment.Floor.Number,
                 d.Apartment.Rooms, d.Apartment.Area,
                 d.Apartment.Floor.Building.NameRu, d.Apartment.Floor.Building.NameTg, d.Apartment.Floor.Building.Address,
-                d.Price, d.Discount, d.Currency
+                d.Price, d.Discount, d.Currency, d.MergeId
             })
             .FirstOrDefaultAsync(ct) ?? throw new NotFoundException("Сделка не найдена");
 
@@ -480,7 +484,16 @@ public partial class ContractService(
         return (template, new DealSource(deal.Id, deal.OrganizationId, deal.BuildingId, deal.FullName, deal.Phone, deal.Email, deal.CustomerId, deal.UserId,
             deal.BlockCode, deal.Kind, deal.Number, deal.Floor, deal.Rooms, deal.Area, deal.NameRu, deal.NameTg, deal.Address,
             deal.Price, deal.Discount, deal.Price - deal.Discount, deal.Currency, rows, plan?.Months, organization,
-            await db.Buildings.AsNoTracking().IgnoreQueryFilters().FirstAsync(b => b.Id == deal.BuildingId, ct)));
+            await db.Buildings.AsNoTracking().IgnoreQueryFilters().FirstAsync(b => b.Id == deal.BuildingId, ct),
+            deal.MergeId is { } mergeId ? await MergeUnitsAsync(mergeId, ct) : null));
+    }
+
+    private async Task<IReadOnlyList<MergeUnit>> MergeUnitsAsync(Guid mergeId, CancellationToken ct)
+    {
+        var ids = await db.ApartmentMerges.AsNoTracking().IgnoreQueryFilters().Where(m => m.Id == mergeId).Select(m => m.ApartmentIds).FirstAsync(ct);
+        var units = await db.Apartments.AsNoTracking().IgnoreQueryFilters().Where(a => ids.Contains(a.Id))
+            .Select(a => new { a.Id, a.Kind, a.Number, Floor = a.Floor.Number, a.Rooms, a.Area }).ToListAsync(ct);
+        return ids.Select(id => units.Single(u => u.Id == id)).Select(u => new MergeUnit(u.Kind, u.Number, u.Floor, u.Rooms, u.Area)).ToList();
     }
 
     private static readonly NumberFormatInfo Num = new() { NumberGroupSeparator = " ", NumberDecimalSeparator = "," };
@@ -510,11 +523,16 @@ public partial class ContractService(
             ["buyer.email"] = s.CustomerEmail ?? "",
             ["buyer.passport"] = "",
             ["apartment.block"] = s.Block ?? "",
-            ["apartment.number"] = UnitNames.Short(s.Block, s.ApartmentKind, s.Number),
-            ["apartment.full"] = UnitNames.Full(s.Block, s.ApartmentKind, s.Number, lang),
-            ["apartment.floor"] = s.Floor.ToString(CultureInfo.InvariantCulture),
-            ["apartment.rooms"] = s.Rooms == 0 ? "студия" : s.Rooms.ToString(CultureInfo.InvariantCulture),
-            ["apartment.area"] = s.Area.ToString("0.##", Num),
+            // объединение квартир: в договоре все его квартиры, их общая площадь и комнаты, этажи
+            ["apartment.number"] = s.Merge is { } mn ? string.Join(", ", mn.Select(u => UnitNames.Short(s.Block, u.Kind, u.Number))) : UnitNames.Short(s.Block, s.ApartmentKind, s.Number),
+            ["apartment.full"] = s.Merge is { } mf ? string.Join(", ", mf.Select(u => UnitNames.Full(s.Block, u.Kind, u.Number, lang))) : UnitNames.Full(s.Block, s.ApartmentKind, s.Number, lang),
+            ["apartment.floor"] = s.Merge is { } ml ? string.Join(", ", ml.Select(u => u.Floor).Distinct().Select(f => f.ToString(CultureInfo.InvariantCulture))) : s.Floor.ToString(CultureInfo.InvariantCulture),
+            ["apartment.rooms"] = (s.Merge?.Sum(u => u.Rooms) ?? s.Rooms) is var rooms && rooms == 0 ? "студия" : rooms.ToString(CultureInfo.InvariantCulture),
+            ["apartment.area"] = (s.Merge?.Sum(u => u.Area) ?? s.Area).ToString("0.##", Num),
+            ["apartments.list"] = s.Merge is { } list
+                ? string.Join("; ", list.Select(u => UnitNames.Full(s.Block, u.Kind, u.Number, lang) + " (" + u.Area.ToString("0.##", Num) + " " + (lang == "en" ? "m²" : "м²") + ")"))
+                    + (lang == "tg" ? " — якҷоякунии хонаҳо, консепсия, мувофиқаи лоиҳа лозим аст" : lang == "en" ? " — merged apartments, concept, the project needs approval" : " — объединение квартир, концепт, требуется согласование проекта")
+                : UnitNames.Full(s.Block, s.ApartmentKind, s.Number, lang),
             ["building.name"] = lang == "tg" && !string.IsNullOrWhiteSpace(s.BuildingTg) ? s.BuildingTg : s.BuildingRu,
             ["building.address"] = s.BuildingAddress,
             ["deal.price"] = Money(s.FinalPrice, s.Currency, lang),
@@ -547,7 +565,7 @@ public partial class ContractService(
             ["building.description"] = (lang == "tg" ? s.Building.ObjectDescriptionTg ?? s.Building.ObjectDescriptionRu : s.Building.ObjectDescriptionRu) ?? "",
             ["building.floors"] = s.Building.FloorsCount.ToString(CultureInfo.InvariantCulture),
             ["building.handover"] = HandoverItems.Text(s.Building.Handover, lang),
-            ["apartment.areaInWords"] = AreaInWords(s.Area, lang),
+            ["apartment.areaInWords"] = AreaInWords(s.Merge?.Sum(u => u.Area) ?? s.Area, lang),
             ["terms.penaltyDailyPct"] = Pct(s.Organization.Documents.PenaltyDailyPct),
             ["terms.penaltyCapPct"] = Pct(s.Organization.Documents.PenaltyCapPct),
             ["terms.acceptanceDays"] = s.Organization.Documents.AcceptanceDays?.ToString(CultureInfo.InvariantCulture) ?? "",

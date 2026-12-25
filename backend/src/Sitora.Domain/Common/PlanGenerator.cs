@@ -841,6 +841,100 @@ public static class PlanGenerator
         return new Plan(roomList, doors, 0, mirror) { Local = localRooms, FacadeEdges = facade.Distinct().Order().ToList(), F = f, D = d, Open = open };
     }
 
+    // ---------- объединение квартир (PROMPT_PLANHO_GUNOGUN, PR Б; сайт — mergePlans) ----------
+    // План 2–3 соседних квартир этажа: планы квартир рядом в системе первой (те же комнаты, те же стояки); в общей стене —
+    // проём 0,9 м между комнатами, у которых она общая (сначала прихожие); лишняя кухня — столовая, лишний санузел —
+    // второй, лишняя гостиная — вторая, спальни нумеруются дальше. Local — комнаты в общей системе (x от наименьшего).
+    public static Plan? Merge(IReadOnlyList<(Unit Unit, Plan Plan)> list)
+    {
+        if (list.Count < 2 || list.Any(x => x.Unit.Sec is null || x.Plan.Local is null)) return null;
+        var a = list[0].Unit.Sec!;
+        var rooms = new List<(string Key, List<P> Poly)>();
+        var doors = new List<Door>();
+        var counts = new Dictionary<string, int>();
+        var bounds = new List<(int From, int To)>();
+        for (var k = 0; k < list.Count; k++)
+        {
+            var (unit, plan) = list[k];
+            var sec = unit.Sec!;
+            var b = rooms.Count;
+            P ToA(P q)
+            {
+                var (bx, by) = (sec.O.X + sec.U.X * q.X + sec.N.X * q.Y, sec.O.Y + sec.U.Y * q.X + sec.N.Y * q.Y);
+                var (dx, dy) = (bx - a.O.X, by - a.O.Y);
+                return new P(dx * a.U.X + dy * a.U.Y, dx * a.N.X + dy * a.N.Y);
+            }
+            foreach (var r in plan.Local!)
+            {
+                string key;
+                if (k == 0)
+                {
+                    key = r.Key;
+                    if (r.Key.StartsWith("bedroom", StringComparison.Ordinal)) counts["bedroom"] = counts.GetValueOrDefault("bedroom") + 1;
+                }
+                else key = RenameForMerge(r.Key, counts);
+                rooms.Add((key, r.Poly.Select(ToA).ToList()));
+            }
+            if (k == 0)
+                foreach (var q in new[] { "kitchen", "bath", "living" })
+                    if (plan.Local!.Any(r => r.Key == q)) counts[q] = 1;
+            doors.AddRange(plan.Doors.Select(d => d with { A = d.A + b, B = d.B + b }));
+            bounds.Add((b, rooms.Count));
+        }
+        var x0 = rooms.SelectMany(r => r.Poly).Min(q => q.X);
+        rooms = rooms.Select(r => (r.Key, r.Poly.Select(q => new P(Math.Round((q.X - x0) * 1000) / 1000, Math.Round(q.Y * 1000) / 1000)).ToList())).ToList();
+        for (var k = 1; k < list.Count; k++)
+        {
+            (int I, int J, double Score)? best = null;
+            for (var i = bounds[k - 1].From; i < bounds[k - 1].To; i++)
+                for (var j = bounds[k].From; j < bounds[k].To; j++)
+                {
+                    var len = SharedLen(rooms[i].Poly, rooms[j].Poly);
+                    if (len < 0.9) continue;
+                    static bool Wet(string key) => key is "bath" or "bath2" or "kitchen" or "dining" or "wc";
+                    var score = (rooms[i].Key == "hall" ? 4 : 0) + (rooms[j].Key == "hall" ? 4 : 0) - (Wet(rooms[i].Key) || Wet(rooms[j].Key) ? 10 : 0) + Math.Min(len, 3) / 10;
+                    if (best is null || score > best.Value.Score) best = (i, j, score);
+                }
+            if (best is { } bb) doors.Add(new Door(bb.I, bb.J, DoorWidth, false));
+        }
+        var local = rooms.Select(r => new Room(r.Key, r.Poly, Area(r.Poly))).ToList();
+        var (f, d) = (local.SelectMany(r => r.Poly).Max(q => q.X), local.SelectMany(r => r.Poly).Max(q => q.Y));
+        var facade = new List<int> { 0 };
+        if (list[^1].Unit.Sec!.EndEnd) facade.Add(1);
+        if (list[0].Unit.Sec!.EndStart) facade.Add(3);
+        return new Plan(local, doors, 0, false) { Local = local, FacadeEdges = facade, F = f, D = d };
+    }
+
+    private static string RenameForMerge(string key, Dictionary<string, int> counts)
+    {
+        if (key == "kitchen" && counts.ContainsKey("kitchen")) return "dining";
+        if (key == "bath" && counts.ContainsKey("bath")) return "bath2";
+        if (key == "living" && counts.ContainsKey("living")) return "living2";
+        if (!key.StartsWith("bedroom", StringComparison.Ordinal)) return key;
+        var c = counts.GetValueOrDefault("bedroom") + 1;
+        counts["bedroom"] = c;
+        return c == 1 ? "bedroom" : "bedroom" + c.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    // Общая длина сторон двух прямоугольников на одной прямой (стена между ними).
+    private static double SharedLen(IReadOnlyList<P> p, IReadOnlyList<P> q)
+    {
+        double t = 0;
+        for (var i = 0; i < p.Count; i++)
+        {
+            var (a, b) = (p[i], p[(i + 1) % p.Count]);
+            for (var j = 0; j < q.Count; j++)
+            {
+                var (c, d) = (q[j], q[(j + 1) % q.Count]);
+                if (Math.Abs(a.X - b.X) < 1e-6 && Math.Abs(c.X - d.X) < 1e-6 && Math.Abs(a.X - c.X) < 0.05)
+                    t += Math.Max(0, Math.Min(Math.Max(a.Y, b.Y), Math.Max(c.Y, d.Y)) - Math.Max(Math.Min(a.Y, b.Y), Math.Min(c.Y, d.Y)));
+                else if (Math.Abs(a.Y - b.Y) < 1e-6 && Math.Abs(c.Y - d.Y) < 1e-6 && Math.Abs(a.Y - c.Y) < 0.05)
+                    t += Math.Max(0, Math.Min(Math.Max(a.X, b.X), Math.Max(c.X, d.X)) - Math.Max(Math.Min(a.X, b.X), Math.Min(c.X, d.X)));
+            }
+        }
+        return t;
+    }
+
     // Правила плана секции (сайт — checkV2): стены под прямым углом, каждая комната — прямоугольник (прихожая может быть «Г»),
     // размеры в чистоте, жилая комната не длиннее 1 : 2,2, окно у жилых комнат и кухни (они у фасада), двери.
     public sealed record RoomSize(string Key, double Area, double Axis, double Clear, double? Long, double? Ratio);

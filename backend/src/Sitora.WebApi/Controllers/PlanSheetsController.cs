@@ -26,6 +26,18 @@ public class PlanSheetsController(IPlanSheetService sheets) : ControllerBase
         return File(file.Content, "application/pdf", file.FileName);
     }
 
+    /// <summary>Объединение квартир в PDF: общий план (концепт, требуется согласование проекта) и листы квартир.</summary>
+    [HttpGet("merges/{id:guid}/plan.pdf")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.PlanPdf)]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/pdf")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> MergePlan(Guid id, [FromQuery] string? lang, CancellationToken ct)
+    {
+        var file = await sheets.MergePdfAsync(id, lang, ct);
+        return File(file.Content, "application/pdf", file.FileName);
+    }
+
     /// <summary>Альбом проекта A3 в PDF: обложка, генплан, этажи, фасады, разрез, типы квартир (чертежи и цветные планы).</summary>
     [HttpGet("owner/album.pdf")]
     [Authorize(Roles = Roles.Workforce)]

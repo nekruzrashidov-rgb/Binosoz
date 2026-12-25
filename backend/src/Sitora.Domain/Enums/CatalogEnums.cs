@@ -39,3 +39,10 @@ public enum CardinalSide
     S,
     W
 }
+
+// Объединение квартир: соседние на этаже или одна над другой (двухуровневая).
+public enum MergeKind
+{
+    Horizontal,
+    Vertical,
+}

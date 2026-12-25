@@ -13,4 +13,7 @@ public interface IDealService
     Task<IReadOnlyList<DealResponse>> GetMyDealsAsync(CancellationToken ct = default);
     Task<DealResponse> CreateAsync(CreateDealRequest request, CancellationToken ct = default);
     Task<DealResponse> ChangeStageAsync(Guid id, ChangeDealStageRequest request, CancellationToken ct = default);
+
+    // Покупатель объединил купленную квартиру с соседними: сделка — на объединение (цена, статусы, доп. соглашение).
+    Task<DealResponse> MergeAsync(Guid id, Guid mergeId, CancellationToken ct = default);
 }
