@@ -24,7 +24,8 @@ public class CatalogService(
     ITariffService tariffs,
     TimeProvider timeProvider,
     IConfiguration configuration,
-    OfficialDocumentService documents) : ICatalogService
+    OfficialDocumentService documents,
+    ApartmentStatusFeed statusFeed) : ICatalogService
 {
     // Наименьший разрыв между блоками ЖК на участке, м (Catalog__MinBlockGapMeters; по умолчанию 20).
     public const double DefaultMinBlockGap = 20;
@@ -111,10 +112,10 @@ public class CatalogService(
         });
     }
 
-    public Task<PagedResult<ApartmentResponse>> GetApartmentsAsync(Guid floorId, int page, int pageSize, CancellationToken ct = default)
+    public async Task<PagedResult<ApartmentResponse>> GetApartmentsAsync(Guid floorId, int page, int pageSize, CancellationToken ct = default)
     {
         var p = PageRequest.Normalize(page, pageSize);
-        return Cached($"apartments:{floorId}:{p.Page}:{p.PageSize}", async () =>
+        return Shown(await Cached($"apartments:{floorId}:{p.Page}:{p.PageSize}", async () =>
         {
             if (!await db.Floors.AnyAsync(f => f.Id == floorId, ct))
                 throw new NotFoundException(FloorNotFound);
@@ -126,17 +127,27 @@ public class CatalogService(
                 .Select(ToApartmentResponse)
                 .ToListAsync(ct);
             return new PagedResult<ApartmentResponse>(await WithWindowsAsync(await ReleaseExpiredAsync(items, ct), ct), p.Page, p.PageSize, total);
-        });
+        }));
     }
+
+    // Цена проданной квартиры гостю и покупателю не показывается (XONAI_MAN PR 1): квартира остаётся на своём месте
+    // в туре и на плане этажа серой «Продана», но без цены. Применяется после кэша — кэш один на всех, кто смотрит.
+    private PagedResult<ApartmentResponse> Shown(PagedResult<ApartmentResponse> page) =>
+        PublicOnly ? page with { Items = page.Items.Select(HideSoldPrice).ToList() } : page;
+
+    private ApartmentResponse Shown(ApartmentResponse a) => PublicOnly ? HideSoldPrice(a) : a;
+
+    public static ApartmentResponse HideSoldPrice(ApartmentResponse a) =>
+        a.Status == ApartmentStatus.Sold ? a with { Price = 0, PricePerM2 = 0 } : a;
 
     // Все квартиры дома одним запросом (каталог сайта: 3 запроса на ЖК вместо одного на каждый этаж). Поля — те же, что
     // у /floors/{id}/apartments. Гость и покупатель видят только опубликованный дом: скрытый — 404, как несуществующий.
     public const int MaxBuildingApartmentsPageSize = 1000;
-    public Task<PagedResult<ApartmentResponse>> GetBuildingApartmentsAsync(Guid buildingId, int page, int pageSize, CancellationToken ct = default)
+    public async Task<PagedResult<ApartmentResponse>> GetBuildingApartmentsAsync(Guid buildingId, int page, int pageSize, CancellationToken ct = default)
     {
         var p = new PageRequest(Math.Max(page, 1), pageSize < 1 ? MaxBuildingApartmentsPageSize : Math.Min(pageSize, MaxBuildingApartmentsPageSize));
         var publicOnly = PublicOnly;
-        return Cached($"building-apartments:{buildingId}:{publicOnly}:{p.Page}:{p.PageSize}", async () =>
+        return Shown(await Cached($"building-apartments:{buildingId}:{publicOnly}:{p.Page}:{p.PageSize}", async () =>
         {
             if (!await db.Buildings.AnyAsync(b => b.Id == buildingId && b.Organization.IsActive && (!publicOnly || b.IsPublished), ct))
                 throw new NotFoundException(BuildingNotFound);
@@ -148,14 +159,14 @@ public class CatalogService(
                 .Select(ToApartmentResponse)
                 .ToListAsync(ct);
             return new PagedResult<ApartmentResponse>(await WithWindowsAsync(await ReleaseExpiredAsync(items, ct), ct), p.Page, p.PageSize, total);
-        });
+        }));
     }
 
-    public Task<ApartmentResponse> GetApartmentAsync(Guid id, CancellationToken ct = default) =>
-        Cached($"apartment:{id}", async () =>
+    public async Task<ApartmentResponse> GetApartmentAsync(Guid id, CancellationToken ct = default) =>
+        Shown(await Cached($"apartment:{id}", async () =>
             (await WithWindowsAsync(await ReleaseExpiredAsync([
                 await db.Apartments.AsNoTracking().Where(a => a.Id == id).Select(ToApartmentResponse).FirstOrDefaultAsync(ct)
-                ?? throw new NotFoundException(ApartmentNotFound)], ct), ct))[0]);
+                ?? throw new NotFoundException(ApartmentNotFound)], ct), ct))[0]));
 
     // Бронь истекла, а фоновая задача (раз в 5 минут; на Render сервис засыпает, и задача не идёт) её ещё не сняла:
     // для каталога квартира уже свободна. Брони читаются без фильтров организации: квартиры уже отобраны запросом
@@ -189,7 +200,7 @@ public class CatalogService(
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
         return (await db.Bookings.IgnoreQueryFilters().AsNoTracking()
-            .Where(b => apartmentIds.Contains(b.ApartmentId) && b.Status == BookingStatus.Active && b.ExpiresAt <= now)
+            .Where(b => apartmentIds.Contains(b.ApartmentId) && b.Status == BookingStatus.Active && !b.CreatedByStaff && b.ExpiresAt <= now)
             .Select(b => b.ApartmentId)
             .ToListAsync(ct)).ToHashSet();
     }
@@ -667,6 +678,7 @@ public class CatalogService(
         apartment.SetOnRequest(onRequest);
         audit.Record(nameof(Apartment), apartment.Id, "StatusChanged", before, new { apartment.Status });
         await SaveAsync("Квартира изменена другим пользователем", ct);
+        await statusFeed.PublishAsync([apartment.Id], ct);
         return await GetApartmentAsync(id, ct);
     }
 

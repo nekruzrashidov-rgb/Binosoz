@@ -43,7 +43,8 @@ public class ExchangeRateTests(SitoraApiFactory factory) : IClassFixture<SitoraA
 
         var dealResponse = await CreateUsdDealResponseAsync();
         var deal = await TestScenarios.ReadAsync<DealResponse>(dealResponse);
-        var apartment = await factory.CreateClient().GetFromJsonAsync<ApartmentResponse>($"/api/v1/apartments/{deal.ApartmentId}", TestJson.Options);
+        // Квартира сделки на этапе «Договор» продана: гость её цены не видит, сотрудник видит.
+        var apartment = await (await factory.CreateManagerClientAsync()).GetFromJsonAsync<ApartmentResponse>($"/api/v1/apartments/{deal.ApartmentId}", TestJson.Options);
         Assert.Equal(Currency.USD, deal.Currency);
         Assert.Equal(Math.Round(apartment!.Price / 11m, 0, MidpointRounding.AwayFromZero), deal.Price);
 

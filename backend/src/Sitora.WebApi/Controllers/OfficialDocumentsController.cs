@@ -151,4 +151,13 @@ public class OfficialDocumentsController(OfficialDocumentService documents, Buye
     [ProducesResponseType<DocumentVerifyResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public Task<DocumentVerifyResponse> Verify(string code, CancellationToken ct) => documents.VerifyAsync(code, ct);
+
+    /// <summary>Проверка квартиры по номеру («A-61»): «продана · договор действителен · дата». Без персональных данных и сумм.</summary>
+    [HttpGet("public/{orgSlug}/apartments/verify")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Verify)]
+    [ProducesResponseType<ApartmentVerifyResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<ApartmentVerifyResponse> VerifyApartment(string orgSlug, [FromQuery] string? unit, CancellationToken ct) =>
+        documents.VerifyApartmentAsync(orgSlug, unit, ct);
 }

@@ -18,4 +18,6 @@ public record BookingResponse(
     DateTime CreatedAt,
     // Блок ЖК и вид помещения — номер для людей «Блок A, кв. 45» (UnitNames); у дома без блока BlockCode = null.
     string? BlockCode = null,
-    ApartmentKind ApartmentKind = ApartmentKind.Residential);
+    ApartmentKind ApartmentKind = ApartmentKind.Residential,
+    // Бронь сотрудника: сама по сроку не истекает, снимает только Owner или ObjectAdmin.
+    bool CreatedByStaff = false);

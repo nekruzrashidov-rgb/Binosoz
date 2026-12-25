@@ -56,6 +56,12 @@ public class CatalogTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFac
     public async Task SeededPrices_FollowFloorFormula(int floorNumber, int position, decimal area, decimal pricePerM2, decimal price)
     {
         var apartment = await FindSeededApartmentAsync(floorNumber * 100 + position);
+        // Проданную квартиру гость видит без цены (XONAI_MAN PR 1): формулу сидера проверяем глазами сотрудника.
+        if (apartment.Status == ApartmentStatus.Sold)
+        {
+            Assert.Equal(0m, apartment.Price);
+            apartment = (await (await factory.CreateManagerClientAsync()).GetFromJsonAsync<ApartmentResponse>($"/api/v1/apartments/{apartment.Id}", TestJson.Options))!;
+        }
 
         Assert.Equal(area, apartment.Area);
         Assert.Equal(pricePerM2, apartment.PricePerM2);

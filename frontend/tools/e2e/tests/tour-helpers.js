@@ -18,4 +18,16 @@ function watchErrors(page) {
   return errors;
 }
 const ready = (page) => page.waitForFunction(() => window.RT && window.RT.started && window.RT.state && !window.RT.data.pending, null, { timeout: 60_000 });
-module.exports = { mockRest, watchErrors, ready };
+// The SignalR client from cdnjs replaced by a stub: the page's S.live connects to it, the test plays the server
+// (window.__hub.h.apartmentStatusChanged(event)) — the same path as a real push from /hubs/catalog.
+const HUB_STUB = `window.signalR = { LogLevel: { None: 6 }, HubConnectionBuilder: function () {
+  const c = { h: {}, on(n, f) { this.h[n] = f; }, onreconnected() {}, start() { return Promise.resolve(); },
+    invoke(m, ids) { window.__watched = ids; return Promise.resolve(); } };
+  window.__hub = c;
+  const b = { withUrl() { return b; }, withAutomaticReconnect() { return b; }, configureLogging() { return b; }, build() { return c; } };
+  return b; } };`;
+async function fakeHub(page) {
+  await page.route('https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: HUB_STUB }));
+}
+const push = (page, e) => page.evaluate((ev) => window.__hub.h.apartmentStatusChanged(ev), e);
+module.exports = { mockRest, watchErrors, ready, fakeHub, push };

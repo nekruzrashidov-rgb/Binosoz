@@ -62,7 +62,7 @@ public class ContractPracticeTests(SitoraApiFactory factory) : IClassFixture<Sit
 
         // Отказ дольщика: внесено 10 000 — удержание 14% = 1 400; срок — 2 месяца после продажи.
         (await TestScenarios.PayAsync(accountant, deal.DealId, 10_000m)).EnsureSuccessStatusCode();
-        (await manager.PatchAsJsonAsync($"/api/v1/deals/{deal.DealId}/stage", new ChangeDealStageRequest(DealStage.Cancelled, "Отказ дольщика"), TestJson.Options)).EnsureSuccessStatusCode();
+        (await owner.PatchAsJsonAsync($"/api/v1/deals/{deal.DealId}/stage", new ChangeDealStageRequest(DealStage.Cancelled, "Отказ дольщика"), TestJson.Options)).EnsureSuccessStatusCode();
         var termination = await factory.WithDbAsync(db => db.Documents.IgnoreQueryFilters().SingleAsync(d => d.DealId == deal.DealId && d.Type == DocumentType.Termination));
         var text = SchedulePdfTests.ExtractText(await DownloadAsync(manager, termination.Id));
         Assert.Contains("СОГЛАШЕНИЕОРАСТОРЖЕНИИДОГОВОРА", text);
@@ -75,7 +75,7 @@ public class ContractPracticeTests(SitoraApiFactory factory) : IClassFixture<Sit
         await TestScenarios.SetIdentityAsync(manager, debtor);
         await TestScenarios.CreatePlanAsync(factory, debtor.DealId, start: TestScenarios.Today.AddMonths(-6));
         (await manager.PostAsJsonAsync($"/api/v1/deals/{debtor.DealId}/contracts", new GenerateContractRequest(ddu.Id))).EnsureSuccessStatusCode();
-        (await manager.PatchAsJsonAsync($"/api/v1/deals/{debtor.DealId}/stage", new ChangeDealStageRequest(DealStage.Cancelled, "Неоплата"), TestJson.Options)).EnsureSuccessStatusCode();
+        (await owner.PatchAsJsonAsync($"/api/v1/deals/{debtor.DealId}/stage", new ChangeDealStageRequest(DealStage.Cancelled, "Неоплата"), TestJson.Options)).EnsureSuccessStatusCode();
         var unilateral = await factory.WithDbAsync(db => db.Documents.IgnoreQueryFilters().SingleAsync(d => d.DealId == debtor.DealId && d.Type == DocumentType.Termination));
         var uText = SchedulePdfTests.ExtractText(await DownloadAsync(manager, unilateral.Id));
         Assert.Contains("УВЕДОМЛЕНИЕОБОДНОСТОРОННЕМРАСТОРЖЕНИИДОГОВОРА", uText);
@@ -87,7 +87,7 @@ public class ContractPracticeTests(SitoraApiFactory factory) : IClassFixture<Sit
         await TestScenarios.SetIdentityAsync(manager, shortDebt);
         await TestScenarios.CreatePlanAsync(factory, shortDebt.DealId, start: TestScenarios.Today.AddMonths(-1));
         (await manager.PostAsJsonAsync($"/api/v1/deals/{shortDebt.DealId}/contracts", new GenerateContractRequest(ddu.Id))).EnsureSuccessStatusCode();
-        (await manager.PatchAsJsonAsync($"/api/v1/deals/{shortDebt.DealId}/stage", new ChangeDealStageRequest(DealStage.Cancelled, "Отказ"), TestJson.Options)).EnsureSuccessStatusCode();
+        (await owner.PatchAsJsonAsync($"/api/v1/deals/{shortDebt.DealId}/stage", new ChangeDealStageRequest(DealStage.Cancelled, "Отказ"), TestJson.Options)).EnsureSuccessStatusCode();
         await AssertCode(await manager.PostAsJsonAsync($"/api/v1/deals/{shortDebt.DealId}/documents/generate",
             new GenerateDocumentRequest(DocumentType.Termination, NonPayment: true), TestJson.Options), HttpStatusCode.UnprocessableEntity, "termination_overdue_too_short");
 

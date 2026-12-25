@@ -117,7 +117,7 @@ public class DocumentScreensTests(DocumentScreensTests.Factory factory) : IClass
 
             // Соглашение о расторжении: договор, платёж, отмена.
             (await TestScenarios.PayAsync(accountant, debtor.DealId, 5000m)).EnsureSuccessStatusCode();
-            (await manager.PatchAsJsonAsync($"/api/v1/deals/{debtor.DealId}/stage", new ChangeDealStageRequest(DealStage.Cancelled, "Решение покупателя"),
+            (await owner.PatchAsJsonAsync($"/api/v1/deals/{debtor.DealId}/stage", new ChangeDealStageRequest(DealStage.Cancelled, "Решение покупателя"),
                 TestJson.Options)).EnsureSuccessStatusCode();
             await TestScenarios.ReadAsync<GeneratedDocumentResponse>(await manager.PostAsJsonAsync($"/api/v1/deals/{debtor.DealId}/documents/generate",
                 new GenerateDocumentRequest(DocumentType.Termination, lang), TestJson.Options));

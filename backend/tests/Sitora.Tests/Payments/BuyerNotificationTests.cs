@@ -390,8 +390,13 @@ public partial class BuyerNotificationTests(SitoraApiFactory factory) : IClassFi
         var booking = (await created.Content.ReadFromJsonAsync<BookingResponse>(TestJson.Options))!;
         Assert.Contains(factory.Telegram.To(chat), m => m.StartsWith("🏠 *Бронь создана*\nБронь кв. №"));
 
-        // За 6 часов до конца — одно напоминание, сколько бы раз ни запускалась задача.
+        // Бронь сотрудника сама не кончается — и напоминания «скоро закончится» по ней нет (XONAI_MAN PR 1).
         await factory.WithDbAsync(db => db.Bookings.Where(x => x.Id == booking.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ExpiresAt, DateTime.UtcNow.AddHours(5))));
+        await factory.WithServiceAsync<Sitora.Infrastructure.Jobs.BookingExpiryNoticeJob>(j => j.RunAsync(CancellationToken.None));
+        Assert.DoesNotContain(factory.Telegram.To(chat), m => m.StartsWith("⏳ *Бронь скоро закончится*"));
+
+        // Бронь с сайта: за 6 часов до конца — одно напоминание, сколько бы раз ни запускалась задача.
+        await factory.WithDbAsync(db => db.Bookings.Where(x => x.Id == booking.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.CreatedByStaff, false)));
         await factory.WithServiceAsync<Sitora.Infrastructure.Jobs.BookingExpiryNoticeJob>(j => j.RunAsync(CancellationToken.None));
         await factory.WithServiceAsync<Sitora.Infrastructure.Jobs.BookingExpiryNoticeJob>(j => j.RunAsync(CancellationToken.None));
         Assert.Single(factory.Telegram.To(chat), m => m.StartsWith("⏳ *Бронь скоро закончится*"));

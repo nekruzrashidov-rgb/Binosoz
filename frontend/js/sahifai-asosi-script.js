@@ -256,7 +256,7 @@
           // Desktop only: a QR code of the site, to open it on a phone during a demo (frontend/tools/qr/make-qr.mjs).
           h('div', { class: 'foot-qr' }, h('img', { src: '/img/qr-binosoz.svg', alt: t('qr.alt'), width: 88, height: 88, loading: 'lazy' }), h('span', null, t('qr.open')))),
         col(t('foot.apts'), h('a', { href: '/apartments' }, t('foot.catalog')), h('a', { href: '/apartments#calc' }, t('foot.calc')), h('a', { href: '/apartments' }, t('foot.3d'))),
-        col(t('foot.info'), h('a', { href: '/#why' }, t('foot.why')), h('a', { href: '/#steps' }, t('foot.steps')), h('a', { href: '/login' }, t('foot.cabinet'))),
+        col(t('foot.info'), h('a', { href: '/#why' }, t('foot.why')), h('a', { href: '/#steps' }, t('foot.steps')), h('a', { href: '/login' }, t('foot.cabinet')), h('a', { href: '/verify' }, t('foot.verify'))),
         col(t('foot.contacts'), S.brandAddressEl((s) => s), S.map ? S.map.footerLink() : null, c.phone ? h('a', { href: 'tel:+' + phoneDigits(c.phone) }, c.phone) : null, c.telegram ? h('a', { href: telegramUrl(c.telegram), target: '_blank', rel: 'noopener' }, c.telegram) : null, h('a', { href: '/contact' }, t('foot.write')))),
       h('div', { class: 'foot-bottom' }, h('span', null, '© ' + new Date().getFullYear() + ' ' + S.brandName() + '. ' + t('footer.rights') + ' · ' + t('footer.platform')),
         h('a', { class: 'foot-privacy', href: '/privacy' }, t('privacy.link')),
@@ -355,6 +355,16 @@
         aptSection.replaceChildren(); load();
       })));
     }
+    let stopLive = null;
+    function liveStatus(e) {
+      const a = (st.units || []).find((x) => String(x.id) === String(e.apartmentId));
+      if (!a || !alive || a.status === e.status) return;
+      a.status = e.status;
+      // A sold apartment is shown in its place, grey, without a price (the API does not send it either).
+      if (e.status === 'sold') { a.price = 0; a.pricePerSqm = 0; } else if (e.price > 0) a.price = e.price;
+      if (house()) house().refresh();
+      renderPanel(); renderRail(); renderApartments(); renderTopStats();
+    }
     async function load() {
       try {
         const bs = await S.api.buildings();
@@ -386,6 +396,8 @@
         // with the shops of floors 1–2 and the parking spaces of −1/−2 (the floor panel and the list's «Коммерция»/«Паркинг»).
         st.units = apts; st.apts = apts.filter(S.isHome); st.rate = rate && rate.rate ? rate : null;
         if (!st.apts.length && !apts.length) { showEmpty('empty'); return; }
+        // Live statuses: a booking or a sale anywhere repaints the model, the floor, the list and the counters at once.
+        stopLive = S.live ? S.live.watch(st.blocks.map((b) => b.id), liveStatus) : null;
         // The slider's ends are multiples of its step: max rounded up, min down — the right end keeps the dearest apartments.
         st.maxPrice = Math.ceil(Math.max(...apts.map((a) => a.price), 0) / PRICE_STEP) * PRICE_STEP;
         st.priceCap = st.maxPrice;
@@ -575,21 +587,21 @@
         h('div', { class: 'nr-detail-body' },
           h('div', { class: 'nr-detail-kicker' }, S.unitName(a) + ' · ' + S.floorName({ number: a.floor, parking: a.floor < 0 })),
           h('h3', { class: 'nr-detail-type' }, S.unitType(a), a.kind === 'penthouse' ? h('span', { class: 'chip warn nr-badge-ph' }, t('kind.penthouseOne')) : null),
-          h('dl', { class: 'nr-detail-facts' }, h('div', null, h('dt', null, t('nr.cat.area')), h('dd', null, S.fmt.area(a.area))), a.kind === 'parking' ? null : h('div', null, h('dt', null, t('nr.cat.sqm')), h('dd', null, S.fmt.money(sqmPrice(a), cur()))),
+          h('dl', { class: 'nr-detail-facts' }, h('div', null, h('dt', null, t('nr.cat.area')), h('dd', null, S.fmt.area(a.area))), a.kind === 'parking' || a.status === 'sold' ? null : h('div', null, h('dt', null, t('nr.cat.sqm')), h('dd', null, S.fmt.money(sqmPrice(a), cur()))),
             a.terraceArea ? h('div', null, h('dt', null, t('unit.terrace')), h('dd', null, S.fmt.area(a.terraceArea))) : null,
             a.kind === 'penthouse' ? h('div', null, h('dt', null, t('unit.ceiling')), h('dd', null, t('unit.ceilingEst', { h: String(S.PENTHOUSE_CEILING).replace('.', ',') }))) : null),
           a.terraceArea ? h('p', { class: 'nr-detail-note' }, t('unit.terraceNote')) : null,
           S.isHome(a) && a.layoutCode ? S.explicationView(S.explications[a.layoutCode], a.area) : null,
-          h('div', { class: 'nr-detail-label' }, t('nr.cat.price')),
-          h('div', { class: 'nr-detail-price' }, S.fmt.money(a.price, cur())),
-          eq ? h('div', { class: 'nr-detail-note' }, eq + ' · ' + t('price.estimate')) : null,
-          m ? h('div', { class: 'nr-detail-month' }, t('nr.cat.perMonth', { s: S.fmt.money(m.monthly, cur()) }), h('small', null, t('nr.cat.perMonthNote', { d: S.fmt.n(m.down), t: termText(m.months) }))) : null,
+          a.status === 'sold' ? null : h('div', { class: 'nr-detail-label' }, t('nr.cat.price')),
+          a.status === 'sold' ? null : h('div', { class: 'nr-detail-price' }, S.fmt.money(a.price, cur())),
+          eq && a.status !== 'sold' ? h('div', { class: 'nr-detail-note' }, eq + ' · ' + t('price.estimate')) : null,
+          m && a.status === 'free' ? h('div', { class: 'nr-detail-month' }, t('nr.cat.perMonth', { s: S.fmt.money(m.monthly, cur()) }), h('small', null, t('nr.cat.perMonthNote', { d: S.fmt.n(m.down), t: termText(m.months) }))) : null,
           badge ? h('a', { href: '#eco', class: 'eco-badge-link', onclick: (e) => { e.preventDefault(); scrollTo('eco'); } }, badge) : null,
           a.status === 'free'
             ? h('button', { class: 'btn nr-btn nr-btn--primary block', type: 'button', onclick: () => bookModal(a) }, t('book.cta'))
-            : h('p', { class: 'nr-detail-off' }, t('book.unavailable')),
+            : h('p', { class: 'nr-detail-off' }, t(a.status === 'sold' ? 'book.soldNote' : a.status === 'booked' ? 'book.bookedNote' : 'book.unavailable')),
           h('div', { class: 'nr-detail-links' },
-            h('button', { class: 'nr-link', type: 'button', onclick: () => { st.calcApt = a; renderCalc(); scrollTo('calc'); } }, t('calc.open'), arrow()),
+            a.status === 'sold' ? null : h('button', { class: 'nr-link', type: 'button', onclick: () => { st.calcApt = a; renderCalc(); scrollTo('calc'); } }, t('calc.open'), arrow()),
             h('button', { class: 'nr-link', type: 'button', onclick: () => leadModal(t('lead.aboutApt', { n: a.number }), a.id) }, t('lead.ask'), arrow()))));
     }
 
@@ -778,15 +790,15 @@
         h('span', { class: 'nr-unit-card-body' },
           h('span', { class: 'nr-unit-top' }, h('b', null, S.unitName(a)), h('span', { class: 'nr-unit-st' }, h('i', { class: 'nr-dot ' + a.status }), t('status.' + a.status))),
           h('span', { class: 'nr-unit-type' }, S.unitType(a), a.kind === 'penthouse' ? h('span', { class: 'chip warn nr-badge-ph' }, t('kind.penthouseOne')) : null),
-          h('span', { class: 'nr-unit-meta' }, (a.blockName ? a.blockName + ' · ' : '') + S.floorName({ number: a.floor, parking: a.floor < 0 }) + ' · ' + S.fmt.area(a.area) + (a.kind === 'parking' ? '' : ' · ' + S.fmt.money(sqmPrice(a), a.currency) + ' / ' + t('u.m2'))),
-          h('span', { class: 'nr-unit-price' }, S.fmt.money(a.price, cur()))));
+          h('span', { class: 'nr-unit-meta' }, (a.blockName ? a.blockName + ' · ' : '') + S.floorName({ number: a.floor, parking: a.floor < 0 }) + ' · ' + S.fmt.area(a.area) + (a.kind === 'parking' || a.status === 'sold' ? '' : ' · ' + S.fmt.money(sqmPrice(a), a.currency) + ' / ' + t('u.m2'))),
+          h('span', { class: 'nr-unit-price' }, a.status === 'sold' ? t('status.sold') : S.fmt.money(a.price, cur()))));
     }
 
     function scrollTo(id) { const el = document.getElementById(id === 'home' ? 'hero-top' : id); if (el) el.scrollIntoView({ behavior: S.motionOk === false ? 'auto' : 'smooth', block: 'start' }); }
     S.scrollTo = scrollTo;
 
     load();
-    return () => { alive = false; tour.destroy(); };
+    return () => { alive = false; if (stopLive) stopLive(); tour.destroy(); };
   };
 
   /* ---------- landing (design docs/design/Main.dc.html) ----------

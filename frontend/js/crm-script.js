@@ -1105,6 +1105,14 @@
               ].filter(Boolean), l, { empty: t(apts.length ? 'obj.noMatch' : 'cat.noApts'), onRow: (a) => aptPanel(a, again), rowClass: (a) => 'apt-st st-' + a.status }));
             };
             [fsel, ssel].forEach((s) => s.addEventListener('change', draw));
+            // Live statuses: a booking on the site or by a colleague repaints the row while the list is open (S.live).
+            if (S.live) {
+              const stop = S.live.watch([b.id], (e) => {
+                if (!holder.isConnected) { stop(); return; }
+                const a = apts.find((x) => String(x.id) === String(e.apartmentId));
+                if (a && a.status !== e.status) { a.status = e.status; draw(); }
+              });
+            }
             const imp = h('input', { type: 'file', id: 'obj-imp', accept: '.xlsx', hidden: true });
             imp.addEventListener('change', async () => { const f = imp.files[0]; imp.value = ''; if (!f) return; try { const r = await S.api.importApartments(b.id, f); S.toast(r && r.message ? r.message : t('cat.imported'), 'ok'); again(); } catch (er) { S.modal({ title: t('cat.importErr'), body: h('div', { class: 'stack' }, h('p', null, er.message), er.errors ? h('pre', { class: 'paper', style: { whiteSpace: 'pre-wrap' } }, JSON.stringify(er.errors, null, 1)) : null) }); } });
             const floorFor = () => floors.find((f) => String(f.number) === fsel.value) || floors.find((f) => !f.commercial) || floors[0];
@@ -1259,6 +1267,60 @@
       return h('button', { class: 'btn soft', type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => {
         try { const d = await S.api.bookingConfirmation(bookingId); S.toast(t('odoc.created', { n: d.contractNumber || '', v: d.version || 1 }), 'ok'); await S.api.openSigned(d.id, d.fileName); }
         catch (er) { S.modal({ title: t('doc.type.BookingConfirmation'), body: S.docs.problem(er, null) }); } }) }, h('span', { 'aria-hidden': 'true' }, '📄 '), t('doc.type.BookingConfirmation'));
+    }
+
+    /* «Сменить квартиру» (XONAI_MAN PR 1): the buyer changed their mind. The building's leader (Owner, ObjectAdmin) moves the deal
+       with its payments and schedule at once (the old apartment is free, a ДС- «было / стало» if there is a contract); a manager
+       sends a request the leader approves or rejects. The card also shows this deal's pending request. */
+    function aptChangeCard(d, reload) {
+      const card = h('div', { class: 'card flat stack apt-change' }, h('h3', null, t('chg.title')));
+      const leader = S.api.canReleaseHold();
+      const open = h('button', { class: 'btn ghost', type: 'button', onclick: () => aptChangeModal(d, leader, reload) }, t(leader ? 'chg.do' : 'chg.request'));
+      card.append(h('p', { class: 'hint' }, t(leader ? 'chg.hintLeader' : 'chg.hintManager')), h('div', { class: 'row' }, open));
+      S.api.apartmentChangeRequests(true).then((list) => {
+        const r = (list || []).find((x) => String(x.dealId) === String(d.id));
+        if (!r) return;
+        open.hidden = true;
+        const info = h('div', { class: 'stack' }, h('p', null, h('b', null, t('chg.pending', { from: r.fromUnit, to: r.toUnit }))), h('p', { class: 'muted' }, r.reason + (r.requestedBy ? ' · ' + r.requestedBy : '')));
+        const run = (label, cls, fn) => h('button', { class: 'btn ' + cls, type: 'button', onclick: (e) => S.busy(e.currentTarget, async () => { try { if ((await fn()) === false) return; S.toast(t('common.saved'), 'ok'); await reload(); } catch (er) { S.err(er); } }) }, label);
+        card.append(info, leader ? h('div', { class: 'row' }, run(t('chg.approve'), '', () => S.api.approveApartmentChange(r.id)),
+          run(t('chg.reject'), 'ghost', async () => { const why = await S.askReason(t('chg.reject'), t('chg.rejectReason'), true); if (why === null) return false; await S.api.rejectApartmentChange(r.id, why); return true; })) : h('p', { class: 'hint' }, t('chg.waiting')));
+      }).catch(() => { /* the button stays */ });
+      return card;
+    }
+
+    async function aptChangeModal(d, leader, reload) {
+      const sel = S.select('apartment', [['', t('chg.loading')]], '');
+      sel.disabled = true;
+      const reason = S.input('reason', { placeholder: t('chg.reasonPh'), required: true, maxlength: 500 });
+      const form = h('form', { class: 'stack', id: 'aptchange', novalidate: true }, S.field(t('chg.newApt'), sel, t('chg.freeOnly')), S.field(t('deal.reason'), reason),
+        h('p', { class: 'hint' }, t(leader ? 'chg.effect' : 'chg.requestEffect')));
+      const btn = h('button', { class: 'btn', type: 'submit', form: 'aptchange' }, t(leader ? 'chg.do' : 'chg.request'));
+      const md = S.modal({ title: t('chg.title'), body: form, actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), btn] });
+      try {
+        const bs = await S.api.buildings();
+        const free = [];
+        for (const b of bs) {
+          const floors = await S.api.floors(b.id);
+          (await S.api.allApartments(floors)).filter((a) => a.status === 'free' && S.isHome(a) && String(a.id) !== String(d.apartmentId))
+            .forEach((a) => free.push(Object.assign(a, { block: a.block || b.blockCode || null, bname: b.name })));
+        }
+        free.sort((x, y) => String(x.block || '').localeCompare(String(y.block || '')) || x.floor - y.floor || x.number - y.number);
+        sel.replaceChildren(...[h('option', { value: '' }, free.length ? t('chg.pick') : t('chg.none'))].concat(free.map((a) =>
+          h('option', { value: a.id }, [S.unitName(a), t('floor.n', { n: a.floor }), S.fmt.rooms(a.rooms), S.fmt.area(a.area), S.fmt.money(a.price, a.currency)].join(' · ')))));
+        sel.disabled = !free.length;
+      } catch (e) { sel.replaceChildren(h('option', { value: '' }, t('chg.none'))); }
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault(); S.showErrors(form, null);
+        if (!sel.value) { S.showErrors(form, { message: t('chg.pickErr'), errors: { apartment: [t('chg.pickErr')] } }); return; }
+        if (!reason.value.trim()) { S.showErrors(form, { message: t('val.reason'), errors: { reason: [t('val.reason')] } }); return; }
+        await S.busy(btn, async () => {
+          try {
+            if (leader) await S.api.changeDealApartment(d.id, sel.value, reason.value.trim()); else await S.api.requestApartmentChange(d.id, sel.value, reason.value.trim());
+            md.close(); S.toast(t(leader ? 'chg.done' : 'chg.sent'), 'ok'); await reload();
+          } catch (er) { S.showErrors(form, er); }
+        });
+      });
     }
 
     function bookingModal(it, done) {
@@ -1858,16 +1920,20 @@
       }
       const panes = {
         overview(c) {
-          const stageSel = S.select('stage', STAGES.map((s) => [s, t('stage.' + s)]), d.stage); const reason = S.input('reason', { placeholder: t('deal.reasonPh') });
+          // A deal that holds the apartment (booking … completed) is released only by the building's leader: a manager does not see
+          // the stages that would free it (the server answers 403 anyway).
+          const holds = (st) => STAGES.indexOf(st) >= STAGES.indexOf('Booking') && STAGES.indexOf(st) <= STAGES.indexOf('Completed');
+          const lockedHold = holds(d.stage) && !S.api.canReleaseHold();
+          const stageSel = S.select('stage', STAGES.filter((st) => !lockedHold || holds(st)).map((st) => [st, t('stage.' + st)]), d.stage); const reason = S.input('reason', { placeholder: t('deal.reasonPh') });
           const canMove = S.api.has('Manager') && d.stage !== 'Completed' && d.stage !== 'Cancelled' && sales();
           const btn = h('button', { class: 'btn', type: 'submit' }, t('deal.move'));
-          const sf = h('form', { class: 'card flat stack', novalidate: true }, h('h3', null, t('deal.changeStage')), h('div', { class: 'grid g2' }, S.field(t('deal.stage'), stageSel), S.field(t('deal.reason'), reason, t('deal.reasonHint'))), btn);
+          const sf = h('form', { class: 'card flat stack', novalidate: true }, h('h3', null, t('deal.changeStage')), h('div', { class: 'grid g2' }, S.field(t('deal.stage'), stageSel), S.field(t('deal.reason'), reason, t('deal.reasonHint'))), lockedHold ? h('p', { class: 'hint' }, t('hold.leaderOnly')) : null, btn);
           sf.addEventListener('submit', async (e) => { e.preventDefault(); S.showErrors(sf, null); if (stageSel.value === d.stage) { S.toast(t('deal.sameStage')); return; }
             const idx = STAGES.indexOf(stageSel.value) < STAGES.indexOf(d.stage) || stageSel.value === 'Cancelled';
             if (idx && !reason.value.trim()) { S.showErrors(sf, { message: t('val.reason'), errors: { reason: [t('val.reason')] } }); return; }
             if (stageSel.value === 'Cancelled' && !(await S.confirm(t('deal.cancelConfirm'), t('deal.cancelDo'), true))) return;
             await S.busy(btn, async () => { try { await S.api.setStage(d.id, stageSel.value, reason.value.trim()); S.toast(t('common.saved'), 'ok'); await reload(); } catch (er) { S.showErrors(sf, er); } }); });
-          c.append(h('div', { class: 'card flat' }, h('dl', { class: 'kv' }, kv(t('deal.customer'), d.customerName), kv(t('f.phone'), d.customerPhone), kv(t('deal.apt'), S.aptShort(d) + ' · ' + t('floor.n', { n: d.floor })), kv(t('f.rooms'), S.fmt.rooms(d.rooms)), kv(t('f.area'), S.fmt.area(d.area)), kv(t('deal.price'), S.fmt.money(d.price, d.currency)), d.discount ? kv(t('deal.discount'), '− ' + S.fmt.money(d.discount, d.currency) + (d.discountReason ? ' (' + d.discountReason + ')' : '')) : null, kv(t('deal.manager'), d.managerName), kv(t('sch.paid'), S.fmt.money(d.paid, d.currency)), kv(t('sch.left'), S.fmt.money(d.remaining, d.currency)), kv(t('deal.since'), S.fmt.date(d.createdAt)))), canMove ? sf : null);
+          c.append(h('div', { class: 'card flat' }, h('dl', { class: 'kv' }, kv(t('deal.customer'), d.customerName), kv(t('f.phone'), d.customerPhone), kv(t('deal.apt'), S.aptShort(d) + ' · ' + t('floor.n', { n: d.floor })), kv(t('f.rooms'), S.fmt.rooms(d.rooms)), kv(t('f.area'), S.fmt.area(d.area)), kv(t('deal.price'), S.fmt.money(d.price, d.currency)), d.discount ? kv(t('deal.discount'), '− ' + S.fmt.money(d.discount, d.currency) + (d.discountReason ? ' (' + d.discountReason + ')' : '')) : null, kv(t('deal.manager'), d.managerName), kv(t('sch.paid'), S.fmt.money(d.paid, d.currency)), kv(t('sch.left'), S.fmt.money(d.remaining, d.currency)), kv(t('deal.since'), S.fmt.date(d.createdAt)))), canMove ? sf : null, sales() && !ro() && !['Completed', 'Cancelled'].includes(d.stage) ? aptChangeCard(d, reload) : null);
         },
         async schedule(c) {
           c.replaceChildren(S.skeleton(3, 50)); const s = await getSched();

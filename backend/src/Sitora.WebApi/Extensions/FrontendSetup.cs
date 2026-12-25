@@ -39,6 +39,8 @@ public static class FrontendSetup
         app.MapGet("/payment/mock-card", () => Results.File("payment.html", Html)).ExcludeFromDescription();
         // Проверка документа по QR: /verify/{код} — страница сама спрашивает API (/api/v1/public/documents/verify/{код}).
         app.MapGet("/verify/{code}", (string code) => Results.File("verify.html", Html)).ExcludeFromDescription();
+        // /verify без кода — проверка квартиры по номеру.
+        app.MapGet("/verify", () => Results.File("verify.html", Html)).ExcludeFromDescription();
 
         // Неизвестный адрес сайта — страница «не найдено» с кодом 404. Неизвестные адреса API отвечают как раньше (Problem Details).
         app.MapFallback(context =>

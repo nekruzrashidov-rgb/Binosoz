@@ -28,6 +28,9 @@ createServer(async (req, res) => {
     let path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
     // Проверка документа по QR: /verify/{код} — одна страница verify.html (как rewrite на Vercel и маршрут в API).
     if (/^\/verify\/[^/]+$/.test(path)) path = '/verify.html';
+    // Хабы SignalR (/hubs/catalog — живые статусы квартир) есть только у API: здесь их нет, и сайт тихо остаётся без живого
+    // обновления (204 без тела — подключение не состоится, без 404 в консоли e2e «нет ошибок»).
+    if (path.startsWith('/hubs/')) { res.writeHead(204, { 'Cache-Control': 'no-store' }).end(); return; }
     // Запасные адреса тура — как в API (FrontendSetup).
     if (path === '/tour' || path === '/tour.htm') { res.writeHead(302, { Location: '/tour.html' + new URL(req.url, 'http://x').search }).end(); return; }
     let file = normalize(join(root, path));

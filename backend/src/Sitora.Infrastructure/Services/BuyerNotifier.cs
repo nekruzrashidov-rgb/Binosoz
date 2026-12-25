@@ -138,17 +138,39 @@ public class BuyerNotifier(
     public Task BookingReleasedAsync(Guid bookingId, CancellationToken ct = default) => SafeAsync("о снятой брони", async () =>
     {
         var b = await BookingAsync(bookingId, ct);
-        if (b is not null)
-            await TelegramAsync(b.UserId, b.OrganizationId, null, BuyerEvents.BookingReleased,
-                lang => BuyerTexts.BookingReleased(lang, b.Unit, CabinetUrl), $"{BuyerEvents.BookingReleased}:{bookingId:N}", ct);
+        if (b is null)
+            return;
+        await TelegramAsync(b.UserId, b.OrganizationId, null, BuyerEvents.BookingReleased,
+            lang => BuyerTexts.BookingReleased(lang, b.Unit, CabinetUrl), $"{BuyerEvents.BookingReleased}:{bookingId:N}", ct);
+        // Снятая бронь — и в колокольчик кабинета (XONAI_MAN PR 1: покупатель узнаёт о снятии блока и в Telegram, и в кабинете).
+        await InAppAsync(b.UserId, b.OrganizationId, null, BuyerEvents.BookingReleased,
+            lang => (BuyerTexts.BookingReleasedTitle(lang), BuyerTexts.BookingReleased(lang, b.Unit, null)), $"{BuyerEvents.BookingReleased}:{bookingId:N}", ct);
     });
 
     public Task DealStageChangedAsync(Guid dealId, CancellationToken ct = default) => SafeAsync("об этапе сделки", async () =>
     {
         var d = await DealAsync(dealId, ct);
-        if (d is not null)
-            await TelegramAsync(d.UserId, d.OrganizationId, dealId, BuyerEvents.DealStage,
-                lang => BuyerTexts.DealStageChanged(lang, d.Unit, d.Stage, CabinetUrl), null, ct);
+        if (d is null)
+            return;
+        await TelegramAsync(d.UserId, d.OrganizationId, dealId, BuyerEvents.DealStage,
+            lang => BuyerTexts.DealStageChanged(lang, d.Unit, d.Stage, CabinetUrl), null, ct);
+        // Отмену сделки (снятие блока руководителем) покупатель видит и в кабинете.
+        if (d.Stage == DealStage.Cancelled)
+            await InAppAsync(d.UserId, d.OrganizationId, dealId, BuyerEvents.DealStage,
+                lang => (BuyerTexts.DealStageTitle(lang), BuyerTexts.DealStageChanged(lang, d.Unit, d.Stage, null)), $"deal_cancelled:{dealId:N}", ct);
+    });
+
+    // Покупатель передумал, руководитель перенёс сделку на другую квартиру: Telegram и кабинет, «было → стало».
+    public Task DealApartmentChangedAsync(Guid dealId, UnitRef from, CancellationToken ct = default) => SafeAsync("о смене квартиры", async () =>
+    {
+        var d = await DealAsync(dealId, ct);
+        if (d is null)
+            return;
+        var key = $"{BuyerEvents.DealApartmentChanged}:{dealId:N}:{from.Block}{from.Number}-{d.Block}{d.Number}";
+        await TelegramAsync(d.UserId, d.OrganizationId, dealId, BuyerEvents.DealApartmentChanged,
+            lang => BuyerTexts.DealApartmentChanged(lang, from, d.Unit, CabinetUrl), key, ct);
+        await InAppAsync(d.UserId, d.OrganizationId, dealId, BuyerEvents.DealApartmentChanged,
+            lang => (BuyerTexts.DealApartmentChangedTitle(lang), BuyerTexts.DealApartmentChanged(lang, from, d.Unit, null)), key, ct);
     });
 
     public Task PaymentReceivedAsync(Guid paymentId, CancellationToken ct = default) => SafeAsync("о принятом платеже", async () =>
@@ -235,6 +257,26 @@ public class BuyerNotifier(
         };
         if (await TryAddAsync(m, null, ct))
             queue.Enqueue(m.Id);
+    }
+
+    // Колокольчик кабинета: запись журнала (канал InApp) и уведомление. Без входа в кабинет (покупатель без учётной записи) — пропуск.
+    private async Task InAppAsync(Guid? userId, Guid organizationId, Guid? dealId, string evt, Func<string, (string Title, string Text)> text,
+        string dedupeKey, CancellationToken ct)
+    {
+        var r = await RecipientAsync(userId, ct);
+        if (r is null)
+            return;
+        var (title, body) = text(r.Lang);
+        // Без заголовка Telegram (значок и жирная строка): в колокольчике он — отдельное поле Title.
+        var nl = body.IndexOf('\n', StringComparison.Ordinal);
+        body = (nl >= 0 ? body[(nl + 1)..] : body).Replace("*", "", StringComparison.Ordinal).Trim();
+        var m = new BuyerMessage
+        {
+            UserId = r.Id, OrganizationId = organizationId, DealId = dealId, Event = evt, Channel = BuyerChannels.InApp,
+            Status = BuyerMessageStatus.Sent, Subject = title, Text = body, DedupeKey = $"{dedupeKey}:inapp:{r.Id:N}", SentAt = Now
+        };
+        var bell = new Notification { UserId = r.Id, Channel = Notification.InAppChannel, Kind = evt, DealId = dealId, Title = title, Text = body, SentAt = Now };
+        await TryAddAsync(m, bell, ct);
     }
 
     // Запись с ключом, который уже есть, не добавляется (гонка двух запусков упирается в уникальный индекс).

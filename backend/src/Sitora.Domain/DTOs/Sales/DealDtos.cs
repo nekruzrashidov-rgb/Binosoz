@@ -37,3 +37,26 @@ public record DealResponse(
     string? ManagerName = null,
     // Время приёмки, выбранное покупателем в кабинете (после уведомления о готовности), UTC.
     DateTime? AcceptanceAt = null);
+
+// «Сменить квартиру» (Owner, ObjectAdmin): сделка, платежи и график переходят на новую квартиру, старая освобождается.
+public record ChangeDealApartmentRequest(Guid NewApartmentId, string Reason);
+
+// Заявка менеджера на смену квартиры; решает Owner или ObjectAdmin.
+public record CreateApartmentChangeRequest(Guid NewApartmentId, string Reason);
+
+public record RejectApartmentChangeRequest(string Reason);
+
+public record ApartmentChangeRequestResponse(
+    Guid Id,
+    Guid DealId,
+    string CustomerName,
+    Guid FromApartmentId,
+    string FromUnit,
+    Guid ToApartmentId,
+    string ToUnit,
+    string Reason,
+    Sitora.Domain.Entities.ApartmentChangeRequestStatus Status,
+    string? RequestedBy,
+    DateTime CreatedAt,
+    DateTime? DecidedAt,
+    string? DecisionComment);

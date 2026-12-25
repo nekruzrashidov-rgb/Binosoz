@@ -281,7 +281,7 @@ public class OfficialDocumentTests(SitoraApiFactory factory) : IClassFixture<Sit
         Assert.Contains("неустойку0,1%", contractText);
         Assert.NotNull(contract.Document.VerifyCode);
 
-        (await manager.PatchAsJsonAsync($"/api/v1/deals/{cancelled.DealId}/stage", new ChangeDealStageRequest(DealStage.Cancelled, "Покупатель передумал"),
+        (await owner.PatchAsJsonAsync($"/api/v1/deals/{cancelled.DealId}/stage", new ChangeDealStageRequest(DealStage.Cancelled, "Покупатель передумал"),
             TestJson.Options)).EnsureSuccessStatusCode();
         Assert.Equal(1, await CountAsync(cancelled.DealId, DocumentType.Termination));
         using (var scope = factory.Services.CreateScope())

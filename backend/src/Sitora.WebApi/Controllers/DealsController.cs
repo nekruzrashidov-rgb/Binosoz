@@ -43,4 +43,44 @@ public class DealsController(IDealService deals) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
     public Task<DealResponse> ChangeStage(Guid id, ChangeDealStageRequest request, CancellationToken ct) =>
         deals.ChangeStageAsync(id, request, ct);
+
+    /// <summary>«Сменить квартиру»: сделка, платежи и график — на новую квартиру, старая свободна, ДС- «было / стало».
+    /// Только Owner или ObjectAdmin; новая квартира занята — 409.</summary>
+    [HttpPost("{id:guid}/change-apartment")]
+    [Authorize(Roles = Roles.HoldReleasers)]
+    [ProducesResponseType<DealResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<DealResponse> ChangeApartment(Guid id, ChangeDealApartmentRequest request, CancellationToken ct) =>
+        deals.ChangeApartmentAsync(id, request, ct);
+
+    /// <summary>«Запросить смену квартиры» (менеджер): заявку одобряет или отклоняет Owner или ObjectAdmin.</summary>
+    [HttpPost("{id:guid}/apartment-change-requests")]
+    [Authorize(Roles = Roles.Sales)]
+    [ProducesResponseType<ApartmentChangeRequestResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ApartmentChangeRequestResponse>> RequestApartmentChange(Guid id, CreateApartmentChangeRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await deals.RequestApartmentChangeAsync(id, request, ct));
+}
+
+[ApiController]
+[Route("api/v1/apartment-change-requests")]
+[Produces("application/json")]
+public class ApartmentChangeRequestsController(IDealService deals) : ControllerBase
+{
+    /// <summary>Заявки на смену квартиры (последние 100); pending=true — только ожидающие решения.</summary>
+    [HttpGet]
+    [Authorize(Roles = Roles.Sales)]
+    public Task<IReadOnlyList<ApartmentChangeRequestResponse>> List(bool pending = true, CancellationToken ct = default) =>
+        deals.GetApartmentChangeRequestsAsync(pending, ct);
+
+    [HttpPost("{id:guid}/approve")]
+    [Authorize(Roles = Roles.HoldReleasers)]
+    [ProducesResponseType<ApartmentChangeRequestResponse>(StatusCodes.Status200OK)]
+    public Task<ApartmentChangeRequestResponse> Approve(Guid id, CancellationToken ct) => deals.ApproveApartmentChangeAsync(id, ct);
+
+    [HttpPost("{id:guid}/reject")]
+    [Authorize(Roles = Roles.HoldReleasers)]
+    [ProducesResponseType<ApartmentChangeRequestResponse>(StatusCodes.Status200OK)]
+    public Task<ApartmentChangeRequestResponse> Reject(Guid id, RejectApartmentChangeRequest request, CancellationToken ct) =>
+        deals.RejectApartmentChangeAsync(id, request, ct);
 }

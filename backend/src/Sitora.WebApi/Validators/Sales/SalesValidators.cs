@@ -62,3 +62,29 @@ public class ChangeDealStageRequestValidator : AbstractValidator<ChangeDealStage
         RuleFor(x => x.Reason).MaximumLength(500);
     }
 }
+
+public class ChangeDealApartmentRequestValidator : AbstractValidator<ChangeDealApartmentRequest>
+{
+    public ChangeDealApartmentRequestValidator()
+    {
+        RuleFor(x => x.NewApartmentId).NotEmpty().WithMessage("Укажите новую квартиру");
+        RuleFor(x => x.Reason).NotEmpty().WithMessage("Укажите причину смены квартиры").MaximumLength(500);
+    }
+}
+
+public class CreateApartmentChangeRequestValidator : AbstractValidator<CreateApartmentChangeRequest>
+{
+    public CreateApartmentChangeRequestValidator()
+    {
+        RuleFor(x => x.NewApartmentId).NotEmpty().WithMessage("Укажите новую квартиру");
+        RuleFor(x => x.Reason).NotEmpty().WithMessage("Укажите причину смены квартиры").MaximumLength(500);
+    }
+}
+
+public class RejectApartmentChangeRequestValidator : AbstractValidator<RejectApartmentChangeRequest>
+{
+    public RejectApartmentChangeRequestValidator()
+    {
+        RuleFor(x => x.Reason).NotEmpty().WithMessage("Укажите причину отказа").MaximumLength(500);
+    }
+}

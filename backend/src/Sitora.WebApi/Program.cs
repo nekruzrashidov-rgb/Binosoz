@@ -77,6 +77,7 @@ builder.Services.AddScoped<HubCaller>();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddSignalR();
 builder.Services.AddScoped<IChatNotifier, SignalRChatNotifier>();
+builder.Services.AddSingleton<IApartmentStatusBroadcaster, SignalRApartmentStatusBroadcaster>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
@@ -323,6 +324,7 @@ app.UseRateLimiter();
 
 app.MapControllers();
 app.MapHub<ChatHub>("/hubs/chat");
+app.MapHub<CatalogHub>("/hubs/catalog");
 app.MapSitoraHealthChecks();
 
 // Корень — сайт; если папки сайта нет, вне Production корень ведёт на Swagger, чтобы после dotnet run не видеть пустой 404.

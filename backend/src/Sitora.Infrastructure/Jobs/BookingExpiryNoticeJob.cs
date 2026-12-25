@@ -17,7 +17,7 @@ public class BookingExpiryNoticeJob(AppDbContext db, BuyerNotifier buyers, TimeP
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var soon = await db.Bookings.IgnoreQueryFilters().AsNoTracking()
-            .Where(b => b.Status == BookingStatus.Active && b.CustomerId != null && b.ExpiresAt > now && b.ExpiresAt <= now.Add(Before))
+            .Where(b => b.Status == BookingStatus.Active && !b.CreatedByStaff && b.CustomerId != null && b.ExpiresAt > now && b.ExpiresAt <= now.Add(Before))
             .Select(b => b.Id)
             .ToListAsync(ct);
         foreach (var id in soon)

@@ -55,7 +55,10 @@ public class DealTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFactor
         Assert.Equal("Банк не одобрил ипотеку", back.StageReason);
         Assert.Equal(ApartmentStatus.Booked, (await GetApartmentAsync(apartmentId)).Status);
 
-        await ChangeStageAsync(manager, deal.Id, DealStage.Showing, "Клиент выбирает другую", HttpStatusCode.OK);
+        // Сделка держит квартиру: менеджер не может её отпустить — только руководитель дома (XONAI_MAN PR 1).
+        await ChangeStageAsync(manager, deal.Id, DealStage.Showing, "Клиент выбирает другую", HttpStatusCode.Forbidden);
+        var owner = await factory.CreateAdminClientAsync();
+        await ChangeStageAsync(owner, deal.Id, DealStage.Showing, "Клиент выбирает другую", HttpStatusCode.OK);
         Assert.Equal(ApartmentStatus.Free, (await GetApartmentAsync(apartmentId)).Status);
 
         var audit = await factory.WithDbAsync(db => db.AuditLogs
@@ -127,7 +130,8 @@ public class DealTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFactor
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
 
         await ChangeStageAsync(manager, first.Id, DealStage.Cancelled, null, HttpStatusCode.BadRequest);
-        await ChangeStageAsync(manager, first.Id, DealStage.Cancelled, "Отказ клиента", HttpStatusCode.OK);
+        await ChangeStageAsync(manager, first.Id, DealStage.Cancelled, "Отказ клиента", HttpStatusCode.Forbidden);
+        await ChangeStageAsync(await factory.CreateAdminClientAsync(), first.Id, DealStage.Cancelled, "Отказ клиента", HttpStatusCode.OK);
         Assert.Equal(ApartmentStatus.Free, (await GetApartmentAsync(apartmentId)).Status);
         await ChangeStageAsync(manager, first.Id, DealStage.Lead, "Вернулся", HttpStatusCode.UnprocessableEntity);
 

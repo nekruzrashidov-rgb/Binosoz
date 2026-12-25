@@ -5,7 +5,7 @@
 const { test, expect } = require('@playwright/test');
 const { mockComplex, BLOCKS, units, building, TOUR } = require('./complex-mock');
 
-const { mockRest, watchErrors, ready } = require('./tour-helpers');
+const { mockRest, watchErrors, ready, fakeHub, push } = require('./tour-helpers');
 const state = (page) => page.evaluate(() => window.RT.state());
 
 // The whole file is one group «3D tour»: CI runs it in the 3D jobs (one worker), not with the site's tests.
@@ -291,4 +291,52 @@ test.describe('answers for buyers', () => {
     expect(hall.corridorLength).toBe(40);
   });
 });
+});
+
+// XONAI_MAN PR 1: a booking made in another tab (the hub /hubs/catalog — a stub here plays the server) recolours the unit
+// in the 3D tour in ≤ 3 s, without a reload; a sale turns it «sold» and takes its price away.
+test.describe('3D tour: live statuses', () => {
+  test.setTimeout(150_000);
+  test.beforeEach(async ({ page, isMobile }) => { if (!isMobile) await page.setViewportSize({ width: 960, height: 600 }); });
+
+  test('a booking in another tab recolours the unit in ≤ 3 s; a sale makes it sold, without a price', async ({ page, context }) => {
+    await fakeHub(page); await mockComplex(page); await mockRest(page);
+    await page.goto('/tour.html');
+    await ready(page);
+    await page.waitForFunction(() => Array.isArray(window.__watched) && window.__watched.length === 3, null, { timeout: 30_000 });
+    await page.evaluate(() => window.RT.select(0, 5, 2));
+    const b = BLOCKS.find((x) => x.code === 'A');
+    const free = units(b, 5).find((u) => u.status === 'Free' && u.kind === 'Residential');
+    const COL = { free: 0x2fd6a3, booked: 0xffb030, sold: 0x252c3b };
+    const colour = async () => ((await state(page)).boxes.find((x) => x.number === String(free.number)) || {}).color;
+    expect(await colour()).toBe(COL.free);
+
+    // the other tab books it (the API answers 201); the hub tells every open tour
+    const other = await context.newPage();
+    await mockComplex(other); await mockRest(other);
+    await other.route('**/api/v1/apartments/*/bookings', (r) => r.fulfill({ status: 201, contentType: 'application/json',
+      body: JSON.stringify({ id: 'bk1', apartmentId: free.id, apartmentNumber: free.number, status: 'Active', createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 864e5).toISOString() }) }));
+    await other.goto('/apartments');
+    const booked = await other.evaluate((id) => window.S.api.book(id, { name: 'Гость', phone: '+992900000002' }).then(() => true), free.id);
+    expect(booked).toBe(true);
+    // The time is measured in the page, from the hub's event to the first frame with the new colour: the test's own round
+    // trips (RT.state() on SwiftShader takes ~1 s in CI) are not the visitor's wait.
+    const ms = await page.evaluate(async ({ e, n, want }) => {
+      const t0 = performance.now();
+      window.__hub.h.apartmentStatusChanged(e);
+      for (;;) {
+        await new Promise((r) => requestAnimationFrame(r));
+        const box = window.RT.state().boxes.find((x) => x.number === n);
+        if (box && box.color === want) return performance.now() - t0;
+        if (performance.now() - t0 > 3000) return -1;
+      }
+    }, { e: { apartmentId: free.id, buildingId: building(b).id, blockCode: 'A', floorNumber: 5, number: free.number, status: 'Booked', price: free.price, currency: 'USD' },
+      n: String(free.number), want: COL.booked });
+    expect(ms, 'recoloured in ' + ms + ' ms').toBeGreaterThanOrEqual(0);
+    expect(ms).toBeLessThan(3_000);
+
+    await push(page, { apartmentId: free.id, buildingId: building(b).id, blockCode: 'A', floorNumber: 5, number: free.number, status: 'Sold', price: null, currency: 'USD' });
+    await expect.poll(colour, { timeout: 3_000, intervals: [100] }).toBe(COL.sold);
+    expect(await page.evaluate((k) => window.RT.data.units[k].price, 'A|5|' + free.number)).toBeNull();
+  });
 });
