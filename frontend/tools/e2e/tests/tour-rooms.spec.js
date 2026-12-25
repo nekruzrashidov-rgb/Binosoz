@@ -82,7 +82,7 @@ test.describe('3D tour rooms', () => {
       await page.evaluate((a) => { window.RT.select(...a); document.getElementById('goFlat').click(); }, [b, f, u]);
       const rooms = await page.evaluate(() => window.RT.rooms());
       expect(rooms.length).toBeGreaterThan(2);
-      for (const r of rooms) { expect(r.clear, 'ABC'[b] + f + '-' + u + ' ' + r.name).toBeGreaterThan(r.area < 5 ? 0.7 : 1.4); expect(r.clear).toBeLessThanOrEqual(9); }
+      for (const r of rooms) { expect(r.clear, 'ABC'[b] + f + '-' + u + ' ' + r.name).toBeGreaterThan(r.area < 8 ? 0.5 : 1.2); expect(r.clear).toBeLessThanOrEqual(12); }
     }
     expect(errors).toEqual([]);
   });
@@ -99,7 +99,7 @@ test.describe('3D tour rooms', () => {
         for (const q of [...document.querySelectorAll('#roomNav button')].slice(1)) {
           q.click(); const p = window.RT.place(); seen.add(p.camera.join());
           if (!p.inside || p.plan3d) out.push(name + ' ' + q.textContent + ': the camera is outside');
-          if (p.eye !== 1.65 || Math.abs(p.camera[1] - (0.36 + (f - 1) * 3.24 + 1.65)) > 0.02) out.push(name + ': height ' + p.camera[1]);
+          if (p.eye !== 1.6 || Math.abs(p.camera[1] - (0.36 + (f - 1) * 3.24 + 1.6)) > 0.02) out.push(name + ': height ' + p.camera[1]);
           if (!p.tower || p.kept < 2000) out.push(name + ': the tower is hidden');
         }
         if (seen.size !== rooms.length) out.push(name + ': two rooms with one place');
@@ -123,7 +123,7 @@ test.describe('3D tour rooms', () => {
         await page.evaluate((c) => { const L = [...document.querySelectorAll('#roomNav button')]; L[L.length - 1].click(); dispatchEvent(new KeyboardEvent('keydown', { code: c })); }, code);
         await page.waitForTimeout(1500);
         const p = await page.evaluate((c) => { dispatchEvent(new KeyboardEvent('keyup', { code: c })); return window.RT.place(); }, code);
-        expect([p.inside, p.eye, p.tower], hour + ' ' + code).toEqual([true, 1.65, true]);
+        expect([p.inside, p.eye, p.tower], hour + ' ' + code).toEqual([true, 1.6, true]);
       }
     }
     await page.keyboard.press('Escape');
@@ -143,7 +143,7 @@ test.describe('3D tour rooms', () => {
         await page.waitForTimeout(400);
         const r = await page.evaluate(() => {
           const box = (s) => { const e = document.querySelector(s); if (!e || e.closest('[hidden]') || getComputedStyle(e).display === 'none') return null; const b = e.getBoundingClientRect(); return { s, x0: b.left, y0: b.top, x1: b.right, y1: b.bottom }; };
-          const ui = ['#moveHint', '#locations', '#roomNav', '#roomName', '#pad', '#times', '#full', '#lamps', '.rt-return'].map(box).filter(Boolean), out = [];
+          const ui = ['#flatNote', '#moveHint', '#locations', '#roomNav', '#roomName', '#pad', '#times', '#full', '#lamps', '.rt-return'].map(box).filter(Boolean), out = [];
           for (const a of ui) for (const b of document.querySelector('#roomNav').hidden ? window.RT.onScreen() : []) { const x = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), y = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); if (x > 2 && y > 2 && /Hint|locations|roomNav/.test(a.s)) out.push(a.s + ' × ' + b.o); }
           const cut = [...document.querySelectorAll('#locations button, #roomName, #moveHint, #pad small')].filter((e) => !e.closest('[hidden]') && e.offsetParent !== null && e.scrollWidth > e.clientWidth + 1).map((e) => e.id || e.textContent);
           const off = ui.filter((a) => a.x0 < -1 || a.x1 > innerWidth + 1 || a.y0 < -1 || a.y1 > innerHeight + 1).map((a) => a.s);

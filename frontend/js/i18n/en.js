@@ -1,4 +1,4 @@
-/* English interface texts (3090 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
+/* English interface texts (3091 keys). Loaded by tarjumaho-ru-tg-en.js: Russian always (it is the fallback
    for a missing key), another language only when it is chosen. */
 (function () {
   const S = (window.S = window.S || {});
@@ -3039,6 +3039,7 @@
     "tour.sign.floor": "FLOOR {n}",
     "tour.hint.look": "Drag to look around",
     "tour.hint.lift": "Choose a floor",
+    "tour.flat.note": "Furniture is an example, finishes are conceptual",
     "tour.hint.walk": "W A S D · drag to look",
     "tour.hint.shopDoor": "Tap the unit door",
     "tour.hint.flatDoor": "Tap the apartment door",

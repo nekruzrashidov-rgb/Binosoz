@@ -247,7 +247,7 @@
   // ---------- the living city ----------
   // People, cars, the street, the yard and the walk (js/rich-city.js, source in tools/tour-city) come after the first picture:
   // the tour is usable at once, the models are added when they are here. Without them the tour stays as it was.
-  let cityOn = false;
+  let cityOn = false, hintOff = 0;
   async function city() {
     if (cityOn) return;
     cityOn = true;
@@ -255,7 +255,7 @@
     if (failed || RT.disposed || !RT.env) return;
     // The apartment inside comes from the plan generator of the catalog: the same files, loaded here only.
     const add = (src) => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.body.append(e); });
-    const plans = add('/js/geometriya-blok-script.js').then(() => add('/js/planirovki-data.js')).then(() => add('/js/modeli-3d-kvartira-script.js')).then(() => true, () => false);
+    const plans = add('/js/geometriya-blok-script.js').then(() => add('/js/planirovki-data.js')).then(() => true, () => false);
     const s = document.createElement('script');
     s.src = '/js/rich-city.js';
     s.onload = async () => {
@@ -265,6 +265,8 @@
         change(on) {
           document.body.classList.toggle('rt-walking', on);
           $('walkUI').hidden = !on;
+          $('walkHint').hidden = !on; clearTimeout(hintOff);
+          if (on) hintOff = setTimeout(() => { $('walkHint').hidden = true; }, 5000);
           if (!on) { $('walkDoor').hidden = true; $('goWalk').focus({ preventScroll: true }); }
         },
         // in the lobby: the lift's cabin or the stairs; the doors themselves open on foot
