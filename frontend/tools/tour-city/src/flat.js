@@ -25,7 +25,7 @@ export function makeFlat(S, u, t) { // u: { block: {footprint, setbacks, floors}
       let n = { x: -u2.y, y: u2.x }; const edge = (p) => Math.min(...room.poly.map((a, i) => { const b = room.poly[(i + 1) % room.poly.length], vx = b.x - a.x, vy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / (vx * vx + vy * vy || 1))); return Math.hypot(p.x - a.x - vx * t, p.y - a.y - vy * t); }));
       if (room && edge({ x: cs.x + n.x * f.d / 2, y: cs.y + n.y * f.d / 2 }) < edge({ x: cs.x - n.x * f.d / 2, y: cs.y - n.y * f.d / 2 })) n = { x: -n.x, y: -n.y };
       const fr = (f.parts || []).find((q) => q.kind === 'fridge'), fx = fr ? (-f.w / 2 + fr.s + fr.l / 2) : 0, fp = { x: cs.x + u2.x * fx, y: cs.y + u2.y * fx };
-      return { type: f.type, room: f.room, c: cs, n, w: f.w, d: f.d, fridgeX: (fp.x - cs.x) * n.y - (fp.y - cs.y) * n.x };
+      return { type: f.type, room: f.room, c: cs, n, w: f.w, d: f.d, decor: !!f.decor, fridgeX: (fp.x - cs.x) * n.y - (fp.y - cs.y) * n.x };
     });
   } catch (e) { given = null; }
   const built = buildHome(S, lay, given), g = built.group, cx = lay.w / 2, cz = lay.d / 2; built.inner.position.set(-cx, 0, -cz); g.updateMatrixWorld(true);
@@ -69,7 +69,7 @@ export function makeFlat(S, u, t) { // u: { block: {footprint, setbacks, floors}
   const plan = world(lay.outline), over = exact ? 0 : Math.max(0, ...plan.map(([x, z]) => Math.max(Math.abs(x - u.model.bx) - TOWER.hx, Math.abs(z - u.model.bz) - TOWER.hz)));
   const polyIn = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if (poly[i].y > y !== poly[j].y > y && x < ((poly[j].x - poly[i].x) * (y - poly[i].y)) / (poly[j].y - poly[i].y) + poly[i].x) c = !c; return c; };
   const outside = lay.rooms.filter((q) => /balcony|terrace|loggia/.test(q.key || '')).map((q) => q.poly).concat(lay.balcony && lay.balcony.poly ? [lay.balcony.poly] : []);
-  const NAME = { living: 'living', kitchen: 'kitchen', bath: 'bath', bath2: 'bath', wc: 'bath', study: 'study', dining: 'dining', hall: 'hall', dressing: 'dressing', balcony: 'balcony', loggia: 'balcony', terrace: 'terrace' }, beds = built.rooms.filter((r) => /^bedroom/.test(r.key)).length; let bed = 0;
+  const NAME = { living: 'living', kitchen: 'kitchen', bath: 'bath', bath2: 'bath', wc: 'bath', study: 'study', dining: 'dining', hall: 'hall', dressing: 'dressing', storage: 'storage', balcony: 'balcony', loggia: 'balcony', terrace: 'terrace' }, beds = built.rooms.filter((r) => /^bedroom/.test(r.key)).length; let bed = 0;
   // The first look at a room: from its doorway inwards, so that the whole room and its window are in the picture; not closer than 0.5 m
   // to a wall or a thing (a bathroom of 3 m² has no such place — the freest one there is). Counted on the plan, a few milliseconds.
   const local = (r) => r.map(([x, z]) => [x - cx, z - cz]), things = built.items.filter((q) => !q.hung && !q.low).map((q) => ({ ...q, rect: local(q.rect) })), tall = things.filter((q) => q.tall).flatMap((q) => q.rect.map((a, i) => [...a, ...q.rect[(i + 1) % 4]]));
@@ -77,7 +77,7 @@ export function makeFlat(S, u, t) { // u: { block: {footprint, setbacks, floors}
   const inRect = (x, z, r) => { let c = true; for (let i = 0; i < 4; i++) { const a = r[i], b = r[(i + 1) % 4]; if ((b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]) < 0) c = false; } let d = true; for (let i = 0; i < 4; i++) { const a = r[i], b = r[(i + 1) % 4]; if ((b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]) > 0) d = false; } return c || d; };
   const room4 = (x, z) => { let d = 9; for (const w of walls) d = Math.min(d, segD(x, z, w) - 0.08); for (const q of things) d = Math.min(d, inRect(x, z, q.rect) ? -1 : Math.min(...q.rect.map((a, i) => segD(x, z, [...a, ...q.rect[(i + 1) % 4]])))); return d; };
   const hit = (x, z, tx, tz) => { const dx = tx - x, dz = tz - z; let best = 1; for (const [x1, z1, x2, z2] of blocks) { const ex = x2 - x1, ez = z2 - z1, det = ex * dz - ez * dx; if (Math.abs(det) < 1e-9) continue; const t = (ex * (z1 - z) - ez * (x1 - x)) / det, k = (dx * (z1 - z) - dz * (x1 - x)) / det; if (t > 1e-4 && k >= -0.001 && k <= 1.001) best = Math.min(best, t); } return best; };
-  const q0 = (r) => /^(bath|wc|hall|dressing)/.test(r.key);
+  const q0 = (r) => /^(bath|wc|hall|dressing|storage)/.test(r.key);
   function stand(r) {
     const q = built.geo.find((e) => e.r.i === r.i), poly = q ? q.poly : lay.balcony && lay.balcony.poly; if (!poly) return { x: r.cx - cx, z: r.cy - cz, yaw: 0, clear: 0, free: 0, seen: 0 };
     const xs = poly.map((p) => p.x), ys = poly.map((p) => p.y), ax = Math.min(...xs), bx = Math.max(...xs), ay = Math.min(...ys), by = Math.max(...ys), dots = [], spots = [], aims = [], N = 9;

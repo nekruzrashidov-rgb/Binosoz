@@ -130,10 +130,15 @@ function makeRoomPlacer(plan, room, items) {
     for (let x = Math.min(...xs); x <= Math.max(...xs); x += 0.1) for (let y = Math.min(...ys); y <= Math.max(...ys); y += 0.1) pts.push({ x, y });
     const target = o.near || { x: cx, y: cy };
     pts.sort((p, q) => len(sub(p, target)) - len(sub(q, target)));
-    for (const [w, d, cw, cd] of sizes) {
-      for (const c of pts) {
-        const poly = rect(c, w, d, a), zone = rect(c, cw, cd, a);
-        if (fits(poly, false, zone)) return put(type, c, w, d, a, { zone });
+    // The table keeps off the kitchen run: 0.9 m of the floor before it, in a tight kitchen 0.7 or 0.5 m — never closer.
+    const run = placed.find((it) => it.type === 'kitchen');
+    for (const aisle of run ? [0.9, 0.7, 0.5] : [0]) {
+      const before = run && rect(add(run.c, mul({ x: -Math.sin(run.a), y: Math.cos(run.a) }, aisle / 2)), run.w, run.d + aisle, run.a);
+      for (const [w, d, cw, cd] of sizes) {
+        for (const c of pts) {
+          const poly = rect(c, w, d, a), zone = rect(c, cw, cd, a);
+          if (!(before && overlaps(poly, before)) && fits(poly, false, zone)) return put(type, c, w, d, a, { zone });
+        }
       }
     }
     return null;

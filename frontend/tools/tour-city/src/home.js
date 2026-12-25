@@ -171,9 +171,9 @@ export function buildHome(S, lay, given) {
     }
     // The glazing: the plan's own openings — the same width and place as on the drawing (PROMPT_FORMA_CHATGPT), with the wall
     // between two windows; a bathroom keeps a small frosted one.
-    const wet = /^(bath|wc)$/.test(r.key);
+    const wet = /^(bath2?|wc)$/.test(r.key);
     walls.forEach((w, k) => { w.wins.sort((p, q) => p.a - q.a); const own = w.wins.map((v) => ({ ...v })); w.wins.forEach((v, j) => { v.leaf = v.door ? [own[j].a, own[j].b] : null; v.frost = wet; v.y0 = wet ? 1.1 : v.door ? 0.03 : LOW; v.y1 = wet ? 2.1 : TOP; }); });
-    return { r, key: r.key, poly: r.poly, walls, wet, tiled: wet || r.key === 'kitchen', items: [] };
+    return { r, key: r.key, poly: r.poly, walls, wet, tiled: wet || r.key === 'kitchen' || r.key === 'storage', items: [] };
   });
 
   // ---------- floors, ceiling, walls ----------
@@ -221,6 +221,11 @@ export function buildHome(S, lay, given) {
       }
     }
     f(cur, w.L, 0, WALL_H); low(cur, w.L);
+  }
+  // the ventilation ducts and risers (S.plans.shafts): boxes from the floor to the ceiling; no thing stands in their place
+  for (const [i, x0, z0, x1, z1] of S.plans.shafts ? S.plans.shafts(lay) : []) {
+    const q = rooms.find((e) => e.r.i === i); if (!q) continue; trim('matte', q.wet ? '#e9e6df' : C.white, x1 - x0, WALL_H, z1 - z0, (x0 + x1) / 2, WALL_H / 2, (z0 + z1) / 2, 0);
+    zones.push({ q, r: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] });
   }
   function zone(w, a, b, depth) { const p = [w.x + w.ux * a, w.z + w.uz * a], q = [w.x + w.ux * b, w.z + w.uz * b]; return [p, q, [q[0] + w.nx * depth, q[1] + w.nz * depth], [p[0] + w.nx * depth, p[1] + w.nz * depth]]; }
   // the entrance door, shut: behind it is the corridor
@@ -304,7 +309,7 @@ export function buildHome(S, lay, given) {
     const mk = {
       kitchen: (f) => ITEMS.kitchen([f.w, f.fridgeX > 0]), dining: (f) => ITEMS.table(Math.max(f.w, f.d) > 1 ? 4 : 2, Math.max(f.w, f.d) > 1 ? Math.max(0.85, Math.min(f.w, 1.6)) : 0.85),
       bed: (f) => ITEMS.bed(f.w, f.w), wardrobe: (f) => ITEMS.wardrobe(f.w), tub: (f) => ITEMS.tub(f.w), shower: (f) => ITEMS.shower(Math.min(1, Math.max(0.8, f.w))),
-      toilet: () => ITEMS.toilet(), sink: (f) => ITEMS.sink(Math.max(0.5, f.w)), washer: () => ITEMS.washer(), sofa: (f) => ITEMS.sofa(f.w),
+      toilet: () => ITEMS.toilet(), sink: (f) => (f.decor ? new Item('sink', f.w, f.d).box('gloss', C.white, f.w, 0.1, f.d, 0, 0.87, f.d / 2, 'soft').box('metal', '#9aa0a3', 0.03, 0.16, 0.03, 0, 0.97, 0.05) : ITEMS.sink(Math.max(0.5, f.w))), /* over the washing machine — the basin alone, on its worktop */ washer: () => ITEMS.washer(), sofa: (f) => ITEMS.sofa(f.w),
       // the drawing's coffee table alone (its rug is an item of its own)
       coffee: (f) => { const it = new Item('coffee', f.w, f.d); it.low = true; return it.box('wood', C.oak, f.w, 0.04, f.d, 0, 0.38, f.d / 2).box('matte', C.dark, f.w - 0.1, 0.36, f.d - 0.1, 0, 0.02, f.d / 2); },
       tv: (f) => ITEMS.tv(f.w), shelves: (f) => ITEMS.shelf(f.w), chaise: (f) => new Item('chaise', f.w, f.d).box('fabric', C.sea, f.w, 0.4, f.d - 0.02, 0, 0, f.d / 2, 'soft').box('fabric', '#5f7c89', f.w - 0.06, 0.12, f.d - 0.08, 0, 0.4, f.d / 2, 'soft'),
@@ -323,7 +328,7 @@ export function buildHome(S, lay, given) {
   }
   if (given && given.length) placeGiven();
   else {
-  let main = true; for (const q of rooms) { if (q.key === 'living') living(q); else if (/^bedroom/.test(q.key)) { bedroom(q, main); main = false; } else if (q.key === 'kitchen') kitchen(q); else if (q.wet) bath(q); else if (q.key === 'hall') hall(q); else if (q.key === 'dressing') { for (let i = 0; i < 2; i++) along(q, (w) => ITEMS.wardrobe(w), steps(2.4, 0.9, 0.3), { gap: 0.04, score: (w) => w.L }); along(q, ITEMS.pouf, [0], { gap: 0.1, score: mid }); if (!placed.some((p) => p.q === q)) along(q, ITEMS.shelf, [0.9, 0.7], { score: mid }) || along(q, ITEMS.hooks, [0.8, 0.5], { score: mid }); } }
+  let main = true; for (const q of rooms) { if (q.key === 'living') living(q); else if (/^bedroom/.test(q.key)) { bedroom(q, main); main = false; } else if (q.key === 'kitchen') kitchen(q); else if (q.wet) bath(q); else if (q.key === 'hall') hall(q); else if (q.key === 'storage') { along(q, ITEMS.washer, [0], { gap: 0.03, score: corner }); along(q, ITEMS.shelf, [1.2, 0.9, 0.7], { score: mid }); } else if (q.key === 'dressing') { for (let i = 0; i < 2; i++) along(q, (w) => ITEMS.wardrobe(w), steps(2.4, 0.9, 0.3), { gap: 0.04, score: (w) => w.L }); along(q, ITEMS.pouf, [0], { gap: 0.1, score: mid }); if (!placed.some((p) => p.q === q)) along(q, ITEMS.shelf, [0.9, 0.7], { score: mid }) || along(q, ITEMS.hooks, [0.8, 0.5], { score: mid }); } }
   }
   // the balcony's table: by the balcony's own outline (the edge of a slab may be a wave) — where it stands freest, nearer the middle; no room — no table
   if (balcony) { const b = balcony, B = b.poly, free = (x, z) => Math.min(...B.map((p, i) => { const q = B[(i + 1) % B.length]; return dist(x, z, p.x, p.y, q.x, q.y); })); let best = null;
