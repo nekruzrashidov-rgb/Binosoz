@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Форма дома Rich Tower на работающем сервере: выполняет ТОЛЬКО блок «Rich Tower form» из backend/scripts/seed.sql
-# (контуры, уступы и место блоков A/B/C, генплан участка). Остальной seed.sql — демо-данные, брони, доступы — не запускается.
+# (контуры, уступы, место, крылья, подъезды и лифты блоков A/B/C, подъезд квартиры, генплан участка). Остальной seed.sql — демо-данные, брони, доступы — не запускается.
 # Форма берётся из seed.sql той версии кода, что лежит на сервере, поэтому всегда подходит к запущенному сайту.
 #
 # Из корня репозитория на сервере (/opt/sitora):
@@ -47,15 +47,20 @@ FROM "Buildings" WHERE "OrganizationId" = '$ORG' AND "BlockCode" IN ('A','B','C'
 SQL
 }
 
-# SQL, который вернёт нынешние значения. Wings есть только в версиях с крыльями; подъезды квартир откат не меняет.
+# SQL, который вернёт нынешние значения всего, что меняет блок формы (и в версиях с крыльями и подъездами).
 undo_sql() {
     echo 'BEGIN;'
     sql -At <<SQL
 SELECT format('UPDATE "Buildings" SET %s, "UpdatedAt" = now() WHERE "Id" = %L;',
-              string_agg(format('%I = %L::jsonb', c.column_name, NULLIF(to_jsonb(b) -> c.column_name, 'null'::jsonb)), ', ' ORDER BY c.column_name), b."Id")
+              string_agg(format('%I = %L::%s', c.column_name, to_jsonb(b) ->> c.column_name, c.udt_name), ', ' ORDER BY c.column_name), b."Id")
 FROM "Buildings" b JOIN information_schema.columns c ON c.table_schema = 'public' AND c.table_name = 'Buildings'
-     AND c.column_name IN ('Footprint', 'Setbacks', 'SitePosition', 'Wings')
+     AND c.column_name IN ('Footprint', 'Setbacks', 'SitePosition', 'Wings', 'EntrancesCount', 'LiftsPerEntrance', 'ElevatorsCount')
 WHERE b."OrganizationId" = '$ORG' AND b."BlockCode" IN ('A', 'B', 'C') GROUP BY b."Id";
+SELECT format('UPDATE "Apartments" SET "Entrance" = %L::%s WHERE "Id" IN (%s);', to_jsonb(a) ->> 'Entrance', c.udt_name,
+              string_agg(quote_literal(a."Id"), ','))
+FROM "Apartments" a JOIN "Buildings" b ON b."Id" = a."BuildingId"
+     JOIN information_schema.columns c ON c.table_schema = 'public' AND c.table_name = 'Apartments' AND c.column_name = 'Entrance'
+WHERE b."OrganizationId" = '$ORG' AND b."BlockCode" IN ('A', 'B', 'C') GROUP BY to_jsonb(a) ->> 'Entrance', c.udt_name;
 SELECT format('UPDATE "Organizations" SET "SitePlan" = %L::jsonb WHERE "Id" = %L;', "SitePlan", "Id") FROM "Organizations" WHERE "Id" = '$ORG';
 SELECT format('INSERT INTO "AuditLog" ("Id", "OrganizationId", "Entity", "EntityId", "Action", "After", "At", "CreatedAt", "UpdatedAt")
 VALUES (gen_random_uuid(), %L, ''Organization'', %L, ''BuildingFormRolledBack'', ''{"source": "scripts/apply-form.sh"}'', now(), now(), now());', '$ORG', '$ORG');
