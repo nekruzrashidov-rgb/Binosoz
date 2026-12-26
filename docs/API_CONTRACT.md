@@ -508,7 +508,7 @@ TwoFactorRequired = { requiresTwoFactor: true, tempToken, expiresAt }
 
 Сайт пишет удобства и условия рассрочки только из этих полей: чего нет — того на сайте нет.
 
-| GET | `/public/buildings/{id}/progress` | все, кэш каталога | ход стройки для сайта: `{ overallPercent, stages: [{ name, percent, updatedAt }] }` без фото; неизвестный дом или неактивная организация — 404 |
+| GET | `/public/buildings/{id}/progress` | все, кэш каталога | ход стройки для сайта: `{ overallPercent, stages: [{ name, percent, updatedAt }] }` без фото; неизвестный дом или неактивная организация — 404  `lastPhotoAt` — дата последнего фото стройки (само фото — только покупателям со сделкой и сотрудникам), фото нет — null (3D-тур «Ход стройки», PROMPT_GENPLAN_PODYEZD) |
 
 ### Планы этажей
 

@@ -271,7 +271,8 @@ test.describe('3D tour buttons', () => {
     await page.locator('#tour-help summary').evaluate((e) => e.click());
     await expect(page.locator('#tour-help details')).toHaveAttribute('open', '');
     await expect(page.locator('#tour-return')).toHaveAttribute('href', '/');
-    const known = new Set(['zoomIn', 'zoomOut', 'home', 'spin', 'freeze', 'movie', 'goWalk', 'goLobby', 'pent', 'bones', 'goPark', 'full', 'cycle', 'endFilm',
+    // upFloor, entranceGo, buildMode — podyezd.spec.js (PROMPT_GENPLAN_PODYEZD, PR Б)
+    const known = new Set(['upFloor', 'entranceGo', 'buildMode', 'zoomIn', 'zoomOut', 'home', 'spin', 'freeze', 'movie', 'goWalk', 'goLobby', 'pent', 'bones', 'goPark', 'full', 'cycle', 'endFilm',
       'lamps', 'winBack', 'winView', 'exit', 'minus', 'plus', 'heart', 'goFlat', 'goPlan', 'lobbyAlt', 'slice', 'walkDoor', 'walkExit']);
     // #topbar and #catalog — the tour's own list, hidden since 17.12 (the site's catalog does it)
     const left = await page.evaluate(() => [...document.querySelectorAll('button')]

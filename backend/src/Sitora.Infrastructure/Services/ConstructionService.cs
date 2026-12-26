@@ -45,7 +45,10 @@ public class ConstructionService(
             .Select(s => new PublicStageResponse(s.Name, s.Percent, s.UpdatedAt))
             .ToListAsync(ct);
         var overall = stages.Count == 0 ? 0 : (int)Math.Round(stages.Average(s => s.Percent), MidpointRounding.AwayFromZero);
-        return new PublicProgressResponse(overall, stages);
+        // дата последнего фото — для «Мы здесь — NN %» в 3D-туре (PROMPT_GENPLAN_PODYEZD, PR Б); сами фото гостю не отдаются
+        var lastPhoto = await db.ConstructionPhotos.AsNoTracking().Where(p => p.Stage.BuildingId == buildingId)
+            .OrderByDescending(p => p.TakenAt).Select(p => (DateTime?)p.TakenAt).FirstOrDefaultAsync(ct);
+        return new PublicProgressResponse(overall, stages, lastPhoto);
     }
 
     public async Task<StageResponse> CreateStageAsync(Guid buildingId, SaveStageRequest request, CancellationToken ct = default)

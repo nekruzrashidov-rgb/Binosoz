@@ -127,7 +127,9 @@
         floorHeight: b.floorHeight == null ? null : b.floorHeight, amenities: b.amenities || [],
         // parking spaces on sale: how many of them are free (the board over the ramp); none in the API — null
         parkingFree: parking.length ? parking.filter((a) => a.status === 'free').length : null,
-        shape: b.footprint ? { footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount || b.floors, sitePosition: b.sitePosition || null } : null };
+        shape: b.footprint ? { footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount || b.floors, sitePosition: b.sitePosition || null } : null,
+        // «Ход стройки» (PROMPT_GENPLAN_PODYEZD, PR Б): the stages and the overall percent as the developer keeps them
+        progress: S.api.publicProgress ? await S.api.publicProgress(b.id).catch(() => null) : null };
       units.forEach((a) => {
         if (a.kind === 'parking' || a.floor < 1) return;
         out.units[b.blockCode + '|' + a.floor + '|' + String(a.number)] = { id: a.id, number: a.number, status: a.status, price: a.price > 0 ? a.price : null,
@@ -158,7 +160,7 @@
     // The data can be late: the scene does not wait for it (RT.onData repaints when it comes).
     RT.data = { ok: false, blocks: {}, units: {}, rate: null, pending: true };
     const dataP = loadData().catch(() => ({ ok: false, blocks: {}, units: {}, rate: null })).then((d) => {
-      RT.data = d; progress('data', 1, 1);
+      RT.data = d; progress('data', 1, 1); syncBuild();
       document.body.classList.toggle('rt-nodata', !d.ok);
       if (RT.onData) RT.onData(d);
       goQuery();
@@ -201,8 +203,43 @@
   }
   RT.mergeNote = mergeNote;
 
+  // The panel of «Ход стройки»: the percent of each block from the API («Мы здесь — NN %»), the date of the last photo, the
+  // phase of the slider (a phase ahead — «будет»), the stages; the photos only for those the server shows them to.
+  function buildPanel(s) {
+    if (!s) return;
+    const blocks = (RT.data && RT.data.blocks) || {};
+    $('buildHead').textContent = t('build.title');
+    $('buildNow').replaceChildren(...s.blocks.map((x) => {
+      const p = blocks[x.block] && blocks[x.block].progress, li = document.createElement('span');
+      li.className = 'rt-build-now';
+      li.textContent = x.percent == null ? t('build.none', { b: x.block })
+        : t('build.now', { b: x.block, p: x.percent }) + (p && p.lastPhotoAt ? ' · ' + t('build.photo', { d: new Date(p.lastPhotoAt).toLocaleDateString('ru-RU') }) : '');
+      return li;
+    }));
+    const now = RT.build.now(), k = s.preview == null ? now : s.preview, range = $('buildRange');
+    if (+range.value !== k) range.value = String(k);
+    $('buildPhase').textContent = t('build.phase.' + RT.build.phases[k]) + (s.preview != null && s.preview > now ? ' — ' + t('build.future') : '');
+    const first = Object.keys(blocks).sort().map((c) => ({ c, p: blocks[c].progress })).find((x) => x.p && x.p.stages && x.p.stages.length);
+    $('buildStages').replaceChildren(...(first ? first.p.stages.map((st) => { const li = document.createElement('li'); li.textContent = st.name + ' — ' + st.percent + ' %'; return li; }) : []));
+    // the photos: the stages with photos are the buyers' with a deal in the house and the staff's (the server decides)
+    const box = $('buildPhotos');
+    if (first && S.api.isAuthed && S.api.stages && !box.dataset.loaded) {
+      box.dataset.loaded = '1';
+      S.api.stages(blocks[first.c].id).then((list) => {
+        const photos = list.flatMap((st) => st.photos.map((ph) => Object.assign({ stage: st.title }, ph))).filter((ph) => ph.url).slice(0, 12);
+        box.replaceChildren(...photos.map((ph) => { const f = document.createElement('figure'), img = document.createElement('img'), cap = document.createElement('figcaption');
+          img.src = ph.url; img.alt = ph.caption || ph.stage; img.loading = 'lazy'; cap.textContent = (ph.takenAt ? new Date(ph.takenAt).toLocaleDateString('ru-RU') + ' · ' : '') + (ph.caption || ph.stage); f.append(img, cap); return f; }));
+        box.hidden = !photos.length;
+      }).catch(() => { box.hidden = true; });
+    }
+  }
+  RT.onBuild = buildPanel;
+  // «Ход стройки» only when the API has stages of at least one block (the data may come after the scene)
+  function syncBuild() { const bm = $('buildMode'); if (bm) bm.hidden = !Object.values((RT.data && RT.data.blocks) || {}).some((b) => b.progress && b.progress.stages && b.progress.stages.length); }
+
   RT.ready = function () {
     if (failed) return;
+    syncBuild();
     { const was = RT.onPick; RT.onPick = (p) => { mergeNote(p); if (was) was(p); }; }
     progress('bundle', 1, 1); progress('sky', 1, 1);
     $('wait').hidden = true;

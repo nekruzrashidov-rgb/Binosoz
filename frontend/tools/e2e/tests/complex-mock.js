@@ -95,6 +95,10 @@ async function mockComplex(page, opts) {
     const fm = p.match(/^\/floors\/f([ABC])(m?)(\d+)\/apartments$/);
     if (fm) { const b = BLOCKS.find((x) => x.code === fm[1]); const items = units(b, (fm[2] ? -1 : 1) * +fm[3]).map(win); return json({ items, totalCount: items.length, page: 1, pageSize: 100 }); }
     if (p === '/public/brand') return json({ organizationId: '01a20000-0000-7000-8000-000000000001', name: 'Rich Tower', slug: 'nekruz', buildings: BLOCKS.map(bld), sitePlan: SITE, playgroundToRoadM: 42 }); // 42 — SiteMath.Distances of the seed (genplan-golden.json)
+    // opts.progress — { A: { overallPercent, stages, lastPhotoAt } }: GET /public/buildings/{id}/progress (PROMPT_GENPLAN_PODYEZD)
+    // (as the API: a block without stages — 200 with an empty list)
+    const pg = BLOCKS.find((b) => p === '/public/buildings/' + bid(b.code) + '/progress');
+    if (pg) return o.progress && o.progress[pg.code] ? json(o.progress[pg.code]) : json({ overallPercent: 0, stages: [] });
     const mg = o.merges && BLOCKS.find((b) => p === '/buildings/' + bid(b.code) + '/merges');
     if (mg) return json(o.merges.list.filter((m) => m.blockCode === mg.code));
     const mb = o.merges && p.match(/^\/merges\/([^/]+)\/bookings$/);
