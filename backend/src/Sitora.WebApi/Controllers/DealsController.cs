@@ -43,4 +43,12 @@ public class DealsController(IDealService deals) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
     public Task<DealResponse> ChangeStage(Guid id, ChangeDealStageRequest request, CancellationToken ct) =>
         deals.ChangeStageAsync(id, request, ct);
+
+    /// <summary>Покупатель объединил купленную квартиру с соседними: сделка — на объединение (доп. соглашение «было / стало»).</summary>
+    [HttpPost("{id:guid}/merge")]
+    [Authorize(Roles = Roles.Sales)]
+    [ProducesResponseType<DealResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<DealResponse> Merge(Guid id, MergeDealRequest request, CancellationToken ct) =>
+        deals.MergeAsync(id, request.MergeId, ct);
 }

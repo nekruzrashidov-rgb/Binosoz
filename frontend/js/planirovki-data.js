@@ -159,9 +159,10 @@
       const ux = (best.o.b.x - best.o.a.x) / L, uy = (best.o.b.y - best.o.a.y) / L;
       doors.push(seg({ rooms: [i, j], a: { x: m.x - ux * width / 2, y: m.y - uy * width / 2 }, b: { x: m.x + ux * width / 2, y: m.y + uy * width / 2 }, open: wd === 'open' }));
     });
-    const ent = rooms[src.entrance] || rooms[0];
+    // entrance −1 — no door of the flat on this plan (the upper level of a two-level merge)
+    const ent = src.entrance === -1 ? null : rooms[src.entrance] || rooms[0];
     let eb = null;
-    edges(ent.poly).forEach(([p, q]) => {
+    (ent ? edges(ent.poly) : []).forEach(([p, q]) => {
       if (onFacade(p, q)) return;
       const onOutline = edges(outline).some(([u, v]) => overlap(u, v, p, q));
       const L = Math.hypot(q.x - p.x, q.y - p.y);
@@ -901,8 +902,107 @@
     return g;
   }
 
+  // ---------- the merge of apartments (PROMPT_PLANHO_GUNOGUN, PR Б) ----------
+  // The plan of 2–3 neighbours on a floor: the plans of the apartments side by side in the frame of the first one (the same
+  // rooms, the same risers: the kitchens and baths stay where they are). The party wall gets an opening (0.9 m) between the
+  // rooms that share it, halls first; the entrances but the first are closed; the extra kitchen becomes a dining room, the
+  // extra bath a second bath, the extra living room a second one, the bedrooms are counted on. The server builds the same
+  // (PlanGenerator.Merge, the golden of merges in plans-golden.json). list: [{ unit, gen }] in the order of the merge.
+  // A two-level apartment (kind 'Vertical'): its levels are the plans of the two apartments, the upper one without its
+  // entrance and with its kitchen as a dining room; the stair (1.0 × 2.8 m) stands at (stair.x, stair.y) on both levels.
+  const STAIR = { w: 1.0, h: 2.8 };
+  function renameFor(k, n, counts) {
+    if (k === 'kitchen' && counts.kitchen) return 'dining';
+    if (k === 'bath' && counts.bath) return 'bath2';
+    if (k === 'living' && counts.living) return 'living2';
+    if (/^bedroom/.test(k)) { const c = (counts.bedroom || 0) + 1; counts.bedroom = c; return c === 1 ? 'bedroom' : 'bedroom' + c; }
+    return k;
+  }
+  function mergePlans(list, kind, stair) {
+    if (!list || list.length < 2 || list.some((x) => !x.gen || !x.unit || !x.unit.section)) return null;
+    if (kind === 'Vertical') {
+      const lower = list[0].gen, upper = list[1].gen;
+      const up = Object.assign({}, upper, { rooms: upper.rooms.map((r) => [r[0] === 'kitchen' ? 'dining' : r[0] === 'bath' ? 'bath2' : r[0], r[1]]), entrance: -1, upper: true });
+      const st = stair ? [[stair.x, stair.y], [stair.x + STAIR.w, stair.y], [stair.x + STAIR.w, stair.y + STAIR.h], [stair.x, stair.y + STAIR.h]] : null;
+      return { kind: 'Vertical', levels: [Object.assign({}, lower, { stair: st }), Object.assign(up, { stair: st })] };
+    }
+    const a = list[0].unit.section;
+    const toA = (sec) => (q) => { const bx = sec.o.x + sec.u.x * q[0] + sec.n.x * q[1], by = sec.o.y + sec.u.y * q[0] + sec.n.y * q[1], dx = bx - a.o.x, dy = by - a.o.y; return [dx * a.u.x + dy * a.u.y, dx * a.n.x + dy * a.n.y]; };
+    const rooms = [], doors = [], counts = {};
+    let entrance = -1;
+    list.forEach((x, k) => {
+      const base = rooms.length, map = toA(x.unit.section);
+      x.gen.rooms.forEach((r) => { const key = k === 0 ? r[0] : renameFor(r[0], k, counts); if (k === 0 && /^bedroom/.test(r[0])) counts.bedroom = (counts.bedroom || 0) + 1; rooms.push([key, r[1].map(map)]); });
+      if (k === 0) ['kitchen', 'bath', 'living'].forEach((q) => { if (x.gen.rooms.some((r) => r[0] === q)) counts[q] = 1; });
+      x.gen.doors.forEach((d) => doors.push([d[0] + base, d[1] + base, d[2]]));
+      if (k === 0) entrance = x.gen.entrance;
+    });
+    // the frame: from the least x (a neighbour may stand before the first one), the rooms rounded to the millimetre
+    const x0 = Math.min(...rooms.flatMap((r) => r[1].map((q) => q[0])));
+    rooms.forEach((r) => { r[1] = r[1].map((q) => [Math.round((q[0] - x0) * 1000) / 1000, Math.round(q[1] * 1000) / 1000]); });
+    const F = Math.max(...rooms.flatMap((r) => r[1].map((q) => q[0]))), D = Math.max(...rooms.flatMap((r) => r[1].map((q) => q[1])));
+    // the openings in the party walls: between consecutive apartments, the pair of rooms sharing the most wall (halls first)
+    let start = 0;
+    for (let k = 1; k < list.length; k++) {
+      const n0 = list[k - 1].gen.rooms.length, from = start, mid = start + n0, to = mid + list[k].gen.rooms.length;
+      let best = null;
+      for (let i = from; i < mid; i++) for (let j = mid; j < to; j++) {
+        const len = sharedLen(rooms[i][1], rooms[j][1]);
+        if (len < 0.9) continue;
+        const wet = /^(bath|bath2|kitchen|dining|wc)$/;
+        const score = (rooms[i][0] === 'hall' ? 4 : 0) + (rooms[j][0] === 'hall' ? 4 : 0) - (wet.test(rooms[i][0]) || wet.test(rooms[j][0]) ? 10 : 0) + Math.min(len, 3) / 10;
+        if (!best || score > best.score) best = { i, j, score };
+      }
+      if (best) doors.push([best.i, best.j, GEN.door]);
+      start = mid;
+    }
+    const first = list[0].unit.section, last = list[list.length - 1].unit.section;
+    const facade = [0].concat(last.endEnd ? [1] : [], first.endStart ? [3] : []);
+    return { code: null, generated: true, section: true, merged: true, outline: [[0, 0], [F, 0], [F, D], [0, D]], facade, rooms, doors, entrance, balcony: null, frame: list[0].gen.frame };
+  }
+  // the common length of two rectangles' sides that lie on one line (the wall between them)
+  function sharedLen(p, q) {
+    let t = 0;
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i], b = p[(i + 1) % p.length];
+      for (let j = 0; j < q.length; j++) {
+        const c = q[j], d = q[(j + 1) % q.length];
+        if (Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(c[0] - d[0]) < 1e-6 && Math.abs(a[0] - c[0]) < 0.05) t += Math.max(0, Math.min(Math.max(a[1], b[1]), Math.max(c[1], d[1])) - Math.max(Math.min(a[1], b[1]), Math.min(c[1], d[1])));
+        else if (Math.abs(a[1] - b[1]) < 1e-6 && Math.abs(c[1] - d[1]) < 1e-6 && Math.abs(a[1] - c[1]) < 0.05) t += Math.max(0, Math.min(Math.max(a[0], b[0]), Math.max(c[0], d[0])) - Math.max(Math.min(a[0], b[0]), Math.min(c[0], d[0])));
+      }
+    }
+    return t;
+  }
+  // The common wall of two apartments of a floor, m (as MergeMath.SharedWall): neighbours share at least 2 m.
+  const MIN_SHARED_WALL = 2;
+  function sharedWall(a, b) {
+    let total = 0;
+    for (let i = 0; i < a.length; i++) {
+      const p1 = a[i], p2 = a[(i + 1) % a.length], dx = p2.x - p1.x, dy = p2.y - p1.y, len = Math.hypot(dx, dy);
+      if (len < 1e-9) continue;
+      const ux = dx / len, uy = dy / len, off = (q) => Math.abs((q.x - p1.x) * uy - (q.y - p1.y) * ux), T = (q) => (q.x - p1.x) * ux + (q.y - p1.y) * uy;
+      for (let j = 0; j < b.length; j++) {
+        const q1 = b[j], q2 = b[(j + 1) % b.length];
+        if (off(q1) > 0.05 || off(q2) > 0.05) continue;
+        const t1 = T(q1), t2 = T(q2);
+        total += Math.max(0, Math.min(len, Math.max(t1, t2)) - Math.max(0, Math.min(t1, t2)));
+      }
+    }
+    return total;
+  }
+  // The merge of apartments of a block floor by their slots (as forUnit): null — not neighbours or no plans.
+  function forMerge(block, n, areas, slots, roomsOf, o, kind, stair) {
+    o = o || {};
+    if (kind === 'Vertical') {
+      const g = slots.map((sl, k) => { const fl = n + k, ar = (o.areasOf ? o.areasOf(fl) : areas); return { unit: (S.geom.band(S.geom.footprintOf(block, fl), S.geom.depthOf(block, fl), ar.map((v) => v || 1)).units || [])[sl], gen: forUnit(block, fl, ar, sl, roomsOf[k], Object.assign({}, o, { layoutCode: (o.codes || [])[k] })) }; });
+      return mergePlans(g, kind, stair);
+    }
+    const plan = S.geom.band(S.geom.footprintOf(block, n), S.geom.depthOf(block, n), areas.map((v) => v || 1));
+    return mergePlans(slots.map((sl, k) => ({ unit: plan.units[sl], gen: forUnit(block, n, areas, sl, roomsOf[k], Object.assign({}, o, { layoutCode: (o.codes || [])[k] })) })), kind, stair);
+  }
+
   S.plans = {
-    layout, walls, validate, check, checkV2, RULE, clearMin, generate, sectionPlan, variants, forUnit, layoutOf, groupOf, lookOf, STYLES, GROUP, wetSig, area: (poly) => area(poly.map(P)), THICK, COEF, innerRect,
+    layout, walls, validate, check, checkV2, RULE, clearMin, generate, sectionPlan, variants, mergePlans, forMerge, STAIR, sharedWall, MIN_SHARED_WALL, forUnit, layoutOf, groupOf, lookOf, STYLES, GROUP, wetSig, area: (poly) => area(poly.map(P)), THICK, COEF, innerRect,
     types: [0, 1, 2, 3], corners: Object.keys(CORNER),
     nominalArea: (type) => Math.round(layout(type, 0).roomsArea * 10) / 10,
     // Real layouts from the API: [{ code, layout }]; a layout with a real code is drawn without «концепт».

@@ -8,9 +8,14 @@ public record CreateDealRequest(
     DealStage? Stage,
     Currency? Currency,
     decimal? Discount,
-    string? DiscountReason);
+    string? DiscountReason,
+    // Сделка на объединение квартир: цена — цена объединения, статус — у всех его квартир; ApartmentId — первая из них.
+    Guid? MergeId = null);
 
 public record ChangeDealStageRequest(DealStage Stage, string? Reason);
+
+// Сделка становится сделкой объединения квартир (PROMPT_PLANHO_GUNOGUN, PR Б).
+public record MergeDealRequest(Guid MergeId);
 
 public record DealResponse(
     Guid Id,
@@ -36,4 +41,6 @@ public record DealResponse(
     // Имя ответственного менеджера: карточка сделки в CRM показывает его, а не «—» (справочник сотрудников есть не у всех ролей).
     string? ManagerName = null,
     // Время приёмки, выбранное покупателем в кабинете (после уведомления о готовности), UTC.
-    DateTime? AcceptanceAt = null);
+    DateTime? AcceptanceAt = null,
+    // Сделка на объединение квартир (PR Б PROMPT_PLANHO_GUNOGUN); квартиры — GET /merges/{id}.
+    Guid? MergeId = null);

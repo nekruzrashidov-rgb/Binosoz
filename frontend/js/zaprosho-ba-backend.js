@@ -76,7 +76,7 @@
         latitude: b.latitude == null ? null : num(b.latitude), longitude: b.longitude == null ? null : num(b.longitude), floorHeight: b.floorHeight == null ? null : num(b.floorHeight),
         // A block of the complex (letter, order, outline in metres, place on the site, setbacks): null — a plain building.
         blockCode: b.blockCode || null, sortOrder: num(b.sortOrder || 0), footprint: Array.isArray(b.footprint) && b.footprint.length >= 3 ? b.footprint : null,
-        sitePosition: b.sitePosition || null, setbacks: Array.isArray(b.setbacks) ? b.setbacks : [],
+        sitePosition: b.sitePosition || null, setbacks: Array.isArray(b.setbacks) ? b.setbacks : [], allowMerge: !!b.allowMerge,
         // The price rule of a block: steps «floors from–to → price per m²», the penthouses' price, the catalogue currency.
         priceSteps: Array.isArray(b.priceSteps) ? b.priceSteps : [], penthousePricePerM2: b.penthousePricePerM2 == null ? null : num(b.penthousePricePerM2),
         priceCurrency: String(b.priceCurrency || 'TJS').toUpperCase(),
@@ -101,7 +101,7 @@
       // The deal itself has no paid/remaining in the real API; they come from the schedule (see api.deal).
       const paid = pick(d, ['paid', 'paidAmount', 'totalPaid'], null);
       const remaining = pick(d, ['remaining', 'remainingAmount', 'balance'], null);
-      return { id: d.id, stage: normStage(pick(d, ['stage', 'status'], 'Lead')), stageReason: pick(d, ['stageReason', 'cancelReason'], ''), price, discount: disc, discountReason: pick(d, ['discountReason'], ''), currency: String(pick(d, ['currency', 'contractCurrency'], 'TJS')).toUpperCase(), apartmentId: pick(d, ['apartmentId'], apt.id), apartmentNumber: pick(d, ['apartmentNumber'], apt.number), blockCode: pick(d, ['blockCode'], null), apartmentKind: pick(d, ['apartmentKind'], null), floor: pick(d, ['floor', 'floorNumber'], apt.floorNumber !== undefined ? apt.floorNumber : apt.floor), rooms: pick(d, ['rooms'], apt.rooms), area: pick(d, ['area'], apt.area), buildingId: pick(d, ['buildingId'], apt.buildingId || null), bookingId: pick(d, ['bookingId'], null), buildingName: pick(d, ['buildingName'], ''), customerId: pick(d, ['customerId'], cu.id), customerName: pick(d, ['customerName'], cu.fullName || cu.name || ''), customerPhone: pick(d, ['customerPhone'], cu.phone || ''), managerName: pick(d, ['managerName', 'manager'], ''), managerId: pick(d, ['managerId'], null), createdAt: pick(d, ['createdAt'], ''), paid: paid === null ? null : num(paid), remaining: remaining === null ? (paid === null ? null : price - disc - num(paid)) : num(remaining), hasPlan: pick(d, ['hasPlan'], true) };
+      return { mergeId: d.mergeId || null, id: d.id, stage: normStage(pick(d, ['stage', 'status'], 'Lead')), stageReason: pick(d, ['stageReason', 'cancelReason'], ''), price, discount: disc, discountReason: pick(d, ['discountReason'], ''), currency: String(pick(d, ['currency', 'contractCurrency'], 'TJS')).toUpperCase(), apartmentId: pick(d, ['apartmentId'], apt.id), apartmentNumber: pick(d, ['apartmentNumber'], apt.number), blockCode: pick(d, ['blockCode'], null), apartmentKind: pick(d, ['apartmentKind'], null), floor: pick(d, ['floor', 'floorNumber'], apt.floorNumber !== undefined ? apt.floorNumber : apt.floor), rooms: pick(d, ['rooms'], apt.rooms), area: pick(d, ['area'], apt.area), buildingId: pick(d, ['buildingId'], apt.buildingId || null), bookingId: pick(d, ['bookingId'], null), buildingName: pick(d, ['buildingName'], ''), customerId: pick(d, ['customerId'], cu.id), customerName: pick(d, ['customerName'], cu.fullName || cu.name || ''), customerPhone: pick(d, ['customerPhone'], cu.phone || ''), managerName: pick(d, ['managerName', 'manager'], ''), managerId: pick(d, ['managerId'], null), createdAt: pick(d, ['createdAt'], ''), paid: paid === null ? null : num(paid), remaining: remaining === null ? (paid === null ? null : price - disc - num(paid)) : num(remaining), hasPlan: pick(d, ['hasPlan'], true) };
     },
     schedule(s) {
       let monthly = 0;
@@ -629,6 +629,14 @@
     // leads & bookings
     // The building tells the server which developer the lead is for.
     createLead(b) { return request('POST', '/leads', { auth: false, body: { name: b.name, phone: b.phone, comment: b.comment || null, apartmentId: b.apartmentId || null, buildingId: b.buildingId || S.siteBuildingId || null, source: 'Website' } }); },
+    // Объединение квартир (PROMPT_PLANHO_GUNOGUN, PR Б)
+    merges(buildingId) { return request('GET', '/buildings/' + buildingId + '/merges').then((r) => r || []); },
+    merge(id) { return request('GET', '/merges/' + id); },
+    mergeDeal(dealId, mergeId) { return request('POST', '/deals/' + dealId + '/merge', { body: { mergeId } }); },
+    bookMerge(id, b) { return request('POST', '/merges/' + id + '/bookings', { body: { name: b.name || null, phone: b.phone || null, customerId: b.customerId || null, comment: b.comment || null } }); },
+    saveMergeSettings(buildingId, allowMerge) { return request('PUT', '/buildings/' + buildingId + '/merge-settings', { body: { allowMerge } }); },
+    createMerge(buildingId, body) { return request('POST', '/buildings/' + buildingId + '/merges', { body }); },
+    deleteMerge(id) { return request('DELETE', '/merges/' + id); },
     book(aptId, b) { return request('POST', '/apartments/' + aptId + '/bookings', { body: { name: b.name || null, phone: b.phone || null, customerId: b.customerId || null, comment: b.comment || null } }); },
     async leads() { return (await all('/leads')).map(M.lead); },
     updateLead(id, b) {

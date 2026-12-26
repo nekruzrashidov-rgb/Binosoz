@@ -20,21 +20,32 @@ public partial class OfficialDocumentService
 
     public record TermsRow(DateOnly Date, ScheduleItemKind Kind, decimal Amount);
 
-    public record DealTerms(decimal FinalPrice, Currency Currency, decimal Area, int? CompletionYear, IReadOnlyList<TermsRow> Schedule);
+    // Units — помещения сделки («A-45» или у объединения «A-45, A-46», PROMPT_PLANHO_GUNOGUN PR Б); в старых снимках — null.
+    public record DealTerms(decimal FinalPrice, Currency Currency, decimal Area, int? CompletionYear, IReadOnlyList<TermsRow> Schedule, string? Units = null);
 
     // Условия сделки сейчас: цена, площадь (по последнему акту приёма-передачи, если он есть), год сдачи дома, график.
     public static async Task<DealTerms> TermsAsync(AppDbContext db, Guid dealId, CancellationToken ct)
     {
         var d = await db.Deals.IgnoreQueryFilters().AsNoTracking().Where(x => x.Id == dealId)
-            .Select(x => new { FinalPrice = x.Price - x.Discount, x.Currency, x.Apartment.Area, x.Apartment.Floor.Building.CompletionYear })
+            .Select(x => new { FinalPrice = x.Price - x.Discount, x.Currency, x.Apartment.Area, x.Apartment.Floor.Building.CompletionYear, x.MergeId,
+                x.Apartment.Floor.Building.BlockCode, x.Apartment.Kind, x.Apartment.Number })
             .SingleAsync(ct);
+        // объединение: помещения — все его квартиры, площадь — их сумма
+        var (unitsText, unitsArea) = (UnitNames.Short(d.BlockCode, d.Kind, d.Number), d.Area);
+        if (d.MergeId is { } mid)
+        {
+            var ids = await db.ApartmentMerges.IgnoreQueryFilters().AsNoTracking().Where(m => m.Id == mid).Select(m => m.ApartmentIds).FirstAsync(ct);
+            var units = await db.Apartments.IgnoreQueryFilters().AsNoTracking().Where(a => ids.Contains(a.Id)).Select(a => new { a.Id, a.Kind, a.Number, a.Area }).ToListAsync(ct);
+            var ordered = ids.Select(id => units.Single(u => u.Id == id)).ToList();
+            (unitsText, unitsArea) = (string.Join(", ", ordered.Select(u => UnitNames.Short(d.BlockCode, u.Kind, u.Number))), ordered.Sum(u => u.Area));
+        }
         var schedule = await db.PaymentScheduleItems.IgnoreQueryFilters().AsNoTracking().Where(i => i.Plan.DealId == dealId)
             .OrderBy(i => i.DueDate).ThenBy(i => i.Kind).Select(i => new TermsRow(i.DueDate, i.Kind, i.AmountDue)).ToListAsync(ct);
         var actSnapshot = await db.Documents.IgnoreQueryFilters().AsNoTracking()
             .Where(x => x.DealId == dealId && x.Type == DocumentType.AcceptanceAct && x.Status == DocumentStatus.Valid && x.Snapshot != null)
             .OrderByDescending(x => x.CreatedAt).Select(x => x.Snapshot).FirstOrDefaultAsync(ct);
-        var area = actSnapshot is null ? d.Area : Parse(actSnapshot)?.Area ?? d.Area;
-        return new DealTerms(d.FinalPrice, d.Currency, area, d.CompletionYear, schedule);
+        var area = actSnapshot is null ? unitsArea : Parse(actSnapshot)?.Area ?? unitsArea;
+        return new DealTerms(d.FinalPrice, d.Currency, area, d.CompletionYear, schedule, unitsText);
     }
 
     public static string Serialize(DealTerms terms) => JsonSerializer.Serialize(terms);
@@ -128,7 +139,9 @@ public partial class OfficialDocumentService
         var areaChanged = was.Area != now.Area;
         var termChanged = was.CompletionYear != now.CompletionYear;
         var scheduleChanged = !was.Schedule.SequenceEqual(now.Schedule);
-        if (!priceChanged && !areaChanged && !termChanged && !scheduleChanged)
+        // помещения (объединение квартир после покупки одной): было / стало; площадь тогда выросла не по обмеру БТИ
+        var unitsChanged = was.Units is not null && now.Units is not null && was.Units != now.Units;
+        if (!priceChanged && !areaChanged && !termChanged && !scheduleChanged && !unitsChanged)
             return null;
         var count = await db.Documents.IgnoreQueryFilters().CountAsync(x => x.DealId == deal.DealId && x.Type == DocumentType.Annex && x.Version == 1, ct);
         var series = trigger ?? $"annex:{deal.DealId:N}:{count + 1}";
@@ -142,6 +155,7 @@ public partial class OfficialDocumentService
                             $"пардохтҳо: {t.Schedule.Count}, аз {t.Schedule[0].Date:dd.MM.yyyy} то {t.Schedule[^1].Date:dd.MM.yyyy}");
                 string Year(int? y) => y?.ToString(CultureInfo.InvariantCulture) ?? ctx.T("не указан", "нишон дода нашудааст");
                 var rows = new List<IReadOnlyList<string>>();
+                if (unitsChanged) rows.Add([ctx.T("Помещения (объединение квартир)", "Биноҳо (якҷоякунии хонаҳо)"), was.Units!, now.Units!]);
                 if (priceChanged) rows.Add([ctx.T("Цена", "Нарх"), Money(was.FinalPrice, was.Currency, ctx), Money(now.FinalPrice, now.Currency, ctx)]);
                 if (areaChanged) rows.Add([ctx.T("Площадь", "Масоҳат"), Area(was.Area), Area(now.Area)]);
                 if (termChanged) rows.Add([ctx.T("Год ввода дома", "Соли ба истифода додани бино"), Year(was.CompletionYear), Year(now.CompletionYear)]);
@@ -157,7 +171,7 @@ public partial class OfficialDocumentService
                 if (reason is not null)
                     blocks.Add(OfficialBlock.List(F(ctx.T("Основание", "Асос"), reason)));
                 // Площадь по обмеру БТИ: разница — по цене 1 м² договора (доплата Дольщика или возврат Застройщика).
-                if (areaChanged && was.Area > 0)
+                if (areaChanged && was.Area > 0 && !unitsChanged)
                 {
                     var (perM2, delta, sum) = AreaSettlement(was, now);
                     blocks.Add(OfficialBlock.Paragraph(delta > 0

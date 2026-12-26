@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using Sitora.Domain.Common;
 using Sitora.Domain.Enums;
 using Sitora.Domain.Exceptions;
 using Sitora.Domain.Interfaces;
@@ -25,7 +26,7 @@ public class PlanSheetOptions
 // данных, что у сайта; здесь они только собираются в PDF: квартира — её лист A3 со штампом (номер, этаж, дата), альбом —
 // листы дома, типы квартир и рендеры. Квартира берёт чертёж по блоку, этажу и позиции (img/plans/manifest.json) и только
 // если площадь и комнаты совпадают: планировку изменили в CRM — старый чертёж не выдаётся за её.
-public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheetOptions> options, TimeProvider time, IMemoryCache cache) : IPlanSheetService
+public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheetOptions> options, TimeProvider time, IMemoryCache cache, ICurrentUser currentUser) : IPlanSheetService
 {
     private const string PlanNotFound = "Чертёж этой квартиры ещё не готов";
     private const string AlbumNotFound = "Альбом проекта ещё не собран";
@@ -51,6 +52,51 @@ public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheet
         var svg = Fill(await ReadAsync($"img/plans/{key}.{l}.svg", ct), apt.Number.ToString(CultureInfo.InvariantCulture), apt.Floor.ToString(CultureInfo.InvariantCulture));
         var pdf = QuestDocument.Create(c => SvgPage(c, svg)).WithMetadata(new DocumentMetadata { Title = Text(l, "flat") + " " + apt.Number }).GeneratePdf();
         return new PlanSheetFile(pdf, $"plan-{apt.BlockCode}-{apt.Number}.pdf");
+    }
+
+    // Объединение квартир (PROMPT_PLANHO_GUNOGUN, PR Б): первый лист — общий план, его строит сервер из геометрии
+    // (PlanGenerator.Merge — тот же план, что на сайте; у двухуровневой — оба уровня и лестница), с пометкой «Объединение
+    // квартир № …, концепт, требуется согласование проекта»; дальше — листы самих квартир, если их чертежи есть. Объединение
+    // задаёт застройщик в CRM в любой момент, поэтому заранее нарисованного листа (Blender) у него нет.
+    public async Task<PlanSheetFile> MergePdfAsync(Guid mergeId, string? lang, CancellationToken ct = default)
+    {
+        var l = Lang(lang);
+        var publicOnly = currentUser.OrganizationId is null || currentUser.IsInRole(Sitora.Domain.Enums.RoleNames.Customer);
+        var merge = await db.ApartmentMerges.AsNoTracking().Include(m => m.Building)
+            .FirstOrDefaultAsync(m => m.Id == mergeId && (!publicOnly || (m.Building.IsPublished && m.Building.AllowMerge)), ct)
+            ?? throw new NotFoundException("Объединение квартир не найдено");
+        var b = merge.Building;
+        var apts = await db.Apartments.AsNoTracking().Where(a => merge.ApartmentIds.Contains(a.Id))
+            .Select(a => new { a.Id, a.Number, a.Rooms, a.Area, a.PlanSlot, a.Kind, a.LayoutCode, Floor = a.Floor.Number }).ToListAsync(ct);
+        if (apts.Count != merge.ApartmentIds.Count) throw new NotFoundException("Объединение квартир не найдено");
+        var ordered = merge.ApartmentIds.Select(id => apts.Single(a => a.Id == id)).ToList();
+        // планы квартир — как у каталога: секция этажа, вариант квартиры (LayoutCode или группа этажей)
+        var plans = new List<(PlanGenerator.Unit Unit, PlanGenerator.Plan Plan)>();
+        foreach (var a in ordered)
+        {
+            var fp = BuildingTourMath.FootprintOf(b, a.Floor) ?? throw new NotFoundException(PlanNotFound);
+            var units = await db.Apartments.AsNoTracking().Where(x => x.Floor.BuildingId == b.Id && x.Floor.Number == a.Floor
+                    && (x.Kind == ApartmentKind.Residential || x.Kind == ApartmentKind.Penthouse)).OrderBy(x => x.PlanSlot).Select(x => new { x.PlanSlot, x.Area }).ToListAsync(ct);
+            var bands = PlanGenerator.Band(fp, BuildingTourMath.DepthOf(b, a.Floor), units.Select(u => (double)u.Area).ToArray());
+            var i = units.FindIndex(u => u.PlanSlot == a.PlanSlot);
+            if (i < 0 || i >= bands.Count) throw new NotFoundException(PlanNotFound);
+            var variants = PlanGenerator.Variants(bands[i], a.Rooms, i);
+            if (variants.Count == 0) throw new NotFoundException(PlanNotFound);
+            plans.Add((bands[i], variants[PlanGenerator.LayoutOf(a.LayoutCode, a.Floor, i, variants.Count) - 1]));
+        }
+        var numbers = string.Join(", ", ordered.Select(a => (b.BlockCode is null ? "" : b.BlockCode + "-") + a.Number.ToString(CultureInfo.InvariantCulture)));
+        List<PlanGenerator.Plan> levels = merge.Kind == MergeKind.Vertical
+            ? [plans[0].Plan, PlanGenerator.UpperLevel(plans[1].Plan)]
+            : [PlanGenerator.Merge(plans) ?? throw new NotFoundException(PlanNotFound)];
+        double[]? stair = merge.StairX is { } sx && merge.StairY is { } sy ? [sx, sy, 1.0, 2.8] : null;
+        var cover = MergeSheet.Svg(levels, stair, l, numbers, (double)ordered.Sum(a => a.Area), time.GetUtcNow().UtcDateTime);
+        var pages = new List<string> { cover };
+        if (b.BlockCode is not null && await OwnsDrawingsAsync(b.OrganizationId, ct))
+            foreach (var a in ordered)
+                if (Manifest().KeyOf(b.BlockCode, a.Floor, a.PlanSlot, a.Rooms, a.Area, a.LayoutCode) is { } key && File.Exists(Path.Combine(options.Value.WebRoot, $"img/plans/{key}.{l}.svg")))
+                    pages.Add(Fill(await ReadAsync($"img/plans/{key}.{l}.svg", ct), a.Number.ToString(CultureInfo.InvariantCulture), a.Floor.ToString(CultureInfo.InvariantCulture)));
+        var pdf = QuestDocument.Create(c => { foreach (var svg in pages) SvgPage(c, svg); }).WithMetadata(new DocumentMetadata { Title = MergeSheet.Title(l) + " " + numbers }).GeneratePdf();
+        return new PlanSheetFile(pdf, $"merge-{(b.BlockCode ?? "")}-{string.Join("-", ordered.Select(a => a.Number))}.pdf");
     }
 
     public async Task<PlanSheetFile> AlbumPdfAsync(string? lang, CancellationToken ct = default)

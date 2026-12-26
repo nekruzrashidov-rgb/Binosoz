@@ -63,6 +63,37 @@ public class PlanGeneratorTests
         Assert.True(signatures.Count >= f.Areas.Zip(f.Rooms).Select(x => $"{x.First}:{x.Second}").Distinct().Count(), $"разных планов {signatures.Count}");
     }
 
+    // Объединение соседних квартир (PROMPT_PLANHO_GUNOGUN, PR Б): сайт и сервер собирают один план — комнаты, их площади
+    // и проём в общей стене (plans-golden.json → merges); соседи — у кого общая стена не короче 2 м (MergeMath).
+    [Fact]
+    public void Merges_SiteAndServer_BuildTheSamePlan()
+    {
+        var dir = Path.Combine(SeedSqlDbRoot(), "backend", "tests", "Sitora.Tests", "Catalog");
+        using var golden = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, "plans-golden.json")));
+        var total = 0;
+        foreach (var (f, g) in Floors().Zip(golden.RootElement.GetProperty("floors").EnumerateArray()))
+        {
+            var units = PlanGenerator.Band(f.Footprint, f.Depth, f.Areas);
+            var pairs = Enumerable.Range(0, units.Count - 1).Where(k => MergeMath.SharedWall(units[k].Poly, units[k + 1].Poly) >= MergeMath.MinSharedWall).ToList();
+            var merges = g.GetProperty("merges").EnumerateArray().ToList();
+            Assert.Equal(merges.Select(m => m.GetProperty("slots")[0].GetInt32()), pairs);
+            foreach (var m in merges)
+            {
+                var k = m.GetProperty("slots")[0].GetInt32();
+                var plan = PlanGenerator.Merge([(units[k], PlanGenerator.Variants(units[k], f.Rooms[k], k)[0]), (units[k + 1], PlanGenerator.Variants(units[k + 1], f.Rooms[k + 1], k + 1)[0])])!;
+                var site = m.GetProperty("rooms").EnumerateArray().Select(r => (r.GetProperty("key").GetString()!, r.GetProperty("area").GetDouble())).ToList();
+                Assert.Equal(site.Select(r => r.Item1), plan.Local!.Select(r => r.Key));
+                foreach (var ((key, area), room) in site.Zip(plan.Local!))
+                    Assert.True(Math.Abs(area - room.Area) <= 0.05, $"{f.Block}{k}+{k + 1} {key}: сайт {area}, сервер {room.Area:0.00}");
+                var opening = plan.Doors[^1];
+                Assert.Equal(m.GetProperty("opening").EnumerateArray().Select(x => x.GetInt32()), new[] { opening.A, opening.B });
+                Assert.InRange(plan.Local!.Sum(r => r.Area), (f.Areas[k] + f.Areas[k + 1]) * 0.97, (f.Areas[k] + f.Areas[k + 1]) * 1.03);
+                total++;
+            }
+        }
+        Assert.True(total >= 10, $"объединений {total}");
+    }
+
     // Реальная типология (м²): студия 26–36, 1-комн. 38–52, 2-комн. 58–78, 3-комн. 82–110, 4-комн. 115–160 (в блоке C угловые
     // крупнее, до 200 — решение владельца), пентхаус — 4 комнаты, 160–220 (в C — до 230). Комнат — по площади и длине фасада.
     [Fact]

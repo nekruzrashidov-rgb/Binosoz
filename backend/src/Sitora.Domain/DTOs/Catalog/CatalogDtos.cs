@@ -58,7 +58,9 @@ public record BuildingResponse(
     // Для договора: разрешение на строительство, описание объекта, состояние при передаче (сотрудникам; на сайте — тоже честно).
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Sitora.Domain.DTOs.Documents.BuildingContractInfoDto? ContractInfo = null,
     // Ответы покупателю в 3D-туре: только заданные поля; ничего не задано и коридор не посчитан — поля нет.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BuildingTourResponse? Tour = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BuildingTourResponse? Tour = null,
+    // Объединение квартир разрешено (PROMPT_PLANHO_GUNOGUN, PR Б): пары и тройки — GET /buildings/{id}/merges.
+    bool AllowMerge = false);
 
 // Параметры дома для 3D-тура (GET дома — поле tour). null в JSON не попадает. CorridorLengthM — считается из геометрии
 // этажа (оценка, сайт так и пишет); VerifiedAt — когда руководитель отметил «Проверено» (для CRM).
