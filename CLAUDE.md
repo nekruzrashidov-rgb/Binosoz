@@ -63,7 +63,7 @@ Binosoz/
 │   │   │   ├── Data/
 │   │   │   │   ├── AppDbContext.cs
 │   │   │   │   ├── Configurations/ ← EF конфигурации сущностей
-│   │   │   │   ├── Migrations/     ← миграции EF Core (34)
+│   │   │   │   ├── Migrations/     ← миграции EF Core (56)
 │   │   │   │   └── Seed/           ← сидер (Development-данные)
 │   │   │   ├── Services/           ← вся бизнес-логика:
 │   │   │   │   AuthService.cs      (675 строк: email OTP, SMS, JWT, refresh, lockout)
@@ -216,6 +216,8 @@ Binosoz/
   исходники в репозиторий не кладутся.
 - **Статус квартиры** — меняют только `Book()`, `ReleaseBooking()`, `Sell()`, `SetOnRequest()` на сущности. Через PUT статус не меняется.
 - **AuditLog** — любое изменение статуса, цены, платежа, документа пишется в той же транзакции.
+- **Форма дома** — один источник: `Building.Footprint/Setbacks/Wings` → `PlanGenerator` (C#) = `geometriya-blok-script.js` + `planirovki-data.js` (JS), эталон `plans-golden.json`.
+  Крылья (`Wings`) и подъезд квартиры не меняют площадь, номер, цену и статус; балкон — отдельной строкой, в площадь и цену не входит.
 - **Права** — проверяются на сервере в каждом запросе. Чужая сделка → 404 (не 403).
 - **Клиент/заявка «без дома»** (`HomeBuildingId`/`BuildingId` null) видны всем сотрудникам продаж организации (`ScopeSales`);
   дом проставляется бронью, заявкой по дому, сделкой и не перезаписывается; у клиента со сделкой дом задан всегда (`docs/DECISIONS.md`).

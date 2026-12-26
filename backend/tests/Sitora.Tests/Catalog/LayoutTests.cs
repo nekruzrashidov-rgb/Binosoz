@@ -74,18 +74,18 @@ public class LayoutTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFact
         Assert.All(apts.Items, x => Assert.Null(x.LayoutCode));
     }
 
-    // Сверка (коридорная секция, решение владельца 24.12): квартиры этажа + коридор + слоты лифтов и лестницы = площадь
+    // Сверка простой формы (коридорная секция, решение владельца 24.12; у других домов она осталась): квартиры этажа + коридор + слоты лифтов и лестницы = площадь
     // прямоугольника; площадь каждой квартиры в секции — её площадь из базы (±0,05 м²), у пентхаусов — по контуру уступа.
     [Fact]
     public void FloorAreas_AddUp_ForEveryBlock()
     {
         foreach (var spec in RichTowerBlocksSeeder.Blocks)
         {
-            foreach (var (fp, areas) in new[] { (spec.Footprint, spec.Areas), (spec.Top, spec.TopAreas) })
+            foreach (var (fp, areas) in new[] { (RichTowerBlocksSeeder.OldFootprints[spec.Code], spec.Areas) })
             {
                 var sec = PlanGenerator.Section(fp, areas.Select(a => (double)a).ToArray(), false)!;
                 Assert.NotNull(sec);
-                Assert.Equal(RichTowerBlocksSeeder.BlockWidth, sec.Width, 6);
+                Assert.Equal(16, sec.Width, 6);
                 Assert.Equal(7, sec.Depth, 6);
                 for (var i = 0; i < areas.Length; i++)
                     Assert.True(Math.Abs(sec.Units[i].Area - (double)areas[i]) <= 0.05, $"{spec.Code}/{i}: {sec.Units[i].Area:0.00} ≠ {areas[i]}");

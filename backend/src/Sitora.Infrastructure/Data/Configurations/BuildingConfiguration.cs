@@ -35,6 +35,7 @@ public class BuildingConfiguration : IEntityTypeConfiguration<Building>
         builder.Property(b => b.Footprint).HasJson();
         builder.Property(b => b.SitePosition).HasJson();
         builder.Property(b => b.Setbacks).HasJson();
+        builder.Property(b => b.Wings).HasJson();
         builder.Property(b => b.BlockCode).HasMaxLength(4);
         builder.Property(b => b.SortOrder).HasDefaultValue(0);
         builder.Property(b => b.IsPublished).HasDefaultValue(true);

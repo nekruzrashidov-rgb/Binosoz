@@ -45,7 +45,7 @@ test('pictures: only frames of the 3D tour and signed photos of Dushanbe', async
       expect(p.src, path).toMatch(/^\/img\/(renders\/tour-|gallery\/|qr-binosoz\.svg|estate\/[A-Za-z0-9-]+\.(ru|tg|en)\.svg$|plans\/p[0-9a-f]{8}-\d+\.webp$)/);
       if (p.src.startsWith('/img/gallery/')) expect(p.credit, path + ' ' + p.src).toBe(true);
       // A drawing or a colour plan from Blender always says what it is.
-      if (/^\/img\/(estate|plans)\//.test(p.src)) expect(p.note, path + ' ' + p.src).toMatch(/Визуализация|Концепт/);
+      if (/^\/img\/(estate|plans)\//.test(p.src)) expect(p.note, path + ' ' + p.src).toMatch(/Визуализация|концепт/i);
     }
   }
 });

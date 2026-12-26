@@ -28,6 +28,8 @@ public class CatalogService(
 {
     // Наименьший разрыв между блоками ЖК на участке, м (Catalog__MinBlockGapMeters; по умолчанию 20).
     public const double DefaultMinBlockGap = 20;
+    // Пентхаусы блока из двух крыльев на 1 м глубже типового этажа — стоят на плите, м.
+    private const double WingSetbackOverhang = 1.05;
     private double MinBlockGap => configuration.GetValue("Catalog:MinBlockGapMeters", DefaultMinBlockGap);
     // Номер помещения уже есть в этом доме (уникальность в пределах блока, своя серия у квартир, магазинов, машино-мест).
     public const string NumberTakenInBuilding = "Этот номер уже занят в этом доме (блоке): ";
@@ -214,7 +216,7 @@ public class CatalogService(
     // Длина коридора типового этажа — из контура (оценка); пустые параметры тура в ответ не попадают.
     private static BuildingResponse WithTour(BuildingResponse b)
     {
-        var shape = new Building { FloorsCount = b.FloorsCount, Footprint = b.Footprint, Setbacks = b.Setbacks, SitePosition = b.SitePosition };
+        var shape = new Building { FloorsCount = b.FloorsCount, Footprint = b.Footprint, Setbacks = b.Setbacks, SitePosition = b.SitePosition, Wings = b.Wings };
         var tour = b.Tour is null ? null : b.Tour with { CorridorLengthM = BuildingTourMath.CorridorLength(shape) };
         return b with { Tour = tour is { IsEmpty: false } ? tour : null };
     }
@@ -229,7 +231,7 @@ public class CatalogService(
         var buildingIds = items.Select(a => a.BuildingId).Distinct().ToList();
         var shapes = await db.Buildings.AsNoTracking().IgnoreQueryFilters().Where(b => buildingIds.Contains(b.Id))
             .Select(b => new Building { Id = b.Id, FloorsCount = b.FloorsCount, Footprint = b.Footprint, Setbacks = b.Setbacks,
-                SitePosition = b.SitePosition, FacadeAzimuthDeg = b.FacadeAzimuthDeg })
+                SitePosition = b.SitePosition, FacadeAzimuthDeg = b.FacadeAzimuthDeg, Wings = b.Wings })
             .ToDictionaryAsync(b => b.Id, ct);
         var units = await db.Apartments.AsNoTracking().IgnoreQueryFilters()
             .Where(a => floorIds.Contains(a.FloorId) && (a.Kind == ApartmentKind.Residential || a.Kind == ApartmentKind.Penthouse))
@@ -247,7 +249,7 @@ public class CatalogService(
                 if (result[i] is { } w)
                     windows[list[i].Id] = w;
         }
-        return items.Select(a => windows.TryGetValue(a.Id, out var w) ? a with { Windows = w.Count, WindowSides = w.Sides } : a).ToList();
+        return items.Select(a => windows.TryGetValue(a.Id, out var w) ? a with { Windows = w.Count, WindowSides = w.Sides, BalconyArea = w.BalconyArea } : a).ToList();
     }
 
     // Дом создаёт владелец в своей организации (создатель платформы — войдя как владелец).
@@ -400,17 +402,21 @@ public class CatalogService(
         var footprint = request.Footprint is { Count: > 0 } ? request.Footprint : null;
         var setbacks = footprint is null ? null : request.Setbacks?.Where(s => s.Footprint.Count > 0).OrderBy(s => s.FromFloor).ToList();
         var position = footprint is null ? null : request.SitePosition ?? new SitePlacement();
+        // крылья — раскладка этого контура: контур или уступ изменили — раскладки больше нет (дом рисуется по контуру)
+        var wings = footprint is not null && Same(footprint, building.Footprint) && Same(setbacks, building.Setbacks) ? building.Wings : null;
 
         if (code is not null && await db.Buildings.AnyAsync(b => b.OrganizationId == building.OrganizationId && b.Id != id && b.BlockCode == code, ct))
             throw new ConflictException("Блок с такой буквой уже есть");
         if (footprint is not null)
         {
             var outline = PlanGeometry.Expand(footprint);
+            // пентхаусы крыльев на 1 м глубже и стоят на плите: их контур сверяется с контуром плит
+            var limit = wings is null ? outline : PlanGeometry.OffsetInward(outline, -WingSetbackOverhang);
             foreach (var s in setbacks ?? [])
             {
                 if (s.FromFloor > building.FloorsCount)
                     throw new BadRequestException("Уступ начинается выше последнего этажа");
-                if (!PlanGeometry.Inside(outline, PlanGeometry.Expand(s.Footprint), 0.05))
+                if (!PlanGeometry.Inside(limit, PlanGeometry.Expand(s.Footprint), 0.05))
                     throw new BadRequestException("Контур уступа выходит за контур блока");
             }
 
@@ -436,9 +442,13 @@ public class CatalogService(
         building.Footprint = footprint;
         building.SitePosition = position;
         building.Setbacks = setbacks is { Count: > 0 } ? setbacks : null;
+        building.Wings = wings;
         audit.Record(nameof(Building), building.Id, "ShapeUpdated", before, ShapeSnapshot(building));
         await SaveAsync("Блок с такой буквой уже есть", ct);
         return await GetBuildingAsync(id, ct);
+
+        static bool Same<T>(List<T>? a, List<T>? b) =>
+            System.Text.Json.JsonSerializer.Serialize(a ?? []) == System.Text.Json.JsonSerializer.Serialize(b ?? []);
 
         static IReadOnlyList<PlanGeometry.P> Placed(List<double[]> fp, SitePlacement p) =>
             PlanGeometry.Place(PlanGeometry.Expand(fp), p.X, p.Y, p.RotationDeg);
@@ -566,7 +576,7 @@ public class CatalogService(
         return await GetBuildingAsync(id, ct);
     }
 
-    private static object ShapeSnapshot(Building b) => new { b.BlockCode, b.SortOrder, b.Footprint, b.SitePosition, b.Setbacks };
+    private static object ShapeSnapshot(Building b) => new { b.BlockCode, b.SortOrder, b.Footprint, b.SitePosition, b.Setbacks, b.Wings };
 
     public async Task<SitePlan?> GetSitePlanAsync(CancellationToken ct = default)
     {
@@ -850,7 +860,8 @@ public class CatalogService(
         new BuildingTourResponse(b.FacadeAzimuthDeg, b.EntrancesCount, b.LiftsPerEntrance, b.FreightLiftsPerEntrance, b.StairType,
             b.CorridorHasWindow, b.CeilingHeightM, b.ParkingUnderground, b.ParkingSpaces, b.ParkingEntranceSide, b.GroundFloorCommercial,
             null, b.TourDataVerifiedAt),
-        b.AllowMerge);
+        b.AllowMerge,
+        b.Wings);
 
     private static readonly Expression<Func<Floor, FloorResponse>> ToFloorResponse = f => new FloorResponse(
         f.Id,
@@ -879,5 +890,8 @@ public class CatalogService(
         a.Kind,
         a.TerraceArea,
         a.Floor.Building.BlockCode,
-        a.LayoutCode);
+        a.LayoutCode,
+        null,
+        null,
+        a.Entrance);
 }

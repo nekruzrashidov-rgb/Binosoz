@@ -3,7 +3,7 @@
 // The API is mocked (complex-mock.js: the three blocks of the seed, numbering as in the seed). SwiftShader is slow:
 // the tests wait for the tour's own state (window.RT.state()), never for time.
 const { test, expect } = require('@playwright/test');
-const { mockComplex, BLOCKS, units, building, TOUR } = require('./complex-mock');
+const { mockComplex, BLOCKS, units, building, TOUR, windowsOf } = require('./complex-mock');
 
 const { mockRest, watchErrors, ready } = require('./tour-helpers');
 const state = (page) => page.evaluate(() => window.RT.state());
@@ -213,9 +213,9 @@ test.describe('answers for buyers', () => {
     const s = await state(page);
     const u = units(BLOCKS.find((x) => x.code === 'A'), 5).find((x) => String(x.number) === s.number);
     const sides = u.planSlot < 4 ? ['S', 'E'] : ['N', 'W'];
-    await expect(page.locator('#winfo')).toHaveText('Окна: ' + (u.rooms + 1) + ' · ' + sides.map((k) => SIDE[k]).join(', '));
+    await expect(page.locator('#winfo')).toHaveText('Окна: ' + windowsOf(u).windows + ' · ' + sides.map((k) => SIDE[k]).join(', '));
     const facts = page.locator('#bfacts li');
-    await expect(facts).toHaveText(['Лифтов: 2 + 1 грузовой', 'Лестница закрытая незадымляемая', 'Потолки 3,0 м', 'Коридор ≈ 96 м (оценка) · с окном',
+    await expect(facts).toHaveText(['Лифтов: 3 + 1 грузовой · в каждом подъезде', 'Лестница закрытая незадымляемая', 'Потолки 3,0 м', 'Коридор ≈ 42 м (оценка) · с окном',
       'Подземный паркинг: 56 мест · въезд с юга', 'Магазины на 1-м этаже']);
     await expect(page.locator('#winView')).toBeVisible();
     await expect(page.locator('#compass')).toBeVisible();
@@ -231,7 +231,7 @@ test.describe('answers for buyers', () => {
     await ready(page);
     expect((await state(page)).ramps).toEqual([{ block: 'A', side: 'E', spaces: null }]);
     await page.evaluate(() => window.RT.select(1, 6, 1));
-    await expect(page.locator('#bfacts li')).toHaveText(['Лифтов: 3', 'Коридор ≈ 96 м (оценка)', 'Подземный паркинг · въезд с востока', 'Магазины на 1-м этаже']);
+    await expect(page.locator('#bfacts li')).toHaveText(['Лифтов: 3 · в каждом подъезде', 'Коридор ≈ 42 м (оценка)', 'Подземный паркинг · въезд с востока', 'Магазины на 1-м этаже']);
     await page.locator('#lobbyAlt').evaluate((b) => b.click());
     await page.waitForFunction(() => window.RT.interior && window.RT.interior.place === 'lobby');
     const lobby = await page.evaluate(() => window.RT.interior);
@@ -274,7 +274,7 @@ test.describe('answers for buyers', () => {
     expect((await state(page)).windowView).toBeNull();
   });
 
-  test('the entrance: 2 passenger lifts + 1 freight and the stairs from the API; the floor corridor has its window', async ({ page }) => {
+  test('the entrance: 3 passenger lifts + 1 freight and the stairs from the API; the floor corridor has its window', async ({ page }) => {
     await mockComplex(page, { tour: true });
     await page.goto('/tour.html');
     await ready(page);
@@ -282,12 +282,12 @@ test.describe('answers for buyers', () => {
     await page.locator('#lobbyAlt').evaluate((b) => b.click());
     await page.waitForFunction(() => window.RT.interior && window.RT.interior.place === 'lobby');
     const lobby = await page.evaluate(() => window.RT.interior);
-    expect(lobby.lifts).toEqual(['passenger', 'passenger', 'freight']);
+    expect(lobby.lifts).toEqual(['passenger', 'passenger', 'passenger', 'freight']);
     expect(lobby.stairs).toBe('Enclosed');
     await page.locator('#locations button', { hasText: 'Этаж' }).evaluate((b) => b.click());
     await page.waitForFunction(() => window.RT.interior && window.RT.interior.place === 'hall');
     const hall = await page.evaluate(() => window.RT.interior);
-    expect(hall.lifts).toEqual(['passenger', 'passenger', 'freight']);
+    expect(hall.lifts).toEqual(['passenger', 'passenger', 'passenger', 'freight']);
     expect(hall.corridorWindow).toBe(true);
     expect(hall.corridorLength).toBe(40);
   });

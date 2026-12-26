@@ -18,6 +18,9 @@ public class Apartment : BaseEntity
 
     public int PlanSlot { get; set; }
 
+    // Подъезд: 1 — левое крыло блока, 2 — правое (раскладка Building.Wings); у дома без крыльев — не задан.
+    public int? Entrance { get; set; }
+
     public string? Model3dId { get; set; }
 
     public int Rooms { get; set; }

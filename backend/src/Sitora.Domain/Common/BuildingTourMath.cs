@@ -22,7 +22,7 @@ public static class BuildingTourMath
     // LayoutCode — вариант раскладки квартиры (v1…v3, PlanGenerator.LayoutOf); иначе — по группе этажей.
     public sealed record UnitInput(Guid Id, int PlanSlot, int Rooms, decimal Area, string? LayoutCode = null);
 
-    public sealed record Windows(int Count, IReadOnlyList<string>? Sides);
+    public sealed record Windows(int Count, IReadOnlyList<string>? Sides, decimal? BalconyArea = null, int? Entrance = null);
 
     // Кэш по входу этажа: этажи блока одинаковы, а каталог отдаёт сотни квартир. Ограничен, чтобы не расти бесконечно.
     private static readonly ConcurrentDictionary<string, IReadOnlyList<Windows?>> Cache = new();
@@ -48,7 +48,7 @@ public static class BuildingTourMath
         foreach (var s in b.Setbacks ?? [])
             if (floor >= s.FromFloor && s.PlanDepth is { } pd)
                 d = pd;
-        return d;
+        return WingMath.Of(b, floor)?.Floor.Depth ?? d;
     }
 
     // Окна квартир одного этажа (в порядке units). null у квартиры — посчитать нельзя (нет контура, сбой геометрии).
@@ -62,11 +62,12 @@ public static class BuildingTourMath
         var rot = b.SitePosition?.RotationDeg ?? 0;
         var delta = b.FacadeAzimuthDeg is { } az ? Normalize(az - MainFacadeAzimuth(b)) : (double?)null;
         var key = string.Join("|", fp.Select(p => string.Join(",", p))) + $"#{depth}#{rot}#{delta}#"
-                  + string.Join(";", ordered.Select(x => $"{x.u.Rooms}:{x.u.Area}:{PlanGenerator.LayoutOf(x.u.LayoutCode, floor, x.u.PlanSlot, 3)}")) + $"#{floor}";
+                  + string.Join(";", ordered.Select(x => $"{x.u.Rooms}:{x.u.Area}:{PlanGenerator.LayoutOf(x.u.LayoutCode, floor, x.u.PlanSlot, 3)}")) + $"#{floor}"
+                  + (b.Wings is null ? "" : "#" + System.Text.Json.JsonSerializer.Serialize(b.Wings));
 
         if (!Cache.TryGetValue(key, out var byOrder))
         {
-            byOrder = Compute(fp, depth, rot, delta, ordered.Select(x => x.u).ToList(), floor);
+            byOrder = Compute(fp, depth, rot, delta, ordered.Select(x => x.u).ToList(), floor, WingMath.Of(b, floor));
             if (Cache.Count >= CacheLimit)
                 Cache.Clear();
             Cache[key] = byOrder;
@@ -77,12 +78,12 @@ public static class BuildingTourMath
         return result;
     }
 
-    private static IReadOnlyList<Windows?> Compute(List<double[]> fp, double depth, double rot, double? delta, List<UnitInput> units, int floor)
+    private static IReadOnlyList<Windows?> Compute(List<double[]> fp, double depth, double rot, double? delta, List<UnitInput> units, int floor, WingMath.Layout? wings)
     {
         try
         {
             var outline = PlanGeometry.Expand(fp);
-            var bands = PlanGenerator.Band(fp, depth, units.Select(u => (double)u.Area).ToArray());
+            var bands = PlanGenerator.Band(fp, depth, units.Select(u => (double)u.Area).ToArray(), wings);
             var list = new List<Windows?>();
             for (var slot = 0; slot < units.Count; slot++)
             {
@@ -108,7 +109,7 @@ public static class BuildingTourMath
                 }
                 var sides = delta is null ? null : pairs.GroupBy(p => p.Side)
                     .OrderByDescending(g => g.Count()).ThenBy(g => Array.IndexOf(Sides, g.Key)).Select(g => g.Key).ToList();
-                list.Add(new Windows(count, sides));
+                list.Add(new Windows(count, sides, plan.Balcony is { } bal ? Math.Round((decimal)bal.Area, 1, MidpointRounding.AwayFromZero) : null, unit.Entrance));
             }
             return list;
         }
@@ -143,6 +144,9 @@ public static class BuildingTourMath
         var floor = b.FloorsCount > 3 ? 3 : 1;
         var fp = FootprintOf(b, floor);
         if (fp is null) return null;
+        // у крыльев — коридор самого длинного крыла вместе с его ядром
+        if (WingMath.Of(b, floor) is { } w)
+            return Math.Round((decimal)(w.Floor.Wings.Max(x => x.Width) + w.Base.Core) * 2, MidpointRounding.AwayFromZero) / 2;
         try
         {
             var inner = PlanGeometry.OffsetInward(FloorPlanMath.Ring(fp), DepthOf(b, floor));

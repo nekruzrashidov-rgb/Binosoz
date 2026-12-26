@@ -35,7 +35,7 @@ public class GenplanTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFac
             var outside = await admin.PutAsJsonAsync("/api/v1/owner/site-plan", new { boundary = Boundary, zones = new[] { Zone("playground", [[100, 0], [120, 0], [120, 10], [100, 10]]) } });
             Assert.Equal(HttpStatusCode.UnprocessableEntity, outside.StatusCode);
             Assert.Equal("site_zone_outside", await CodeAsync(outside));
-            // газон, заходящий в блок B (x −30,8…30,8, y −71…−55) — 422
+            // газон, заходящий в левое крыло и ядро блока B (x −36…3, y −66…−50) — 422
             var inHouse = await admin.PutAsJsonAsync("/api/v1/owner/site-plan", new { boundary = Boundary, zones = new[] { Zone("lawn", [[-10, -60], [10, -60], [10, -40], [-10, -40]]) } });
             Assert.Equal(HttpStatusCode.UnprocessableEntity, inHouse.StatusCode);
             Assert.Equal("site_zone_in_building", await CodeAsync(inHouse));
@@ -51,13 +51,13 @@ public class GenplanTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFac
                     new { kind = "road", polygon = new[] { new double[] { -115, 25 }, [120, 25], [120, 37], [-115, 37] }, main = true, nameRu = "ул. Тестовая" },
                     Zone("entrance", [[-2, -55], [2, -55], [2, -52], [-2, -52]]),
                     Zone("fence", Boundary),
-                    new { kind = "construction", polygon = new[] { new double[] { 60, 5 }, [100, 5], [100, 20], [60, 20] }, until = "2027-06-30" },
-                    Zone("playground", [[-53, -36], [-35, -36], [-35, -22], [-53, -22]]),
+                    new { kind = "construction", polygon = new[] { new double[] { 60, 8 }, [100, 8], [100, 20], [60, 20] }, until = "2027-06-30" },
+                    Zone("playground", [[-48, -33], [-30, -33], [-30, -19], [-48, -19]]),
                 },
             });
             Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
             var brand = await factory.CreateClient().GetFromJsonAsync<JsonElement>("/api/v1/public/brand?slug=nekruz");
-            Assert.Equal(47, brand.GetProperty("playgroundToRoadM").GetDouble(), 2); // до южной улицы (северной в этом плане нет)
+            Assert.Equal(44, brand.GetProperty("playgroundToRoadM").GetDouble(), 2); // до южной улицы (северной в этом плане нет)
             var road = brand.GetProperty("sitePlan").GetProperty("zones")[0];
             Assert.True(road.GetProperty("main").GetBoolean());
             Assert.Equal("ул. Тестовая", road.GetProperty("nameRu").GetString());
@@ -73,7 +73,7 @@ public class GenplanTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFac
         }
     }
 
-    // Сид Rich Tower: зоны в участке и не в домах; площадка во дворе — 42 м от дороги и от рампы.
+    // Сид Rich Tower: зоны в участке и не в домах; площадка посередине между улицами — 44 м до машин.
     [Fact]
     public void Seed_SitePlan_HasNoViolations_PlaygroundFarFromCars()
     {
@@ -82,7 +82,7 @@ public class GenplanTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFac
         var plan = RichTowerBlocksSeeder.SitePlan();
         Assert.Empty(SiteMath.Violations(plan, rings));
         Assert.Single(plan.Zones, z => z.Kind == "road" && z.Main);
-        Assert.Equal(3, plan.Zones.Count(z => z.Kind == "entrance"));
+        Assert.Equal(6, plan.Zones.Count(z => z.Kind == "entrance")); // два подъезда у блока
         var d = SiteMath.Distances(plan);
         Assert.True(d.ToCars > 34, $"площадка {d.ToCars} м от машин");
     }
@@ -90,12 +90,20 @@ public class GenplanTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFac
     // Мок e2e и данные чертежей берут план участка из сида: frontend/tools/e2e/tests/site-plan.json = SitePlan() сида
     // (UPDATE_SITE_PLAN=1 dotnet test --filter SitePlanJson — переписать файл).
     [Fact]
-    public void SitePlanJson_MatchesTheSeed()
+    public void SitePlanJson_MatchesTheSeed() => MatchesTheFile("site-plan.json", RichTowerBlocksSeeder.SitePlan());
+
+    // Блоки сида для мока e2e — контур, уступ, место, крылья и подъезды: blocks.json (обновляется так же).
+    [Fact]
+    public void BlocksJson_SitePlanJson_MatchTheSeed() => MatchesTheFile("blocks.json", RichTowerBlocksSeeder.Blocks
+        .Select(s => RichTowerBlocksSeeder.NewBlock(s, Organization.DefaultId, null))
+        .Select(b => new { b.BlockCode, b.FloorsCount, b.Footprint, b.SitePosition, b.Setbacks, b.Wings, b.ElevatorsCount, b.EntrancesCount, b.LiftsPerEntrance }).ToList());
+
+    private static void MatchesTheFile<T>(string name, T data)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "CLAUDE.md"))) dir = dir.Parent;
-        var file = Path.Combine(dir!.FullName, "frontend", "tools", "e2e", "tests", "site-plan.json");
-        var json = JsonSerializer.Serialize(RichTowerBlocksSeeder.SitePlan(), new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        var file = Path.Combine(dir!.FullName, "frontend", "tools", "e2e", "tests", name);
+        var json = JsonSerializer.Serialize(data, new JsonSerializerOptions(JsonSerializerDefaults.Web)
         {
             DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault,
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,

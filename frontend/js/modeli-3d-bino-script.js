@@ -384,7 +384,7 @@
       concrete: new T.MeshStandardMaterial({ color: lin(0xd8d2c4), roughness: 0.82 }),
       frame: new T.MeshStandardMaterial({ color: lin(0x232830), roughness: 0.3, metalness: 0.78 }),
       glassWall: new T.MeshStandardMaterial({ color: lin(0x1a3558), roughness: 0.03, metalness: 0.98, transparent: true, opacity: 0.72 }),
-      railGlass: new T.MeshStandardMaterial({ color: lin(0x3a6a98), roughness: 0.04, metalness: 0.6, transparent: true, opacity: 0.28, depthWrite: false }),
+      railGlass: new T.MeshStandardMaterial({ side: T.DoubleSide, color: lin(0x3a6a98), roughness: 0.04, metalness: 0.6, transparent: true, opacity: 0.28, depthWrite: false }),
       roof: new T.MeshStandardMaterial({ color: lin(0x484440), roughness: 0.96 }),
       granite: new T.MeshStandardMaterial({ color: lin(0x2e2b28), roughness: 0.75, metalness: 0.05 }),
       slab: new T.MeshStandardMaterial({ color: lin(0xc8c0b0), roughness: 0.65 }),
@@ -396,6 +396,9 @@
     };
     // Each block its own accent of the cladding, one style for the complex.
     const ACCENT = [0xece6d8, 0xe9dcc8, 0xe3e3dc, 0xe8e0d0];
+
+    // The cladding of a winged block: travertine, terracotta, the glass of the core (the approved form «Мавҷ»).
+    const WING_COLOR = { left: 0xe9dfcd, right: 0xc07a58, core: 0x26323f };
 
     // Heights: the podium (floors 1–2) is taller; underground levels 3,2 m each.
     const PODIUM_H = 4.5;
@@ -418,6 +421,17 @@
       if (holeRing) sh.holes.push(new T.Path(holeRing.slice().reverse().map((p) => { const w = W2(p); return new T.Vector2(w.x, -w.z); })));
       const g = new T.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, steps: 1, curveSegments: 1 });
       g.rotateX(-Math.PI / 2); g.translate(0, y0, 0);
+      return g;
+    }
+    // A glass rail along a closed ring: a strip of height h, two triangles per piece.
+    function railStrip(ring, y, h) {
+      const pos = [], nor = [], uv = [];
+      ring.forEach((p, i) => {
+        const a = W2(p), b = W2(ring[(i + 1) % ring.length]), l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = (b.z - a.z) / l, nz = -(b.x - a.x) / l;
+        [[a, 0], [b, 0], [b, h], [a, 0], [b, h], [a, h]].forEach(([q, dy]) => { pos.push(q.x, y + dy, q.z); nor.push(nx, 0, nz); uv.push(0, dy / h); });
+      });
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
       return g;
     }
     // The outline grown outwards by d metres (an inward offset with a negative depth).
@@ -454,27 +468,38 @@
         const bodyM = new T.MeshStandardMaterial({ map: tex, color: lin(ACCENT[bi % ACCENT.length]), roughness: 0.88, transparent: true, opacity: 1 });
         bodyMats.push(bodyM);
         const fpOf = (n) => S.geom.footprintOf({ footprint: b.footprint, setbacks: b.setbacks }, n);
-        const depthOf = (n) => S.geom.depthOf(b, n);
-        const H = floorTop(b.floors);
+        const depthOf = (n) => S.geom.depthOf(b, n), wingsAt = (n) => S.geom.wingsOf(b, n), winged = !!wingsAt(b.floors);
+        const H = floorTop(b.floors), placed = (ring) => S.geom.place(ring, b.position);
+        // Two wings (the form «Мавҷ»): the left one in light travertine, the right one in terracotta, the core dark glass.
+        const wingM = winged ? [WING_COLOR.left, WING_COLOR.right, WING_COLOR.core].map((c, i) => { const m = i === 2 ? new T.MeshStandardMaterial({ color: lin(c), roughness: 0.18, metalness: 0.7, transparent: true, opacity: 1 }) : new T.MeshStandardMaterial({ map: tex, color: lin(c), roughness: 0.88, transparent: true, opacity: 1 }); bodyMats.push(m); return m; }) : null;
         // Runs of floors with the same outline: one extruded body each (the podium of floors 1–2 in granite).
         let runStart = 1;
         for (let n = 1; n <= b.floors + 1; n++) {
           const same = n <= b.floors && fpOf(n) === fpOf(runStart) && !(runStart <= 2 && n === 3);
           if (same) continue;
-          const ring = placedExp(b, fpOf(runStart)), y0 = floorY(runStart), y1 = floorTop(n - 1);
-          const mesh = new T.Mesh(extrude(ring, y0, y1 - y0), runStart <= 2 && b.floors > 3 && !model.plain ? mats.granite : bodyM);
-          mesh.castShadow = mesh.receiveShadow = true; mesh.userData.pick = { block: bi }; g.add(mesh); pickMeshes.push(mesh);
+          const y0 = floorY(runStart), y1 = floorTop(n - 1), W = wingsAt(runStart), podium = runStart <= 2 && b.floors > 3 && !model.plain;
+          const shell = W ? S.geom.wingShell(W) : null;
+          (shell ? [[shell.left, 0], [shell.right, 1], [shell.core[0], 2], [shell.core[1], 2]] : [[null, -1]]).forEach(([part, mi]) => {
+            const mesh = new T.Mesh(extrude(part ? placed(part) : placedExp(b, fpOf(runStart)), y0, y1 - y0), podium && mi !== 2 ? mats.granite : mi >= 0 ? wingM[mi] : bodyM);
+            mesh.castShadow = mesh.receiveShadow = true; mesh.userData.pick = { block: bi }; g.add(mesh); pickMeshes.push(mesh);
+          });
           runStart = n;
         }
         // Slab edges of every floor (merged: one draw call per block); the roof of a setback — a terrace with a glass rail.
-        const slabs = [];
-        for (let n = 2; n <= b.floors; n++) slabs.push(extrude(grow(placedRaw(b, fpOf(n)), 0.12), floorY(n) - 0.09, 0.18));
+        const slabs = [], rails = [];
+        for (let n = 2; n <= b.floors; n++) {
+          const W = wingsAt(n);
+          // the wave: one slab per wing, its form from the data (S.geom.slabRings — the balconies of the plans are cut from it)
+          if (W && W.k != null) S.geom.slabRings(W, 1.1).forEach((r) => { const q = placed(r); slabs.push(extrude(q, floorY(n) - 0.12, 0.24)); rails.push(railStrip(q, floorY(n) + 0.12, 1.1)); });
+          else slabs.push(extrude(grow(placedRaw(b, fpOf(n)), 0.12), floorY(n) - 0.09, 0.18));
+        }
+        if (rails.length) { const rail = new T.Mesh(mergeGeometries(rails), mats.railGlass); rail.renderOrder = 2; g.add(rail); }
         const top = fpOf(b.floors), base = b.footprint, setback = top !== base;
         // The crown: a cornice over the top floor and a parapet.
         const topRing = placedRaw(b, top);
         slabs.push(extrude(grow(topRing, 0.6), H, 0.45));
         slabs.push(extrude(grow(topRing, 0.15), H + 0.45, 1.0, S.geom.offsetInward(topRing.map((p) => S.geom.pt([p.x, p.y])), 0.25).inner));
-        if (setback) {
+        if (setback && !winged) {
           // The terrace: the roof of the floor below the setback (paving), the glass rail on its edge, planters.
           const below = b.floors - 1, ty = floorTop(below);
           slabs.push(extrude(grow(placedRaw(b, base), 0.12), ty - 0.05, 0.12));
@@ -488,7 +513,7 @@
           const kind = n <= 2 && b.floors > 3 && !model.plain ? 'commercial' : n === b.floors && setback ? 'penthouse' : 'residential';
           const units = (b.unitsOf && b.unitsOf(n)) || null;
           const shares = units && units.length ? units.map((u) => u.area || 1) : (kind === 'commercial' ? [1, 1, 1, 1, 1, 1] : kind === 'penthouse' ? [1, 1, 1, 1] : [1, 1, 1, 1, 1, 1, 1, 1]);
-          const plan = S.geom.floor(fpOf(n), shares, { depth: depthOf(n), lifts: b.elevators || 0 });
+          const plan = S.geom.floor(fpOf(n), shares, { depth: depthOf(n), lifts: b.elevators || 0, wings: wingsAt(n) });
           plan.units.forEach((u, k) => {
             const ai = aptOf(bi, n, units && units[k] && units[k].planSlot != null ? units[k].planSlot : k, kind);
             u.facade.forEach((s) => {
@@ -505,13 +530,13 @@
               }
             });
           });
-          if (n === 3 || (b.floors <= 3 && n === 1)) b.core = plan.core;
+          if (n === 3 || (b.floors <= 3 && n === 1)) { b.core = plan.core; b.cores = plan.cores || [plan.core]; }
         }
-        // The lift core: 3 shafts from the parking (−2) to the roof and the stairs; seen in the cut-away and the parking mode.
-        const core = b.core;
-        if (core && (b.elevators || 0) > 0 && !model.plain) {
+        // The lift core (of each wing): the shafts from the parking (−2) to the roof and the stairs; seen in the cut-away and the parking mode.
+        const cores = b.cores || [], perCore = cores.length ? Math.ceil((b.elevators || 0) / cores.length) : 0;
+        if (cores.length && (b.elevators || 0) > 0 && !model.plain) {
           const y0 = floorY(-2), y1 = H + 1.4;
-          core.lifts.slice(0, b.elevators).forEach((r, k) => {
+          cores.flatMap((c) => c.lifts.slice(0, perCore)).slice(0, b.elevators).forEach((r, k) => {
             const pr = S.geom.place(r, b.position).map(W2);
             const cx = pr.reduce((s, p) => s + p.x, 0) / pr.length, cz = pr.reduce((s, p) => s + p.z, 0) / pr.length;
             const sw = Math.hypot(pr[1].x - pr[0].x, pr[1].z - pr[0].z), sd = Math.hypot(pr[2].x - pr[1].x, pr[2].z - pr[1].z), ang = Math.atan2(-(pr[1].z - pr[0].z), pr[1].x - pr[0].x);
@@ -526,7 +551,13 @@
           b.parkingLevels.forEach((lv) => under.add(new T.Mesh(extrude(placedExp(b, b.footprint), floorY(lv) - 0.25, 0.25), mats.parkSlab)));
         }
         // Entrance: a canopy over the street-facing (largest z) edge's middle, on the podium.
-        if (!model.plain) {
+        if (winged) {
+          // a canopy over the entrance of each wing, on the core's yard side
+          b.cores.forEach((c) => {
+            const [e0, e1] = placed([c.entry, { x: c.entry.x, y: c.entry.y + 1 }]).map(W2), canopy = new T.Mesh(new T.BoxGeometry(b.wings.core - 0.6, 0.35, 3.4), mats.stone);
+            canopy.position.set(e0.x, PODIUM_H - 0.6, e0.z); canopy.rotation.y = Math.atan2(e1.x - e0.x, e1.z - e0.z); canopy.translateZ(1.7); canopy.castShadow = true; g.add(canopy);
+          });
+        } else if (!model.plain) {
           const ring = placedRaw(b, base).map(W2);
           let best = null;
           ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], len = Math.hypot(q.x - p.x, q.z - p.z), mz = (p.z + q.z) / 2; if (len > 6 && (!best || mz > best.mz)) best = { p, q, mz, len }; });
@@ -566,8 +597,8 @@
       model.blocks.forEach((b, bi) => (b.parkingLevels || []).forEach((lv) => {
         const n = (b.unitsOf && b.unitsOf(lv) || []).length;
         if (!n) return;
-        const core = blocks[bi].raw.core;
-        S.geom.parking(b.footprint, n, { avoid: core ? core.poly : null }).forEach((s, k) => {
+        const cores = blocks[bi].raw.cores || [];
+        S.geom.parking(b.footprint, n, { avoid: cores.map((c) => c.poly) }).forEach((s, k) => {
           const units = b.unitsOf(lv);
           const ai = aptOf(bi, lv, units[k] && units[k].planSlot != null ? units[k].planSlot : k, 'parking');
           const c = W2(S.geom.place([S.geom.pt([s.x, s.y])], b.position)[0]);

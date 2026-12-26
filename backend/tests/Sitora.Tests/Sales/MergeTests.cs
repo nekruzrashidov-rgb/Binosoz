@@ -15,13 +15,13 @@ namespace Sitora.Tests.Sales;
 // объединений — ровно одна успешна; сделка объединения — цена объединения и статус у всех квартир; чужое — 404.
 public class MergeTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFactory>
 {
-    private sealed record Apt(Guid Id, int Floor, int PlanSlot, ApartmentStatus Status, decimal Price);
+    private sealed record Apt(Guid Id, int Floor, int PlanSlot, ApartmentStatus Status, decimal Price, int? Entrance);
 
     private async Task<(Guid Building, List<Apt> Apts)> BlockAsync(string code) => await factory.WithDbAsync(async db =>
     {
         var b = await db.Buildings.Where(x => x.BlockCode == code).Select(x => x.Id).FirstAsync();
         var apts = await db.Apartments.Where(a => a.Floor.BuildingId == b && a.Kind == ApartmentKind.Residential)
-            .Select(a => new Apt(a.Id, a.Floor.Number, a.PlanSlot, a.Status, a.Price)).ToListAsync();
+            .Select(a => new Apt(a.Id, a.Floor.Number, a.PlanSlot, a.Status, a.Price, a.Entrance)).ToListAsync();
         return (b, apts);
     });
 
@@ -34,15 +34,15 @@ public class MergeTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFacto
         return code;
     }
 
-    // Соседние свободные квартиры этажа: первая пара (k, k+1), которую сервер принял как объединение (общая стена).
+    // Соседние свободные квартиры этажа: первый набор одного подъезда, который сервер принял как объединение (общие стены).
+    // Порядок квартир в крыле — не порядок позиций, поэтому пробуются все.
     private async Task<(MergeResponse Merge, List<Apt> Floor)> MergeOfNeighboursAsync(HttpClient admin, Guid building, List<Apt> apts, int count, Func<List<Apt>, bool>? take = null)
     {
         foreach (var floor in apts.GroupBy(a => a.Floor).Where(g => g.Key >= 4).OrderByDescending(g => g.Key))
         {
             var row = floor.OrderBy(a => a.PlanSlot).ToList();
-            for (var k = 0; k + count <= row.Count; k++)
+            foreach (var pick in Picks(row, count))
             {
-                var pick = row.Skip(k).Take(count).ToList();
                 if (pick.Any(a => a.Status != ApartmentStatus.Free) || (take is not null && !take(pick))) continue;
                 if (await factory.WithDbAsync(db => db.Deals.AnyAsync(d => pick.Select(p => p.Id).Contains(d.ApartmentId) && d.Stage != DealStage.Cancelled))) continue;
                 var r = await admin.PostAsJsonAsync($"/api/v1/buildings/{building}/merges", new { apartmentIds = pick.Select(a => a.Id), kind = "Horizontal", adjustment = -1000m, adjustmentReason = "Скидка за объединение" });
@@ -50,6 +50,63 @@ public class MergeTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFacto
             }
         }
         throw new InvalidOperationException("Нет соседних свободных квартир");
+    }
+
+    private static IEnumerable<List<Apt>> Picks(List<Apt> row, int count) =>
+        count == 1 ? row.Select(a => new List<Apt> { a })
+            : Picks(row, count - 1).SelectMany(p => row.Where(a => !p.Contains(a) && a.Entrance == p[0].Entrance).Select(a => p.Append(a).ToList()));
+
+    // Пентхаусы стоят по своей раскладке: та же позиция — не обязательно над той же квартирой. Старое двухуровневое
+    // объединение с пентхаусом помечается так же, как разошедшиеся соседи.
+    [Fact]
+    public async Task OldTwoLevelMerge_PenthouseNotAbove_IsStale()
+    {
+        var admin = await factory.CreateAdminClientAsync();
+        var (building, apts) = await BlockAsync("B");
+        await admin.PutAsJsonAsync($"/api/v1/buildings/{building}/merge-settings", new { allowMerge = true });
+        var top = await factory.WithDbAsync(db => db.Apartments.Where(a => a.Floor.BuildingId == building && a.Kind == ApartmentKind.Penthouse && a.PlanSlot == 0)
+            .Select(a => new { a.Id, a.Floor.Number }).FirstAsync());
+        var low = apts.First(a => a.Floor == top.Number - 1 && a.PlanSlot == 0);
+        var id = await factory.WithDbAsync(async db =>
+        {
+            var m = new ApartmentMerge { BuildingId = building, ApartmentIds = [low.Id, top.Id], Kind = MergeKind.Vertical, StairX = 2, StairY = 2 };
+            db.ApartmentMerges.Add(m); await db.SaveChangesAsync();
+            return m.Id;
+        });
+        var crm = (await admin.GetFromJsonAsync<MergeResponse>($"/api/v1/merges/{id}", TestJson.Options))!;
+        Assert.True(crm.NotNeighbours); Assert.False(crm.Available);
+        Assert.DoesNotContain((await factory.CreateClient().GetFromJsonAsync<List<MergeResponse>>($"/api/v1/buildings/{building}/merges", TestJson.Options))!, m => m.Id == id);
+        Assert.Equal("merge_not_stacked", await CodeAsync(await admin.PostAsJsonAsync($"/api/v1/buildings/{building}/merges", new { apartmentIds = new[] { low.Id, top.Id }, kind = "Vertical", stairX = 2, stairY = 2 })));
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/v1/merges/{id}")).StatusCode);
+    }
+
+    // Объединение, созданное до смены формы дома: квартиры теперь в разных крыльях. Запись остаётся в CRM с пометкой,
+    // на сайте её нет, забронировать и оформить сделку нельзя.
+    [Fact]
+    public async Task OldMerge_NoLongerNeighbours_HiddenFromSite_NotBookable_KeptInCrm()
+    {
+        var admin = await factory.CreateAdminClientAsync();
+        var (building, apts) = await BlockAsync("C");
+        await admin.PutAsJsonAsync($"/api/v1/buildings/{building}/merge-settings", new { allowMerge = true });
+        var row = apts.Where(a => a.Floor == 12).OrderBy(a => a.PlanSlot).ToList();
+        var other = row.First(a => a.Entrance != row[0].Entrance);
+        var id = await factory.WithDbAsync(async db =>
+        {
+            var m = new ApartmentMerge { BuildingId = building, ApartmentIds = [row[0].Id, other.Id], Kind = MergeKind.Horizontal };
+            db.ApartmentMerges.Add(m);
+            await db.SaveChangesAsync();
+            return m.Id;
+        });
+        var guest = factory.CreateClient();
+        Assert.DoesNotContain((await guest.GetFromJsonAsync<List<MergeResponse>>($"/api/v1/buildings/{building}/merges", TestJson.Options))!, m => m.Id == id);
+        var kept = Assert.Single((await admin.GetFromJsonAsync<List<MergeResponse>>($"/api/v1/buildings/{building}/merges", TestJson.Options))!, m => m.Id == id);
+        Assert.True(kept.NotNeighbours);
+        Assert.False(kept.Available);
+        var booked = await guest.PostAsJsonAsync($"/api/v1/merges/{id}/bookings", new { name = "Покупатель", phone = SitoraApiFactory.RandomPhone() });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, booked.StatusCode);
+        Assert.Equal("merge_not_neighbours", await CodeAsync(booked));
+        Assert.Equal(ApartmentStatus.Free, (await StatusesAsync([other.Id]))[other.Id]);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/v1/merges/{id}")).StatusCode);
     }
 
     private Task<Dictionary<Guid, ApartmentStatus>> StatusesAsync(IEnumerable<Guid> ids) =>
@@ -72,9 +129,10 @@ public class MergeTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFacto
 
         Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/v1/buildings/{building}/merge-settings", new { allowMerge = true })).StatusCode);
         Assert.True(await factory.WithDbAsync(db => db.AuditLogs.AnyAsync(a => a.Action == "MergeSettingsChanged" && a.EntityId == building)));
-        // квартиры с разных концов этажа (первая и середина другого ряда) — не соседние
+        // квартиры разных крыльев (подъездов) — не соседние
         var row = apts.Where(a => a.Floor == 10).OrderBy(a => a.PlanSlot).ToList();
-        var far = await admin.PostAsJsonAsync($"/api/v1/buildings/{building}/merges", new { apartmentIds = new[] { row[0].Id, row[row.Count / 2 + 1].Id }, kind = "Horizontal" });
+        var other = row.First(a => a.Entrance != row[0].Entrance);
+        var far = await admin.PostAsJsonAsync($"/api/v1/buildings/{building}/merges", new { apartmentIds = new[] { row[0].Id, other.Id }, kind = "Horizontal" });
         Assert.Equal("merge_not_neighbours", await CodeAsync(far));
         // двухуровневая без лестницы
         var up = apts.First(a => a.Floor == 11 && a.PlanSlot == row[0].PlanSlot);
@@ -84,6 +142,8 @@ public class MergeTests(SitoraApiFactory factory) : IClassFixture<SitoraApiFacto
         Assert.Equal(HttpStatusCode.Created, vertical.StatusCode);
         var v = (await vertical.Content.ReadFromJsonAsync<MergeResponse>(TestJson.Options))!;
         Assert.Equal(row[0].Price + up.Price, v.Price);
+        // лестница не помещается в квартиру — нельзя
+        Assert.Equal("merge_not_stacked", await CodeAsync(await admin.PostAsJsonAsync($"/api/v1/buildings/{building}/merges", new { apartmentIds = new[] { row[1].Id, apts.First(a => a.Floor == 11 && a.PlanSlot == row[1].PlanSlot).Id }, kind = "Vertical", stairX = 2.5, stairY = 6 })));
         // PDF двухуровневой: гость скачивает общий план (оба уровня, лестница) и листы квартир
         foreach (var lang in new[] { "ru", "tg" })
         {

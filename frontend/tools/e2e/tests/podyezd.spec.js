@@ -22,13 +22,13 @@ test.describe('3D tour', () => {
     await expect(page.locator('#entranceGo')).toBeVisible();
     await page.locator('#entranceGo').evaluate((b) => b.click());
     await expect.poll(() => page.evaluate(() => RT.interior && RT.interior.place), { timeout: 40_000 }).toBe('lobby');
-    expect(await page.evaluate(() => RT.interior.lifts)).toEqual(['passenger', 'passenger', 'freight']);
+    expect(await page.evaluate(() => RT.interior.lifts)).toEqual(['passenger', 'passenger', 'passenger', 'freight']);
     await expect(page.locator('#upFloor')).toHaveText('Подняться на этаж 10');
     await page.locator('#upFloor').evaluate((b) => b.click());
     await expect.poll(() => page.evaluate(() => RT.interior.place), { timeout: 40_000 }).toBe('hall');
     expect(await page.evaluate(() => RT.interior.target)).toBe('63');
     await expect(page.locator('#upNote')).toContainText('Квартира A–63');
-    await expect(page.locator('#upNote')).toContainText('коридор ≈ 96 м (оценка)');
+    await expect(page.locator('#upNote')).toContainText('коридор ≈ 42 м (оценка)');
     expect(errors).toEqual([]);
   });
 

@@ -4,20 +4,18 @@
 // and the ramp from the site plan.
 const SITE = (typeof window !== 'undefined' && window.RT && window.RT.site) || null;
 // A block's frame: its main door looks along local +z; (x, z) — the middle of a virtual 24 × 18 m box whose front glass line
-// is the door's (10.62 m out, as on ChatGPT's towers), rot — the turn of the frame (a multiple of 90°: the doors stand on
-// straight facades along the axes). The old blocks: rot 0.
-const snap = (a) => Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
+// is the door's (10.62 m out, as on ChatGPT's towers), rot — the turn of the frame, exactly the facade's (a block may stand at
+// any angle on the site). The old blocks: rot 0.
 export const BLOCKS = SITE
-  ? SITE.blocks.map((b) => { const rot = snap(b.door.angle), nx = Math.sin(rot), nz = Math.cos(rot); return { x: b.door.x - nx * 9, z: b.door.z - nz * 9, code: b.code, rot, L: b.door.L }; })
+  ? SITE.blocks.map((b) => { const rot = b.door.angle, nx = Math.sin(rot), nz = Math.cos(rot); return { x: b.door.x - nx * 9, z: b.door.z - nz * 9, code: b.code, rot, L: b.door.L }; })
   : [{ x: -42, z: -2, code: 'A', rot: 0, L: 24 }, { x: 0, z: -19, code: 'B', rot: 0, L: 24 }, { x: 42, z: -1, code: 'C', rot: 0, L: 24 }];
 // local (x along the door's facade, z out of the door) ↔ the scene
 export const toWorld = (b, x, z) => { const c = Math.cos(b.rot), s = Math.sin(b.rot); return [b.x + x * c + z * s, b.z - x * s + z * c]; };
 export const toLocal = (b, x, z) => { const c = Math.cos(b.rot), s = Math.sin(b.rot), dx = x - b.x, dz = z - b.z; return [dx * c - dz * s, dx * s + dz * c]; };
-// an axis-aligned rect of the frame { x, z, hx, hz } (or { x0, x1, z0, z1 }) in the scene — still axis-aligned (rot × 90°)
+// a rect of the frame { x, z, hx, hz } (or { x0, x1, z0, z1 }) in the scene: its middle, half sizes and turn
 export function rectWorld(b, r) {
   const q = r.x0 != null ? { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2, hx: (r.x1 - r.x0) / 2, hz: (r.z1 - r.z0) / 2 } : r;
-  const [x, z] = toWorld(b, q.x, q.z), turn = Math.abs(Math.round(b.rot / (Math.PI / 2))) % 2 === 1, hx = turn ? q.hz : q.hx, hz = turn ? q.hx : q.hz;
-  return r.x0 != null ? { x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz } : Object.assign({}, r, { x, z, hx, hz });
+  const [x, z] = toWorld(b, q.x, q.z); return { x, z, hx: q.hx, hz: q.hz, rot: b.rot };
 }
 export const HALF = { x: 14.5, z: 11.5 };
 export const PLAZA = SITE ? { x: SITE.px, z: SITE.pz } : { x: 69, z: 45 };
@@ -33,6 +31,31 @@ export const busy = (x, z, pad) => (SITE ? SITE.busy(x, z, pad) : false);
 // a block's outline in the scene (for the walkers' grid): null — the old box
 export const OUTLINES = SITE ? SITE.blocks.map((b) => b.ground) : null;
 export const inOutline = (ring, x, z) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) if (ring[i].z > z !== ring[j].z > z && x < ((ring[j].x - ring[i].x) * (z - ring[i].z)) / (ring[j].z - ring[i].z) + ring[i].x) c = !c; return c; };
+const ringDist = (g, x, z) => { let d = 1e9; for (let i = 0; i < g.length; i++) { const a = g[i], b = g[(i + 1) % g.length], ux = b.x - a.x, uz = b.z - a.z, q = Math.max(0, Math.min(1, ((x - a.x) * ux + (z - a.z) * uz) / (ux * ux + uz * uz || 1))); d = Math.min(d, Math.hypot(x - a.x - ux * q, z - a.z - uz * q)); } return d; };
+// the podium's glass stands PODIUM metres out of a block's outline (js/rich-site.js); is a point closer to the block than d?
+export const PODIUM = 1.62;
+export const nearBlock = (x, z, d) => !!OUTLINES && OUTLINES.some((g) => inOutline(g, x, z) || ringDist(g, x, z) < d);
+// Where the ground floor's rooms stand in a block's frame. lobby — how far the lobby moves aside to stay inside the podium (the
+// core of a winged block is narrower than the lobby); shops — { side, x, dz }: the middle and the facade of each shop, dz — from
+// the door's facade. The shops stand on the straight facades that look the way the door does, next to the lobby on each side.
+const LOBBY_X = 6.05, SHOP_X = 2.95;
+function roomsOf(b, ring) {
+  if (!ring) return { lobby: 0, shops: [-1, 1].map((side) => ({ side, x: side * 9, dz: 0 })) };
+  const reach = (s) => { let x = 4.4; for (; x < LOBBY_X * 2; x += 0.05) for (let z = -3.1; z <= 8.3; z += 0.3) { const [X, Z] = toWorld(b, s * x, z); if (!inOutline(ring, X, Z) && ringDist(ring, X, Z) > PODIUM - 0.12) return x - 0.05; } return x; };
+  const right = reach(1), left = reach(-1), lobby = right < LOBBY_X && left >= 2 * LOBBY_X - right ? right - LOBBY_X : left < LOBBY_X && right >= 2 * LOBBY_X - left ? LOBBY_X - left : 0;
+  const g = ring.map((q) => toLocal(b, q.x, q.z)), cz = g.reduce((a, q) => a + q[1], 0) / g.length, shops = [];
+  for (const side of [-1, 1]) {
+    let best = null;
+    g.forEach((p, i) => {
+      const q = g[(i + 1) % g.length], x0 = Math.min(p[0], q[0]), x1 = Math.max(p[0], q[0]), z = (p[1] + q[1]) / 2; if (Math.abs(p[1] - q[1]) > 0.05 || x1 - x0 < SHOP_X * 2 || z < cz) return;
+      const edge = side * lobby > 0 ? LOBBY_X + Math.abs(lobby) : LOBBY_X - Math.abs(lobby), x = side > 0 ? Math.max(x0 + SHOP_X, edge + SHOP_X + 0.1) : Math.min(x1 - SHOP_X, -edge - SHOP_X - 0.1); if (x < x0 + SHOP_X - 0.01 || x > x1 - SHOP_X + 0.01) return;
+      if (!best || Math.abs(x) < Math.abs(best.x)) best = { side, x, dz: z - 9 };
+    });
+    if (best) shops.push(best);
+  }
+  return { lobby, shops };
+}
+BLOCKS.forEach((b, i) => Object.assign(b, roomsOf(b, OUTLINES && OUTLINES[i])));
 export const inRect = (x, z, r, pad = 0) => Math.abs(x - r.x) < r.hx + pad && Math.abs(z - r.z) < r.hz + pad;
 
 // The ramps into the underground parking: from the street on the API's side down under the plaza (rich-tour.js, rtRampSpot).

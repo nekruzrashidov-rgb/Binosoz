@@ -578,9 +578,11 @@
           h('div', { class: 'nr-detail-kicker' }, S.unitName(a) + ' · ' + S.floorName({ number: a.floor, parking: a.floor < 0 })),
           h('h3', { class: 'nr-detail-type' }, S.unitType(a), a.kind === 'penthouse' ? h('span', { class: 'chip warn nr-badge-ph' }, t('kind.penthouseOne')) : null),
           h('dl', { class: 'nr-detail-facts' }, h('div', null, h('dt', null, t('nr.cat.area')), h('dd', null, S.fmt.area(a.area))), a.kind === 'parking' ? null : h('div', null, h('dt', null, t('nr.cat.sqm')), h('dd', null, S.fmt.money(sqmPrice(a), cur()))),
+            a.entrance ? h('div', null, h('dt', null, t('unit.entrance')), h('dd', null, String(a.entrance))) : null,
+            a.balconyArea ? h('div', null, h('dt', null, t('unit.balcony')), h('dd', null, S.fmt.area(a.balconyArea))) : null,
             a.terraceArea ? h('div', null, h('dt', null, t('unit.terrace')), h('dd', null, S.fmt.area(a.terraceArea))) : null,
             a.kind === 'penthouse' ? h('div', null, h('dt', null, t('unit.ceiling')), h('dd', null, t('unit.ceilingEst', { h: String(S.PENTHOUSE_CEILING).replace('.', ',') }))) : null),
-          a.terraceArea ? h('p', { class: 'nr-detail-note' }, t('unit.terraceNote')) : null,
+          a.terraceArea ? h('p', { class: 'nr-detail-note' }, t('unit.terraceNote')) : a.balconyArea ? h('p', { class: 'nr-detail-note' }, t('unit.balconyNote')) : null,
           S.isHome(a) && a.layoutCode ? S.explicationView(S.explications[a.layoutCode], a.area) : null,
           h('div', { class: 'nr-detail-label' }, t('nr.cat.price')),
           h('div', { class: 'nr-detail-price' }, S.fmt.money(a.price, cur())),
@@ -610,7 +612,7 @@
     function mergeGen(m) {
       const b = (st.blocks || []).find((x) => x.blockCode === m.blockCode);
       if (!b || !b.footprint || !S.plans || !S.plans.forMerge) return null;
-      const block = { footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount };
+      const block = { footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount, wings: b.wings };
       const areasOf = (fl) => { const areas = []; st.units.forEach((u) => { if (u.block === m.blockCode && u.floor === fl && S.isHome(u) && u.planSlot != null) areas[u.planSlot] = u.area; }); return areas; };
       const units = m.apartments.map((x) => st.units.find((u) => u.id === x.id)).filter(Boolean);
       if (units.length !== m.apartments.length) return null;
@@ -842,7 +844,7 @@
       const areas = [];
       st.units.forEach((u) => { if (u.block === a.block && u.floor === a.floor && S.isHome(u) && u.planSlot != null) areas[u.planSlot] = u.area; });
       for (let q = 0; q < areas.length; q++) if (!(areas[q] > 0)) return null;
-      return S.plans.forUnit({ footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount }, a.floor, areas, a.planSlot, a.rooms, { terrace: a.kind === 'penthouse', layoutCode: a.layoutCode });
+      return S.plans.forUnit({ footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount, wings: b.wings }, a.floor, areas, a.planSlot, a.rooms, { terrace: a.kind === 'penthouse', layoutCode: a.layoutCode });
     }
     S.site.ownLayout = ownLayout;
     // A card of the list: the apartment's own plan, status and floor, number, type, area, price; it opens it on the model.
@@ -1518,13 +1520,15 @@
     g.fillStyle = tok('--surface', '#fbf8f2'); g.fillRect(0, 0, W, H);
     const fp = S.geom.footprintOf(block, n);
     const depth = S.geom.depthOf(block, n);
-    const plan = S.geom.floor(fp, units.map((u) => u.area || 1), { depth, lifts: block.elevators || 0 });
+    const plan = S.geom.floor(fp, units.map((u) => u.area || 1), { depth, lifts: block.elevators || 0, wings: S.geom.wingsOf(block, n) });
+    const cores = plan.cores || [plan.core];
     const outline = S.geom.expand(fp), b = S.geom.bounds(outline), pad = 10;
     const s = Math.min((W - pad * 2) / (b.x1 - b.x0), (H - pad * 2) / (b.y1 - b.y0));
     const ox = (W - (b.x1 - b.x0) * s) / 2 - b.x0 * s, oy = (H - (b.y1 - b.y0) * s) / 2 - b.y0 * s;
     const X = (x) => ox + x * s, Y = (y) => oy + y * s;
     const path = (poly) => { g.beginPath(); poly.forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y)))); g.closePath(); };
-    path(plan.corridor); g.fillStyle = tok('--surface-2', '#efe8dc'); g.fill();
+    // what a shorter row leaves by the core (storerooms or a common terrace) — as the corridor, not an apartment
+    (plan.corridors || [plan.corridor]).concat((plan.spare || []).map((q) => q.poly)).forEach((q) => { path(q); g.fillStyle = tok('--surface-2', '#efe8dc'); g.fill(); });
     plan.units.forEach((u, k) => {
       const a = units[k]; path(u.poly);
       g.globalAlpha = 0.32; g.fillStyle = col[a && a.status] || col.free; g.fill(); g.globalAlpha = 1;
@@ -1537,11 +1541,16 @@
     });
     path(outline); g.lineWidth = 2.4; g.strokeStyle = tok('--ink', '#1b1815'); g.stroke();
     // The lift core: the shafts and the stairs.
-    path(plan.core.poly); g.fillStyle = tok('--muted', '#6b6258'); g.fill();
-    plan.core.lifts.forEach((r) => { path(r); g.fillStyle = tok('--surface', '#fbf8f2'); g.fill(); });
+    cores.forEach((c) => {
+      path(c.poly); g.fillStyle = tok('--muted', '#6b6258'); g.fill();
+      c.lifts.forEach((r) => { path(r); g.fillStyle = tok('--surface', '#fbf8f2'); g.fill(); });
+      // the entrance of the wing: its number in the core
+      if (c.entrance) { g.fillStyle = tok('--surface', '#fbf8f2'); g.font = '700 11px Onest, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(c.entrance), X(c.center.x), Y(plan.wings ? c.hall.reduce((t, p) => t + p.y / 4, 0) : c.center.y)); }
+    });
     canvas.dataset.units = String(plan.units.length);
     canvas.dataset.vertices = String(Math.max(...plan.units.map((u) => u.poly.length)));
-    canvas.dataset.lifts = String(plan.core.lifts.length);
+    canvas.dataset.lifts = String(cores.reduce((t, c) => t + c.lifts.length, 0));
+    canvas.dataset.entrances = String(plan.wings ? cores.length : 0);
     // a merge of apartments: one dashed frame around its apartments (neighbours in a row — their outlines make a rectangle)
     let framed = 0;
     (merges || []).forEach((ids) => {

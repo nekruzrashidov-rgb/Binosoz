@@ -34,7 +34,7 @@ export function planRecord(S, lay, info) {
     rooms: lay.rooms.map((r) => ({ i: r.i, key: r.key, poly: r.poly.map(T), area: round(r.area, 2), label: T(r.label) })),
     walls: S.plans.walls(lay).map(([x1, y1, x2, y2, , kind]) => ({ a: T([x1, y1]), b: T([x2, y2]), kind })),
     windows: lay.windows.map((w) => ({ room: w.room, a: T(w.a), b: T(w.b), door: !!w.door })),
-    balcony: bal ? { kind: bal.kind, room: bal.room, poly: bal.poly.map(T), area: round(bal.area, 2) } : null,
+    balcony: bal ? { kind: bal.kind, room: bal.room, poly: bal.poly.map(T), area: round(bal.area, 2), floor: info.floor || null } : null,
     terraceUnplaced: !!(info.terraceArea > 0 && !(bal && bal.kind === 'terrace')),
     north: (() => { const v = rot(info.northBlock, theta - ang); return { x: round(v.x), y: round(v.y), fromApi: info.northFromApi }; })(),
     // the arrangement of the furniture and the style of the finish (S.plans.lookOf; «мебель и отделка — пример»)

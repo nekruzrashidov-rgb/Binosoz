@@ -63,7 +63,12 @@ public class DealService(
             ? await db.ApartmentMerges.AsNoTracking().FirstOrDefaultAsync(m => m.Id == mergeId, ct) ?? throw new NotFoundException(MergeService.MergeNotFound)
             : null;
         if (merge is not null)
+        {
+            // бронь, оформленная до смены формы дома, доводится до сделки; новую сделку на разошедшиеся квартиры не начать
+            if (!await db.Bookings.AnyAsync(b => b.MergeId == merge.Id && b.Status == BookingStatus.Active, ct))
+                await MergeService.EnsureNeighboursAsync(db, merge, ct);
             request = request with { ApartmentId = merge.ApartmentIds[0] };
+        }
         var organizationId = await db.OrganizationOfApartmentAsync(request.ApartmentId, ct);
         // Валюта договора — из запроса, иначе валюта каталога квартиры. Если они разные, цена пересчитывается по курсу
         // на сегодня: TJS → USD — до целого доллара, USD → TJS — до целого сомони.
@@ -225,6 +230,7 @@ public class DealService(
                 throw new BusinessRuleException("Сделка уже на объединение квартир");
             if (!merge.ApartmentIds.Contains(deal.ApartmentId))
                 throw new BusinessRuleException("Квартира сделки не входит в это объединение");
+            await MergeService.EnsureNeighboursAsync(db, merge, ct);
             var all = await db.LockApartmentsAsync(merge.ApartmentIds, ct);
             var added = all.Where(a => a.Id != deal.ApartmentId).ToList();
             if (added.Any(a => a.Status != ApartmentStatus.Free))

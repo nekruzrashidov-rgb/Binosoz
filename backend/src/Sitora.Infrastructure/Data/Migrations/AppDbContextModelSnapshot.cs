@@ -174,6 +174,9 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
+                    b.Property<int?>("Entrance")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("FloorId")
                         .HasColumnType("uuid");
 
@@ -718,6 +721,9 @@ namespace Sitora.Infrastructure.Data.Migrations
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Wings")
+                        .HasColumnType("jsonb");
 
                     b.HasKey("Id");
 

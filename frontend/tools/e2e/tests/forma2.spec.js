@@ -52,7 +52,7 @@ test.describe('3D tour', () => {
     // the floor: the lifts of the data and the fire door of the stairs beside them
     await go(page, 'Этаж'); await at(page, 'hall');
     i = await I(page);
-    expect(i.lifts).toEqual(['passenger', 'passenger', 'freight']);
+    expect(i.lifts).toEqual(['passenger', 'passenger', 'passenger', 'freight']);
     expect(i.stairDoor).toBe(true);
     // the stairwell
     await go(page, 'Лестница'); await at(page, 'stairs');

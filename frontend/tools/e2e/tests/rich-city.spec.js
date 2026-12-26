@@ -90,20 +90,28 @@ test.describe('3D tour', () => { test.describe('living city', () => {
     const doors = (await wait(page, 0.1)).filter((d) => d.kind === 'shop');
     expect(doors.length).toBe(6);
     expect([...new Set(doors.map((d) => d.shop))].sort()).toEqual(['cafe', 'food', 'pharmacy']);
-    for (const [b, x] of [[0, -9], [0, 9], [1, -9], [1, 9], [2, -9], [2, 9]]) {
-      const i = await stroll(page, b, x, 14, 8.2);
+    // each shop stands in a facade of its block: its door is on the podium's glass line, 1.62 m out of the block's outline
+    const at = await page.evaluate(() => { const c = window.RT.city, E = (g, x, z) => Math.min(...g.map((a, i) => { const b = g[(i + 1) % g.length], ux = b.x - a.x, uz = b.z - a.z, q = Math.max(0, Math.min(1, ((x - a.x) * ux + (z - a.z) * uz) / (ux * ux + uz * uz))); return Math.hypot(x - a.x - ux * q, z - a.z - uz * q); }));
+      return c.rooms.doors.filter((d) => d.kind === 'shop').map((d) => ({ b: d.block, x: d.lx, z: d.lz, out: E(window.RT.site.blocks[d.block].ground, d.x, d.z) })); });
+    for (const { b, x, z, out } of at) {
+      expect(Math.abs(out - 1.62), 'ABC'[b] + x).toBeLessThan(0.05);
+      const i = await stroll(page, b, x, z + 3.4, z - 2.4);
       expect(i.max.shop, 'ABC'[b] + x).toBe(1);
       expect(i.room, 'ABC'[b] + x).not.toBeNull();
-      const o = await stroll(page, b, null, null, 13);
+      const o = await stroll(page, b, null, null, z + 2.4);
       expect(o.room).toBeNull();
-      expect(o.z).toBeGreaterThan(12.5);
+      expect(o.z).toBeGreaterThan(z + 1.9);
     }
     expect(errors).toEqual([]);
   });
 
   test('not through the glass, the walls or the furniture; a closed door does not let in', async ({ page }) => {
     const errors = await open(page);
-    for (const [b, x] of [[0, 3], [0, -3], [0, 5.3], [0, 7], [0, 11], [1, 13], [2, -7]]) { const r = await stroll(page, b, x, 14, 6); expect(r.z, 'ABC'[b] + ' x=' + x).toBeGreaterThan(10.8); expect(r.room).toBeNull(); }
+    for (const [b, x] of [[0, 3], [0, -3], [0, 5.3], [0, 7], [0, 16], [1, 20], [2, -7]]) {
+      const r = await stroll(page, b, x, 14, -1); expect(r.room, 'ABC'[b] + ' x=' + x).toBeNull();
+      // stopped by the glass of the podium, not by the outline 1.6 m behind it
+      expect(await page.evaluate(() => { const w = window.RT.city.walk; return window.RT.site.blocks.some((q) => { const g = q.ground; let k = false; for (let i = 0, j = g.length - 1; i < g.length; j = i++) if (g[i].z > w.z !== g[j].z > w.z && w.x < ((g[j].x - g[i].x) * (w.z - g[i].z)) / (g[j].z - g[i].z) + g[i].x) k = !k; return k || g.some((a, i) => { const b = g[(i + 1) % g.length], ux = b.x - a.x, uz = b.z - a.z, t = Math.max(0, Math.min(1, ((w.x - a.x) * ux + (w.z - a.z) * uz) / (ux * ux + uz * uz))); return Math.hypot(w.x - a.x - ux * t, w.z - a.z - uz * t) < 1.6; }); }); }), 'ABC'[b] + ' x=' + x).toBe(false);
+    }
     // the same door with its leaves held shut
     const z = await page.evaluate(() => { const c = window.RT.city, w = c.walk, d = c.rooms.doors.find((q) => q.kind === 'entrance' && q.block === 1); d.update = () => {}; d.open = 0; [w.x, w.z] = c.toWorld(1, 0, 14); w.yaw = c.blocks[1].rot + Math.PI; w.keys.add('f'); for (let i = 0; i < 200; i++) c.frame(0.05); w.keys.clear(); return c.toLocal(1, w.x, w.z)[1]; });
     expect(z).toBeGreaterThan(10.8);
@@ -136,9 +144,9 @@ test.describe('3D tour', () => { test.describe('living city', () => {
     const go = (code, sec) => page.evaluate(([c, n]) => { const w = window.RT.city.walk; w.keys.add(c); for (let i = 0; i < n * 20; i++) w.update(0.05); w.keys.clear(); for (let i = 0; i < 10; i++) w.update(0.05); return window.RT.city.state().at; }, [code, sec]);
     const a = (await state(page)).at; const start = await page.evaluate(() => { const c = window.RT.city, w = c.walk; [w.x, w.z] = c.toWorld(1, 0, 22); w.yaw = c.blocks[1].rot + Math.PI / 2; return [w.x, w.z]; }); const b = await go('f', 3.2);
     expect(Math.abs(a.y - 1.65)).toBeLessThan(0.05); expect(Math.hypot(b.x - start[0], b.z - start[1])).toBeGreaterThan(5);
-    await page.evaluate(() => { const c = window.RT.city, w = c.walk; [w.x, w.z] = c.toWorld(1, 13, 15); w.yaw = c.blocks[1].rot + Math.PI; }); const c0 = await go('f', 6); // straight at the wall of block B
+    await page.evaluate(() => { const c = window.RT.city, w = c.walk; [w.x, w.z] = c.toWorld(1, 20, 11); w.yaw = c.blocks[1].rot + Math.PI; }); const c0 = await go('f', 6); // straight at the wall of block B
     const c = await page.evaluate(([x, z]) => { const [lx, lz] = window.RT.city.toLocal(1, x, z); return { x: lx, z: lz }; }, [c0.x, c0.z]);
-    expect(c.z).toBeGreaterThan(10.8); expect(c.z).toBeLessThan(13);
+    expect(c.z).toBeGreaterThan(7.1); expect(c.z).toBeLessThan(9); // the podium's glass of the wing is at 7.1
     await page.keyboard.press('Escape'); await expect(page.locator('#walkUI')).toBeHidden(); expect((await state(page)).walking).toBe(false);
   });
   test('the apartment: rooms of the generator, windows to the API side, the sun by the side and the hour, walls stop', async ({ page }) => {
@@ -146,7 +154,7 @@ test.describe('3D tour', () => { test.describe('living city', () => {
     await page.waitForFunction(() => window.RT.interior && window.RT.interior.place === 'flat' && window.RT.interior.sun);
     const r = await page.evaluate(() => { const k = Object.keys(window.RT.data.units).find((q) => q.startsWith('A|9|') && q.endsWith('|' + window.RT.state().number)); return { i: window.RT.interior, u: window.RT.data.units[k], nav: document.querySelectorAll('#roomNav button').length }; });
     expect(r.i.generated).toBe(true); expect(r.i.side).toBe(r.u.windowSides[0]); expect(r.i.rooms.filter((q) => /^(living|bedroom)/.test(q.key)).length).toBe(Math.max(1, r.u.rooms)); expect(r.nav).toBe(r.i.rooms.length + 1);
-    expect(Math.abs(r.i.rooms.reduce((q, x) => q + x.area, 0) - r.u.area) / r.u.area).toBeLessThan(0.05);
+    expect(Math.abs(r.i.rooms.filter((x) => x.key !== 'balcony').reduce((q, x) => q + x.area, 0) - r.u.area) / r.u.area).toBeLessThan(0.05);
     // at noon a flat to the south is sunny, the same flat turned to the north is not
     // the flat stands where it is in its block (PROMPT_FORMA_CHATGPT): the sun from the side of its windows meets them, from the
     // opposite side it does not
