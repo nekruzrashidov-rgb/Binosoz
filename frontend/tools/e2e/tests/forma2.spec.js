@@ -39,6 +39,27 @@ test.describe('3D tour', () => {
     expect(errors).toEqual([]);
   });
 
+  test('the camera never stands inside a neighbouring block: every floor and apartment of every block', async ({ page }) => {
+    await mockComplex(page, { tour: true }); await mockRest(page);
+    await page.goto('/tour.html?embed=1'); await ready(page);
+    const res = await page.evaluate((blocks) => {
+      const site = window.RT.site, inside = window.S.richSite.inside, bad = []; let seen = 0;
+      blocks.forEach((b, i) => {
+        for (let f = 3; f <= b.floors; f++) {
+          for (const u of site.units(i, f)) {
+            window.RT.pick(b.code, f, u.number);
+            const [x, y, z] = window.RT.state().camera; seen++;
+            const hit = site.blocks.find((q) => q.i !== i && y < 0.36 + q.n * 3.24 + 4 && inside(q.ground, x, z));
+            if (hit) bad.push(b.code + ' ' + f + ' №' + u.number + ' in ' + hit.code);
+          }
+        }
+      });
+      return { bad, seen };
+    }, BLOCKS);
+    expect(res.seen).toBeGreaterThan(300);
+    expect(res.bad).toEqual([]);
+  });
+
   test('the stairs behind a fire door, the stairwell, the lift cabin of real size, the lobby without a reception desk', async ({ page }) => {
     await mockComplex(page, { tour: true }); await mockRest(page);
     const errors = watchErrors(page);

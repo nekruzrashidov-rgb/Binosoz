@@ -193,6 +193,33 @@
         return { slot: u.slot, number: String(u.number), ring, facade: fac, x: c.x, z: c.z, ox: ox / ol, oz: oz / ol, fx: pc ? pc.q.px : c.x, fz: pc ? pc.q.pz : c.z };
       }).filter(Boolean));
     };
+    // Where the camera stands to look at unit U of block i from outside its windows: d metres out and `aside` metres along the
+    // facade. When another block (not lower than y) is in the way or beside the camera — a long block sends the camera far — the
+    // best free point is taken: a little to the other side or nearer. The unit must be seen past its own block's wings too.
+    site.eye = (i, U, d, aside, y) => {
+      const sx = U.oz, sz = -U.ox, own = site.blocks[i].ground, tall = site.blocks.filter((q) => q.i !== i && 0.36 + q.n * 3.24 + 5 > y);
+      const gapAt = (x, z) => Math.min(...tall.map((q) => (inside(q.ground, x, z) ? 0 : ringDist(q.ground, x, z))), 1e9);
+      const at = (l, a) => ({ x: U.fx + U.ox * l + sx * a, z: U.fz + U.oz * l + sz * a, d: l, aside: a });
+      // the free room round the camera and along its look; 0 — something stands between it and the unit
+      const room = (p) => {
+        const dx = p.x - U.fx, dz = p.z - U.fz, l = Math.hypot(dx, dz); let free = gapAt(p.x, p.z);
+        for (let k = 3; k < l; k += 2) {
+          const x = U.fx + (dx / l) * k, z = U.fz + (dz / l) * k;
+          if (inside(own, x, z)) return 0;
+          const g = gapAt(x, z); if (g < 1) return 0;
+          if (k > l * 0.4) free = Math.min(free, g);
+        }
+        return free;
+      };
+      const first = at(d, aside); if (!tall.length || room(first) >= 16) return first;
+      let best = null;
+      for (const l of [d, d * 0.85, d * 0.7, d * 0.55, d * 0.4]) for (const a of [aside, -aside, -20, 20, -35, 35, -50, 50]) {
+        if (Math.abs(a) > l) continue;
+        const p = at(l, a), score = Math.min(room(p), 16) * 4 + (l / d) * 40 - Math.abs(a) * 0.5;
+        if (room(p) >= 1 && (!best || score > best.score)) best = Object.assign(p, { score });
+      }
+      return best || at(Math.min(d, 26), 0);
+    };
     site.unitAt = (i, f, x, z) => site.units(i, f).find((u) => inside(u.ring, x, z)) || null;
     // The windows of a floor (PROMPT_FORMA_CHATGPT v2, PR Б): the openings of its apartments' own plans (S.plans — the same plan
     // as the catalog, the drawing and the apartment inside), in the scene: [{ a, b, slot }]. null — no plans for this floor (no
