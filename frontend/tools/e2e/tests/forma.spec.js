@@ -35,11 +35,11 @@ test('the towers stand on the API outlines, floor by floor (with the setbacks); 
   const places = await page.evaluate(() => window.RT.site.blocks.map((b) => ({ code: b.code, x0: b.box.x0, z0: b.box.z0 })));
   expect(places.map((p) => p.code)).toEqual(['A', 'B', 'C']);
   const site = await page.evaluate(() => ({ cx: window.RT.site.cx, cz: window.RT.site.cz, field: window.RT.site.field, play: window.RT.site.play }));
-  // A's footprint (61 × 16 from its own 0, 0) stands at (−56.8, −66) of the site turned 90°: its box starts at (−72.8, −66)
-  expect(Math.abs(places[0].x0 - (-72.8 - site.cx))).toBeLessThan(0.01);
-  expect(Math.abs(places[0].z0 - (-66 - site.cz))).toBeLessThan(0.01);
-  // the pitch of the site plan: −6…36 × −30…−8
-  expect(site.field.x).toBeCloseTo(15 - site.cx, 2); expect(site.field.z).toBeCloseTo(-19 - site.cz, 2); expect(site.field.hx).toBeCloseTo(21, 2);
+  // B's footprint (from its own 0, 0) stands at (−36.25, −71) of the site, not turned: its box starts there
+  expect(Math.abs(places[1].x0 - (-36.25 - site.cx))).toBeLessThan(0.01);
+  expect(Math.abs(places[1].z0 - (-71 - site.cz))).toBeLessThan(0.01);
+  // the pitch of the site plan: −21…21 × −30…−8
+  expect(site.field.x).toBeCloseTo(0 - site.cx, 2); expect(site.field.z).toBeCloseTo(-19 - site.cz, 2); expect(site.field.hx).toBeCloseTo(21, 2);
   const city = await page.evaluate(async () => { for (let k = 0; k < 150 && !(window.RT.city && window.RT.city.state); k++) await new Promise((r) => setTimeout(r, 100)); const s = window.RT.city && window.RT.city.state(); return s ? { football: s.football, playground: s.playground } : null; });
   if (city) expect(city).toEqual({ football: true, playground: true });
   expect(errors).toEqual([]);
@@ -85,7 +85,10 @@ test('the apartment inside is the drawing: rooms, doors, windows and furniture o
       if (s.windows.some((q) => q.i < 0)) bad.push('an opening of no window');
       // furniture: the same types, each middle within 10 cm
       for (const f of p.furniture) { const t = s.furniture.find((q) => q.type === f.type && Math.hypot(q.c.x - f.c.x, q.c.y - f.c.y) <= 0.1); if (!t) bad.push('furniture ' + f.type); }
-      if (s.furniture.length !== p.furniture.length) bad.push('furniture ' + s.furniture.length + '≠' + p.furniture.length);
+      // (the balcony's table is the tour's own: the sheets show the balcony empty — at most one, and only where there is a balcony)
+      const out2 = s.furniture.filter((q) => q.type === 'balcony table'), inside = s.furniture.length - out2.length;
+      if (out2.length > (p.balcony ? 1 : 0)) bad.push('balcony tables ' + out2.length);
+      if (inside !== p.furniture.length) bad.push('furniture ' + inside + '≠' + p.furniture.length);
       out.push({ key: p.key, bad });
       fl.dispose();
     }

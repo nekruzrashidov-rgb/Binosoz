@@ -36,11 +36,12 @@ public class BuildingTourTests(SitoraApiFactory factory) : IClassFixture<SitoraA
         var owner = await factory.CreateAdminClientAsync();
         var guest = factory.CreateClient();
 
-        // Сид параметров тура не выдумывает: есть только длина коридора, посчитанная из контура (оценка).
+        // Сид: длина коридора — из контура (оценка), подъезды и лифты — по форме «Мавҷ» (решение владельца 25.12); остального нет.
         var before = await guest.GetFromJsonAsync<JsonElement>($"/api/v1/buildings/{block.Id}");
         var corridor = before.GetProperty("tour").GetProperty("corridorLengthM").GetDecimal();
         Assert.InRange(corridor, 10m, 400m);
-        Assert.False(before.GetProperty("tour").TryGetProperty("liftsPerEntrance", out _));
+        Assert.Equal(4, before.GetProperty("tour").GetProperty("liftsPerEntrance").GetInt32());
+        Assert.False(before.GetProperty("tour").TryGetProperty("stairType", out _));
 
         Assert.Equal(HttpStatusCode.OK, (await owner.PutAsJsonAsync($"/api/v1/buildings/{block.Id}/tour", FullTour())).StatusCode);
         var tour = (await guest.GetFromJsonAsync<JsonElement>($"/api/v1/buildings/{block.Id}")).GetProperty("tour");

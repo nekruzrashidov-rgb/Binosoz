@@ -55,7 +55,11 @@ public class Building : BaseEntity
     public List<double[]>? Footprint { get; set; }
     public SitePlacement? SitePosition { get; set; }
     public List<BuildingSetback>? Setbacks { get; set; }
+    // Два крыла с подъездом у каждого; null — блок без крыльев (одна коридорная секция или полоса по контуру).
+    public BuildingWings? Wings { get; set; }
     // Буква блока (A, B, C — до 4 символов) и порядок на сайте; дом без буквы — не блок ЖК.
+    // Объединение квартир разрешено (PROMPT_PLANHO_GUNOGUN, PR Б): застройщик задаёт пары и тройки (ApartmentMerge).
+    public bool AllowMerge { get; set; }
     public string? BlockCode { get; set; }
     public int SortOrder { get; set; }
 

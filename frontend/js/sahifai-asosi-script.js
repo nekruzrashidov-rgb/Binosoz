@@ -311,7 +311,7 @@
     // 2. The model and the floor panel.
     const tour = tourStage({
       id: 'house3d', poster: 'tour-evening-tall', sizes: '(max-width: 900px) 100vw, 60vw',
-      data: () => ({ blocks: st.blocks, units: st.units, rate: st.rate, sitePlan: st.site }),
+      data: () => ({ blocks: st.blocks, units: st.units, rate: st.rate, sitePlan: st.site, merges: st.merges || [] }),
       onSelect: modelSelect, onFail: () => { open3d.hidden = timeSeg.hidden = tools.hidden = true; },
       onReady: (x) => { x.setTime(st.time); showInTour(); },
       onLink: () => scrollTo('home'), // the apartment of the card is already chosen in the catalog
@@ -385,6 +385,8 @@
         // st.apts — homes (apartments, penthouses): the model, the stats, the layouts, the calculator; st.units — everything,
         // with the shops of floors 1–2 and the parking spaces of −1/−2 (the floor panel and the list's «Коммерция»/«Паркинг»).
         st.units = apts; st.apts = apts.filter(S.isHome); st.rate = rate && rate.rate ? rate : null;
+        // the merges the developer allows (PROMPT_PLANHO_GUNOGUN, PR Б): only blocks with allowMerge
+        st.merges = (await Promise.all(st.blocks.filter((b) => b.allowMerge).map((b) => S.api.merges(b.id).catch(() => [])))).flat();
         if (!st.apts.length && !apts.length) { showEmpty('empty'); return; }
         // The slider's ends are multiples of its step: max rounded up, min down — the right end keeps the dearest apartments.
         st.maxPrice = Math.ceil(Math.max(...apts.map((a) => a.price), 0) / PRICE_STEP) * PRICE_STEP;
@@ -576,9 +578,11 @@
           h('div', { class: 'nr-detail-kicker' }, S.unitName(a) + ' · ' + S.floorName({ number: a.floor, parking: a.floor < 0 })),
           h('h3', { class: 'nr-detail-type' }, S.unitType(a), a.kind === 'penthouse' ? h('span', { class: 'chip warn nr-badge-ph' }, t('kind.penthouseOne')) : null),
           h('dl', { class: 'nr-detail-facts' }, h('div', null, h('dt', null, t('nr.cat.area')), h('dd', null, S.fmt.area(a.area))), a.kind === 'parking' ? null : h('div', null, h('dt', null, t('nr.cat.sqm')), h('dd', null, S.fmt.money(sqmPrice(a), cur()))),
+            a.entrance ? h('div', null, h('dt', null, t('unit.entrance')), h('dd', null, String(a.entrance))) : null,
+            a.balconyArea ? h('div', null, h('dt', null, t('unit.balcony')), h('dd', null, S.fmt.area(a.balconyArea))) : null,
             a.terraceArea ? h('div', null, h('dt', null, t('unit.terrace')), h('dd', null, S.fmt.area(a.terraceArea))) : null,
             a.kind === 'penthouse' ? h('div', null, h('dt', null, t('unit.ceiling')), h('dd', null, t('unit.ceilingEst', { h: String(S.PENTHOUSE_CEILING).replace('.', ',') }))) : null),
-          a.terraceArea ? h('p', { class: 'nr-detail-note' }, t('unit.terraceNote')) : null,
+          a.terraceArea ? h('p', { class: 'nr-detail-note' }, t('unit.terraceNote')) : a.balconyArea ? h('p', { class: 'nr-detail-note' }, t('unit.balconyNote')) : null,
           S.isHome(a) && a.layoutCode ? S.explicationView(S.explications[a.layoutCode], a.area) : null,
           h('div', { class: 'nr-detail-label' }, t('nr.cat.price')),
           h('div', { class: 'nr-detail-price' }, S.fmt.money(a.price, cur())),
@@ -588,10 +592,84 @@
           a.status === 'free'
             ? h('button', { class: 'btn nr-btn nr-btn--primary block', type: 'button', onclick: () => bookModal(a) }, t('book.cta'))
             : h('p', { class: 'nr-detail-off' }, t('book.unavailable')),
+          mergeBlock(a),
           h('div', { class: 'nr-detail-links' },
             h('button', { class: 'nr-link', type: 'button', onclick: () => { st.calcApt = a; renderCalc(); scrollTo('calc'); } }, t('calc.open'), arrow()),
             h('button', { class: 'nr-link', type: 'button', onclick: () => leadModal(t('lead.aboutApt', { n: a.number }), a.id) }, t('lead.ask'), arrow()))));
     }
+
+    // ---------- the merge of apartments (PROMPT_PLANHO_GUNOGUN, PR Б) ----------
+    const mergesOf = (a) => (st.merges || []).filter((m) => m.apartments.some((x) => x.id === a.id));
+    const mergeNumbers = (m) => m.apartments.map((x) => S.unitName(Object.assign({ block: m.blockCode, kind: 'residential' }, x))).join(', ');
+    function mergeBlock(a) {
+      const list = mergesOf(a);
+      if (!list.length) return null;
+      return h('div', { class: 'nr-merge' }, list.map((m) => h('div', { class: 'nr-merge-row' },
+        h('p', null, t(m.kind === 'Vertical' ? 'merge.canWithUp' : 'merge.canWith', { n: m.apartments.filter((x) => x.id !== a.id).map((x) => x.number).join(', ') })),
+        h('button', { class: 'nr-link', type: 'button', onclick: () => mergeModal(m) }, t('merge.view'), arrow()))));
+    }
+    // The plan of a merge: the generator's (S.plans.forMerge — the server draws the same into the PDF); two levels for a two-level.
+    function mergeGen(m) {
+      const b = (st.blocks || []).find((x) => x.blockCode === m.blockCode);
+      if (!b || !b.footprint || !S.plans || !S.plans.forMerge) return null;
+      const block = { footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount, wings: b.wings };
+      const areasOf = (fl) => { const areas = []; st.units.forEach((u) => { if (u.block === m.blockCode && u.floor === fl && S.isHome(u) && u.planSlot != null) areas[u.planSlot] = u.area; }); return areas; };
+      const units = m.apartments.map((x) => st.units.find((u) => u.id === x.id)).filter(Boolean);
+      if (units.length !== m.apartments.length) return null;
+      const f0 = m.apartments[0].floor;
+      return S.plans.forMerge(block, f0, areasOf(f0), m.apartments.map((x) => x.planSlot), m.apartments.map((x) => x.rooms),
+        { areasOf, codes: units.map((u) => u.layoutCode) }, m.kind, m.stairX != null ? { x: m.stairX, y: m.stairY } : null);
+    }
+    function mergeModal(m) {
+      const gen = mergeGen(m);
+      const levels = gen ? (gen.levels || [gen]) : [];
+      const pics = levels.map((g, i) => {
+        const cv = h('canvas', { class: 'nr-detail-plan nr-merge-plan', width: levels.length > 1 ? 300 : 560, height: 220, role: 'img', 'aria-label': t('merge.planAria', { n: mergeNumbers(m) }) });
+        drawFloorPlan(cv, m.rooms, levels.length > 1 ? m.apartments[i].area : m.totalArea, null, { areas: true, gen: g });
+        return h('figure', { class: 'nr-merge-level' }, cv, levels.length > 1 ? h('figcaption', null, t('merge.level', { n: i + 1 })) : null);
+      });
+      const adj = Number(m.adjustment) || 0;
+      const facts = h('dl', { class: 'nr-detail-facts' },
+        h('div', null, h('dt', null, t('nr.cat.area')), h('dd', null, S.fmt.area(m.totalArea))),
+        h('div', null, h('dt', null, t('merge.rooms')), h('dd', null, String(m.rooms))),
+        h('div', null, h('dt', null, t('merge.base')), h('dd', null, S.fmt.money(m.basePrice, m.currency))),
+        adj ? h('div', null, h('dt', null, t(adj < 0 ? 'merge.discount' : 'merge.surcharge') + (m.adjustmentReason ? ' · ' + m.adjustmentReason : '')), h('dd', null, (adj < 0 ? '−' : '+') + S.fmt.money(Math.abs(adj), m.currency))) : null);
+      const pdf = h('a', { class: 'nr-link', href: (S.apiBase() || '/api/v1') + '/merges/' + encodeURIComponent(m.id) + '/plan.pdf?lang=' + (S.lang || 'ru'), target: '_blank', rel: 'noopener' }, t('merge.pdf'), arrow());
+      const book = m.available
+        ? h('button', { class: 'btn gold', type: 'button', onclick: () => { md.close(); bookMergeModal(m); } }, t('merge.book'))
+        : h('p', { class: 'nr-detail-off' }, t('book.unavailable'));
+      const md = S.modal({ title: t('merge.title', { n: mergeNumbers(m) }), body: h('div', { class: 'stack nr-merge-modal' },
+        pics.length ? h('div', { class: 'nr-merge-pics' }, pics) : null,
+        h('p', { class: 'nr-plan-note' }, t('merge.note', { n: m.apartments.map((x) => x.number).join(', ') })),
+        facts,
+        h('div', { class: 'nr-detail-label' }, t('nr.cat.price')), h('div', { class: 'nr-detail-price' }, S.fmt.money(m.price, m.currency)), pdf),
+        actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.close')), book] });
+    }
+    function bookMergeModal(m) {
+      const name = S.input('name', { placeholder: t('f.namePh'), required: true, autocomplete: 'name' });
+      const phone = S.input('phone', { placeholder: '+992 9XX XX XX XX', type: 'tel', value: '+992', autocomplete: 'tel' });
+      const form = h('form', { class: 'stack', novalidate: true, id: 'mergebookform' }, S.field(t('f.name'), name), S.field(t('f.phone'), phone, t('f.phoneHint')), h('p', { class: 'hint' }, t('merge.bookNote')), S.privacyNote());
+      const btn = h('button', { class: 'btn gold', type: 'submit', form: 'mergebookform' }, t('book.confirm'));
+      const md = S.modal({ title: t('merge.bookTitle', { n: mergeNumbers(m) }), body: [h('div', { class: 'card flat', style: { marginBottom: '14px' } }, h('div', { class: 'row between' }, h('b', null, mergeNumbers(m)), S.fmt.money(m.price, m.currency))), form],
+        actions: [h('button', { class: 'btn ghost', type: 'button', onclick: () => md.close() }, t('common.cancel')), btn] });
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault(); S.showErrors(form, null);
+        if (!namePhoneOk(form, name, phone)) return;
+        await S.busy(btn, async () => {
+          try {
+            const r = await S.api.bookMerge(m.id, { name: name.value.trim(), phone: phone.value.replace(/[\s()-]/g, '') });
+            md.close();
+            m.available = false;
+            m.apartments.forEach((x) => { const u = st.units.find((q) => q.id === x.id); if (u) u.status = 'booked'; });
+            if (house()) house().refresh(); renderPanel(); renderRail(); renderApartments(); renderTopStats();
+            S.modal({ title: t('book.doneTitle'), body: h('div', { class: 'stack' }, h('p', null, t('merge.bookDone', { n: mergeNumbers(m) })), r && r.expiresAt ? h('div', { class: 'next' }, h('span', null, t('book.until')), h('b', null, S.fmt.dt(r.expiresAt))) : null) });
+          } catch (er) { S.showErrors(form, er); if (er.status === 409) refreshApts(); }
+        });
+      });
+    }
+    S.site.mergesOf = mergesOf; S.site.mergeModal = mergeModal;
+    // open an apartment of the catalog by its id (the tour, tests): its card on the floor panel
+    S.site.openApt = (id) => { const a = (st.units || []).find((u) => u.id === id); if (a) pickApt(a); return !!a; };
 
     // ---------- booking ----------
     function bookModal(a) {
@@ -766,7 +844,7 @@
       const areas = [];
       st.units.forEach((u) => { if (u.block === a.block && u.floor === a.floor && S.isHome(u) && u.planSlot != null) areas[u.planSlot] = u.area; });
       for (let q = 0; q < areas.length; q++) if (!(areas[q] > 0)) return null;
-      return S.plans.forUnit({ footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount }, a.floor, areas, a.planSlot, a.rooms, { terrace: a.kind === 'penthouse', layoutCode: a.layoutCode });
+      return S.plans.forUnit({ footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount, wings: b.wings }, a.floor, areas, a.planSlot, a.rooms, { terrace: a.kind === 'penthouse', layoutCode: a.layoutCode });
     }
     S.site.ownLayout = ownLayout;
     // A card of the list: the apartment's own plan, status and floor, number, type, area, price; it opens it on the model.
@@ -1397,11 +1475,24 @@
     lay.rooms.forEach((r) => {
       const ww = r.w * s, hh = r.h * s;
       if (ww < 30 || hh < 18) return;
-      g.fillStyle = ink; g.fillText(fit(t('plans.room.' + r.key), ww), X(r.label.x), Y(r.label.y) - (o.areas && lay.exact ? 6 : 0));
-      if (o.areas && lay.exact && hh > 30) { g.fillStyle = muted; g.fillText(S.fmt.n(Math.round(r.area * 10) / 10) + ' ' + t('u.m2'), X(r.label.x), Y(r.label.y) + 7); }
+      // the stair of a two-level merge inside this room: its label beside the stair, in the free part of the room
+      let lx = r.label.x;
+      const stp = o.gen && o.gen.stair ? o.gen.stair : null;
+      if (stp) { const sx0 = Math.min(...stp.map((q) => q[0])), sx1 = Math.max(...stp.map((q) => q[0])), sy0 = Math.min(...stp.map((q) => q[1])), sy1 = Math.max(...stp.map((q) => q[1])), rx0 = Math.min(...r.poly.map((q) => q.x)), rx1 = Math.max(...r.poly.map((q) => q.x)), ry0 = Math.min(...r.poly.map((q) => q.y)), ry1 = Math.max(...r.poly.map((q) => q.y));
+        if (sx0 >= rx0 - 0.01 && sx1 <= rx1 + 0.01 && sy0 >= ry0 - 0.01 && sy1 <= ry1 + 0.01) lx = rx1 - sx1 >= sx0 - rx0 ? (sx1 + rx1) / 2 : (rx0 + sx0) / 2; }
+      g.fillStyle = ink; g.fillText(fit(t('plans.room.' + r.key), ww), X(lx), Y(r.label.y) - (o.areas && lay.exact ? 6 : 0));
+      if (o.areas && lay.exact && hh > 30) { g.fillStyle = muted; g.fillText(S.fmt.n(Math.round(r.area * 10) / 10) + ' ' + t('u.m2'), X(lx), Y(r.label.y) + 7); }
     });
     if (lay.balcony && lay.balcony.w * s > 36 && lay.balcony.h * s > 12) {
       const b = lay.balcony; g.fillStyle = copper; g.fillText(fit(t('plans.room.' + (b.kind === 'terrace' ? 'terrace' : b.kind === 'loggia' ? 'loggia' : 'balcony')), b.w * s), X(b.x + b.w / 2), Y(b.y + b.h / 2));
+    }
+    // the stair of a two-level merge (PROMPT_PLANHO_GUNOGUN, PR Б): hatched over the plan of each level
+    if (o.gen && o.gen.stair) {
+      const st2 = o.gen.stair.map((q) => ({ x: q[0], y: q[1] }));
+      g.fillStyle = room; path(st2); g.fill(); g.strokeStyle = ink; g.lineWidth = 1; g.stroke();
+      const y0s = Math.min(...st2.map((q) => q.y)), y1s = Math.max(...st2.map((q) => q.y)), x0s = Math.min(...st2.map((q) => q.x)), x1s = Math.max(...st2.map((q) => q.x));
+      g.lineWidth = 0.6; for (let k = 1; k < 10; k++) { const yy = y0s + (y1s - y0s) * k / 10; g.beginPath(); g.moveTo(X(x0s), Y(yy)); g.lineTo(X(x1s), Y(yy)); g.stroke(); }
+      canvas.dataset.stair = '1';
     }
     canvas.dataset.vertices = String(Math.max(...lay.rooms.map((r) => r.poly.length)));
     canvas.dataset.exact = String(lay.exact);
@@ -1411,7 +1502,8 @@
   // The floor of a block: the outline, the apartments (or shops) laid along the facade — each a polygon coloured by its
   // status, the chosen one outlined —, the corridor and the lift core with its lifts. The same split as the 3D windows
   // (S.geom.floor). Returns the hit test (x, y in CSS px → the unit) for clicks.
-  function drawBlockFloor(canvas, block, n, units, selId) {
+  // merges — the merges of apartments of the floor (lists of apartment ids, PROMPT_PLANHO_GUNOGUN PR Б): one frame each.
+  function drawBlockFloor(canvas, block, n, units, selId, merges) {
     if (!S.geom || !block || !block.footprint) return null;
     // The size in CSS px is kept in data-w/h: canvas.width grows with the pixel ratio, a redraw must not grow it again.
     if (!canvas.dataset.w) { canvas.dataset.w = canvas.getAttribute('width'); canvas.dataset.h = canvas.getAttribute('height'); }
@@ -1428,13 +1520,15 @@
     g.fillStyle = tok('--surface', '#fbf8f2'); g.fillRect(0, 0, W, H);
     const fp = S.geom.footprintOf(block, n);
     const depth = S.geom.depthOf(block, n);
-    const plan = S.geom.floor(fp, units.map((u) => u.area || 1), { depth, lifts: block.elevators || 0 });
+    const plan = S.geom.floor(fp, units.map((u) => u.area || 1), { depth, lifts: block.elevators || 0, wings: S.geom.wingsOf(block, n) });
+    const cores = plan.cores || [plan.core];
     const outline = S.geom.expand(fp), b = S.geom.bounds(outline), pad = 10;
     const s = Math.min((W - pad * 2) / (b.x1 - b.x0), (H - pad * 2) / (b.y1 - b.y0));
     const ox = (W - (b.x1 - b.x0) * s) / 2 - b.x0 * s, oy = (H - (b.y1 - b.y0) * s) / 2 - b.y0 * s;
     const X = (x) => ox + x * s, Y = (y) => oy + y * s;
     const path = (poly) => { g.beginPath(); poly.forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y)))); g.closePath(); };
-    path(plan.corridor); g.fillStyle = tok('--surface-2', '#efe8dc'); g.fill();
+    // what a shorter row leaves by the core (storerooms or a common terrace) — as the corridor, not an apartment
+    (plan.corridors || [plan.corridor]).concat((plan.spare || []).map((q) => q.poly)).forEach((q) => { path(q); g.fillStyle = tok('--surface-2', '#efe8dc'); g.fill(); });
     plan.units.forEach((u, k) => {
       const a = units[k]; path(u.poly);
       g.globalAlpha = 0.32; g.fillStyle = col[a && a.status] || col.free; g.fill(); g.globalAlpha = 1;
@@ -1447,11 +1541,27 @@
     });
     path(outline); g.lineWidth = 2.4; g.strokeStyle = tok('--ink', '#1b1815'); g.stroke();
     // The lift core: the shafts and the stairs.
-    path(plan.core.poly); g.fillStyle = tok('--muted', '#6b6258'); g.fill();
-    plan.core.lifts.forEach((r) => { path(r); g.fillStyle = tok('--surface', '#fbf8f2'); g.fill(); });
+    cores.forEach((c) => {
+      path(c.poly); g.fillStyle = tok('--muted', '#6b6258'); g.fill();
+      c.lifts.forEach((r) => { path(r); g.fillStyle = tok('--surface', '#fbf8f2'); g.fill(); });
+      // the entrance of the wing: its number in the core
+      if (c.entrance) { g.fillStyle = tok('--surface', '#fbf8f2'); g.font = '700 11px Onest, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(c.entrance), X(c.center.x), Y(plan.wings ? c.hall.reduce((t, p) => t + p.y / 4, 0) : c.center.y)); }
+    });
     canvas.dataset.units = String(plan.units.length);
     canvas.dataset.vertices = String(Math.max(...plan.units.map((u) => u.poly.length)));
-    canvas.dataset.lifts = String(plan.core.lifts.length);
+    canvas.dataset.lifts = String(cores.reduce((t, c) => t + c.lifts.length, 0));
+    canvas.dataset.entrances = String(plan.wings ? cores.length : 0);
+    // a merge of apartments: one dashed frame around its apartments (neighbours in a row — their outlines make a rectangle)
+    let framed = 0;
+    (merges || []).forEach((ids) => {
+      const polys = plan.units.filter((u, k) => units[k] && ids.includes(units[k].id)).map((u) => u.poly);
+      if (polys.length < 2) return;
+      const bb = S.geom.bounds([].concat(...polys));
+      g.setLineDash([5, 3]); g.lineWidth = 2.6; g.strokeStyle = tok('--accent-text', '#8a4e2a');
+      g.strokeRect(X(bb.x0) + 1.5, Y(bb.y0) + 1.5, (bb.x1 - bb.x0) * s - 3, (bb.y1 - bb.y0) * s - 3); g.setLineDash([]);
+      framed++;
+    });
+    canvas.dataset.merges = String(framed);
     return (px, py) => {
       const p = { x: (px - ox) / s, y: (py - oy) / s };
       const k = plan.units.findIndex((u) => S.geom.contains(u.poly, p));

@@ -111,6 +111,7 @@ public static class DependencyInjection
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IPlanSheetService, PlanSheetService>();
         services.AddScoped<LayoutService>();
+        services.AddScoped<MergeService>();
         services.AddScoped<IGreenService, GreenService>();
         services.AddScoped<IInstallmentService, InstallmentService>();
         services.AddScoped<PdfIssueRecorder>();

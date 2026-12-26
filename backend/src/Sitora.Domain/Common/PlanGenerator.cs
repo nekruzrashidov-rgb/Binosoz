@@ -14,9 +14,21 @@ public static class PlanGenerator
 
     // Sec — квартира коридорной секции (прямоугольный блок, решение владельца 24.12): F вдоль фасада × D до коридора, O — угол
     // на фасаде, U — вдоль фасада, N — внутрь; EndStart/EndEnd — торец ряда (торцевая стена — тоже фасад).
-    public sealed record SectionInfo(double F, double D, P O, P U, P N, bool EndStart, bool EndEnd);
+    public sealed record SectionInfo(double F, double D, P O, P U, P N, bool EndStart, bool EndEnd)
+    {
+        // Крыло (WingMath): WetEnd — мокрая сторона (к ядру) в конце ряда квартиры; Reach — вылет плиты перед квартирой по x.
+        public bool? WetEnd { get; init; }
+        public Func<double, double>? Reach { get; init; }
+    }
 
-    public sealed record Unit(IReadOnlyList<P> Poly, IReadOnlyList<(P A, P B)> Facade, IReadOnlyList<Station> Stations, double Depth, double Area, SectionInfo? Sec = null);
+    public sealed record Unit(IReadOnlyList<P> Poly, IReadOnlyList<(P A, P B)> Facade, IReadOnlyList<Station> Stations, double Depth, double Area, SectionInfo? Sec = null)
+    {
+        // Подъезд (крыло) квартиры: 1 или 2; у блока без крыльев — нет.
+        public int? Entrance { get; init; }
+    }
+
+    // Балкон квартиры крыла: кусок плиты этажа перед ней (y < 0 в её осях) — отдельной строкой, не в площади и не в цене.
+    public sealed record BalconyInfo(int Room, IReadOnlyList<P> Poly, double Area);
 
     public sealed record Room(string Key, IReadOnlyList<P> Poly, double Area);
 
@@ -38,6 +50,9 @@ public static class PlanGenerator
         public double F { get; init; }
         public double D { get; init; }
         public bool Open { get; init; }
+        public BalconyInfo? Balcony { get; init; }
+        // Центр входной двери на стене коридора (x в осях квартиры).
+        public double? EntryX { get; init; }
     }
 
     private const double Hall = 1.4, Wet = 2.4, StudioWet = 1.8, KitchenOverHall = 1.3, Bedroom = 3.0, Dressing = 1.3, DoorWidth = 0.9;
@@ -49,6 +64,10 @@ public static class PlanGenerator
     // кусков: вдоль ребра фасада точка коридора — основание перпендикуляра (у выпуклого угла она стоит в углу коридора, фасад
     // обходит угол), у вогнутого угла стоит точка фасада, а точка коридора обходит внутренний угол. Разрез между квартирами —
     // по перпендикуляру к фасаду или по лучу из угла, никогда не наискось; куски замощают полосу без остатка.
+    // wings — крылья этажа (WingMath.Of): ряды по данным, а не по контуру.
+    public static IReadOnlyList<Unit> Band(IReadOnlyList<double[]> footprint, double depth, IReadOnlyList<double> shares, WingMath.Layout? wings) =>
+        wings is not null && WingMath.Fits(wings, shares.Count) ? WingMath.Units(wings, shares) : Band(footprint, depth, shares);
+
     public static IReadOnlyList<Unit> Band(IReadOnlyList<double[]> footprint, double depth, IReadOnlyList<double> shares) =>
         Section(footprint, shares, false)?.Units ?? BandRing(footprint, depth, shares);
 
@@ -678,7 +697,7 @@ public static class PlanGenerator
 
     // Варианты квартиры секции (сайт — sectionVariants): первый — её план (SectionPick); остальные с тем же мокрым столбцом —
     // кухня и санузел на тех же стояках через все этажи (WetSig) — и другим порядком сухих комнат. Вариант с большим числом
-    // нарушений, гостиная больше 40 % квартиры, спальня в торце больше 25 м² или повтор — не вариант.
+    // нарушений, гостиная больше 40 % квартиры, спальня в торце больше 25 м² (у пентхауса, где ряд 8 м, — 32) или повтор — не вариант.
     private static IReadOnlyList<Plan> SectionVariants(Unit unit, int rooms, bool mirror)
     {
         var n = Math.Clamp(rooms, 0, 4);
@@ -694,7 +713,7 @@ public static class PlanGenerator
                 var g = SectionPlan(unit, rooms, mirror, false, v);
                 if (g is null || WetSig(g) != wet0 || CheckV2(g, rooms).Count > e0) continue;
                 var end = SectionOrder(n, false, v)!.Value.End;
-                if (Share(g, "living") > 0.4 * unit.Area || Share(g, end) > 25) continue;
+                if (Share(g, "living") > 0.4 * unit.Area || Share(g, end) > (unit.Sec!.D > 7.5 ? 32 : 25)) continue;
                 if (!seen.Add(RoomSig(g))) continue;
                 list.Add(g);
             }
@@ -705,7 +724,7 @@ public static class PlanGenerator
     {
         var sec = unit.Sec!;
         var (f, d, n, h) = (sec.F, sec.D, Math.Clamp(rooms, 0, 4), HallDepth);
-        var mirror = sec.EndStart || (!sec.EndEnd && mirrorWish);
+        var mirror = sec.WetEnd ?? (sec.EndStart || (!sec.EndEnd && mirrorWish));
         var cells = new List<(string Key, double X0, double Y0, double X1, double Y1)>();
         const double r = RoomRatio;
         var deep = d - h;
@@ -838,7 +857,146 @@ public static class PlanGenerator
         var facade = new List<int> { 0 };
         if (sec.EndEnd) facade.Add(1);
         if (sec.EndStart) facade.Add(3);
-        return new Plan(roomList, doors, 0, mirror) { Local = localRooms, FacadeEdges = facade.Distinct().Order().ToList(), F = f, D = d, Open = open };
+        return new Plan(roomList, doors, 0, mirror) { Local = localRooms, FacadeEdges = facade.Distinct().Order().ToList(), F = f, D = d, Open = open,
+            Balcony = SectionBalcony(sec, localRooms), EntryX = Entry(localRooms, d, sec.WetEnd is { } we ? we ? f : 0 : null) };
+    }
+
+    // Вход — на стене прихожей к коридору: посередине или (у крыла) в 0,3 м от края стены, ближнего к ядру (сайт — entryPoint).
+    private static double? Entry(IReadOnlyList<Room> rooms, double d, double? coreX)
+    {
+        var hall = rooms.FirstOrDefault(r => r.Key == "hall");
+        if (hall is null) return null;
+        (double A, double B)? wall = null;
+        for (var i = 0; i < hall.Poly.Count; i++)
+        {
+            var (p, q) = (hall.Poly[i], hall.Poly[(i + 1) % hall.Poly.Count]);
+            if (Math.Abs(p.Y - d) > 1e-6 || Math.Abs(q.Y - d) > 1e-6) continue;
+            var (a, b) = (Math.Min(p.X, q.X), Math.Max(p.X, q.X));
+            if (wall is null || b - a > wall.Value.B - wall.Value.A) wall = (a, b);
+        }
+        if (wall is not { } w) return null;
+        if (coreX is not { } c || w.B - w.A < 1.5) return (w.A + w.B) / 2;
+        return Math.Abs(w.B - c) < Math.Abs(w.A - c) ? w.B - 0.75 : w.A + 0.75;
+    }
+
+    // Балкон квартиры крыла (сайт — sectionBalcony): вся ширина квартиры, край — волна плиты этажа; дверь — из гостиной,
+    // без неё — из самой широкой спальни у фасада.
+    private static BalconyInfo? SectionBalcony(SectionInfo sec, IReadOnlyList<Room> rooms)
+    {
+        if (sec.Reach is not { } reach) return null;
+        var front = rooms.Select((r, i) => (Room: r, I: i, W: r.Poly.Max(p => p.X) - r.Poly.Min(p => p.X)))
+            .Where(x => IsLiving(x.Room.Key) && x.Room.Poly.Count(p => Math.Abs(p.Y) < 1e-9) >= 2).ToList();
+        if (front.Count == 0) return null;
+        var best = front.OrderByDescending(x => x.Room.Key == "living").ThenByDescending(x => x.W).First();
+        var n = Math.Max(2, (int)Math.Ceiling(sec.F / 0.5));
+        var poly = new List<P> { new(sec.F, 0), new(0, 0) };
+        for (var i = 0; i <= n; i++)
+        {
+            var x = sec.F * i / n;
+            poly.Add(new P(x, -reach(x)));
+        }
+        return new BalconyInfo(best.I, poly, Area(poly));
+    }
+
+    // ---------- объединение квартир (PROMPT_PLANHO_GUNOGUN, PR Б; сайт — mergePlans) ----------
+    // План 2–3 соседних квартир этажа: планы квартир рядом в системе первой (те же комнаты, те же стояки); в общей стене —
+    // проём 0,9 м между комнатами, у которых она общая (сначала прихожие); лишняя кухня — столовая, лишний санузел —
+    // второй, лишняя гостиная — вторая, спальни нумеруются дальше. Local — комнаты в общей системе (x от наименьшего).
+    public static Plan? Merge(IReadOnlyList<(Unit Unit, Plan Plan)> list)
+    {
+        if (list.Count < 2 || list.Any(x => x.Unit.Sec is null || x.Plan.Local is null)) return null;
+        var a = list[0].Unit.Sec!;
+        var rooms = new List<(string Key, List<P> Poly)>();
+        var doors = new List<Door>();
+        var counts = new Dictionary<string, int>();
+        var bounds = new List<(int From, int To)>();
+        for (var k = 0; k < list.Count; k++)
+        {
+            var (unit, plan) = list[k];
+            var sec = unit.Sec!;
+            var b = rooms.Count;
+            P ToA(P q)
+            {
+                var (bx, by) = (sec.O.X + sec.U.X * q.X + sec.N.X * q.Y, sec.O.Y + sec.U.Y * q.X + sec.N.Y * q.Y);
+                var (dx, dy) = (bx - a.O.X, by - a.O.Y);
+                return new P(dx * a.U.X + dy * a.U.Y, dx * a.N.X + dy * a.N.Y);
+            }
+            foreach (var r in plan.Local!)
+            {
+                string key;
+                if (k == 0)
+                {
+                    key = r.Key;
+                    if (r.Key.StartsWith("bedroom", StringComparison.Ordinal)) counts["bedroom"] = counts.GetValueOrDefault("bedroom") + 1;
+                }
+                else key = RenameForMerge(r.Key, counts);
+                rooms.Add((key, r.Poly.Select(ToA).ToList()));
+            }
+            if (k == 0)
+                foreach (var q in new[] { "kitchen", "bath", "living" })
+                    if (plan.Local!.Any(r => r.Key == q)) counts[q] = 1;
+            doors.AddRange(plan.Doors.Select(d => d with { A = d.A + b, B = d.B + b }));
+            bounds.Add((b, rooms.Count));
+        }
+        var x0 = rooms.SelectMany(r => r.Poly).Min(q => q.X);
+        rooms = rooms.Select(r => (r.Key, r.Poly.Select(q => new P(Math.Round((q.X - x0) * 1000) / 1000, Math.Round(q.Y * 1000) / 1000)).ToList())).ToList();
+        for (var k = 1; k < list.Count; k++)
+        {
+            (int I, int J, double Score)? best = null;
+            for (var i = bounds[k - 1].From; i < bounds[k - 1].To; i++)
+                for (var j = bounds[k].From; j < bounds[k].To; j++)
+                {
+                    var len = SharedLen(rooms[i].Poly, rooms[j].Poly);
+                    if (len < 0.9) continue;
+                    static bool Wet(string key) => key is "bath" or "bath2" or "kitchen" or "dining" or "wc";
+                    var score = (rooms[i].Key == "hall" ? 4 : 0) + (rooms[j].Key == "hall" ? 4 : 0) - (Wet(rooms[i].Key) || Wet(rooms[j].Key) ? 10 : 0) + Math.Min(len, 3) / 10;
+                    if (best is null || score > best.Value.Score) best = (i, j, score);
+                }
+            if (best is { } bb) doors.Add(new Door(bb.I, bb.J, DoorWidth, false));
+        }
+        var local = rooms.Select(r => new Room(r.Key, r.Poly, Area(r.Poly))).ToList();
+        var (f, d) = (local.SelectMany(r => r.Poly).Max(q => q.X), local.SelectMany(r => r.Poly).Max(q => q.Y));
+        var facade = new List<int> { 0 };
+        if (list.Any(x => x.Unit.Sec!.EndEnd)) facade.Add(1);
+        if (list.Any(x => x.Unit.Sec!.EndStart)) facade.Add(3);
+        return new Plan(local, doors, 0, false) { Local = local, FacadeEdges = facade, F = f, D = d };
+    }
+
+    // Верхний уровень двухуровневой квартиры (сайт — mergePlans 'Vertical'): кухня — столовая, санузел — второй; вход закрыт.
+    public static Plan UpperLevel(Plan plan)
+    {
+        static string Key(string k) => k == "kitchen" ? "dining" : k == "bath" ? "bath2" : k;
+        return plan with { Rooms = plan.Rooms.Select(r => r with { Key = Key(r.Key) }).ToList(), Local = plan.Local?.Select(r => r with { Key = Key(r.Key) }).ToList() };
+    }
+
+    private static string RenameForMerge(string key, Dictionary<string, int> counts)
+    {
+        if (key == "kitchen" && counts.ContainsKey("kitchen")) return "dining";
+        if (key == "bath" && counts.ContainsKey("bath")) return "bath2";
+        if (key == "living" && counts.ContainsKey("living")) return "living2";
+        if (!key.StartsWith("bedroom", StringComparison.Ordinal)) return key;
+        var c = counts.GetValueOrDefault("bedroom") + 1;
+        counts["bedroom"] = c;
+        return c == 1 ? "bedroom" : "bedroom" + c.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    // Общая длина сторон двух прямоугольников на одной прямой (стена между ними).
+    private static double SharedLen(IReadOnlyList<P> p, IReadOnlyList<P> q)
+    {
+        double t = 0;
+        for (var i = 0; i < p.Count; i++)
+        {
+            var (a, b) = (p[i], p[(i + 1) % p.Count]);
+            for (var j = 0; j < q.Count; j++)
+            {
+                var (c, d) = (q[j], q[(j + 1) % q.Count]);
+                if (Math.Abs(a.X - b.X) < 1e-6 && Math.Abs(c.X - d.X) < 1e-6 && Math.Abs(a.X - c.X) < 0.05)
+                    t += Math.Max(0, Math.Min(Math.Max(a.Y, b.Y), Math.Max(c.Y, d.Y)) - Math.Max(Math.Min(a.Y, b.Y), Math.Min(c.Y, d.Y)));
+                else if (Math.Abs(a.Y - b.Y) < 1e-6 && Math.Abs(c.Y - d.Y) < 1e-6 && Math.Abs(a.Y - c.Y) < 0.05)
+                    t += Math.Max(0, Math.Min(Math.Max(a.X, b.X), Math.Max(c.X, d.X)) - Math.Max(Math.Min(a.X, b.X), Math.Min(c.X, d.X)));
+            }
+        }
+        return t;
     }
 
     // Правила плана секции (сайт — checkV2): стены под прямым углом, каждая комната — прямоугольник (прихожая может быть «Г»),

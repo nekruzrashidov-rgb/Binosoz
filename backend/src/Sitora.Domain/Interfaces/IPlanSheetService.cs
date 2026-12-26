@@ -10,6 +10,10 @@ public interface IPlanSheetService
 
     // Альбом проекта организации текущего пользователя (A3, альбомный): обложка, генплан, этажи, фасады, разрез, типы
     // квартир (чертежи и цветные планы); рендеров дома нет. Нет чертежей для её домов — 404 album_not_found.
+    // Объединение квартир: общий план (сервер строит из геометрии, с пометкой «концепт, требуется согласование проекта»)
+    // и листы квартир. Не видно объединение — 404.
+    Task<PlanSheetFile> MergePdfAsync(Guid mergeId, string? lang, CancellationToken ct = default);
+
     Task<PlanSheetFile> AlbumPdfAsync(string? lang, CancellationToken ct = default);
 }
 

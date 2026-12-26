@@ -58,7 +58,11 @@ public record BuildingResponse(
     // Для договора: разрешение на строительство, описание объекта, состояние при передаче (сотрудникам; на сайте — тоже честно).
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Sitora.Domain.DTOs.Documents.BuildingContractInfoDto? ContractInfo = null,
     // Ответы покупателю в 3D-туре: только заданные поля; ничего не задано и коридор не посчитан — поля нет.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BuildingTourResponse? Tour = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BuildingTourResponse? Tour = null,
+    // Объединение квартир разрешено (PROMPT_PLANHO_GUNOGUN, PR Б): пары и тройки — GET /buildings/{id}/merges.
+    bool AllowMerge = false,
+    // Два крыла блока с подъездом у каждого: ядро, плиты и раскладка рядов; блок без крыльев — поля нет.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BuildingWings? Wings = null);
 
 // Параметры дома для 3D-тура (GET дома — поле tour). null в JSON не попадает. CorridorLengthM — считается из геометрии
 // этажа (оценка, сайт так и пишет); VerifiedAt — когда руководитель отметил «Проверено» (для CRM).
@@ -207,7 +211,11 @@ public record ApartmentResponse(
     // Окна квартиры и их стороны света — считаются из геометрии планировки (BuildingTourMath), не хранятся. Нет контура
     // блока — полей нет; нет азимута фасада у дома — нет сторон (число окон есть).
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Windows = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? WindowSides = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? WindowSides = null,
+    // Подъезд квартиры (блок из двух крыльев): 1 или 2.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Entrance = null,
+    // Балкон, м² — считается из плана (кусок плиты перед квартирой); в площадь и цену не входит.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? BalconyArea = null);
 
 // Планировка застройщика: код, название, JSON в формате сайта (frontend/js/planirovki-data.js), когда изменена.
 public record LayoutResponse(string Code, string Name, System.Text.Json.JsonElement Layout, DateTime UpdatedAt,

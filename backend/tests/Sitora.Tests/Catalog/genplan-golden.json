@@ -10,6 +10,6 @@
       { "kind": "driveway", "polygon": [[8, 2], [14, 2], [14, 6], [8, 6]] } ], "toRoad": null, "toCars": 0 },
     { "name": "нет площадки", "zones": [
       { "kind": "road", "polygon": [[0, 0], [10, 0], [10, 10], [0, 10]] } ], "toRoad": null, "toCars": null },
-    { "name": "Rich Tower (сид)", "seed": true, "toRoad": 42, "toCars": 42 }
+    { "name": "Rich Tower (сид)", "seed": true, "toRoad": 44, "toCars": 44 }
   ]
 }

@@ -23584,7 +23584,7 @@ void main() {
       for (let k = 0; k < (tr.freightLiftsPerEntrance || 0); k++) list.push(1);
       let wid = (q) => (q ? 2 : 1.66),
         W = list.reduce((a, q) => a + wid(q), 0),
-        x = -W / 2,
+        x = -W / 2 + rtBankX(),
         H2 = 2.1; // the height of a door
       window.RT && RT.interior && (RT.interior.lifts = list.map((q) => (q ? "freight" : "passenger")));
       list.forEach((q, k) => {
@@ -23714,6 +23714,8 @@ void main() {
     // The floor corridor: its doors stand on its walls, 0.9 × 2.1 m, flush, at least 0.6 m from the lifts.
     function rtFlatDoor(x, side, number, run) {
       let from = N.children.length, z = side * 2.385, r1 = side > 0 ? Ut : 0;
+      // the doors of the floor (PROMPT_GENPLAN_PODYEZD, PR Б): «Подняться на этаж» brings the visitor to the chosen one
+      window.RT && RT.interior && (RT.interior.doors = (RT.interior.doors || []).concat([{ number: String(number), x, z, side }]));
       for (let q of [-1, 1]) ee(3817025, x + q * 0.475, 1.07, z, 0.05, 2.14, 0.09);
       ee(3817025, x, 2.125, z, 1, 0.05, 0.09), Be(ee(De, x, 1.05, z, 0.9, 2.1, 0.05), run);
       for (let y of [0.5, 1.3]) ee(8934718, x, y, z - side * 0.028, 0.62, y < 1 ? 0.66 : 0.5, 0.008);
@@ -23920,6 +23922,8 @@ void main() {
       let tr = rtTour();
       return tr && tr.liftsPerEntrance != null ? tr.liftsPerEntrance * 1.66 + (tr.freightLiftsPerEntrance || 0) * 2 : 0;
     }
+    // In the lobby a bank of four lifts stands to the left, clear of the stairs' door (its wall begins at x = 3.05).
+    function rtBankX() { return window.RT && RT.interior && RT.interior.place === "lobby" && rtHasStairs() ? Math.min(0, 2.66 - rtBankWidth() / 2) : 0; }
     function rtHasStairs() { let tr = rtTour(); return !!(tr && tr.stairType); }
     function Et() {
       return Bn(B.charCodeAt(0) - 65, Ee, Ge);
@@ -23947,9 +23951,9 @@ void main() {
       rtLifts = [];
       Z && window.RT && RT.city && RT.city.garage && (rtPark = RT.city.garage({ level: tt, spaces: rtTour() ? rtTour().parkingSpaces : null, free: ((RT.data && RT.data.blocks[B]) || {}).parkingFree, visitor: () => (g ? u.position : null) })) && N.add(rtPark.group);
       // a wall along x; with an opening in the middle (the lifts, the ramp) — two sides and the part above
-      let rtWall = (col, z, w, h, op, oh, st1) => {
+      let bx = rtBankX(), rtWall = (col, z, w, h, op, oh, st1) => {
         if (!op && !st1) return ee(col, 0, h / 2, z, w, h, 0.18);
-        if (st1) return ee(col, (-w / 2 - op / 2) / 2, h / 2, z, w / 2 - op / 2, h, 0.18), ee(col, (op / 2 + 3.05) / 2, h / 2, z, 3.05 - op / 2, h, 0.18), ee(col, (5.77 + w / 2) / 2, h / 2, z, w / 2 - 5.77, h, 0.18), ee(col, 4.41, (h + oh) / 2, z, 2.72, h - oh, 0.18), op && ee(col, 0, (h + oh) / 2, z, op, h - oh, 0.18);
+        if (st1) return ee(col, (-w / 2 - op / 2 + bx) / 2, h / 2, z, w / 2 - op / 2 + bx, h, 0.18), ee(col, (op / 2 + bx + 3.05) / 2, h / 2, z, 3.05 - op / 2 - bx, h, 0.18), ee(col, (5.77 + w / 2) / 2, h / 2, z, w / 2 - 5.77, h, 0.18), ee(col, 4.41, (h + oh) / 2, z, 2.72, h - oh, 0.18), op && ee(col, bx, (h + oh) / 2, z, op, h - oh, 0.18);
         for (let q of [-1, 1]) ee(col, (q * (w + op)) / 4, h / 2, z, (w - op) / 2, h, 0.18);
         ee(col, 0, (h + oh) / 2, z, op, h - oh, 0.18);
       };
@@ -24046,7 +24050,7 @@ void main() {
         ae(rtT("sign.floor", { n: Ee }), 0, 2.58, 2.39, 1.5, 0.42, Ut), rtTag("sign floor", from);
         for (let K of [-1, 1]) (from = N.children.length), _((be / 2 - 0.75) * K, 0, 1.75 * (K > 0 ? -1 : 1), 1.15), rtTag("plant " + K, from);
       } else {
-        for (let K = -28; K <= 28; K++) Math.abs(K * 0.2) < rtBankWidth() / 2 + 0.1 || (rtHasStairs() && K * 0.2 > 2.95) ? ee(K % 2 ? U : De, K * 0.2, 3.19, qe, 0.17, 0.46, 0.12) : ee(K % 2 ? U : De, K * 0.2, 1.7, qe, 0.17, 3.4, 0.12);
+        for (let K = -28; K <= 28; K++) Math.abs(K * 0.2 - bx) < rtBankWidth() / 2 + 0.1 || (rtHasStairs() && K * 0.2 > 2.95) ? ee(K % 2 ? U : De, K * 0.2, 3.19, qe, 0.17, 0.46, 0.12) : ee(K % 2 ? U : De, K * 0.2, 1.7, qe, 0.17, 3.4, 0.12);
         rtLiftBank(qe + 0.21) || (Je(-1.5, qe + 0.21), Je(1.5, qe + 0.21)), rtStairs(qe + 0.21);
         for (let K of [-1, 1])
           K < 0 && ee(le, K * 2.99, 1.6, qe + 0.21, 0.06, 3.2, 0.05),
@@ -24066,7 +24070,7 @@ void main() {
         }
         for (let K of [-1, 1]) {
           let from = N.children.length;
-          K < 0 || !rtHasStairs() ? _(K * 4.29, 0, -4.9, 1.6) : _(5.3, 0, -3.45, 1.2);
+          K < 0 || !rtHasStairs() ? _(K * 4.29 + Math.min(0, bx + 0.05), 0, -4.9, 1.6) : _(5.3, 0, -3.45, 1.2);
           rtTag("plant " + K, from), (from = N.children.length), _(K * 5.18, 0, 4.86, 1.3), rtTag("plant door " + K, from);
           for (let pe = 0; pe < 4; pe++) H(K * 2.41, -2 + pe * 1.19, 0.5, 3.4);
         }
@@ -24174,12 +24178,38 @@ void main() {
         (c("moveHint").textContent = rtT(w === 0 || (Se !== "lift" && matchMedia("(pointer:coarse)").matches) ? "hint.look" : Se === "lift" ? "hint.lift" : "hint.walk")),
         Se === "hall" &&
           (c("moveHint").textContent = rtT(Ee < 3 ? "hint.shopDoor" : "hint.flatDoor")),
+        rtUpBar(),
         // the hint: in the lower half, gone after 5 s
         (c("moveHint").hidden = !1),
         clearTimeout(rtHintT),
         (rtHintT = setTimeout(() => (c("moveHint").hidden = !0), 5e3)),
         (i.shadowMap.needsUpdate = !0);
     }
+    // «Подняться на этаж N» (PROMPT_GENPLAN_PODYEZD, PR Б): from the lobby of the entrance to the floor of the chosen apartment,
+    // in front of its door; the corridor's length is the server's estimate (BuildingTourMath, «оценка»). No lifts and no
+    // stairs in the data — no way up is shown.
+    function rtUpBar() {
+      let bar = c("upBar"), tr = rtTour(), T = Ee >= 3 ? Bn(B.charCodeAt(0) - 65, Ee, Ge) : null, can = !!(tr && (tr.liftsPerEntrance > 0 || tr.stairType));
+      if (!bar) return;
+      if (Se === "lobby" && T && can) {
+        bar.hidden = !1, (c("upNote").textContent = ""), (c("upFloor").hidden = !1);
+        c("upFloor").textContent = rtT("up.go", { f: Ee });
+        c("upFloor").onclick = () => { yn("hall"); requestAnimationFrame(() => rtToDoor(String(T.number))); };
+      } else if (Se === "hall" && window.RT && RT.interior && RT.interior.target) {
+        let d = (RT.interior.doors || []).find((q) => q.number === RT.interior.target);
+        bar.hidden = !d, (c("upFloor").hidden = !0);
+        d && (c("upNote").textContent = rtT("up.note", { n: B + "\u2013" + d.number, m: String(Math.round(Math.abs(d.x))).replace(".", ",") }) + (tr && tr.corridorLengthM != null ? " · " + rtT("up.corridor", { m: String(tr.corridorLengthM).replace(".", ",") }) : ""));
+      } else bar.hidden = !0;
+    }
+    // stand in the corridor in front of the door of apartment `number`, looking at it
+    function rtToDoor(number) {
+      let d = window.RT && RT.interior && (RT.interior.doors || []).find((q) => q.number === number);
+      if (!d) return !1;
+      RT.interior.target = number;
+      (u.position.x = d.x * N.scale.x), (u.position.z = -d.side * 0.9 * N.scale.z), (m = d.side > 0 ? Math.PI : 0), (h = -0.06), rtUpBar();
+      return !0;
+    }
+
     function Sa() {
       _s.replaceChildren();
       for (let [w, F] of [
@@ -24517,6 +24547,7 @@ void main() {
       furniture: () => (rtFlat ? { items: rtFlat.items.map((q) => ({ o: q.o, room: q.room, key: q.key, y0: +q.y0.toFixed(2), y1: +q.y1.toFixed(2) })), windows: rtFlat.windows } : null),
       rooms: () => (rtFlat ? rtFlat.rooms.map((q) => ({ i: q.i, key: q.key, free: +(q.free || 0).toFixed(2), seen: +(q.seen || 0).toFixed(2), name: q.name, x: +q.x.toFixed(2), z: +q.z.toFixed(2), yaw: +q.yaw.toFixed(2), clear: +(q.clear || 0).toFixed(2), area: q.area })) : null),
       onScreen: rtOnScreen,
+      toDoor: (n) => rtToDoor(String(n)),
       // the visitor of a test: stand there and look that way
       stand: (x3, z3, yaw, pitch) => { (u.position.x = x3), (u.position.z = z3), (m = yaw), (h = pitch == null ? h : pitch); },
       at: () => ({ x: u.position.x, z: u.position.z }),
@@ -25499,6 +25530,7 @@ varying vec3 wp;varying vec2 tex;
         ? rtShape(mi, rtS.reach(st, ct, rtU(st, ct, Xt).ring, 1.9), It + (ct - 1) * ot - 0.02, It + ct * ot + 0.03)
         : ((mi.scale.x = 3 / an(st, ct, Xt).n), mi.position.set(i.x + an(st, ct, Xt).x, Vn.position.y, i.z + (an(st, ct, Xt).front ? 5.45 : -5.45))),
       on && (Vn.visible = !1),
+      (Ke("entranceGo").hidden = !rtEntranceData(st)),
       (Ke("block").textContent = rtT("block", { c: i.letter })),
       (Ke("level").textContent = ct + " / " + i.n),
       (Ke("levelInput").max = i.n),
@@ -25650,6 +25682,79 @@ varying vec3 wp;varying vec2 tex;
     va(!on), uf(), xa();
   };
   Ke("lobbyAlt").onclick = () => ms("lobby");
+  // «Подъезд» (PROMPT_GENPLAN_PODYEZD, PR Б): the camera comes to the block's entrance (the genplan's «entrance», RT.site), then
+  // into the lobby of the first floor. The lobby is built only now (on the button). No lifts and no stairs in the data — no
+  // button: nothing of it would be honest.
+  function rtEntranceData(i) { let b = window.RT && RT.data && RT.data.blocks && RT.data.blocks["ABC"[i]], tr = b && b.tour; return !!(tr && (tr.liftsPerEntrance > 0 || tr.stairType)); }
+  function rtEntrance() {
+    let i = st < 0 ? 0 : st, blk = rtS && rtS.blocks[i], dr = blk && blk.door;
+    if (!rtEntranceData(i)) return !1;
+    st < 0 && ((st = i), (ct = 3), (Xt = 1));
+    if (dr) pr(Nt(dr.x + dr.nx * 9, 2.1, dr.z + dr.nz * 9), Nt(dr.x, 1.6, dr.z));
+    window.RT && (RT.entering = !0);
+    setTimeout(() => { window.RT && (RT.entering = !1); ms("lobby"); }, dr && !RT_R ? 1250 : 0);
+    return !0;
+  }
+  Ke("entranceGo").onclick = () => rtEntrance();
+  RT.entrance = rtEntrance;
+
+  // «Ход стройки» (PROMPT_GENPLAN_PODYEZD, PR Б): each block as its overall percent from the API (the average of its stages, as
+  // ConstructionService and the CRM's 3D progress): котлован → фундамент → каркас (the floors up to the percent of the frame)
+  // → стены → фасад → двор. What is not built yet stands semi-transparent; the slider shows the phases ahead the same way.
+  var RT_PHASES = [["pit", 0, 10], ["foundation", 10, 20], ["frame", 20, 60], ["walls", 60, 80], ["facade", 80, 95], ["yard", 95, 100]],
+    rtBuildOn = !1, rtBuildAt = null, rtBuildMeshes = [], rtBuildMats = new Map();
+  function rtPhaseOf(p) { let k = RT_PHASES.findIndex((q) => p < q[2]); return k < 0 ? RT_PHASES.length - 1 : k; }
+  function rtGhost(obj, op) {
+    obj.traverse((m) => {
+      if (!m.isMesh || !m.material) return;
+      rtBuildMats.has(m) || rtBuildMats.set(m, m.material);
+      let o = rtBuildMats.get(m);
+      if (op >= 1) { m.material = o; return; }
+      let g = (o.clone ? o.clone() : o); g.transparent = !0; g.opacity = op; g.depthWrite = op > 0.5; m.material = g;
+    });
+  }
+  function rtBuildShow(preview) {
+    rtBuildMeshes.forEach((m) => { Ct.remove(m); m.geometry.dispose(); }), (rtBuildMeshes = []);
+    let out = [];
+    Ft.forEach((F, i) => {
+      let b = RT.data.blocks[F.letter], pr0 = b && b.progress, own = pr0 && pr0.stages && pr0.stages.length ? pr0.overallPercent : null;
+      let p = own == null ? null : preview != null ? Math.max(own, RT_PHASES[preview][1]) : own, tower = Rh["Tower " + F.letter], sk = ya.children[i];
+      if (p == null) { rtGhost(tower, 1), (tower.visible = !0), sk && (sk.count = 0); out.push({ block: F.letter, percent: null }); return; }
+      let ph = rtPhaseOf(p), floors = F.n, frame = ph < 2 ? 0 : ph > 2 ? floors : Math.max(1, Math.round(((p - 20) / 40) * floors));
+      // the tower: hidden as built until the walls (then semi-transparent), whole from the facade; the future — a ghost
+      tower.visible = !0, rtGhost(tower, ph >= 4 ? 1 : ph === 3 ? 0.6 : 0.12);
+      sk && ((sk.count = ph < 2 ? 0 : ph === 2 ? sk.userData.limits[Math.min(frame, sk.userData.limits.length - 1)] : sk.userData.total));
+      ya.visible = !0;
+      // the pit and the foundation: the outline of the first floor in the ground
+      if (rtS && rtS.blocks[i] && ph <= 1) {
+        let ring = rtS.blocks[i].ground, geo = new Wt();
+        geo.setAttribute("position", new qt(window.S.richSite.prism(ring, ph === 0 ? -3 : 0, ph === 0 ? 0.04 : 0.7, { bottom: !0 }), 3)), geo.computeVertexNormals();
+        let mesh = new _t(geo, new Pt({ color: ph === 0 ? 7031625 : 10658466 }));
+        Ct.add(mesh), rtBuildMeshes.push(mesh);
+      }
+      out.push({ block: F.letter, percent: own, shown: p, phase: RT_PHASES[ph][0], frameFloors: frame, floors });
+    });
+    rtBuildAt = { preview, blocks: out }, (Tt.shadowMap.needsUpdate = !0);
+    return rtBuildAt;
+  }
+  function rtBuild(on) {
+    rtBuildOn = on;
+    let btn = Ke("buildMode"), ui = Ke("buildUI");
+    btn.setAttribute("aria-pressed", String(on)), btn.classList.toggle("on", on), (ui.hidden = !on);
+    if (!on) {
+      rtBuildMeshes.forEach((m) => { Ct.remove(m); m.geometry.dispose(); }), (rtBuildMeshes = []);
+      Ft.forEach((F, i) => { rtGhost(Rh["Tower " + F.letter], 1), (Rh["Tower " + F.letter].visible = !0); }), va(!1), (rtBuildAt = null);
+      return null;
+    }
+    va(!1), (ya.visible = !0);
+    let s = rtBuildShow(null);
+    window.RT && RT.onBuild && RT.onBuild(s);
+    return s;
+  }
+  Ke("buildMode").onclick = () => rtBuild(!rtBuildOn);
+  Ke("buildRange").oninput = (e) => { let v = +e.target.value, s = rtBuildShow(v === rtBuildNow() ? null : v); window.RT && RT.onBuild && RT.onBuild(s); };
+  function rtBuildNow() { let ps0 = Ft.map((F) => RT.data.blocks[F.letter] && RT.data.blocks[F.letter].progress).filter((q) => q && q.stages && q.stages.length); return ps0.length ? rtPhaseOf(Math.min(...ps0.map((q) => q.overallPercent))) : 0; }
+  RT.build = { on: (v) => rtBuild(v !== !1), state: () => rtBuildAt, preview: (k) => rtBuildShow(k), now: rtBuildNow, phases: RT_PHASES.map((q) => q[0]) };
   var gi = Hd(Tt, Ct, Qd, St, ht, ga, Jl, (i, e, t) => {
     if (((ct = e), (Xt = t), i === "leave")) {
       Bi(0);
@@ -25954,6 +26059,21 @@ varying vec3 wp;varying vec2 tex;
       let T = number == null || number === "" ? null : Jn(i, f).find((x) => x.number === String(number));
       return An(i, f, T ? T.u : Jn(i, f)[0].u), !!T || number == null || number === "";
     }),
+    // The merge of apartments (PROMPT_PLANHO_GUNOGUN, PR Б): one outline around its apartments — the hull of their floor
+    // polygons (neighbours in a row make a rectangle), two floors high for a two-level one.
+    (RT.highlightMerge = (b, f, slots, levels) => {
+      let i = "ABC".indexOf(b);
+      if (i < 0 || !rtS) return !1;
+      let rings = slots.map((u) => rtU(i, f, u)).filter(Boolean).map((x) => x.ring);
+      if (rings.length !== slots.length) return !1;
+      let pts = [].concat(...rings).slice().sort((p, q) => p.x - q.x || p.z - q.z), cross = (o, a, c) => (a.x - o.x) * (c.z - o.z) - (a.z - o.z) * (c.x - o.x), lo = [], hi = [];
+      for (let p of pts) { for (; lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 1e-6; ) lo.pop(); lo.push(p); }
+      for (let k = pts.length - 1; k >= 0; k--) { let p = pts[k]; for (; hi.length >= 2 && cross(hi[hi.length - 2], hi[hi.length - 1], p) <= 1e-6; ) hi.pop(); hi.push(p); }
+      let ring = lo.slice(0, -1).concat(hi.slice(0, -1)), n = Math.max(1, levels | 0);
+      rtShape(mi, rtS.reach(i, f, ring, 1.9), It + (f - 1) * ot - 0.02, It + (f - 1 + n) * ot + 0.03), (mi.visible = !0);
+      RT.merged = { block: b, floor: f, slots: slots.slice(), levels: n, corners: ring.length };
+      return !0;
+    }),
     (RT.view = (k) => Bi(k)),
     // the frame in a page ↔ the whole screen: the wheel and the place for the card
     (RT.resized = () => { (ht.enableZoom = !RT.embedded), hf(); }),
@@ -25970,7 +26090,8 @@ varying vec3 wp;varying vec2 tex;
       let F = Ft[i];
       if (!F || !F.b) return null;
       let g = window.S.geom,
-        ring = g.place(g.expand(g.footprintOf(F.b.shape, f)), F.b.shape.sitePosition).map((p) => ({ x: p.x - rtS.cx, z: p.y - rtS.cz })),
+        own = g.expand(g.footprintOf(F.b.shape, f)), // in the block's own axes
+        ring = g.place(own, F.b.shape.sitePosition).map((p) => ({ x: p.x - rtS.cx, z: p.y - rtS.cz })),
         M = Rh["Tower " + F.letter].children.find((c) => c.name === "glass"),
         m4 = new at(),
         v = new L(),
@@ -25988,7 +26109,10 @@ varying vec3 wp;varying vec2 tex;
         });
         (far = Math.max(far, best)), n++, e >= 0 && (hit[e] = 1);
       }
-      let long = ring.filter((a, k) => Math.hypot(ring[(k + 1) % ring.length].x - a.x, ring[(k + 1) % ring.length].z - a.z) >= 1.5).length,
+      // the walls of the cores between the wings have no apartments' windows: they are not counted
+      let W = g.wingsOf(F.b.shape, f), xy = (p) => (p.x == null ? p[0] : p.x),
+        core = (k) => { if (!W) return !1; let m = (xy(own[k]) + xy(own[(k + 1) % own.length])) / 2; return m > W.base.coreX - 0.05 && m < W.base.coreX + 2 * W.base.core + 0.05; };
+      let long = ring.filter((a, k) => !core(k) && Math.hypot(ring[(k + 1) % ring.length].x - a.x, ring[(k + 1) % ring.length].z - a.z) >= 1.5).length,
         covered = ring.filter((a, k) => hit[k] && Math.hypot(ring[(k + 1) % ring.length].x - a.x, ring[(k + 1) % ring.length].z - a.z) >= 1.5).length;
       return { panes: n, far: +far.toFixed(3), edges: long, covered };
     }),

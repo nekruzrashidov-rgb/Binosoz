@@ -132,6 +132,7 @@ public static class ContractFields
         new("apartment.block", "Блок", "Блок", "Block"),
         new("apartment.number", "Номер помещения (A-45)", "Рақами бино (A-45)", "Unit number (A-45)"),
         new("apartment.full", "Помещение полностью (Блок A, кв. 45)", "Бино пурра (Блоки A, хонаи 45)", "Unit in full (Block A, apt. 45)"),
+        new("apartments.list", "Все квартиры сделки с площадями (у объединения — каждая)", "Ҳамаи хонаҳои аҳд бо масоҳат (дар якҷоякунӣ — ҳар кадом)", "All the deal's apartments with their areas (each one of a merge)"),
         new("apartment.floor", "Этаж", "Ошёна", "Floor"),
         new("apartment.rooms", "Комнат", "Ҳуҷраҳо", "Rooms"),
         new("apartment.area", "Площадь, м²", "Масоҳат, м²", "Area, m²"),

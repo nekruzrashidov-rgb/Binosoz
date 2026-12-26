@@ -127,16 +127,20 @@
         floorHeight: b.floorHeight == null ? null : b.floorHeight, amenities: b.amenities || [],
         // parking spaces on sale: how many of them are free (the board over the ramp); none in the API — null
         parkingFree: parking.length ? parking.filter((a) => a.status === 'free').length : null,
-        shape: b.footprint ? { footprint: b.footprint, setbacks: b.setbacks, floors: b.floorsCount || b.floors, sitePosition: b.sitePosition || null } : null };
+        shape: b.footprint ? { footprint: b.footprint, setbacks: b.setbacks, wings: b.wings || null, floors: b.floorsCount || b.floors, sitePosition: b.sitePosition || null } : null,
+        // «Ход стройки» (PROMPT_GENPLAN_PODYEZD, PR Б): the stages and the overall percent as the developer keeps them
+        progress: S.api.publicProgress ? await S.api.publicProgress(b.id).catch(() => null) : null };
       units.forEach((a) => {
         if (a.kind === 'parking' || a.floor < 1) return;
         out.units[b.blockCode + '|' + a.floor + '|' + String(a.number)] = { id: a.id, number: a.number, status: a.status, price: a.price > 0 ? a.price : null,
           currency: a.currency, area: a.area > 0 ? a.area : null, rooms: a.rooms, pricePerSqm: a.pricePerSqm > 0 ? a.pricePerSqm : null, kind: a.kind, buildingId: b.id,
-          windows: a.windows, windowSides: a.windowSides, slot: a.planSlot, terraceArea: a.terraceArea > 0 ? a.terraceArea : null, layoutCode: a.layoutCode || null };
+          windows: a.windows, windowSides: a.windowSides, slot: a.planSlot, terraceArea: a.terraceArea > 0 ? a.terraceArea : null, layoutCode: a.layoutCode || null, entrance: a.entrance || null, balconyArea: a.balconyArea || null };
       });
       progress('data', ++step, blocks.length + 1);
     }));
     out.ok = Object.keys(out.units).length > 0;
+    // the merges of apartments the developer allows (PROMPT_PLANHO_GUNOGUN, PR Б): the line on the card, one outline in the scene
+    out.merges = given && given.merges ? given.merges : (await Promise.all(blocks.filter((b) => b.allowMerge).map((b) => (S.api.merges ? S.api.merges(b.id).catch(() => []) : [])))).flat();
     // the site plan (boundary and the yard's zones) for the places of the blocks and the yard — RT.site (rich-site.js)
     if (given && given.sitePlan !== undefined) out.sitePlan = given.sitePlan || null;
     else try { const brand = S.api.publicBrand ? await S.api.publicBrand() : null; out.sitePlan = brand && brand.sitePlan ? brand.sitePlan : null; } catch (e) { out.sitePlan = null; }
@@ -156,7 +160,7 @@
     // The data can be late: the scene does not wait for it (RT.onData repaints when it comes).
     RT.data = { ok: false, blocks: {}, units: {}, rate: null, pending: true };
     const dataP = loadData().catch(() => ({ ok: false, blocks: {}, units: {}, rate: null })).then((d) => {
-      RT.data = d; progress('data', 1, 1);
+      RT.data = d; progress('data', 1, 1); syncBuild();
       document.body.classList.toggle('rt-nodata', !d.ok);
       if (RT.onData) RT.onData(d);
       goQuery();
@@ -184,15 +188,66 @@
     document.body.append(s);
   }
   // The scene is built: hide the loader. A film link (?film=1) starts the film tour.
+  // The card's line «Можно объединить с № …» and «Посмотреть объединение» (one outline around the merge in the scene).
+  function mergeNote(p) {
+    const box = $('mergeNote'); if (!box) return;
+    const list = p && p.id ? ((RT.data && RT.data.merges) || []).filter((m) => m.apartments.some((x) => x.id === p.id)) : [];
+    box.hidden = !list.length; box.replaceChildren();
+    list.forEach((m) => {
+      const others = m.apartments.filter((x) => x.id !== p.id).map((x) => x.number).join(', ');
+      const line = document.createElement('p'); line.textContent = S.t(m.kind === 'Vertical' ? 'merge.canWithUp' : 'merge.canWith', { n: others });
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'rt-act'; btn.textContent = S.t('merge.view');
+      btn.addEventListener('click', () => { RT.highlightMerge(m.blockCode, m.apartments[0].floor, m.kind === 'Vertical' ? [m.apartments[0].planSlot] : m.apartments.map((x) => x.planSlot), m.kind === 'Vertical' ? 2 : 1); });
+      box.append(line, btn);
+    });
+  }
+  RT.mergeNote = mergeNote;
+
+  // The panel of «Ход стройки»: the percent of each block from the API («Мы здесь — NN %»), the date of the last photo, the
+  // phase of the slider (a phase ahead — «будет»), the stages; the photos only for those the server shows them to.
+  function buildPanel(s) {
+    if (!s) return;
+    const blocks = (RT.data && RT.data.blocks) || {};
+    $('buildHead').textContent = t('build.title');
+    $('buildNow').replaceChildren(...s.blocks.map((x) => {
+      const p = blocks[x.block] && blocks[x.block].progress, li = document.createElement('span');
+      li.className = 'rt-build-now';
+      li.textContent = x.percent == null ? t('build.none', { b: x.block })
+        : t('build.now', { b: x.block, p: x.percent }) + (p && p.lastPhotoAt ? ' · ' + t('build.photo', { d: new Date(p.lastPhotoAt).toLocaleDateString('ru-RU') }) : '');
+      return li;
+    }));
+    const now = RT.build.now(), k = s.preview == null ? now : s.preview, range = $('buildRange');
+    if (+range.value !== k) range.value = String(k);
+    $('buildPhase').textContent = t('build.phase.' + RT.build.phases[k]) + (s.preview != null && s.preview > now ? ' — ' + t('build.future') : '');
+    const first = Object.keys(blocks).sort().map((c) => ({ c, p: blocks[c].progress })).find((x) => x.p && x.p.stages && x.p.stages.length);
+    $('buildStages').replaceChildren(...(first ? first.p.stages.map((st) => { const li = document.createElement('li'); li.textContent = st.name + ' — ' + st.percent + ' %'; return li; }) : []));
+    // the photos: the stages with photos are the buyers' with a deal in the house and the staff's (the server decides)
+    const box = $('buildPhotos');
+    if (first && S.api.isAuthed && S.api.stages && !box.dataset.loaded) {
+      box.dataset.loaded = '1';
+      S.api.stages(blocks[first.c].id).then((list) => {
+        const photos = list.flatMap((st) => st.photos.map((ph) => Object.assign({ stage: st.title }, ph))).filter((ph) => ph.url).slice(0, 12);
+        box.replaceChildren(...photos.map((ph) => { const f = document.createElement('figure'), img = document.createElement('img'), cap = document.createElement('figcaption');
+          img.src = ph.url; img.alt = ph.caption || ph.stage; img.loading = 'lazy'; cap.textContent = (ph.takenAt ? new Date(ph.takenAt).toLocaleDateString('ru-RU') + ' · ' : '') + (ph.caption || ph.stage); f.append(img, cap); return f; }));
+        box.hidden = !photos.length;
+      }).catch(() => { box.hidden = true; });
+    }
+  }
+  RT.onBuild = buildPanel;
+  // «Ход стройки» only when the API has stages of at least one block (the data may come after the scene)
+  function syncBuild() { const bm = $('buildMode'); if (bm) bm.hidden = !Object.values((RT.data && RT.data.blocks) || {}).some((b) => b.progress && b.progress.stages && b.progress.stages.length); }
+
   RT.ready = function () {
     if (failed) return;
+    syncBuild();
+    { const was = RT.onPick; RT.onPick = (p) => { mergeNote(p); if (was) was(p); }; }
     progress('bundle', 1, 1); progress('sky', 1, 1);
     $('wait').hidden = true;
     document.body.classList.add('rt-ready');
     goQuery();
     if (RT.embedded) {
       const quiet = (fn) => { const was = RT.onPick; RT.onPick = null; try { return fn(); } finally { RT.onPick = was; } };
-      RT.onPick = (p) => { if (host) host.select(p); };
+      RT.onPick = (p) => { mergeNote(p); if (host) host.select(p); };
       RT.embed = {
         time: (k) => RT.time(k),
         zoom: (k) => RT.zoom(k),

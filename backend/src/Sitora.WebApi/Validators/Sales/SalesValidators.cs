@@ -41,7 +41,7 @@ public class CreateDealRequestValidator : AbstractValidator<CreateDealRequest>
 {
     public CreateDealRequestValidator()
     {
-        RuleFor(x => x.ApartmentId).NotEmpty().WithMessage("Укажите квартиру");
+        RuleFor(x => x.ApartmentId).NotEmpty().When(x => x.MergeId is null).WithMessage("Укажите квартиру"); // у объединения — его первая квартира
         RuleFor(x => x.CustomerId).NotEmpty().WithMessage("Укажите клиента");
         RuleFor(x => x.Stage).IsInEnum();
         RuleFor(x => x.Currency).IsInEnum();

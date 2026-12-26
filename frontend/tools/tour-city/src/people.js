@@ -34,7 +34,7 @@ export class Walkers {
   makePlaces() {
     // a door or a shop: in the block's frame (lx — along the facade, lz — out of the door; lin — where one is inside)
     const door = (b, lx, lz, lin, w, kind) => { const [x, z] = toWorld(b, lx, lz); return { x, z, b, lx, lz, lin, w, kind }; };
-    const p = []; for (const b of BLOCKS) { p.push(door(b, 0, 14.3, -2.1, 3, 'door')); if (this.shops) for (const s of [-1, 1]) p.push(door(b, s * 9, 12.9, 7.1, 1.8, 'shop')); }
+    const p = []; for (const b of BLOCKS) { p.push(door(b, 0, 14.3, -2.1, 3, 'door')); if (this.shops) for (const s of b.shops) p.push(door(b, s.x, 12.9 + s.dz, 7.1 + s.dz, 1.8, 'shop')); }
     // the far pavements beyond the streets, the plaza's sides and a few places to stand in the yard (only on free ground)
     const fx = PLAZA.x - 3, fz = ROAD.z + 9, sx = PLAZA.x - 2.5;
     p.push({ x: STOP.x - 3.4, z: STOP.z + 0.2, w: 9, kind: 'stop' }, { x: fx, z: fz, w: 1.2 }, { x: -fx, z: fz, w: 1.2 }, { x: fx, z: -fz, w: 1 }, { x: -fx, z: -fz, w: 1 }, { x: sx, z: 0, w: 1 }, { x: -sx, z: 4, w: 1 });

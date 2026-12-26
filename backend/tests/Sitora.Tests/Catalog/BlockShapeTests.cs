@@ -39,7 +39,7 @@ public class BlockShapeTests(SitoraApiFactory factory) : IClassFixture<SitoraApi
     private static async Task<string> CodeAsync(HttpResponseMessage r) => (await ErrorAsync(r)).Code;
 
     [Fact]
-    public async Task Seed_Creates3Blocks_22_20_20_Rectangles_AtLeast20mApart_WithSitePlan()
+    public async Task Seed_Creates3Blocks_22_20_20_TwoWings_AtLeast25mApart_InsideTheSite()
     {
         // (другой тест класса меняет порядок блоков — по букве)
         var blocks = (await BlocksAsync()).OrderBy(b => b.BlockCode, StringComparer.Ordinal).ToList();
@@ -47,24 +47,22 @@ public class BlockShapeTests(SitoraApiFactory factory) : IClassFixture<SitoraApi
         Assert.Equal([22, 20, 20], blocks.Select(b => b.FloorsCount));
         foreach (var b in blocks)
         {
-            // Форма — простая (решение владельца 24.12): прямоугольник 16 м в глубину, без скруглений — коридорная секция.
-            Assert.Equal(4, b.Footprint!.Count);
+            // Форма «Мавҷ» (решение владельца 25.12): два крыла 16 м в глубину, правое на 5 м глубже во двор, между ними ядро.
+            Assert.Equal(12, b.Footprint!.Count);
             Assert.DoesNotContain(b.Footprint, p => p.Length > 2);
-            Assert.NotNull(PlanGenerator.Section(b.Footprint, [50, 50], false));
+            Assert.NotNull(b.Wings);
+            Assert.Equal(21, b.Footprint.Max(p => p[1]) - b.Footprint.Min(p => p[1]), 6);
             Assert.True(PlanGeometry.IsSimple(PlanGeometry.Vertices(b.Footprint)), b.BlockCode);
-            // Уступ — на последнем этаже (пентхаусы), внутри контура.
+            // Уступ — на последнем этаже (пентхаусы): короче с торцов, на 1 м глубже — стоит на плите.
             var top = Assert.Single(b.Setbacks!);
             Assert.Equal(b.FloorsCount, top.FromFloor);
-            Assert.True(PlanGeometry.Inside(PlanGeometry.Expand(b.Footprint), PlanGeometry.Expand(top.Footprint), 0.05));
+            Assert.True(PlanGeometry.Inside(PlanGeometry.OffsetInward(PlanGeometry.Expand(b.Footprint), -1), PlanGeometry.Expand(top.Footprint), 0.05));
             Assert.Contains("концепт", b.Description, StringComparison.OrdinalIgnoreCase);
         }
         var gaps = new[] { (0, 1), (1, 2), (0, 2) }.Select(p => PlanGeometry.Distance(Placed(blocks[p.Item1]), Placed(blocks[p.Item2]))).ToList();
-        Assert.All(gaps, g => Assert.True(g >= 20, $"разрыв {g:0.0} м"));
-        // «Бок о бок»: соседние блоки — с разрывом 24–30 м.
-        Assert.InRange(gaps[0], 24, 30);
-        Assert.InRange(gaps[1], 24, 30);
+        Assert.All(gaps, g => Assert.True(g >= 25, $"разрыв {g:0.0} м"));
 
-        var brand = await factory.CreateClient().GetFromJsonAsync<JsonElement>("/api/v1/public/brand?slug=nekruz");
+        var brand = await factory.CreateClient().GetFromJsonAsync<JsonElement>("/api/v1/public/brand?slug=nekruz&fresh=seed");
         var zones = brand.GetProperty("sitePlan").GetProperty("zones").EnumerateArray().Select(z => z.GetProperty("kind").GetString()).ToList();
         Assert.Contains("playground", zones);
         Assert.Contains("football_field", zones);
@@ -99,12 +97,12 @@ public class BlockShapeTests(SitoraApiFactory factory) : IClassFixture<SitoraApi
         object Shape(double x, double y, List<BuildingSetback>? setbacks = null) =>
             new { blockCode = "B", sortOrder = 2, footprint = b.Footprint, sitePosition = new { x, y, rotationDeg = 0 }, setbacks = setbacks ?? b.Setbacks };
 
-        // На месте блока A — пересечение.
+        // На месте двора блока A — пересечение.
         var overlap = await content.PutAsJsonAsync($"/api/v1/buildings/{b.Id}/shape", Shape(-80, -40));
         Assert.Equal(HttpStatusCode.BadRequest, overlap.StatusCode);
         Assert.Equal("blocks_overlap", await CodeAsync(overlap));
         // В 10 м от блока A — меньше 20 м.
-        var close = await content.PutAsJsonAsync($"/api/v1/buildings/{b.Id}/shape", Shape(-46.8, -40));
+        var close = await content.PutAsJsonAsync($"/api/v1/buildings/{b.Id}/shape", Shape(-51.36, b.SitePosition!.Y));
         Assert.Equal(HttpStatusCode.BadRequest, close.StatusCode);
         var (closeCode, closeDetail) = await ErrorAsync(close);
         Assert.Equal("blocks_too_close", closeCode);
@@ -139,19 +137,24 @@ public class BlockShapeTests(SitoraApiFactory factory) : IClassFixture<SitoraApi
         Assert.Equal("C", guest.GetProperty("blockCode").GetString());
         Assert.Equal(7, guest.GetProperty("sortOrder").GetInt32());
         Assert.Equal(c.SitePosition.X + 5, guest.GetProperty("sitePosition").GetProperty("x").GetDouble());
-        Assert.Equal(4, guest.GetProperty("footprint").GetArrayLength());
+        Assert.Equal(12, guest.GetProperty("footprint").GetArrayLength());
+        Assert.Equal(3, guest.GetProperty("wings").GetProperty("floors").GetArrayLength()); // контур тот же — раскладка крыльев осталась
         Assert.True(await factory.WithDbAsync(db => db.AuditLogs.AnyAsync(a => a.EntityId == c.Id && a.Action == "ShapeUpdated")));
 
         Assert.Equal(HttpStatusCode.OK, (await content.PutAsJsonAsync($"/api/v1/buildings/{c.Id}/shape", new { blockCode = "C" })).StatusCode);
         var plain = await factory.CreateClient().GetFromJsonAsync<JsonElement>($"/api/v1/buildings/{c.Id}");
         Assert.False(plain.TryGetProperty("footprint", out _));
         Assert.False(plain.TryGetProperty("sitePosition", out _));
+        Assert.False(plain.TryGetProperty("wings", out _)); // без контура раскладки нет
 
-        // блок C — как был: другие тесты класса смотрят на форму сида
-        Assert.Equal(HttpStatusCode.OK, (await content.PutAsJsonAsync($"/api/v1/buildings/{c.Id}/shape", new
+        // блок C — как был (раскладку крыльев форма не присылает): другие тесты класса смотрят на форму сида
+        await factory.WithDbAsync(async db =>
         {
-            blockCode = "C", sortOrder = c.SortOrder, footprint = c.Footprint, sitePosition = c.SitePosition, setbacks = c.Setbacks
-        })).StatusCode);
+            var x = await db.Buildings.FirstAsync(q => q.Id == c.Id);
+            (x.SortOrder, x.Footprint, x.SitePosition, x.Setbacks, x.Wings) = (c.SortOrder, c.Footprint, c.SitePosition, c.Setbacks, c.Wings);
+            await db.SaveChangesAsync();
+            return 0;
+        });
     }
 
     [Fact]
@@ -164,15 +167,24 @@ public class BlockShapeTests(SitoraApiFactory factory) : IClassFixture<SitoraApi
         });
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
         Assert.Equal("unknown_site_zone", await CodeAsync(bad));
-        var ok = await admin.PutAsJsonAsync("/api/v1/owner/site-plan", new
+        // план участка сида нужен другим тестам: возвращаем как был
+        var before = await factory.WithDbAsync(db => db.Organizations.Where(o => o.Id == Organization.DefaultId).Select(o => o.SitePlan).FirstAsync());
+        try
         {
-            boundary = new[] { new[] { 0d, 0 }, [100, 0], [100, 80], [0, 80] }, zones = new[] { new { kind = "playground", polygon = new[] { new[] { 1d, 1 }, [15, 1], [15, 12], [1, 12] } } }
-        });
-        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
-        var brand = await factory.CreateClient().GetFromJsonAsync<JsonElement>("/api/v1/public/brand?slug=nekruz");
-        Assert.Equal(4, brand.GetProperty("sitePlan").GetProperty("boundary").GetArrayLength());
-        Assert.True(await factory.WithDbAsync(db => db.AuditLogs.AnyAsync(a => a.Action == "SitePlanUpdated")));
-        Assert.Equal(HttpStatusCode.Forbidden, (await (await factory.CreateContentClientAsync()).PutAsJsonAsync("/api/v1/owner/site-plan", new { })).StatusCode);
+            var ok = await admin.PutAsJsonAsync("/api/v1/owner/site-plan", new
+            {
+                boundary = new[] { new[] { 0d, 0 }, [100, 0], [100, 80], [0, 80] }, zones = new[] { new { kind = "playground", polygon = new[] { new[] { 1d, 1 }, [15, 1], [15, 12], [1, 12] } } }
+            });
+            Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+            var brand = await factory.CreateClient().GetFromJsonAsync<JsonElement>("/api/v1/public/brand?slug=nekruz");
+            Assert.Equal(4, brand.GetProperty("sitePlan").GetProperty("boundary").GetArrayLength());
+            Assert.True(await factory.WithDbAsync(db => db.AuditLogs.AnyAsync(a => a.Action == "SitePlanUpdated")));
+            Assert.Equal(HttpStatusCode.Forbidden, (await (await factory.CreateContentClientAsync()).PutAsJsonAsync("/api/v1/owner/site-plan", new { })).StatusCode);
+        }
+        finally
+        {
+            await factory.WithDbAsync(async db => { var o = await db.Organizations.FirstAsync(x => x.Id == Organization.DefaultId); o.SitePlan = before; await db.SaveChangesAsync(); return 0; });
+        }
     }
 
     [Fact]

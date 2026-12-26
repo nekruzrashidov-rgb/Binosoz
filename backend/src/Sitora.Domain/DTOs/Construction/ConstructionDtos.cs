@@ -17,7 +17,8 @@ public record BuildingProgressResponse(Guid BuildingId, int OverallPercent, IRea
 
 // Для публичного сайта: только названия этапов и проценты, без фото (фото стройки видят покупатели и сотрудники).
 public record PublicStageResponse(string Name, int Percent, DateTime UpdatedAt);
-public record PublicProgressResponse(int OverallPercent, IReadOnlyList<PublicStageResponse> Stages);
+// LastPhotoAt — дата последнего фото стройки (само фото — только покупателям со сделкой и сотрудникам); фото нет — null.
+public record PublicProgressResponse(int OverallPercent, IReadOnlyList<PublicStageResponse> Stages, DateTime? LastPhotoAt = null);
 
 public record SaveStageRequest(string Name, int Percent, int SortOrder);
 

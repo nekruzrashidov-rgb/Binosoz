@@ -75,37 +75,7 @@ public class BookingService(
             if (!isStaff)
                 booking.ClientIp = await CheckGuestLimitAsync(ct);
 
-            if (request.CustomerId is { } customerId)
-            {
-                var customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == customerId, ct)
-                    ?? throw new NotFoundException("Клиент не найден");
-                if (customer.OrganizationId != place.OrganizationId)
-                    throw new BusinessRuleException("Клиент и квартира принадлежат разным застройщикам");
-                booking.CustomerId = customer.Id;
-                SetHomeBuilding(customer, place.BuildingId, place.OrganizationId);
-                (clientName, clientPhone) = (customer.FullName, customer.Phone);
-            }
-            else
-            {
-                var lead = await FindOrCreateLeadAsync(request, apartment.Id, place.BuildingId, place.OrganizationId, isStaff, ct);
-                booking.LeadId = lead.Id;
-                (clientName, clientPhone) = (lead.Name, lead.Phone);
-                // Покупатель бронирует на сайте под своим входом: бронь — и его карточки у этого застройщика, чтобы кабинет
-                // её показал (а не «У вас пока нет брони») и пришло уведомление покупателю. Заявка для менеджера остаётся.
-                if (!isStaff && currentUser.IsInRole(RoleNames.Customer) && currentUser.UserId is { } userId)
-                {
-                    var card = await db.Customers.IgnoreQueryFilters()
-                        .Where(c => c.UserId == userId && c.OrganizationId == place.OrganizationId)
-                        .OrderBy(c => c.CreatedAt).FirstOrDefaultAsync(ct);
-                    if (card is not null)
-                    {
-                        if (await db.Bookings.AnyAsync(b => b.CustomerId == card.Id && b.Status == BookingStatus.Active && b.ExpiresAt > now, ct))
-                            throw new ConflictException(OneActivePerBuyer);
-                        booking.CustomerId = card.Id;
-                        SetHomeBuilding(card, place.BuildingId, place.OrganizationId);
-                    }
-                }
-            }
+            (clientName, clientPhone) = await AttachClientAsync(booking, request, apartment.Id, place.BuildingId, place.OrganizationId, isStaff, now, ct);
 
             apartment.Book();
             db.Bookings.Add(booking);
@@ -128,10 +98,65 @@ public class BookingService(
         return await ResponseAsync(booking, apartment, ct);
     }
 
+    public const string MergeUnitBusy = "Одна из квартир объединения уже забронирована или продана";
+
+    // Бронь объединения квартир (PROMPT_PLANHO_GUNOGUN, PR Б): одна бронь на все его квартиры. Все квартиры блокируются в
+    // одной транзакции (SELECT FOR UPDATE, по порядку Id); хоть одна не свободна — 409 merge_unit_busy, ничего не меняется.
+    // Статус каждой квартиры меняет только Apartment.Book(); запись в AuditLog — по каждой.
+    public async Task<BookingResponse> CreateForMergeAsync(Guid mergeId, CreateBookingRequest request, CancellationToken ct = default)
+    {
+        var isStaff = currentUser.IsInRole(RoleNames.Manager) || currentUser.IsLeader;
+        if (request.CustomerId is not null && !isStaff)
+            throw new ForbiddenException("Бронировать на клиента может только менеджер");
+        var publicOnly = currentUser.OrganizationId is null || currentUser.IsInRole(RoleNames.Customer);
+        var merge = await db.ApartmentMerges.AsNoTracking()
+                        .Where(m => m.Id == mergeId && m.Building.AllowMerge && m.Building.Organization.IsActive && (!publicOnly || m.Building.IsPublished))
+                        .Select(m => new { m.Id, m.ApartmentIds, m.BuildingId, m.Building.OrganizationId, m.Building.Organization.Documents.BookingHours })
+                        .FirstOrDefaultAsync(ct)
+                    ?? throw new NotFoundException(MergeService.MergeNotFound);
+        await MergeService.EnsureNeighboursAsync(db, await db.ApartmentMerges.AsNoTracking().FirstAsync(m => m.Id == mergeId, ct), ct);
+
+        var now = Now;
+        Booking booking;
+        List<Apartment> apartments;
+        string clientName, clientPhone;
+        await using (var transaction = await db.Database.BeginTransactionAsync(ct))
+        {
+            apartments = await db.LockApartmentsAsync(merge.ApartmentIds, ct);
+            if (apartments.Count != merge.ApartmentIds.Count || apartments.Any(a => a.Status != ApartmentStatus.Free))
+                throw new ConflictException(MergeUnitBusy);
+            var primaryId = merge.ApartmentIds[0];
+            booking = new Booking { ApartmentId = primaryId, MergeId = merge.Id, ExpiresAt = now.Add(Booking.DurationFor(merge.BookingHours)) };
+            if (!isStaff)
+                booking.ClientIp = await CheckGuestLimitAsync(ct);
+            (clientName, clientPhone) = await AttachClientAsync(booking, request, primaryId, merge.BuildingId, merge.OrganizationId, isStaff, now, ct);
+            foreach (var apartment in apartments)
+            {
+                apartment.Book();
+                audit.Record(nameof(Apartment), apartment.Id, "StatusChanged", new { Status = ApartmentStatus.Free }, new { apartment.Status, MergeId = merge.Id }, merge.OrganizationId);
+            }
+            db.Bookings.Add(booking);
+            audit.Record(nameof(Booking), booking.Id, "Created", null, Snapshot(booking), merge.OrganizationId);
+            await SaveAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+
+        await cache.InvalidateAsync(ct);
+        var primary = apartments.Single(a => a.Id == booking.ApartmentId);
+        var block = await BlockCodeAsync(primary.Id, ct);
+        var numbers = string.Join(", ", merge.ApartmentIds.Select(id => apartments.Single(a => a.Id == id)).Select(a => UnitNames.Full(block, a.Kind, a.Number)));
+        await NotifyAsync($"Новая бронь объединения{(isStaff ? "" : " с сайта")}: {clientName}, {clientPhone}, {numbers}, " +
+                          $"до {booking.ExpiresAt.Add(DushanbeOffset):dd.MM.yyyy HH:mm} (Душанбе)", ct);
+        await telegram.BookingCreatedAsync(booking.Id, ct);
+        await buyers.BookingCreatedAsync(booking.Id, ct);
+        await documents.AutoBookingConfirmationAsync(booking.Id, ct);
+        return await ResponseAsync(booking, primary, ct);
+    }
+
     public async Task<BookingResponse> ExtendAsync(Guid id, CancellationToken ct = default)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var (booking, apartment) = await LoadForUpdateAsync(id, ct);
+        var (booking, apartment, _) = await LoadForUpdateAsync(id, ct);
 
         var before = Snapshot(booking);
         var hours = await db.Apartments.IgnoreQueryFilters().Where(a => a.Id == apartment.Id)
@@ -148,14 +173,12 @@ public class BookingService(
     {
         await using (var transaction = await db.Database.BeginTransactionAsync(ct))
         {
-            var (booking, apartment) = await LoadForUpdateAsync(id, ct);
+            var (booking, apartment, all) = await LoadForUpdateAsync(id, ct);
 
             var before = Snapshot(booking);
             booking.Cancel(reason.Trim());
-            apartment.ReleaseBooking();
+            Release(all, null);
             audit.Record(nameof(Booking), booking.Id, "Cancelled", before, Snapshot(booking));
-            audit.Record(nameof(Apartment), apartment.Id, "StatusChanged",
-                new { Status = ApartmentStatus.Booked }, new { apartment.Status });
 
             await SaveAsync(ct);
             await transaction.CommitAsync(ct);
@@ -197,7 +220,7 @@ public class BookingService(
     private async Task<bool> TryExpireAsync(Guid id, DateTime now, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var (booking, apartment) = await LoadForUpdateAsync(id, ct);
+        var (booking, _, all) = await LoadForUpdateAsync(id, ct);
 
         // Пока ждали блокировку, бронь могли продлить, отменить или превратить в сделку.
         if (booking.Status != BookingStatus.Active || booking.ExpiresAt > now)
@@ -205,10 +228,8 @@ public class BookingService(
 
         var before = Snapshot(booking);
         booking.Expire();
-        apartment.ReleaseBooking();
+        Release(all, null);
         audit.Record(nameof(Booking), booking.Id, "Expired", before, Snapshot(booking));
-        audit.Record(nameof(Apartment), apartment.Id, "StatusChanged",
-            new { Status = ApartmentStatus.Booked }, new { apartment.Status });
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -221,13 +242,51 @@ public class BookingService(
             .FirstOrDefaultAsync(b => b.ApartmentId == apartment.Id && b.Status == BookingStatus.Active, ct);
         if (stale is null || stale.ExpiresAt > now)
             return false;
+        // У брони объединения квартиры освобождаются все (остальные блокируются здесь же, по порядку Id).
+        var all = stale.MergeId is { } mid
+            ? await db.LockApartmentsAsync(await db.ApartmentMerges.IgnoreQueryFilters().Where(m => m.Id == mid).Select(m => m.ApartmentIds).FirstAsync(ct), ct)
+            : [apartment];
         var before = Snapshot(stale);
         stale.Expire();
-        apartment.ReleaseBooking();
+        Release(all.Select(a => a.Id == apartment.Id ? apartment : a).ToList(), organizationId);
         audit.Record(nameof(Booking), stale.Id, "Expired", before, Snapshot(stale), organizationId);
-        audit.Record(nameof(Apartment), apartment.Id, "StatusChanged",
-            new { Status = ApartmentStatus.Booked }, new { apartment.Status }, organizationId);
         return true;
+    }
+
+    // Клиент брони: карточка клиента (менеджер) или заявка гостя; покупатель под своим входом — ещё и его карточка.
+    private async Task<(string Name, string Phone)> AttachClientAsync(Booking booking, CreateBookingRequest request, Guid apartmentId, Guid buildingId,
+        Guid organizationId, bool isStaff, DateTime now, CancellationToken ct)
+    {
+        if (request.CustomerId is { } customerId)
+        {
+            var customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == customerId, ct)
+                ?? throw new NotFoundException("Клиент не найден");
+            if (customer.OrganizationId != organizationId)
+                throw new BusinessRuleException("Клиент и квартира принадлежат разным застройщикам");
+            booking.CustomerId = customer.Id;
+            SetHomeBuilding(customer, buildingId, organizationId);
+            return (customer.FullName, customer.Phone);
+        }
+        {
+            var lead = await FindOrCreateLeadAsync(request, apartmentId, buildingId, organizationId, isStaff, ct);
+            booking.LeadId = lead.Id;
+            // Покупатель бронирует на сайте под своим входом: бронь — и его карточки у этого застройщика, чтобы кабинет
+            // её показал (а не «У вас пока нет брони») и пришло уведомление покупателю. Заявка для менеджера остаётся.
+            if (!isStaff && currentUser.IsInRole(RoleNames.Customer) && currentUser.UserId is { } userId)
+            {
+                var card = await db.Customers.IgnoreQueryFilters()
+                    .Where(c => c.UserId == userId && c.OrganizationId == organizationId)
+                    .OrderBy(c => c.CreatedAt).FirstOrDefaultAsync(ct);
+                if (card is not null)
+                {
+                    if (await db.Bookings.AnyAsync(b => b.CustomerId == card.Id && b.Status == BookingStatus.Active && b.ExpiresAt > now, ct))
+                        throw new ConflictException(OneActivePerBuyer);
+                    booking.CustomerId = card.Id;
+                    SetHomeBuilding(card, buildingId, organizationId);
+                }
+            }
+            return (lead.Name, lead.Phone);
+        }
     }
 
     // Дом клиента становится известен с первой бронью: клиент перестаёт быть «ничьим» и виден по правилу домов.
@@ -295,15 +354,28 @@ public class BookingService(
         return lead;
     }
 
-    private async Task<(Booking Booking, Apartment Apartment)> LoadForUpdateAsync(Guid id, CancellationToken ct)
+    // Бронь под блокировкой её квартир: у брони объединения — всех, по порядку Id.
+    private async Task<(Booking Booking, Apartment Apartment, List<Apartment> All)> LoadForUpdateAsync(Guid id, CancellationToken ct)
     {
-        var apartmentId = await db.Bookings.Where(b => b.Id == id).Select(b => (Guid?)b.ApartmentId).FirstOrDefaultAsync(ct)
+        var head = await db.Bookings.Where(b => b.Id == id).Select(b => new { b.ApartmentId, b.MergeId }).FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Бронь не найдена");
-
-        var apartment = await db.LockApartmentAsync(apartmentId, ct);
-        // Читаем бронь уже под блокировкой квартиры, чтобы видеть последнее состояние.
+        var ids = head.MergeId is { } mid
+            ? await db.ApartmentMerges.IgnoreQueryFilters().Where(m => m.Id == mid).Select(m => m.ApartmentIds).FirstAsync(ct)
+            : [head.ApartmentId];
+        var all = await db.LockApartmentsAsync(ids, ct);
+        // Читаем бронь уже под блокировкой квартир, чтобы видеть последнее состояние.
         var booking = await db.Bookings.SingleAsync(b => b.Id == id, ct);
-        return (booking, apartment);
+        return (booking, all.Single(a => a.Id == head.ApartmentId), all);
+    }
+
+    // Квартиры снятой брони снова свободны (только Apartment.ReleaseBooking), запись в AuditLog по каждой.
+    private void Release(IReadOnlyList<Apartment> apartments, Guid? organizationId)
+    {
+        foreach (var a in apartments)
+        {
+            a.ReleaseBooking();
+            audit.Record(nameof(Apartment), a.Id, "StatusChanged", new { Status = ApartmentStatus.Booked }, new { a.Status }, organizationId);
+        }
     }
 
     private async Task SaveAsync(CancellationToken ct)
@@ -332,11 +404,11 @@ public class BookingService(
 
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 
-    private static object Snapshot(Booking b) => new { b.ApartmentId, b.CustomerId, b.LeadId, b.ExpiresAt, b.Status, b.CancelReason };
+    private static object Snapshot(Booking b) => new { b.ApartmentId, b.MergeId, b.CustomerId, b.LeadId, b.ExpiresAt, b.Status, b.CancelReason };
 
     private Task<string?> BlockCodeAsync(Guid apartmentId, CancellationToken ct) =>
         db.Apartments.AsNoTracking().Where(a => a.Id == apartmentId).Select(a => a.Floor.Building.BlockCode).FirstOrDefaultAsync(ct);
 
     private async Task<BookingResponse> ResponseAsync(Booking b, Apartment a, CancellationToken ct) =>
-        new(b.Id, b.ApartmentId, a.Number, b.CustomerId, b.LeadId, b.ExpiresAt, b.Status, b.CreatedAt, await BlockCodeAsync(a.Id, ct), a.Kind);
+        new(b.Id, b.ApartmentId, a.Number, b.CustomerId, b.LeadId, b.ExpiresAt, b.Status, b.CreatedAt, await BlockCodeAsync(a.Id, ct), a.Kind, b.MergeId);
 }

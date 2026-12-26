@@ -174,6 +174,9 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
+                    b.Property<int?>("Entrance")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("FloorId")
                         .HasColumnType("uuid");
 
@@ -248,6 +251,51 @@ namespace Sitora.Infrastructure.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_Apartments_PlanSlot", "\"PlanSlot\" BETWEEN 0 AND 99");
                         });
+                });
+
+            modelBuilder.Entity("Sitora.Domain.Entities.ApartmentMerge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Adjustment")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("AdjustmentReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.PrimitiveCollection<List<Guid>>("ApartmentIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.Property<Guid>("BuildingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<double?>("StairX")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("StairY")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BuildingId");
+
+                    b.ToTable("ApartmentMerges", (string)null);
                 });
 
             modelBuilder.Entity("Sitora.Domain.Entities.AppUser", b =>
@@ -446,6 +494,9 @@ namespace Sitora.Infrastructure.Data.Migrations
                     b.Property<Guid?>("LeadId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("MergeId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -486,6 +537,9 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
+
+                    b.Property<bool>("AllowMerge")
+                        .HasColumnType("boolean");
 
                     b.PrimitiveCollection<List<string>>("Amenities")
                         .IsRequired()
@@ -667,6 +721,9 @@ namespace Sitora.Infrastructure.Data.Migrations
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Wings")
+                        .HasColumnType("jsonb");
 
                     b.HasKey("Id");
 
@@ -1187,6 +1244,9 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(500)");
 
                     b.Property<Guid>("ManagerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("MergeId")
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("Price")
@@ -2742,6 +2802,17 @@ namespace Sitora.Infrastructure.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Floor");
+                });
+
+            modelBuilder.Entity("Sitora.Domain.Entities.ApartmentMerge", b =>
+                {
+                    b.HasOne("Sitora.Domain.Entities.Building", "Building")
+                        .WithMany()
+                        .HasForeignKey("BuildingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Building");
                 });
 
             modelBuilder.Entity("Sitora.Domain.Entities.AppUser", b =>

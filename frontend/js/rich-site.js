@@ -120,20 +120,23 @@
         const score = dot * 30 + Math.min(e.L, 24);
         if (!best || score > best.score) best = { score, e };
       }
-      let e = best ? best.e : edges(blk.ground)[0], at = null;
+      let e = best ? best.e : edges(blk.ground)[0], at = null; const doors = [];
       // the genplan's entrance at this block (PROMPT_GENPLAN_PODYEZD): the door on the facade it touches, at its middle
       for (const en of site.entrances) {
-        const c = centroid(en.ring);
+        const c = centroid(en.ring); let near = null;
         for (const ed of edges(blk.ground)) {
-          if (ed.L < 8) continue;
+          if (ed.L < (blk.shape.wings ? 6 : 8)) continue; // the core of a wing is 6.4 m wide
           const u = ((c.x - ed.a.x) * (ed.b.x - ed.a.x) + (c.z - ed.a.z) * (ed.b.z - ed.a.z)) / (ed.L * ed.L);
           if (u < 0 || u > 1) continue;
           const px = ed.a.x + (ed.b.x - ed.a.x) * u, pz = ed.a.z + (ed.b.z - ed.a.z) * u, dd = Math.hypot(c.x - px, c.z - pz);
-          if (dd < 4 && (!at || dd < at.dd)) at = { e: ed, x: px, z: pz, dd };
+          if (dd < 4 && (!near || dd < near.dd)) near = { e: ed, x: px, z: pz, dd };
         }
+        if (near) { doors.push(near); if (!at || near.dd < at.dd - 0.01) at = near; }
       }
       if (at) e = at.e;
       blk.door = { x: at ? at.x : e.mx, z: at ? at.z : e.mz, nx: e.nx, nz: e.nz, angle: e.angle, edge: e, L: e.L, fromGenplan: !!at };
+      // every entrance of the block (a winged block has one per wing); the first is the block's main door
+      blk.doors = doors.length ? doors.map((q) => ({ x: q.x, z: q.z, nx: q.e.nx, nz: q.e.nz, angle: q.e.angle, edge: q.e, L: q.e.L, fromGenplan: true })) : [blk.door];
     }
 
     // The plaza: the site boundary with 3 m around it; the streets 6 m further (the model's plaza was ±69 × ±45 with the streets at
@@ -174,7 +177,7 @@
       const list = Object.keys(data.units || {}).filter((k) => k.startsWith(blk.code + '|' + f + '|')).map((k) => data.units[k]).filter((u) => u.slot != null && u.area > 0);
       if (!list.length) return (cache[key] = []);
       const bySlot = list.slice().sort((a, b) => a.slot - b.slot), areas = bySlot.map((u) => u.area);
-      let cut; try { cut = g.band(g.footprintOf(blk.shape, f), g.depthOf(blk.shape, f), areas); } catch (e) { cut = null; }
+      let cut; try { cut = g.band(g.footprintOf(blk.shape, f), g.depthOf(blk.shape, f), areas, g.wingsOf(blk.shape, f)); } catch (e) { cut = null; }
       if (!cut) return (cache[key] = []);
       return (cache[key] = bySlot.map((u, k) => {
         const piece = cut.units[k]; if (!piece) return null;
@@ -201,7 +204,7 @@
       const list = Object.keys(data.units || {}).filter((k) => k.startsWith(blk.code + '|' + f + '|')).map((k) => data.units[k]).filter((u) => u.slot != null && u.area > 0 && /^(residential|penthouse)$/i.test(u.kind || ''));
       if (!list.length) return (wcache[key] = null);
       const bySlot = list.slice().sort((a, b) => a.slot - b.slot), areas = bySlot.map((u) => u.area), out = [];
-      const geo = { footprint: blk.shape.footprint, setbacks: blk.shape.setbacks, floors: blk.shape.floors };
+      const geo = { footprint: blk.shape.footprint, setbacks: blk.shape.setbacks, floors: blk.shape.floors, wings: blk.shape.wings };
       try {
         bySlot.forEach((u, k) => {
           const gen = window.S.plans.forUnit(geo, f, areas, k, u.rooms, { terrace: /penthouse/i.test(u.kind || ''), layoutCode: u.layoutCode });
@@ -260,6 +263,9 @@
     };
     for (const lv of blk.levels) {
       const lo = lv.from === 1 ? 3 : lv.from, hi = lv.to, eds = edges(lv.ring);
+      // the walls at the ends of a floor's corridor: the outer ends of both wings, or the short sides of a plain section
+      const ang = (((blk.shape.sitePosition || {}).rotationDeg || 0) * Math.PI) / 180, along = (q) => q.mx * Math.cos(ang) + q.mz * Math.sin(ang), reach = eds.map(along), short = Math.min(...eds.map((q) => q.L));
+      const atEnd = (q) => (blk.shape.wings ? Math.abs(along(q) - Math.min(...reach)) < 0.01 || Math.abs(along(q) - Math.max(...reach)) < 0.01 : !!blk.shape.footprint && Math.abs(q.L - short) < 0.01);
       for (const ed of eds) {
         const k = ed.L; if (k < 0.3) continue;
         // the slabs and belts reach over a convex corner and stop short of a concave one, so the corners stay closed
@@ -277,9 +283,9 @@
           D(7430222, sh(0.4), y + 0.22, 0.04, k + ext(0.4), 0.44, 0.23); D(xe, sh(0.4), y + ot - 0.16, 0.03, k + ext(0.4), 0.32, 0.21);
           const wins = planned ? winsOf(f) : null;
           if (wins) {
-            // the corridor's window at the end wall (CorridorHasWindow): the middle of a short edge of the section
+            // the corridor's window at the end wall (CorridorHasWindow): the middle of the wall at its end
             const tr = window.RT && RT.data && RT.data.blocks && RT.data.blocks[blk.code] && RT.data.blocks[blk.code].tour;
-            if (tr && tr.corridorHasWindow === true && Math.abs(k - (blk.shape.footprint ? Math.min(...edges(lv.ring).map((q) => q.L)) : 0)) < 0.01) {
+            if (tr && tr.corridorHasWindow === true && atEnd(ed)) {
               Gl(2504516, 0, y + 1.6, 0.09, 1.12, 1.54); for (const s of [-1, 1]) D(xe, s * 0.6, y + 1.6, 0.1, 0.07, 1.6, 0.1); D(J, 0, y + 0.77, 0.14, 1.32, 0.05, 0.2);
             }
             // the plans' windows: the glass, the frame, the sill
@@ -338,10 +344,12 @@
       }
     }
     // the entrance: a canopy over the door and the name (rich-tour.js draws the name)
-    const d = blk.door; O(d.x, d.z, d.angle);
-    D(xe, 0, 3.29, 3.02, 7.45, 0.27, 3.37); L(rt, 0, 3.15, 4.71, 7.42, 0.055, 0.038);
-    for (const s of [-1, 1]) D(Le, s * 3.57, 1.76, 4.37, 0.18, 2.94, 0.21);
-    D(c.step, 0, 0.1, 2.4, 10, 0.2, 1.62);
+    for (const d of blk.doors || [blk.door]) {
+      const w = Math.min(7.45, d.L - 0.4); O(d.x, d.z, d.angle);
+      D(xe, 0, 3.29, 3.02, w, 0.27, 3.37); L(rt, 0, 3.15, 4.71, w - 0.03, 0.055, 0.038);
+      for (const s of [-1, 1]) D(Le, s * (w / 2 - 0.155), 1.76, 4.37, 0.18, 2.94, 0.21);
+      D(c.step, 0, 0.1, 2.4, Math.min(10, d.L), 0.2, 1.62);
+    }
     O(0, 0, 0);
   }
 

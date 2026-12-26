@@ -7,30 +7,26 @@ const { mockComplex, BLOCKS } = require('./complex-mock');
 test.describe('numbering of the blocks', () => {
   test.setTimeout(120000);
 
-  // The simple form (решение владельца 24.12): the numbers stay as they were (start slots of the seed), the positions of a
-  // corridor section go clockwise around its corridor; the lifts are in the middle of the first row, not by the first number.
-  test('the positions of a floor go clockwise around the corridor; the numbering keeps its start slots', async ({ page }) => {
+  // The form «Мавҷ» (решение владельца 25.12): the numbers stay as they were (start slots of the seed), the wings only change
+  // where a position stands: every position once, in one of the two wings, its entrance is its wing's.
+  test('every position of a floor stands in one of the two wings; the numbering keeps its start slots', async ({ page }) => {
     await mockComplex(page);
     await page.goto('/apartments');
     await page.waitForFunction(() => window.S && window.S.geom && window.S.geom.floor);
     const res = await page.evaluate((blocks) => blocks.map((b) => {
-      const near = (fp, areas, depth) => {
-        const f = window.S.geom.floor(fp, areas, { depth, lifts: 3 }); const c = f.corridor.reduce((s, p) => ({ x: s.x + p.x / f.corridor.length, y: s.y + p.y / f.corridor.length }), { x: 0, y: 0 });
-        // Winding of the unit centres around the core in plan coordinates (y down): +1 turn — clockwise on the plan.
-        const cen = f.units.map((u) => u.poly.reduce((s, p) => ({ x: s.x + p.x / u.poly.length, y: s.y + p.y / u.poly.length }), { x: 0, y: 0 }));
-        let turn = 0;
-        for (let i = 0; i < cen.length; i++) {
-          const a0 = Math.atan2(cen[i].y - c.y, cen[i].x - c.x); const a1 = Math.atan2(cen[(i + 1) % cen.length].y - c.y, cen[(i + 1) % cen.length].x - c.x);
-          let da = a1 - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; turn += da;
-        }
-        return { units: f.units.length, clockwise: Math.round(turn / (2 * Math.PI)) === 1 };
+      const wingsOf = (fp, areas, depth, floor) => {
+        const W = window.S.geom.wingsOf({ footprint: b.footprint, setbacks: b.setbacks, wings: b.wings, floorsCount: b.floors }, floor);
+        const f = window.S.geom.floor(fp, areas, { depth, lifts: 8, wings: W });
+        const cx = (u) => u.poly.reduce((s, p) => s + p.x / u.poly.length, 0);
+        const one = f.units.filter((u) => u.entrance === 1), two = f.units.filter((u) => u.entrance === 2);
+        return { units: f.units.length, both: one.length > 0 && two.length > 0, all: one.length + two.length, apart: Math.max(...one.map(cx)) < Math.min(...two.map(cx)) };
       };
-      return { code: b.code, typ: near(b.footprint, b.areas, 7), top: near(b.top, b.topAreas, b.depth) };
+      return { code: b.code, typ: wingsOf(b.footprint, b.areas, 7, 3), top: wingsOf(b.setbacks[0].footprint, b.topAreas, b.depth, b.floors) };
     }), BLOCKS);
     for (const r of res) {
       const b = BLOCKS.find((x) => x.code === r.code);
-      expect(r.typ, r.code).toEqual({ units: 8, clockwise: true });
-      expect(r.top, r.code + ' top').toEqual({ units: 4, clockwise: true });
+      expect(r.typ, r.code).toEqual({ units: 8, both: true, all: 8, apart: true });
+      expect(r.top, r.code + ' top').toEqual({ units: 4, both: true, all: 4, apart: true });
       expect([b.start, b.topStart], r.code).toEqual({ A: [4, 1], B: [5, 2], C: [6, 2] }[r.code]);
     }
   });

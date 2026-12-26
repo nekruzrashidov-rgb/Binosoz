@@ -52,7 +52,7 @@ undo_sql() {
     echo 'BEGIN;'
     sql -At <<SQL
 SELECT format('UPDATE "Buildings" SET %s, "UpdatedAt" = now() WHERE "Id" = %L;',
-              string_agg(format('%I = %L::jsonb', c.column_name, to_jsonb(b) -> c.column_name), ', ' ORDER BY c.column_name), b."Id")
+              string_agg(format('%I = %L::jsonb', c.column_name, NULLIF(to_jsonb(b) -> c.column_name, 'null'::jsonb)), ', ' ORDER BY c.column_name), b."Id")
 FROM "Buildings" b JOIN information_schema.columns c ON c.table_schema = 'public' AND c.table_name = 'Buildings'
      AND c.column_name IN ('Footprint', 'Setbacks', 'SitePosition', 'Wings')
 WHERE b."OrganizationId" = '$ORG' AND b."BlockCode" IN ('A', 'B', 'C') GROUP BY b."Id";

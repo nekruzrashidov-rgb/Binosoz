@@ -15,6 +15,8 @@ public class Deal : BaseEntity
     // Время приёмки квартиры, которое покупатель выбрал в кабинете после уведомления о готовности (UTC).
     public DateTime? AcceptanceAt { get; set; }
     public Booking? Booking { get; set; }
+    // Сделка на объединение квартир: одна на все его квартиры (ApartmentId — первая); статус меняется у всех сразу.
+    public Guid? MergeId { get; set; }
 
     public DealStage Stage { get; private set; } = DealStage.Lead;
     public string? StageReason { get; private set; }
@@ -42,7 +44,10 @@ public class Deal : BaseEntity
         DiscountReason = discount > 0 ? discountReason!.Trim() : null;
     }
 
-    public void ChangeStage(DealStage target, string? reason, Apartment apartment)
+    public void ChangeStage(DealStage target, string? reason, Apartment apartment) => ChangeStage(target, reason, [apartment]);
+
+    // Этап сделки на объединение квартир: статус меняется у каждой квартиры объединения (только методами Apartment).
+    public void ChangeStage(DealStage target, string? reason, IReadOnlyList<Apartment> apartments)
     {
         if (IsClosed)
             throw new BusinessRuleException("Сделка закрыта, этап менять нельзя");
@@ -53,9 +58,19 @@ public class Deal : BaseEntity
         if (backward && string.IsNullOrWhiteSpace(reason))
             throw new BusinessRuleException("Для возврата сделки на прошлый этап или отмены укажите причину");
 
-        ApplyApartmentStatus(target, apartment);
+        foreach (var apartment in apartments)
+            ApplyApartmentStatus(target, apartment);
         Stage = target;
         StageReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+    }
+
+    // Квартира, добавленная к сделке (покупатель объединил её с купленной, PR Б PROMPT_PLANHO_GUNOGUN): статус — как у сделки.
+    public void TakeApartment(Apartment apartment)
+    {
+        if (IsClosed)
+            throw new BusinessRuleException("Сделка закрыта, этап менять нельзя");
+        if (SellsApartment(Stage)) apartment.Sell();
+        else if (HoldsApartment(Stage)) apartment.Book();
     }
 
     private void ApplyApartmentStatus(DealStage target, Apartment apartment)

@@ -135,8 +135,10 @@
     const src = normalised(real || own || (code && CORNER[code]) || TYPICAL[Math.max(0, Math.min(4, type | 0))] || TYPICAL[1]);
     const outline0 = src.outline.map(P);
     const rooms0 = src.rooms.map(([key, poly]) => ({ key, poly: poly.map(P) }));
+    // (the balcony of a wing — its own line, never a part of the area: coef 0)
+    const balK = src.balcony ? (src.balcony.coef == null ? COEF[src.balcony.kind] || 0 : src.balcony.coef) : 0;
     const bal0 = src.balcony ? Object.assign({}, src.balcony, { poly: src.balcony.poly.map(P) }) : null;
-    const nominal = rooms0.reduce((s, r) => s + area(r.poly), 0) + (bal0 ? area(bal0.poly) * (COEF[bal0.kind] || 0) : 0);
+    const nominal = rooms0.reduce((s, r) => s + area(r.poly), 0) + (bal0 ? area(bal0.poly) * balK : 0);
     const k = !real && !own && area0 > 0 ? Math.sqrt(area0 / nominal) : 1;
     const sc = (p) => ({ x: p.x * k, y: p.y * k });
     const outline = outline0.map(sc);
@@ -159,9 +161,10 @@
       const ux = (best.o.b.x - best.o.a.x) / L, uy = (best.o.b.y - best.o.a.y) / L;
       doors.push(seg({ rooms: [i, j], a: { x: m.x - ux * width / 2, y: m.y - uy * width / 2 }, b: { x: m.x + ux * width / 2, y: m.y + uy * width / 2 }, open: wd === 'open' }));
     });
-    const ent = rooms[src.entrance] || rooms[0];
+    // entrance −1 — no door of the flat on this plan (the upper level of a two-level merge)
+    const ent = src.entrance === -1 ? null : rooms[src.entrance] || rooms[0];
     let eb = null;
-    edges(ent.poly).forEach(([p, q]) => {
+    (ent ? edges(ent.poly) : []).forEach(([p, q]) => {
       if (onFacade(p, q)) return;
       const onOutline = edges(outline).some(([u, v]) => overlap(u, v, p, q));
       const L = Math.hypot(q.x - p.x, q.y - p.y);
@@ -169,7 +172,9 @@
       const score = (onOutline ? 1000 : 0) + (p.y + q.y) / 2 * 10 + L;
       if (!eb || score > eb.score) eb = { p, q, L, score };
     });
-    if (eb) { const m = { x: (eb.p.x + eb.q.x) / 2, y: (eb.p.y + eb.q.y) / 2 }, ux = (eb.q.x - eb.p.x) / eb.L, uy = (eb.q.y - eb.p.y) / eb.L; doors.push(seg({ rooms: [src.entrance, -1], a: { x: m.x - ux * 0.45, y: m.y - uy * 0.45 }, b: { x: m.x + ux * 0.45, y: m.y + uy * 0.45 }, entrance: true })); }
+    if (eb) { const m = entryPoint(eb, src.entryX), ux = (eb.q.x - eb.p.x) / eb.L, uy = (eb.q.y - eb.p.y) / eb.L; doors.push(seg({ rooms: [src.entrance, -1], a: { x: m.x - ux * 0.45, y: m.y - uy * 0.45 }, b: { x: m.x + ux * 0.45, y: m.y + uy * 0.45 }, entrance: true })); }
+    // the blank pier of a balcony (1.2 m, a refuge from smoke): at one end of the front wall, in the room there
+    const pier = balcony && src.pier ? blankPier(rooms, outline) : null;
     // Windows: on every room edge that lies on a facade edge (not the inner rooms), about half of it (1–1.8 m) per 3 m;
     // the room with the balcony gets a glazed door to it.
     const windows = [];
@@ -182,15 +187,17 @@
           // as in a real house (PROMPT_FORMA_CHATGPT v2): 1 window on a wall up to 4.8 m, 2 on a longer one; the piers ≥ 0.9 m
           // (≥ 0.45 at each end of the wall, so two rooms' windows keep 0.9 between them)
           const n = L >= 4.8 ? 2 : 1, ww = Math.max(0.6, Math.min(1.8, (L - 0.9 * n) / n));
+          const cut = pier && pier.room === r.i && Math.abs(o.a.y) < 1e-6 && Math.abs(o.b.y) < 1e-6 ? pier : null;
           for (let s = 0; s < n; s++) {
-            const c = (s + 0.5) * L / n;
+            let c = (s + 0.5) * L / n, w = ww;
+            if (cut) { w = pierWindow(L, n); const from = PIER + w / 2 + s * (w + 0.9); c = (o.a.x < o.b.x) === (cut.end === 0) ? from : L - from; }
             const door = balcony && balcony.room === r.i && s === 0 && touches(balcony.poly, o);
-            windows.push(seg({ room: r.i, a: { x: o.a.x + ux * (c - ww / 2), y: o.a.y + uy * (c - ww / 2) }, b: { x: o.a.x + ux * (c + ww / 2), y: o.a.y + uy * (c + ww / 2) }, door }));
+            windows.push(seg({ room: r.i, a: { x: o.a.x + ux * (c - w / 2), y: o.a.y + uy * (c - w / 2) }, b: { x: o.a.x + ux * (c + w / 2), y: o.a.y + uy * (c + w / 2) }, door }));
           }
         });
       });
     });
-    const roomsArea = rooms.reduce((s, r) => s + r.area, 0) + (balcony ? balcony.area * (COEF[balcony.kind] || 0) : 0);
+    const roomsArea = rooms.reduce((s, r) => s + r.area, 0) + (balcony ? balcony.area * balK : 0);
     const exact = !(area0 > 0) || Math.abs(roomsArea - area0) / area0 <= 0.03;
     const bb = bbox(outline.concat(balcony ? balcony.poly : []));
     const lay = { unplaced, generated: !!own, type: Math.max(0, Math.min(4, type | 0)), code: code && (REAL[code] || CORNER[code]) ? code : null, real: !!real, outline, facade: facadeEdges, rooms, doors, windows, balcony,
@@ -199,6 +206,26 @@
       section: !!(own && own.section) };
     // Compatibility with the rectangular callers: the facade is y = 0 for the typical ones.
     return lay;
+  }
+  // Where the entrance door stands on the corridor side of the hall: in the middle, or (entryX — the x of the core's side) at
+  // the end of the wall by the core, 0.3 m from the corner: the way to the stairs from the farthest flat stays within 25 m.
+  function entryPoint(e, entryX) {
+    const m = { x: (e.p.x + e.q.x) / 2, y: (e.p.y + e.q.y) / 2 };
+    if (entryX == null || Math.abs(e.p.y - e.q.y) > 1e-6 || e.L < 1.5) return m;
+    const x0 = Math.min(e.p.x, e.q.x), x1 = Math.max(e.p.x, e.q.x);
+    return { x: Math.abs(x1 - entryX) < Math.abs(x0 - entryX) ? x1 - 0.75 : x0 + 0.75, y: m.y };
+  }
+  const PIER = 1.2;
+  const pierWindow = (L, n) => Math.max(0.6, Math.min(1.8, (L - PIER - 0.45 - 0.9 * (n - 1)) / n));
+  // The end of the front wall that keeps the pier: a living room or a bedroom first, then the wider window left there.
+  function blankPier(rooms, outline) {
+    const F = Math.max(...outline.map((p) => p.x)); let best = null;
+    rooms.forEach((r) => { if (INNER[r.key]) return; [0, F].forEach((x, end) => {
+      if (Math.abs(r.y) > 1e-6 || Math.abs((end ? r.x + r.w : r.x) - x) > 1e-6) return;
+      const score = (LIVING(r.key) ? 10 : 0) + pierWindow(r.w, r.w >= 4.8 ? 2 : 1);
+      if (!best || score > best.score + 1e-9) best = { room: r.i, end, score };
+    }); });
+    return best;
   }
   function seg(o) {
     const dx = o.b.x - o.a.x, dy = o.b.y - o.a.y;
@@ -361,7 +388,7 @@
   const VCACHE = new Map();
   function variants(unit, rooms, opts) {
     opts = opts || {};
-    const ck = JSON.stringify([unit.poly, unit.area, unit.depth, rooms | 0, !!opts.mirror, opts.prefer | 0, !!opts.terrace, opts.code || null]);
+    const ck = JSON.stringify([unit.poly, unit.area, unit.depth, rooms | 0, !!opts.mirror, opts.prefer | 0, !!opts.terrace, opts.code || null, (unit.section && unit.section.key) || null]);
     if (VCACHE.has(ck)) return VCACHE.get(ck);
     if (VCACHE.size > 500) VCACHE.clear();
     const out = variantsOf(unit, rooms, opts);
@@ -474,7 +501,7 @@
   }
   // The layout variants of a section apartment: the first is its plan (sectionPick); the others keep the wet column — the
   // kitchen and the bath on the same risers through all the floors (wetSig) — and change the order of the dry rooms. A variant
-  // with more failed checks than the first, a living room over 40 % of the flat, a bedroom at the end over 25 m² or a repeat is
+  // with more failed checks than the first, a living room over 40 % of the flat, a bedroom at the end over 25 m² (32 in a penthouse, its rows are 8 m deep) or a repeat is
   // not one.
   function sectionVariants(unit, rooms, opts) {
     const n = Math.max(0, Math.min(4, rooms | 0));
@@ -486,7 +513,7 @@
         const g = sectionPlan(unit, rooms, Object.assign({}, opts, { open: false, order: v }));
         if (!g || wetSig(g) !== wet0 || errs(g) > e0) continue;
         const end = sectionOrder(n, false, v).end;
-        if (share(g, 'living') > 0.4 * unit.area || share(g, end) > 25) continue;
+        if (share(g, 'living') > 0.4 * unit.area || share(g, end) > (unit.section.D > 7.5 ? 32 : 25)) continue;
         const sg = roomSig(g); if (seen.has(sg)) continue;
         seen.add(sg); list.push(g);
       }
@@ -497,7 +524,8 @@
 
   function sectionPlan(unit, rooms, opts) {
     const sec = unit.section, F = sec.F, D = sec.D, n = Math.max(0, Math.min(4, rooms | 0)), h = RULE.hall;
-    const mirror = sec.endStart ? true : sec.endEnd ? false : !!opts.mirror;
+    // (in a wing every flat has its wet side to the core)
+    const mirror = sec.wetEnd != null ? sec.wetEnd : sec.endStart ? true : sec.endEnd ? false : !!opts.mirror;
     const cells = []; // [key, x0, y0, x1, y1]
     const R = RULE.ratio, deep = D - h;
     if (n === 0) {
@@ -584,7 +612,24 @@
     // the frame: a point (x, y) of the plan is o + u·x + n·y of the block (u along the facade, n into the unit)
     const ang = Math.atan2(sec.u.y, sec.u.x), c = Math.cos(-ang), sn = Math.sin(-ang);
     const x0 = sec.o.x * c - sec.o.y * sn, y0 = sec.o.x * sn + sec.o.y * c;
-    return { code: null, generated: true, section: true, open: n >= 2 && !!opts.open, outline, facade: [...new Set(facade)].sort(), rooms: rr, doors, entrance: hallI, balcony: null, frame: { ang, x0, y0 } };
+    return { code: null, generated: true, section: true, open: n >= 2 && !!opts.open, outline, facade: [...new Set(facade)].sort(), rooms: rr, doors, entrance: hallI, frame: { ang, x0, y0 },
+      balcony: sectionBalcony(sec, rr), pier: !!sec.reach, entryX: sec.wetEnd == null ? null : sec.wetEnd ? F : 0 };
+  }
+
+  // The balcony of a flat of a wing: the piece of the floor slab in front of it, between the partitions to the neighbours, by the
+  // slab's wave on this floor (S.geom.slabReach); the door — from the living room, else from the largest bedroom at the facade. Its
+  // area is a line of its own: not in the flat's area, not in the price. A penthouse has a terrace instead.
+  function balconyPoly(sec, mould) {
+    const n = Math.max(2, Math.ceil(sec.F / 0.5)), top = [];
+    for (let i = 0; i <= n; i++) { const x = sec.F * i / n; top.push([x, -sec.reach(x, mould)]); }
+    return [[sec.F, 0], [0, 0]].concat(top);
+  }
+  function sectionBalcony(sec, rr) {
+    if (!sec.reach || sec.terrace) return null;
+    const front = rr.map((r, i) => ({ i, key: r[0], w: Math.max(...r[1].map((p) => p[0])) - Math.min(...r[1].map((p) => p[0])), on: r[1].filter((p) => Math.abs(p[1]) < 1e-9).length >= 2 })).filter((r) => r.on && LIVING(r.key));
+    if (!front.length) return null;
+    const room = front.reduce((a, b) => ((b.key === 'living') - (a.key === 'living') || b.w - a.w) > 0 ? b : a);
+    return { kind: 'balcony', room: room.i, coef: 0, poly: balconyPoly(sec) };
   }
 
   // The rules of a plan (PROMPT_FORMA_CHATGPT v2, решение владельца 24.12): walls square, every room a rectangle (the hall may be
@@ -890,7 +935,7 @@
   // slot, slot — the apartment's position, rooms — its rooms; penthouse — a terrace along the living room.
   function forUnit(block, n, areas, slot, rooms, o) {
     if (!S.geom || !block || !block.footprint || !areas || !areas.length || slot == null || slot < 0 || slot >= areas.length) return null;
-    const plan = S.geom.band(S.geom.footprintOf(block, n), S.geom.depthOf(block, n), areas.map((a) => a || 1));
+    const plan = S.geom.band(S.geom.footprintOf(block, n), S.geom.depthOf(block, n), areas.map((a) => a || 1), S.geom.wingsOf(block, n));
     const unit = plan.units[slot];
     if (!unit) return null;
     o = o || {};
@@ -901,8 +946,113 @@
     return g;
   }
 
+  // ---------- the merge of apartments (PROMPT_PLANHO_GUNOGUN, PR Б) ----------
+  // The plan of 2–3 neighbours on a floor: the plans of the apartments side by side in the frame of the first one (the same
+  // rooms, the same risers: the kitchens and baths stay where they are). The party wall gets an opening (0.9 m) between the
+  // rooms that share it, halls first; the entrances but the first are closed; the extra kitchen becomes a dining room, the
+  // extra bath a second bath, the extra living room a second one, the bedrooms are counted on. The server builds the same
+  // (PlanGenerator.Merge, the golden of merges in plans-golden.json). list: [{ unit, gen }] in the order of the merge.
+  // A two-level apartment (kind 'Vertical'): its levels are the plans of the two apartments, the upper one without its
+  // entrance and with its kitchen as a dining room; the stair (1.0 × 2.8 m) stands at (stair.x, stair.y) on both levels.
+  const STAIR = { w: 1.0, h: 2.8 };
+  function renameFor(k, n, counts) {
+    if (k === 'kitchen' && counts.kitchen) return 'dining';
+    if (k === 'bath' && counts.bath) return 'bath2';
+    if (k === 'living' && counts.living) return 'living2';
+    if (/^bedroom/.test(k)) { const c = (counts.bedroom || 0) + 1; counts.bedroom = c; return c === 1 ? 'bedroom' : 'bedroom' + c; }
+    return k;
+  }
+  function mergePlans(list, kind, stair) {
+    if (!list || list.length < 2 || list.some((x) => !x.gen || !x.unit || !x.unit.section)) return null;
+    if (kind === 'Vertical') {
+      const lower = list[0].gen, upper = list[1].gen;
+      const up = Object.assign({}, upper, { rooms: upper.rooms.map((r) => [r[0] === 'kitchen' ? 'dining' : r[0] === 'bath' ? 'bath2' : r[0], r[1]]), entrance: -1, upper: true });
+      const st = stair ? [[stair.x, stair.y], [stair.x + STAIR.w, stair.y], [stair.x + STAIR.w, stair.y + STAIR.h], [stair.x, stair.y + STAIR.h]] : null;
+      return { kind: 'Vertical', levels: [Object.assign({}, lower, { stair: st }), Object.assign(up, { stair: st })] };
+    }
+    const a = list[0].unit.section;
+    const toA = (sec) => (q) => { const bx = sec.o.x + sec.u.x * q[0] + sec.n.x * q[1], by = sec.o.y + sec.u.y * q[0] + sec.n.y * q[1], dx = bx - a.o.x, dy = by - a.o.y; return [dx * a.u.x + dy * a.u.y, dx * a.n.x + dy * a.n.y]; };
+    const rooms = [], doors = [], counts = {};
+    let entrance = -1;
+    list.forEach((x, k) => {
+      const base = rooms.length, map = toA(x.unit.section);
+      x.gen.rooms.forEach((r) => { const key = k === 0 ? r[0] : renameFor(r[0], k, counts); if (k === 0 && /^bedroom/.test(r[0])) counts.bedroom = (counts.bedroom || 0) + 1; rooms.push([key, r[1].map(map)]); });
+      if (k === 0) ['kitchen', 'bath', 'living'].forEach((q) => { if (x.gen.rooms.some((r) => r[0] === q)) counts[q] = 1; });
+      x.gen.doors.forEach((d) => doors.push([d[0] + base, d[1] + base, d[2]]));
+      if (k === 0) entrance = x.gen.entrance;
+    });
+    // the frame: from the least x (a neighbour may stand before the first one), the rooms rounded to the millimetre
+    const x0 = Math.min(...rooms.flatMap((r) => r[1].map((q) => q[0])));
+    rooms.forEach((r) => { r[1] = r[1].map((q) => [Math.round((q[0] - x0) * 1000) / 1000, Math.round(q[1] * 1000) / 1000]); });
+    const F = Math.max(...rooms.flatMap((r) => r[1].map((q) => q[0]))), D = Math.max(...rooms.flatMap((r) => r[1].map((q) => q[1])));
+    // the openings in the party walls: between consecutive apartments, the pair of rooms sharing the most wall (halls first)
+    let start = 0;
+    for (let k = 1; k < list.length; k++) {
+      const n0 = list[k - 1].gen.rooms.length, from = start, mid = start + n0, to = mid + list[k].gen.rooms.length;
+      let best = null;
+      for (let i = from; i < mid; i++) for (let j = mid; j < to; j++) {
+        const len = sharedLen(rooms[i][1], rooms[j][1]);
+        if (len < 0.9) continue;
+        const wet = /^(bath|bath2|kitchen|dining|wc)$/;
+        const score = (rooms[i][0] === 'hall' ? 4 : 0) + (rooms[j][0] === 'hall' ? 4 : 0) - (wet.test(rooms[i][0]) || wet.test(rooms[j][0]) ? 10 : 0) + Math.min(len, 3) / 10;
+        if (!best || score > best.score) best = { i, j, score };
+      }
+      if (best) doors.push([best.i, best.j, GEN.door]);
+      start = mid;
+    }
+    const secs = list.map((x) => x.unit.section), facade = [0].concat(secs.some((q) => q.endEnd) ? [1] : [], secs.some((q) => q.endStart) ? [3] : []);
+    return { code: null, generated: true, section: true, merged: true, outline: [[0, 0], [F, 0], [F, D], [0, D]], facade, rooms, doors, entrance, frame: list[0].gen.frame,
+      balcony: mergedBalcony(list, rooms, x0, toA), pier: list.some((x) => x.gen.pier), entryX: a.wetEnd == null ? null : a.wetEnd ? F : 0 };
+  }
+  // the balconies of merged flats — one: the partitions between them go with the walls
+  function mergedBalcony(list, rooms, x0, toA) {
+    if (list.some((x) => !x.gen.balcony)) return null;
+    const parts = list.map((x) => { const map = toA(x.unit.section); return x.gen.balcony.poly.slice(2).map((p) => { const q = map(p); return [Math.round((q[0] - x0) * 1000) / 1000, q[1]]; }); }).sort((p, q) => p[0][0] - q[0][0]);
+    const top = parts.flat(); return { kind: 'balcony', room: list[0].gen.balcony.room, coef: 0, poly: [[top[top.length - 1][0], 0], [top[0][0], 0]].concat(top) };
+  }
+  // the common length of two rectangles' sides that lie on one line (the wall between them)
+  function sharedLen(p, q) {
+    let t = 0;
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i], b = p[(i + 1) % p.length];
+      for (let j = 0; j < q.length; j++) {
+        const c = q[j], d = q[(j + 1) % q.length];
+        if (Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(c[0] - d[0]) < 1e-6 && Math.abs(a[0] - c[0]) < 0.05) t += Math.max(0, Math.min(Math.max(a[1], b[1]), Math.max(c[1], d[1])) - Math.max(Math.min(a[1], b[1]), Math.min(c[1], d[1])));
+        else if (Math.abs(a[1] - b[1]) < 1e-6 && Math.abs(c[1] - d[1]) < 1e-6 && Math.abs(a[1] - c[1]) < 0.05) t += Math.max(0, Math.min(Math.max(a[0], b[0]), Math.max(c[0], d[0])) - Math.max(Math.min(a[0], b[0]), Math.min(c[0], d[0])));
+      }
+    }
+    return t;
+  }
+  // The common wall of two apartments of a floor, m (as MergeMath.SharedWall): neighbours share at least 2 m.
+  const MIN_SHARED_WALL = 2;
+  function sharedWall(a, b) {
+    let total = 0;
+    for (let i = 0; i < a.length; i++) {
+      const p1 = a[i], p2 = a[(i + 1) % a.length], dx = p2.x - p1.x, dy = p2.y - p1.y, len = Math.hypot(dx, dy);
+      if (len < 1e-9) continue;
+      const ux = dx / len, uy = dy / len, off = (q) => Math.abs((q.x - p1.x) * uy - (q.y - p1.y) * ux), T = (q) => (q.x - p1.x) * ux + (q.y - p1.y) * uy;
+      for (let j = 0; j < b.length; j++) {
+        const q1 = b[j], q2 = b[(j + 1) % b.length];
+        if (off(q1) > 0.05 || off(q2) > 0.05) continue;
+        const t1 = T(q1), t2 = T(q2);
+        total += Math.max(0, Math.min(len, Math.max(t1, t2)) - Math.max(0, Math.min(t1, t2)));
+      }
+    }
+    return total;
+  }
+  // The merge of apartments of a block floor by their slots (as forUnit): null — not neighbours or no plans.
+  function forMerge(block, n, areas, slots, roomsOf, o, kind, stair) {
+    o = o || {};
+    if (kind === 'Vertical') {
+      const g = slots.map((sl, k) => { const fl = n + k, ar = (o.areasOf ? o.areasOf(fl) : areas); return { unit: (S.geom.band(S.geom.footprintOf(block, fl), S.geom.depthOf(block, fl), ar.map((v) => v || 1), S.geom.wingsOf(block, fl)).units || [])[sl], gen: forUnit(block, fl, ar, sl, roomsOf[k], Object.assign({}, o, { layoutCode: (o.codes || [])[k] })) }; });
+      return mergePlans(g, kind, stair);
+    }
+    const plan = S.geom.band(S.geom.footprintOf(block, n), S.geom.depthOf(block, n), areas.map((v) => v || 1), S.geom.wingsOf(block, n));
+    return mergePlans(slots.map((sl, k) => ({ unit: plan.units[sl], gen: forUnit(block, n, areas, sl, roomsOf[k], Object.assign({}, o, { layoutCode: (o.codes || [])[k] })) })), kind, stair);
+  }
+
   S.plans = {
-    layout, walls, validate, check, checkV2, RULE, clearMin, generate, sectionPlan, variants, forUnit, layoutOf, groupOf, lookOf, STYLES, GROUP, wetSig, area: (poly) => area(poly.map(P)), THICK, COEF, innerRect,
+    layout, walls, validate, check, checkV2, RULE, clearMin, generate, sectionPlan, variants, mergePlans, forMerge, STAIR, sharedWall, MIN_SHARED_WALL, forUnit, layoutOf, groupOf, lookOf, STYLES, GROUP, wetSig, area: (poly) => area(poly.map(P)), THICK, COEF, innerRect,
     types: [0, 1, 2, 3], corners: Object.keys(CORNER),
     nominalArea: (type) => Math.round(layout(type, 0).roomsArea * 10) / 10,
     // Real layouts from the API: [{ code, layout }]; a layout with a real code is drawn without «концепт».

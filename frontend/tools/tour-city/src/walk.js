@@ -1,6 +1,6 @@
 // The walk: eyes at 1.65 m, W A S D or the arrows, on a phone a joystick on the left and looking by dragging. Walls, trees,
 // fences and cars cannot be passed. Everything runs in the tour's own render loop.
-import { FOUNTAIN, OUTLINES, ROAD, inOutline } from './layout.js';
+import { FOUNTAIN, OUTLINES, PODIUM, ROAD, nearBlock } from './layout.js';
 export class Walk {
   constructor(o) { Object.assign(this, o); this.on = false; this.keys = new Set(); this.joy = [0, 0]; this.yaw = 0; this.pitch = 0; this.x = 0; this.z = 0; this.bob = 0; this.v = 0; this.bind(); } // camera, canvas, circles, boxes, cars(), limits
   bind() {
@@ -20,9 +20,9 @@ export class Walk {
   stop() { if (!this.on) return; this.on = false; this.keys.clear(); this.camera.near = this.saved.near; this.camera.fov = this.saved.fov; this.camera.updateProjectionMatrix(); this.onchange(false); }
   hit(x, z, r = 0.34) {
     if (Math.abs(x) > ROAD.x + 17 || Math.abs(z) > ROAD.z + 15) return true; const f = this.rooms.free(x, z, r); if (f === false) return true; // a wall, a pane or a closed door of a block
-    if (f === null && OUTLINES && OUTLINES.some((o) => inOutline(o, x, z))) return true; // the rest of a block of the database
+    if (f === null && OUTLINES && nearBlock(x, z, PODIUM + r * 0.6)) return true; // the rest of a block of the database: its podium's glass
     if (FOUNTAIN && Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r + r) return true; for (const c of this.circles) if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true;
-    for (const b of this.boxes) if (Math.abs(x - b.x) < b.hx + r && Math.abs(z - b.z) < b.hz + r) return true;
+    for (const b of this.boxes) { let dx = x - b.x, dz = z - b.z; if (b.rot) { const c = Math.cos(b.rot), s = Math.sin(b.rot); [dx, dz] = [dx * c - dz * s, dx * s + dz * c]; } if (Math.abs(dx) < b.hx + r && Math.abs(dz) < b.hz + r) return true; }
     for (const c of this.cars()) { const dx = x - c.obj.position.x, dz = z - c.obj.position.z, s = Math.sin(c.yaw || 0), k = Math.cos(c.yaw || 0); if (c.obj.visible && Math.abs(dx * s + dz * k) < c.length / 2 + r && Math.abs(dx * k - dz * s) < (c.half || 1) + r) return true; } return false;
   }
   update(dt) {

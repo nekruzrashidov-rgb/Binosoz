@@ -136,7 +136,10 @@ function floorSheet(fl, lang, no) {
   const ox = AREA.x0 + (AREA.x1 - AREA.x0 - W) / 2 - bb.x0 * k, oy = AREA.y0 + (AREA.y1 - AREA.y0 - H) / 2 - bb.y0 * k;
   const X = (p) => ({ x: ox + p.x * k, y: oy + p.y * k });
   const s = [];
-  s.push(poly(fl.corridor.map(X), `fill="#efefef" stroke="none"`));
+  // the slab of the floor (the wave of a winged block), dashed: the balconies are pieces of it
+  fl.slabs.forEach((r) => s.push(poly(r.map(X), `fill="none" stroke="${INK}" stroke-width="${THIN}" stroke-dasharray="1.5 1"`)));
+  fl.corridors.forEach((c) => s.push(poly(c.map(X), `fill="#efefef" stroke="none"`)));
+  fl.spare.forEach((c) => s.push(poly(c.map(X), `fill="#f6f6f6" stroke="${INK}" stroke-width="${MID}"`)));
   // Rooms of every apartment (thin), the apartments' borders (party walls, medium), the outer walls (hatched ring).
   fl.units.forEach((u) => {
     const plan = plans[u.key];
@@ -156,18 +159,20 @@ function floorSheet(fl, lang, no) {
       const p1 = X(a), p2 = X(b); s.push(line(p1.x, p1.y, p2.x, p2.y, THIN));
     });
   });
-  // The core: lifts (a box with a cross) and the stairs.
-  s.push(poly(fl.core.poly.map(X), `fill="#ffffff" stroke="${INK}" stroke-width="${THICK}"`));
+  // The core (one per wing): lifts (a box with a cross), the stairs, the rooms of a wing's core.
+  fl.cores.forEach((core) => {
+  s.push(poly(core.poly.map(X), `fill="#ffffff" stroke="${INK}" stroke-width="${THICK}"`));
   // the stairwell of a corridor section: its own slot opposite the lifts
-  if (fl.core.stairPoly) s.push(poly(fl.core.stairPoly.map(X), `fill="#ffffff" stroke="${INK}" stroke-width="${THICK}"`));
-  fl.core.lifts.forEach((l) => { const q = l.map(X); s.push(poly(q, `fill="#ffffff" stroke="${INK}" stroke-width="${MID}"`), line(q[0].x, q[0].y, q[2].x, q[2].y, THIN), line(q[1].x, q[1].y, q[3].x, q[3].y, THIN)); });
-  const st = fl.core.stair.map(X);
+  if (core.stairPoly) s.push(poly(core.stairPoly.map(X), `fill="#ffffff" stroke="${INK}" stroke-width="${THICK}"`));
+  if (core.rooms) Object.values(core.rooms).forEach((r) => s.push(poly(r.map(X), `fill="none" stroke="${INK}" stroke-width="${THIN}"`)));
+  core.lifts.forEach((l) => { const q = l.map(X); s.push(poly(q, `fill="#ffffff" stroke="${INK}" stroke-width="${MID}"`), line(q[0].x, q[0].y, q[2].x, q[2].y, THIN), line(q[1].x, q[1].y, q[3].x, q[3].y, THIN)); });
+  const st = core.stair.map(X);
   s.push(poly(st, `fill="#ffffff" stroke="${INK}" stroke-width="${MID}"`));
   for (let i = 1; i < 10; i++) { const a = add(st[0], mul(sub(st[1], st[0]), i / 10)), b = add(st[3], mul(sub(st[2], st[3]), i / 10)); s.push(line(a.x, a.y, b.x, b.y, THIN)); }
-  const cc = X(centroid(fl.core.poly));
-  s.push(text(cc.x, cc.y + 8.5, t('draw.lifts') + ' · ' + t('draw.stair'), { size: 2.2, anchor: 'middle', halo: true }));
-  const corr = X(S.geom.pole(fl.corridor.map((p) => ({ x: p.x, y: p.y }))));
-  void corr;
+  const cc = X(centroid(core.poly));
+  if (core.entrance) s.push(text(cc.x, cc.y + 0.8, t('unit.entrance') + ' ' + core.entrance, { size: 2.2, weight: 700, anchor: 'middle', halo: true }));
+  else s.push(text(cc.x, cc.y + 8.5, t('draw.lifts') + ' · ' + t('draw.stair'), { size: 2.2, anchor: 'middle', halo: true }));
+  });
   // Labels of the apartments: numbers on the floors of this type, rooms, area.
   fl.units.forEach((u) => {
     const c = X(S.geom.pole(u.poly.map((p) => ({ x: p.x, y: p.y }))));
@@ -175,7 +180,8 @@ function floorSheet(fl, lang, no) {
     s.push(text(c.x, c.y - 1.6, nums(u.numbers), { size: 2.6, weight: 700, anchor: 'middle', halo: true }), text(c.x, c.y + 1.6, kind, { size: 2.1, anchor: 'middle', halo: true }), text(c.x, c.y + 4.4, num(lang, u.area, 1) + ' ' + t('draw.m2'), { size: 2.3, weight: 600, anchor: 'middle', halo: true }));
   });
   // Overall dimensions.
-  const dy = oy + bb.y1 * k + 10, dx = ox + bb.x0 * k - 10;
+  const reach = bbox([ring, ...fl.slabs]); // the dimension lines stand clear of the balconies
+  const dy = oy + reach.y1 * k + 7, dx = ox + reach.x0 * k - 7;
   s.push(line(ox + bb.x0 * k, dy, ox + bb.x1 * k, dy, THIN), line(ox + bb.x0 * k - 0.9, dy + 0.9, ox + bb.x0 * k + 0.9, dy - 0.9, MID), line(ox + bb.x1 * k - 0.9, dy + 0.9, ox + bb.x1 * k + 0.9, dy - 0.9, MID));
   s.push(text((ox + bb.x0 * k + ox + bb.x1 * k) / 2, dy - 1, String(Math.round((bb.x1 - bb.x0) * 100) * 10), { size: 2.4, anchor: 'middle' }));
   s.push(line(dx, oy + bb.y0 * k, dx, oy + bb.y1 * k, THIN), line(dx - 0.9, oy + bb.y0 * k + 0.9, dx + 0.9, oy + bb.y0 * k - 0.9, MID), line(dx - 0.9, oy + bb.y1 * k + 0.9, dx + 0.9, oy + bb.y1 * k - 0.9, MID));
@@ -236,12 +242,13 @@ function elevation(code, nv) {
 }
 function facadesSheet(code, lang, no) {
   const t = (k, v) => T(lang, k, v);
-  const scale = 500, k = 1000 / scale;
   const views = [{ x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }];
   const b = blocks.find((x) => x.code === code), rotDeg = (b.position && b.position.rotationDeg) || 0;
   const els = views.map((nv) => Object.assign(elevation(code, nv), { nv }));
-  const widths = els.map((e) => (Math.max(...e.faces.map((f) => f.s1)) - Math.min(...e.faces.map((f) => f.s0))) * k);
-  const gap = 12, total = widths.reduce((a, w) => a + w, 0) + gap * 3;
+  const metres = els.map((e) => Math.max(...e.faces.map((f) => f.s1)) - Math.min(...e.faces.map((f) => f.s0)));
+  // the four sides and their levels fit the sheet: 1:500, a longer block — 1:750
+  const gap = 14, scale = metres.reduce((a, w) => a + w, 0) * 2 + gap * 4 <= AREA.x1 - AREA.x0 ? 500 : 750, k = 1000 / scale;
+  const widths = metres.map((w) => w * k), total = widths.reduce((a, w) => a + w, 0) + gap * 3;
   let x = AREA.x0 + (AREA.x1 - AREA.x0 - total) / 2;
   const ground = AREA.y1 - 40;
   const s = [];
@@ -295,8 +302,9 @@ function intervals(ring, c, u) {
 }
 export function sectionOf(code) {
   const m = blockMassing(code), fl = typical(code);
-  const c = centroid(fl.core.poly), u = norm(sub(fl.core.poly[1], fl.core.poly[0]));
-  return { m, main: intervals(m.main, c, u), top: m.top ? intervals(m.top, c, u) : [], lifts: fl.core.lifts.map((l) => intervals(l.map(P), c, u)[0]).filter(Boolean), stair: intervals(fl.core.stair.map(P), c, u)[0], core: intervals(fl.core.poly.map(P), c, u)[0] };
+  // through the lifts of the first core, along the block
+  const core = fl.cores[0], c = core.entrance ? centroid(core.lifts[0]) : centroid(core.poly), u = norm(sub(core.poly[1], core.poly[0]));
+  return { m, main: intervals(m.main, c, u), top: m.top ? intervals(m.top, c, u) : [], lifts: fl.cores.flatMap((q) => q.lifts).map((l) => intervals(l.map(P), c, u)[0]).filter(Boolean).sort((p, q) => p[0] - q[0]), stair: intervals(core.stair.map(P), c, u)[0], core: intervals(core.poly.map(P), c, u)[0] };
 }
 function sectionSheet(lang, no) {
   const t = (k, v) => T(lang, k, v);
@@ -331,7 +339,7 @@ function sectionSheet(lang, no) {
       wall(a, -deep, roof, 0.2); wall(b, -deep, roof, 0.2);
       [-deep, 0, Math.round(sc.m.hMain / 2 / STOREY) * STOREY].forEach((z) => s.push(rectEl(X(a + 0.2), Z(z + 2.3), (b - a - 0.4) * k, 2.2 * k, `fill="#ffffff" stroke="${INK}" stroke-width="${THIN}"`)));
     });
-    if (sc.lifts.length) { const a = sc.lifts[0][0], b = sc.lifts[sc.lifts.length - 1][1]; s.push(rectEl(X(a), Z(roof + 0.2), (b - a) * k, 0.25 * k, `fill="${INK}"`)); }
+    sc.lifts.forEach(([a, b]) => s.push(rectEl(X(a) - 0.1 * k, Z(roof + 0.2), (b - a + 0.2) * k, 0.25 * k, `fill="${INK}"`)));
     if (sc.stair) {
       const [a, b] = sc.stair;
       for (let z = -deep; z < sc.m.hMain - 1e-6; z += STOREY) s.push(line(X(a + 0.3), Z(z), X(b - 0.3), Z(z + STOREY / 2), MID), line(X(b - 0.3), Z(z + STOREY / 2), X(a + 0.3), Z(z + STOREY), THIN, ' stroke-dasharray="1 0.6"'));

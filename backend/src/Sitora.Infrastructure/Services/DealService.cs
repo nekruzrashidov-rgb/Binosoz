@@ -58,6 +58,17 @@ public class DealService(
 
     public async Task<DealResponse> CreateAsync(CreateDealRequest request, CancellationToken ct = default)
     {
+        // Сделка на объединение квартир (PROMPT_PLANHO_GUNOGUN, PR Б): квартира сделки — первая квартира объединения.
+        var merge = request.MergeId is { } mergeId
+            ? await db.ApartmentMerges.AsNoTracking().FirstOrDefaultAsync(m => m.Id == mergeId, ct) ?? throw new NotFoundException(MergeService.MergeNotFound)
+            : null;
+        if (merge is not null)
+        {
+            // бронь, оформленная до смены формы дома, доводится до сделки; новую сделку на разошедшиеся квартиры не начать
+            if (!await db.Bookings.AnyAsync(b => b.MergeId == merge.Id && b.Status == BookingStatus.Active, ct))
+                await MergeService.EnsureNeighboursAsync(db, merge, ct);
+            request = request with { ApartmentId = merge.ApartmentIds[0] };
+        }
         var organizationId = await db.OrganizationOfApartmentAsync(request.ApartmentId, ct);
         // Валюта договора — из запроса, иначе валюта каталога квартиры. Если они разные, цена пересчитывается по курсу
         // на сегодня: TJS → USD — до целого доллара, USD → TJS — до целого сомони.
@@ -82,8 +93,11 @@ public class DealService(
 
         await using (var transaction = await db.Database.BeginTransactionAsync(ct))
         {
-            apartment = await db.LockApartmentAsync(request.ApartmentId, ct);
+            // объединение — все его квартиры под блокировкой (по порядку Id), иначе одна
+            var all = merge is not null ? await db.LockApartmentsAsync(merge.ApartmentIds, ct) : [await db.LockApartmentAsync(request.ApartmentId, ct)];
+            apartment = all.Single(a => a.Id == request.ApartmentId);
             statusBefore = apartment.Status;
+            var statuses = all.ToDictionary(a => a.Id, a => a.Status);
 
             var customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == request.CustomerId, ct)
                 ?? throw new NotFoundException("Клиент не найден");
@@ -94,8 +108,10 @@ public class DealService(
                 throw new ConflictException("Квартира уже продана");
             if (await db.Deals.AnyAsync(d => d.ApartmentId == apartment.Id && d.Stage != DealStage.Cancelled, ct))
                 throw new ConflictException(OpenDealExists);
+            if (merge is not null)
+                await CheckMergeFreeAsync(merge, all, ct);
 
-            deal = new Deal { ApartmentId = apartment.Id, CustomerId = customer.Id, ManagerId = managerId };
+            deal = new Deal { ApartmentId = apartment.Id, CustomerId = customer.Id, ManagerId = managerId, MergeId = merge?.Id };
             // У клиента со сделкой дом всегда известен: без него клиент считался бы «ничьим» (фильтр Customer в AppDbContext).
             if (customer.HomeBuildingId is null)
             {
@@ -103,10 +119,12 @@ public class DealService(
                 audit.Record(nameof(Customer), customer.Id, "HomeBuildingSet", new { HomeBuildingId = (Guid?)null },
                     new { customer.HomeBuildingId, Reason = "Deal" }, organizationId);
             }
-            var price = usdRate is not { } rate ? apartment.Price
+            // цена объединения — сумма цен его квартир плюс доплата / минус скидка застройщика
+            var catalogPrice = merge is not null ? MergeMath.Price(all.Select(a => a.Price), merge.Adjustment) : apartment.Price;
+            var price = usdRate is not { } rate ? catalogPrice
                 : apartment.Currency == Currency.USD
-                    ? Math.Round(apartment.Price * rate, 0, MidpointRounding.AwayFromZero)
-                    : Math.Round(apartment.Price / rate, 0, MidpointRounding.AwayFromZero);
+                    ? Math.Round(catalogPrice * rate, 0, MidpointRounding.AwayFromZero)
+                    : Math.Round(catalogPrice / rate, 0, MidpointRounding.AwayFromZero);
             deal.SetPrice(price, currency, request.Discount ?? 0, request.DiscountReason);
             db.Deals.Add(deal);
 
@@ -115,10 +133,11 @@ public class DealService(
                 target = DealStage.Booking;
 
             if (target != DealStage.Lead)
-                deal.ChangeStage(target, null, apartment);
+                deal.ChangeStage(target, null, all);
 
             audit.Record(nameof(Deal), deal.Id, "Created", null, Snapshot(deal));
-            RecordApartmentStatus(apartment, statusBefore);
+            foreach (var a in all)
+                RecordApartmentStatus(a, statuses[a.Id]);
 
             await SaveAsync(ct);
             await transaction.CommitAsync(ct);
@@ -138,19 +157,26 @@ public class DealService(
 
         await using (var transaction = await db.Database.BeginTransactionAsync(ct))
         {
-            var apartmentId = await db.Deals.Where(d => d.Id == id).Select(d => (Guid?)d.ApartmentId).FirstOrDefaultAsync(ct)
+            var head = await db.Deals.Where(d => d.Id == id).Select(d => new { d.ApartmentId, d.MergeId }).FirstOrDefaultAsync(ct)
                 ?? throw new NotFoundException(DealNotFound);
-            apartment = await db.LockApartmentAsync(apartmentId, ct);
+            // сделка объединения — все его квартиры под блокировкой (по порядку Id)
+            var ids = head.MergeId is { } mid
+                ? await db.ApartmentMerges.IgnoreQueryFilters().Where(m => m.Id == mid).Select(m => m.ApartmentIds).FirstAsync(ct)
+                : [head.ApartmentId];
+            var all = await db.LockApartmentsAsync(ids, ct);
+            apartment = all.Single(a => a.Id == head.ApartmentId);
             statusBefore = apartment.Status;
+            var statuses = all.ToDictionary(a => a.Id, a => a.Status);
             var deal = await db.Deals.Include(d => d.Customer).SingleAsync(d => d.Id == id, ct);
 
             if (Deal.HoldsApartment(request.Stage) && !Deal.HoldsApartment(deal.Stage))
                 await TakeOverActiveBookingAsync(deal, deal.Customer, apartment.Id, ct);
 
             var before = new { deal.Stage, deal.StageReason };
-            deal.ChangeStage(request.Stage, request.Reason, apartment);
+            deal.ChangeStage(request.Stage, request.Reason, all);
             audit.Record(nameof(Deal), deal.Id, "StageChanged", before, new { deal.Stage, deal.StageReason });
-            RecordApartmentStatus(apartment, statusBefore);
+            foreach (var a in all)
+                RecordApartmentStatus(a, statuses[a.Id]);
 
             await SaveAsync(ct);
             await transaction.CommitAsync(ct);
@@ -191,6 +217,69 @@ public class DealService(
         return true;
     }
 
+    // Покупатель объединил купленную квартиру с соседней (PROMPT_PLANHO_GUNOGUN, PR Б): сделка становится сделкой
+    // объединения — цена объединения (в валюте сделки), остальные квартиры — в статус сделки (только методами Apartment),
+    // AuditLog; по договору — доп. соглашение «было / стало» (помещения, площадь, цена).
+    public async Task<DealResponse> MergeAsync(Guid id, Guid mergeId, CancellationToken ct = default)
+    {
+        await using (var transaction = await db.Database.BeginTransactionAsync(ct))
+        {
+            var deal = await db.Deals.FirstOrDefaultAsync(d => d.Id == id, ct) ?? throw new NotFoundException(DealNotFound);
+            var merge = await db.ApartmentMerges.AsNoTracking().FirstOrDefaultAsync(m => m.Id == mergeId, ct) ?? throw new NotFoundException(MergeService.MergeNotFound);
+            if (deal.MergeId is not null)
+                throw new BusinessRuleException("Сделка уже на объединение квартир");
+            if (!merge.ApartmentIds.Contains(deal.ApartmentId))
+                throw new BusinessRuleException("Квартира сделки не входит в это объединение");
+            await MergeService.EnsureNeighboursAsync(db, merge, ct);
+            var all = await db.LockApartmentsAsync(merge.ApartmentIds, ct);
+            var added = all.Where(a => a.Id != deal.ApartmentId).ToList();
+            if (added.Any(a => a.Status != ApartmentStatus.Free))
+                throw new ConflictException(BookingService.MergeUnitBusy);
+            if (await db.Deals.AnyAsync(d => d.Id != id && d.Stage != DealStage.Cancelled && added.Select(a => a.Id).Contains(d.ApartmentId), ct))
+                throw new ConflictException(OpenDealExists);
+            var before = new { deal.MergeId, deal.Price, deal.Discount, deal.Currency };
+            var mine = all.Single(a => a.Id == deal.ApartmentId);
+            var catalog = MergeMath.Price(all.Select(a => a.Price), merge.Adjustment);
+            // доплата за добавленные квартиры — по каталогу; если валюта сделки другая — по курсу на сегодня
+            var price = catalog;
+            if (mine.Currency != deal.Currency)
+            {
+                var rate = await rates.GetRateOnAsync(Currency.USD, DushanbeTime.Today(timeProvider.GetUtcNow().UtcDateTime), await db.OrganizationOfApartmentAsync(mine.Id, ct), ct)
+                    ?? throw new BusinessRuleException("Нет курса USD. Бухгалтер должен ввести курс, прежде чем оформлять сделку в долларах");
+                price = mine.Currency == Currency.USD ? Math.Round(catalog * rate, 0, MidpointRounding.AwayFromZero) : Math.Round(catalog / rate, 0, MidpointRounding.AwayFromZero);
+            }
+            deal.SetPrice(price, deal.Currency, deal.Discount, deal.DiscountReason);
+            deal.MergeId = merge.Id;
+            foreach (var a in added)
+            {
+                var was = a.Status;
+                deal.TakeApartment(a);
+                RecordApartmentStatus(a, was);
+            }
+            audit.Record(nameof(Deal), deal.Id, "Merged", before, new { deal.MergeId, deal.Price, deal.Discount, deal.Currency });
+            await SaveAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+        await cache.InvalidateAsync(ct);
+        await stats.InvalidateAsync(ct);
+        await documents.AutoAnnexAsync(id, ct);
+        return await GetByIdAsync(id, ct);
+    }
+
+    // Квартиры объединения: ни одна не продана и не держится чужой бронью или сделкой (своя бронь объединения — можно).
+    private async Task CheckMergeFreeAsync(ApartmentMerge merge, IReadOnlyList<Apartment> all, CancellationToken ct)
+    {
+        var ids = merge.ApartmentIds;
+        if (all.Any(a => a.Status is ApartmentStatus.Sold or ApartmentStatus.OnRequest))
+            throw new ConflictException(BookingService.MergeUnitBusy);
+        var overlapping = await db.ApartmentMerges.IgnoreQueryFilters().Where(m => m.ApartmentIds.Any(x => ids.Contains(x))).Select(m => m.Id).ToListAsync(ct);
+        if (await db.Deals.AnyAsync(d => d.Stage != DealStage.Cancelled && (ids.Contains(d.ApartmentId) || (d.MergeId != null && overlapping.Contains(d.MergeId.Value))), ct))
+            throw new ConflictException(OpenDealExists);
+        var ownBooking = await db.Bookings.AnyAsync(b => b.MergeId == merge.Id && b.Status == BookingStatus.Active, ct);
+        if (all.Any(a => a.Status == ApartmentStatus.Booked) && !ownBooking)
+            throw new ConflictException(BookingService.MergeUnitBusy);
+    }
+
     private void RecordApartmentStatus(Apartment apartment, ApartmentStatus before)
     {
         if (apartment.Status != before)
@@ -211,7 +300,7 @@ public class DealService(
 
     private static object Snapshot(Deal d) => new
     {
-        d.ApartmentId, d.CustomerId, d.ManagerId, d.Stage, d.Price, d.Discount, d.DiscountReason, d.Currency, d.BookingId
+        d.ApartmentId, d.CustomerId, d.ManagerId, d.Stage, d.Price, d.Discount, d.DiscountReason, d.Currency, d.BookingId, d.MergeId
     };
 
     private static readonly Expression<Func<Deal, DealResponse>> ToResponse = d => new DealResponse(
@@ -235,5 +324,6 @@ public class DealService(
         d.Apartment.Floor.Building.BlockCode,
         d.Apartment.Kind,
         d.Manager.FullName,
-        d.AcceptanceAt);
+        d.AcceptanceAt,
+        d.MergeId);
 }

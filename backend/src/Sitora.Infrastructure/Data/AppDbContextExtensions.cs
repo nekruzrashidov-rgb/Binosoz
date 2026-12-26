@@ -10,6 +10,16 @@ public static class AppDbContextExtensions
     // по одной квартире выполняются по очереди и видят уже изменённый статус.
     // Доступ проверяется обычным запросом с фильтрами организации; сама блокировка — без фильтров,
     // чтобы FOR UPDATE оставался простым запросом к одной таблице.
+    // Блокировка нескольких квартир (объединение): всегда в одном порядке — по Id, чтобы две брони пересекающихся
+    // объединений не ждали друг друга по кругу (взаимная блокировка), а вторая просто увидела занятую квартиру.
+    public static async Task<List<Apartment>> LockApartmentsAsync(this AppDbContext db, IEnumerable<Guid> apartmentIds, CancellationToken ct)
+    {
+        var list = new List<Apartment>();
+        foreach (var id in apartmentIds.Distinct().Order())
+            list.Add(await db.LockApartmentAsync(id, ct));
+        return list;
+    }
+
     public static async Task<Apartment> LockApartmentAsync(this AppDbContext db, Guid apartmentId, CancellationToken ct)
     {
         if (!await db.Apartments.AnyAsync(a => a.Id == apartmentId, ct))

@@ -12,19 +12,26 @@ namespace Sitora.Tests.Catalog;
 // типология сида — в реальных диапазонах; C# и сайт (planirovki-data.js) строят одно и то же (plans-golden.json).
 public class PlanGeneratorTests
 {
-    public sealed record FloorInput(string Block, int Floor, double Depth, double[][] Footprint, double[] Areas, int[] Rooms);
+    public sealed record FloorInput(string Block, int Floor, double Depth, double[][] Footprint, double[] Areas, int[] Rooms, BuildingWings? Wings = null)
+    {
+        public IReadOnlyList<PlanGenerator.Unit> Units() => PlanGenerator.Band(Footprint, Depth, Areas, WingMath.Of(Wings, Floor));
+    }
 
-    // Типовой этаж и этаж пентхаусов каждого блока — как их видит сайт: контур этажа, глубина полосы, площади по слотам из API.
+    // Типовой этаж и этаж пентхаусов каждого блока — как их видит сайт: контур этажа, глубина полосы, площади по слотам из API;
+    // 3-й и 5-й этажи — разные формы плит (балконы). «-rect» — тот же блок прямоугольником 24.12, без крыльев: другие дома и
+    // организации с простой формой не изменились.
     public static IEnumerable<FloorInput> Floors()
     {
         foreach (var spec in RichTowerBlocksSeeder.Blocks)
         {
             var b = RichTowerBlocksSeeder.NewBlock(spec, Guid.NewGuid(), null);
-            foreach (var n in new[] { RichTowerBlocksSeeder.CommercialFloors + 1, spec.Floors })
+            foreach (var n in new[] { 3, 5, spec.Floors })
             {
                 var homes = b.Floors.Single(f => f.Number == n).Apartments.OrderBy(a => a.PlanSlot).ToList();
                 var top = n == spec.Floors;
-                yield return new FloorInput(spec.Code, n, (RichTowerBlocksSeeder.BlockWidth - PlanGenerator.SectionCorridor) / 2, top ? spec.Top : spec.Footprint,
+                yield return new FloorInput(spec.Code, n, BuildingTourMath.DepthOf(b, n), top ? spec.Top : spec.Footprint,
+                    homes.Select(a => (double)a.Area).ToArray(), homes.Select(a => a.Rooms).ToArray(), b.Wings);
+                if (n == 3) yield return new FloorInput(spec.Code + "-rect", n, 7, RichTowerBlocksSeeder.OldFootprints[spec.Code],
                     homes.Select(a => (double)a.Area).ToArray(), homes.Select(a => a.Rooms).ToArray());
             }
         }
@@ -42,7 +49,7 @@ public class PlanGeneratorTests
     public void EveryPosition_OwnPlanInsideItsOutline_RulesHold_EightDifferentPlans(string block, int floor)
     {
         var f = Floors().Single(x => x.Block == block && x.Floor == floor);
-        var units = PlanGenerator.Band(f.Footprint, f.Depth, f.Areas);
+        var units = f.Units();
         var signatures = new HashSet<string>();
         for (var slot = 0; slot < units.Count; slot++)
         {
@@ -63,6 +70,40 @@ public class PlanGeneratorTests
         Assert.True(signatures.Count >= f.Areas.Zip(f.Rooms).Select(x => $"{x.First}:{x.Second}").Distinct().Count(), $"разных планов {signatures.Count}");
     }
 
+    // Объединение соседних квартир (PROMPT_PLANHO_GUNOGUN, PR Б): сайт и сервер собирают один план — комнаты, их площади
+    // и проём в общей стене (plans-golden.json → merges); соседи — у кого общая стена не короче 2 м (MergeMath).
+    [Fact]
+    public void Merges_SiteAndServer_BuildTheSamePlan()
+    {
+        var dir = Path.Combine(SeedSqlDbRoot(), "backend", "tests", "Sitora.Tests", "Catalog");
+        using var golden = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, "plans-golden.json")));
+        var total = 0;
+        foreach (var (f, g) in Floors().Zip(golden.RootElement.GetProperty("floors").EnumerateArray()))
+        {
+            var units = f.Units();
+            // соседи — по общей стене, а не по порядку позиций (в крыле ряды — данные)
+            var pairs = Enumerable.Range(0, units.Count).SelectMany(i => Enumerable.Range(i + 1, units.Count - i - 1).Select(j => (i, j)))
+                .Where(p => MergeMath.SharedWall(units[p.i].Poly, units[p.j].Poly) >= MergeMath.MinSharedWall).ToList();
+            Assert.All(pairs, p => Assert.Equal(units[p.i].Entrance, units[p.j].Entrance));
+            var merges = g.GetProperty("merges").EnumerateArray().ToList();
+            Assert.Equal(merges.Select(m => (m.GetProperty("slots")[0].GetInt32(), m.GetProperty("slots")[1].GetInt32())), pairs);
+            foreach (var m in merges)
+            {
+                var (k, j) = (m.GetProperty("slots")[0].GetInt32(), m.GetProperty("slots")[1].GetInt32());
+                var plan = PlanGenerator.Merge([(units[k], PlanGenerator.Variants(units[k], f.Rooms[k], k)[0]), (units[j], PlanGenerator.Variants(units[j], f.Rooms[j], j)[0])])!;
+                var site = m.GetProperty("rooms").EnumerateArray().Select(r => (r.GetProperty("key").GetString()!, r.GetProperty("area").GetDouble())).ToList();
+                Assert.Equal(site.Select(r => r.Item1), plan.Local!.Select(r => r.Key));
+                foreach (var ((key, area), room) in site.Zip(plan.Local!))
+                    Assert.True(Math.Abs(area - room.Area) <= 0.05, $"{f.Block}{k}+{j} {key}: сайт {area}, сервер {room.Area:0.00}");
+                var opening = plan.Doors[^1];
+                Assert.Equal(m.GetProperty("opening").EnumerateArray().Select(x => x.GetInt32()), new[] { opening.A, opening.B });
+                Assert.InRange(plan.Local!.Sum(r => r.Area), (f.Areas[k] + f.Areas[j]) * 0.97, (f.Areas[k] + f.Areas[j]) * 1.03);
+                total++;
+            }
+        }
+        Assert.True(total >= 10, $"объединений {total}");
+    }
+
     // Реальная типология (м²): студия 26–36, 1-комн. 38–52, 2-комн. 58–78, 3-комн. 82–110, 4-комн. 115–160 (в блоке C угловые
     // крупнее, до 200 — решение владельца), пентхаус — 4 комнаты, 160–220 (в C — до 230). Комнат — по площади и длине фасада.
     [Fact]
@@ -70,15 +111,15 @@ public class PlanGeneratorTests
     {
         foreach (var f in Floors())
         {
-            var top = f.Floor == RichTowerBlocksSeeder.Blocks.Single(b => b.Code == f.Block).Floors;
+            var top = f.Floor == RichTowerBlocksSeeder.Blocks.Single(b => b.Code == f.Block[..1]).Floors;
             for (var slot = 0; slot < f.Areas.Length; slot++)
             {
                 var (a, n) = (f.Areas[slot], f.Rooms[slot]);
-                if (top) { Assert.Equal(4, n); Assert.InRange(a, 160, f.Block == "C" ? 230 : 220); continue; }
-                var (lo, hi) = n switch { 0 => (26, 36), 1 => (38, 52), 2 => (58, 78), 3 => (82, 110), _ => (115, f.Block == "C" ? 200 : 160) };
+                if (top) { Assert.Equal(4, n); Assert.InRange(a, 160, f.Block[..1] == "C" ? 230 : 220); continue; }
+                var (lo, hi) = n switch { 0 => (26, 36), 1 => (38, 52), 2 => (58, 78), 3 => (82, 110), _ => (115, f.Block[..1] == "C" ? 200 : 160) };
                 Assert.True(a >= lo && a <= hi, $"{f.Block}{slot}: {n} комн. {a} м² вне {lo}–{hi}");
             }
-            if (!top && f.Block != "C") Assert.Contains(0, f.Rooms);
+            if (!top && f.Block[..1] != "C") Assert.Contains(0, f.Rooms);
         }
         Assert.Equal(0, RichTowerBlocksSeeder.RoomsFor(30, 6));
         Assert.Equal(1, RichTowerBlocksSeeder.RoomsFor(45, 8));
@@ -107,7 +148,7 @@ public class PlanGeneratorTests
         {
             Assert.Equal(f.Areas, g.GetProperty("areas").EnumerateArray().Select(x => x.GetDouble()).ToArray());
             Assert.Equal(f.Rooms, g.GetProperty("rooms").EnumerateArray().Select(x => x.GetInt32()).ToArray());
-            var units = PlanGenerator.Band(f.Footprint, f.Depth, f.Areas);
+            var units = f.Units();
             var plans = g.GetProperty("plans").EnumerateArray().ToList();
             for (var slot = 0; slot < units.Count; slot++)
                 Assert.True(plans.Count(p => p.GetProperty("slot").GetInt32() == slot) == PlanGenerator.Variants(units[slot], f.Rooms[slot], slot).Count,
@@ -119,6 +160,11 @@ public class PlanGeneratorTests
                 var plan = PlanGenerator.Generate(units[slot], f.Rooms[slot], slot, p.GetProperty("layout").GetInt32());
                 // окна (PROMPT_FORMA_CHATGPT v2, PR Б): карточка (BuildingTourMath) = проёмы плана на сайте, фасад тура и чертёж
                 Assert.Equal(p.GetProperty("windows").GetInt32(), BuildingTourMath.WindowCount(units[slot], plan));
+                // балкон и вход крыла: площадь балкона (м²) и место двери на стене коридора — одинаковые на сайте и на сервере
+                double? Num(string key) => p.GetProperty(key).ValueKind == JsonValueKind.Null ? null : p.GetProperty(key).GetDouble();
+                Assert.Equal(Num("balcony") is null, plan.Balcony is null);
+                if (plan.Balcony is { } bal) Assert.InRange(bal.Area - Num("balcony")!.Value, -0.01, 0.01);
+                Assert.InRange(plan.EntryX!.Value - Num("entry")!.Value, -0.01, 0.01);
                 var site = p.GetProperty("rooms").EnumerateArray().Select(r => (Key: r.GetProperty("key").GetString()!, Area: r.GetProperty("area").GetDouble())).OrderBy(r => r.Key, StringComparer.Ordinal).ToList();
                 var server = plan.Rooms.Select(r => (r.Key, r.Area)).OrderBy(r => r.Key, StringComparer.Ordinal).ToList();
                 Assert.Equal(site.Select(r => r.Key), server.Select(r => r.Key));
@@ -136,7 +182,7 @@ public class PlanGeneratorTests
     public void Variants_SameWetZone_DifferentDryRooms_RulesHold(string block, int floor)
     {
         var f = Floors().Single(x => x.Block == block && x.Floor == floor);
-        var units = PlanGenerator.Band(f.Footprint, f.Depth, f.Areas);
+        var units = f.Units();
         for (var slot = 0; slot < units.Count; slot++)
         {
             var list = PlanGenerator.Variants(units[slot], f.Rooms[slot], slot);
@@ -160,7 +206,7 @@ public class PlanGeneratorTests
         var single = new List<string>();
         foreach (var f in Floors())
         {
-            var units = PlanGenerator.Band(f.Footprint, f.Depth, f.Areas);
+            var units = f.Units();
             for (var slot = 0; slot < units.Count; slot++)
             {
                 var list = PlanGenerator.Variants(units[slot], f.Rooms[slot], slot);
