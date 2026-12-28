@@ -2,7 +2,7 @@
 // without an API the site must show its honest empty states. Run: cd frontend/tools/e2e && npm ci && npx playwright install chromium && npm test
 const { defineConfig, devices } = require('@playwright/test');
 
-const PORT = 5510;
+const PORT = Number(process.env.PW_PORT) || 5510;
 
 module.exports = defineConfig({
   testDir: './tests',

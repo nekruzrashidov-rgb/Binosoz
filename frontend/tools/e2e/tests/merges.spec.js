@@ -69,7 +69,7 @@ test('the tour: the card says «Можно объединить», the merge is 
   await expect(note).toContainText('Можно объединить с № ' + merge.apartments[1].number);
   await note.getByRole('button', { name: 'Посмотреть объединение' }).evaluate((b) => b.click());
   // the neighbours in a row: one rectangle around both
-  await expect.poll(() => page.evaluate(() => RT.merged && RT.merged.corners)).toBe(4);
+  await expect.poll(() => page.evaluate(() => RT.merged && RT.merged.corners), { timeout: 30_000 }).toBe(4); // (software rendering in CI: one frame can take seconds)
   expect(await page.evaluate(() => RT.merged.slots)).toEqual([2, 6]);
   expect(errors).toEqual([]);
 });
