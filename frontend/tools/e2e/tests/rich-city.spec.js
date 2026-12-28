@@ -71,15 +71,15 @@ test.describe('3D tour', () => { test.describe('living city', () => {
     const vest = await stroll(page, 0, null, null, 9.4);
     expect(vest.max.entrance).toBe(1);
     expect(vest.floor).toBeCloseTo(0.36, 1);
-    const lobby = await stroll(page, 0, null, null, -2);
+    const lobby = await stroll(page, 0, null, null, 4);
     expect(lobby.max.lobby).toBe(1);
     expect(lobby.jump).toBeLessThan(0.25); // no teleport: steps only
-    expect(lobby.near).toEqual({ block: 0, kind: 'lift' });
+    expect(lobby.near).toEqual({ block: 0, kind: 'lift', ent: 1 });
     await expect(page.locator('#walkDoor')).toHaveText('Сесть в лифт');
     expect((await wait(page, 2)).filter((d) => d.open > 0)).toEqual([]);
     const street = await stroll(page, 0, null, null, 15);
     expect(street.z).toBeGreaterThan(14.5);
-    await stroll(page, 0, 0, 2, -2);
+    await stroll(page, 0, 0, 8.4, 4);
     await page.locator('#walkDoor').evaluate((b) => b.click());
     await page.waitForFunction(() => window.RT.interior && window.RT.interior.place === 'lift', null, { timeout: 30_000 });
     expect(errors).toEqual([]);

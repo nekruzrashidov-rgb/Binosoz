@@ -24455,13 +24455,17 @@ void main() {
         ["lift", rtT("loc.lift")],
         ...(rtHasStairs() ? [["stairs", rtT("loc.stairs")]] : []),
         ["hall", rtT("floorN", { f: Ee })],
-        ...(Se === "hall" && rtK ? [["out", rtT("loc.fireExit")]] : []),
         [Ee < 3 ? "shop" : "flat", rtT(Ee < 3 ? "loc.shop" : "loc.flat")],
         ["garage", "P " + tt],
       ])
-        jn(_s, F, () => (w === "out" ? rtGoOut() : yn(w)), w === Se).classList.contains("on") && requestAnimationFrame(() => { let a1 = _s.querySelector(".on"); a1 && (_s.scrollLeft = a1.offsetLeft - (_s.clientWidth - a1.offsetWidth) / 2); });
-      // «Подъезд 1 / 2» of a winged block: the other entrance's core on this floor
-      if (rtK && window.RT && RT.site) for (let e1 of [1, 2]) RT.site.core(B.charCodeAt(0) - 65, Se === "lobby" ? 1 : Ee, e1) && jn(_s, rtT("loc.entranceN", { n: e1 }), () => { (rtEnt = e1), yn(Se); }, rtK.entrance === e1);
+        jn(_s, F, () => yn(w), w === Se).classList.contains("on") && requestAnimationFrame(() => { let a1 = _s.querySelector(".on"); a1 && (_s.scrollLeft = a1.offsetLeft - (_s.clientWidth - a1.offsetWidth) / 2); });
+      // a winged block: the row over the panel — «Подъезд 1 / 2» (the other entrance's core on this floor), the fire exit
+      let nav = c("coreNav"), show = (Se === "lobby" || Se === "hall") && rtK && window.RT && RT.site;
+      nav.replaceChildren(), (nav.hidden = !show);
+      if (show) {
+        for (let e1 of [1, 2]) RT.site.core(B.charCodeAt(0) - 65, Se === "lobby" ? 1 : Ee, e1) && jn(nav, rtT("loc.entranceN", { n: e1 }), () => { (rtEnt = e1), yn(Se); }, rtK.entrance === e1);
+        Se === "hall" && jn(nav, rtT("loc.fireExit"), () => rtGoOut(), !1);
+      }
       // «Двор»: out of the entrance on foot when the living city is here, otherwise back to the view of the block.
       jn(_s, rtT("loc.yard"), () => {
         let b = B.charCodeAt(0) - 65;
