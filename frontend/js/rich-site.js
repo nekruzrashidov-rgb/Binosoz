@@ -59,7 +59,7 @@
     o = o || {}; const { ring: r, tris } = triangulate(ring), p = [];
     const v = (q, y) => p.push(q.x, y, q.z);
     for (const [a, b, c] of tris) { v(r[a], y1); v(r[c], y1); v(r[b], y1); if (o.bottom) { v(r[a], y0); v(r[b], y0); v(r[c], y0); } }
-    if (o.sides !== false) for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; v(a, y0); v(b, y0); v(b, y1); v(a, y0); v(b, y1); v(a, y1); }
+    if (o.sides !== false) for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; v(a, y0); v(b, y1); v(b, y0); v(a, y0); v(a, y1); v(b, y1); } // (the sides face outwards)
     return new Float32Array(p);
   }
 

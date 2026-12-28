@@ -86,7 +86,9 @@ test('the apartment inside is the drawing: rooms, doors, windows and furniture o
       // furniture: the same types, each middle within 10 cm
       for (const f of p.furniture) { const t = s.furniture.find((q) => q.type === f.type && Math.hypot(q.c.x - f.c.x, q.c.y - f.c.y) <= 0.1); if (!t) bad.push('furniture ' + f.type); }
       // (the balcony's table is the tour's own: the sheets show the balcony empty — at most one, and only where there is a balcony)
-      const out2 = s.furniture.filter((q) => q.type === 'balcony table'), inside = s.furniture.length - out2.length;
+      const out2 = s.furniture.filter((q) => q.type === 'balcony table'), decor = s.furniture.filter((q) => q.decor), inside = s.furniture.length - out2.length - decor.length;
+      // the decoration of the tour (never on a drawing) is of these kinds only
+      for (const q of decor) if (!/^(picture|plant|floor lamp|armchair|pouf|shelves|mirror|hooks|towel rail)$/.test(q.type)) bad.push('decoration ' + q.type);
       if (out2.length > (p.balcony ? 1 : 0)) bad.push('balcony tables ' + out2.length);
       if (inside !== p.furniture.length) bad.push('furniture ' + inside + '≠' + p.furniture.length);
       out.push({ key: p.key, bad });
