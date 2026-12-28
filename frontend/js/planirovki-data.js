@@ -82,9 +82,11 @@
   function area(poly) { let s = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; s += a.x * b.y - b.x * a.y; } return Math.abs(s) / 2; }
   function bbox(poly) { const xs = poly.map((p) => p.x), ys = poly.map((p) => p.y); return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; }
   const contains = (poly, p) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
-  // The point to write a room's name: the middle of its bounding box when inside, otherwise the inside point nearest it.
+  // The point to write a room's name: the middle of the room; of an L-shaped one — the middle of its biggest rectangle, so the
+  // name does not lie across a wall. Otherwise the inside point nearest the middle.
   function labelPoint(poly) {
     const b = bbox(poly), c = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+    if (area(poly) < 0.95 * b.w * b.h) { const q = innerRect(poly), m = { x: q.x + q.w / 2, y: q.y + q.h / 2 }; if (contains(poly, m)) return m; }
     if (contains(poly, c)) return c;
     let best = null;
     for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) { const p = { x: b.x + b.w * i / 12, y: b.y + b.h * j / 12 }; if (contains(poly, p)) { const d = Math.hypot(p.x - c.x, p.y - c.y); if (!best || d < best.d) best = { d, p }; } }

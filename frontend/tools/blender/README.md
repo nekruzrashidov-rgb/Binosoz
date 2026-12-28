@@ -16,7 +16,7 @@ node frontend/tools/blender/export_data.mjs --api http://localhost:5194/api/v1 -
 # 2. Чертежи квартир (A3, по уникальному плану и языку) → img/plans/<ключ>.<ru|tg|en>.svg
 node frontend/tools/blender/draw_plans.mjs
 
-# 3. Чертежи дома (генплан, этажи, фасады, разрез) → img/estate/<лист>.<язык>.svg, sheets.json
+# 3. Чертежи дома (генплан, этажи, подъезды 1:50, фасады, разрезы) → img/estate/<лист>.<язык>.svg, sheets.json
 node frontend/tools/blender/draw_house.mjs
 
 # 4. Цветные планы квартир (Cycles, сверху, без потолка) → img/plans/<ключ>-{2400,1600,800}.webp   (~30–60 с на план)

@@ -162,7 +162,7 @@ public partial class OfficialDocumentService
         var m = await db.ConstructionMaterials.AsNoTracking().Where(x => x.Id == materialId)
             .Select(x => new
             {
-                x.Id, x.Name, x.Unit, x.Quantity, x.PricePerUnit, x.Currency, x.Supplier, x.CreatedAt, x.Apartment.Number, x.Apartment.Kind,
+                x.Id, x.Name, x.Unit, x.Quantity, x.PricePerUnit, x.Currency, x.Supplier, x.CreatedAt, x.Apartment.Number, x.Apartment.Kind, x.Apartment.Entrance,
                 x.Apartment.Floor.Building.BlockCode, Floor = x.Apartment.Floor.Number, x.Apartment.Floor.BuildingId,
                 x.Apartment.Floor.Building.OrganizationId, x.Apartment.Floor.Building.NameRu, x.Apartment.Floor.Building.NameTg, x.Apartment.Floor.Building.Address
             })
@@ -177,7 +177,7 @@ public partial class OfficialDocumentService
                     OfficialBlock.List(
                         F(ctx.T("Поставщик", "Таъминкунанда"), m.Supplier ?? ctx.T("не указан", "нишон дода нашудааст")),
                         F(ctx.T("Получатель", "Гиранда"), ctx.Org.Requisites.LegalName!),
-                        F(ctx.T("Объект", "Объект"), $"{BuildingName(m.NameRu, m.NameTg, ctx)}, {m.Address}, {Unit(m.BlockCode, m.Kind, m.Number, ctx.Lang)}, {ctx.T("этаж", "ошёнаи")} {m.Floor}"),
+                        F(ctx.T("Объект", "Объект"), $"{BuildingName(m.NameRu, m.NameTg, ctx)}, {m.Address}, {Unit(m.BlockCode, m.Kind, m.Number, ctx.Lang, m.Entrance)}, {ctx.T("этаж", "ошёнаи")} {m.Floor}"),
                         F(ctx.T("Запись внесена", "Сабт шуд"), DushanbeTime.ToLocal(m.CreatedAt).ToString("dd.MM.yyyy"))),
                     OfficialBlock.Table(ctx.Tg ? ["№", "Номгӯй", "Воҳид", "Миқдор", $"Нарх, {m.Currency}", $"Маблағ, {m.Currency}"]
                                                : ["№", "Наименование", "Ед.", "Количество", $"Цена, {m.Currency}", $"Сумма, {m.Currency}"],

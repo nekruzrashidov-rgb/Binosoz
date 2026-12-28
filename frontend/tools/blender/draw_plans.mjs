@@ -12,6 +12,17 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 const here = fileURLToPath(new URL('./', import.meta.url));
 const T = loadTexts(root);
 const data = JSON.parse(readFileSync(here + 'data/plans.json', 'utf8'));
+// The entrance of a plan: its place in the wings of the first floor it stands on (estate.json; the same rule as WingMath.EntranceOf).
+const estate = JSON.parse(readFileSync(here + 'data/estate.json', 'utf8'));
+const manifest = JSON.parse(readFileSync(root + 'frontend/img/plans/manifest.json', 'utf8'));
+function entranceOf(plan) {
+  const group = (manifest.blocks[plan.block] || []).find((g) => g.slots.includes(plan.key) || (g.variants || []).some((v) => v.includes(plan.key)));
+  const b = estate.blocks.find((x) => x.code === plan.block), wings = b && b.wings;
+  if (!group || !wings) return null;
+  const at = wings.floors.filter((q) => group.from >= q.fromFloor).sort((p, q) => q.fromFloor - p.fromFloor)[0];
+  const i = at.wings.findIndex((w) => w.front.concat(w.back).includes(plan.slot));
+  return i < 0 ? null : i + 1;
+}
 const out = root + 'frontend/img/plans/';
 mkdirSync(out, { recursive: true });
 
@@ -216,7 +227,7 @@ function drawPlan(plan, lang) {
   return sheet(s.join('\n'), {
     brand: data.name || 'Rich Tower',
     title: t('draw.sheetFlat') + ' · ' + kind,
-    line: `${t('draw.block')} ${plan.block} · ${t('draw.floor')} {{floor}} · ${t('draw.apt')} {{apt}}`,
+    line: `${t('draw.block')} ${plan.block} · ${entranceOf(plan) ? t('unit.entrance') + ' ' + entranceOf(plan) + ' · ' : ''}${t('draw.floor')} {{floor}} · ${t('draw.apt')} {{apt}}`,
     concept: t('draw.concept'),
     area: num(lang, plan.area, 1) + ' ' + t('draw.m2'),
     scale: '1:' + scale, sheet: '1', date: '{{date}}',

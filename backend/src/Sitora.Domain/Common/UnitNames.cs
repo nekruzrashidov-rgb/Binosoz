@@ -20,8 +20,9 @@ public static class UnitNames
     public static string Short(string? block, ApartmentKind kind, int number) =>
         string.IsNullOrEmpty(block) ? Code(kind, number) : block + "-" + Code(kind, number);
 
-    // Полностью: «Блок A, кв. 45»; без блока — «кв. №45».
-    public static string Full(string? block, ApartmentKind kind, int number, string lang = "ru")
+    // Полностью: «Блок A, кв. 45»; без блока — «кв. №45». Подъезд (для документов): «Блок A, подъезд 1, кв. 45»; у магазина
+    // и машино-места подъезда нет.
+    public static string Full(string? block, ApartmentKind kind, int number, string lang = "ru", int? entrance = null)
     {
         var code = Code(kind, number);
         var unit = (kind, lang) switch
@@ -36,11 +37,15 @@ public static class UnitNames
             (_, "en") => "apt. " + code,
             _ => string.IsNullOrEmpty(block) ? "кв. №" + code : "кв. " + code
         };
+        if (entrance is { } e && kind is (ApartmentKind.Residential or ApartmentKind.Penthouse))
+            unit = Entrance(e, lang) + ", " + unit;
         if (string.IsNullOrEmpty(block))
             return unit;
         var name = lang switch { "tg" => "Блоки ", "en" => "Block ", _ => "Блок " } + block;
         return name + ", " + unit;
     }
+
+    public static string Entrance(int number, string lang = "ru") => lang switch { "tg" => "даромадгоҳи ", "en" => "entrance ", _ => "подъезд " } + number;
 }
 
 // Помещение для текстов уведомлений: номер, блок и вид. Из числа — квартира дома без блока (как раньше).

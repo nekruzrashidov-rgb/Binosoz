@@ -41,7 +41,11 @@ test('the gallery: «Чертежи» signed; the house only as frames of the 3D
   expect(srcs.filter((s) => /\/img\/estate\/house-/.test(s))).toEqual([]);
   await page.getByRole('button', { name: 'Чертежи' }).click();
   const cards = page.locator('.galpg-card');
-  await expect(cards).toHaveCount(11);
+  // the site plan, 6 floors, 6 entrances 1:50, 6 sheets of facades, 3 of sections — each with its own title
+  await expect(cards).toHaveCount(22);
+  const titles = await cards.locator('.galpg-title').allTextContents();
+  expect(new Set(titles).size).toBe(22);
+  expect(titles.filter((s) => /^Подъезд [12] · Блок [ABC]/.test(s))).toHaveLength(6);
   for (const c of await cards.all()) await expect(c.locator('figcaption')).toContainText('Концепт, не проектная документация');
   await cards.first().locator('.galpg-shot').click();
   await expect(page.locator('.lightbox .nr-sheet svg')).toBeVisible();

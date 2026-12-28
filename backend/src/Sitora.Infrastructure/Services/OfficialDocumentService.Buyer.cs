@@ -95,8 +95,8 @@ public partial class OfficialDocumentService
             null, deal.CustomerUserId, async (ctx, _, c) =>
             {
                 var r = ctx.Org.Requisites;
-                var purpose = ctx.T($"Оплата по {(contract is null ? "сделке" : "договору № " + contract.Number)}, платёж № {no} по графику, {Unit(deal.Block, deal.Kind, deal.Number, "ru")}",
-                                    $"Пардохт аз рӯи {(contract is null ? "аҳд" : "шартномаи № " + contract.Number)}, пардохти № {no} аз рӯи ҷадвал, {Unit(deal.Block, deal.Kind, deal.Number, "tg")}");
+                var purpose = ctx.T($"Оплата по {(contract is null ? "сделке" : "договору № " + contract.Number)}, платёж № {no} по графику, {Unit(deal.Block, deal.Kind, deal.Number, "ru", deal.Entrance)}",
+                                    $"Пардохт аз рӯи {(contract is null ? "аҳд" : "шартномаи № " + contract.Number)}, пардохти № {no} аз рӯи ҷадвал, {Unit(deal.Block, deal.Kind, deal.Number, "tg", deal.Entrance)}");
                 var blocks = new List<OfficialBlock>
                 {
                     OfficialBlock.Heading(ctx.T("Получатель", "Гиранда")),
@@ -107,7 +107,7 @@ public partial class OfficialDocumentService
                         F(ctx.T("Расчётный счёт", "Суратҳисоб"), r.BankAccount!)),
                     OfficialBlock.Heading(ctx.T("Плательщик", "Пардохткунанда")),
                     OfficialBlock.List(F(ctx.T("Покупатель", "Харидор"), deal.CustomerName + ", тел. " + deal.CustomerPhone),
-                        F(ctx.T("Объект", "Объект"), $"{BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {Unit(deal.Block, deal.Kind, deal.Number, ctx.Lang)}")),
+                        F(ctx.T("Объект", "Объект"), $"{BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {Unit(deal.Block, deal.Kind, deal.Number, ctx.Lang, deal.Entrance)}")),
                     OfficialBlock.Table(ctx.Tg ? ["№", "Таъинот", "Мӯҳлат", $"Маблағ, {deal.Currency}"] : ["№", "Назначение", "Срок", $"Сумма, {deal.Currency}"],
                         [[no.ToString(CultureInfo.InvariantCulture), purpose, item.DueDate.ToString("dd.MM.yyyy"), QuestPdfGenerator.Money(left)]], 3),
                     OfficialBlock.Total(ctx.T("К оплате: ", "Бояд пардохт шавад: ") + await AmountAsync(left, deal.Currency, ctx, true, c)),
@@ -269,8 +269,8 @@ public partial class OfficialDocumentService
                         $"{BuyerLine(oldBuyer!, ctx)}, ки «Ҳиссагузори аввал» номида мешавад, {BuyerLine(newBuyer, ctx)}, ки «Ҳиссагузори нав» номида мешавад, бо розигии {DeveloperLine(ctx)}, ки «Иҷрокунанда» номида мешавад, ин шартномаро дар бораи зайл бастанд.")),
                     OfficialBlock.Heading(ctx.T("1. Предмет", "1. Мавзӯъ")),
                     OfficialBlock.Paragraph(ctx.T(
-                        $"Цедент уступает, а Цессионарий принимает все права и обязанности по договору {ContractLine(contract, ctx)} в отношении помещения {Unit(deal.Block, deal.Kind, deal.Number, "ru")}, {BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, площадь {Area(deal.Area)}.",
-                        $"Ҳиссагузори аввал ҳамаи ҳуқуқ ва ӯҳдадориҳои худро аз рӯи шартномаи {ContractLine(contract, ctx)} нисбат ба бинои {Unit(deal.Block, deal.Kind, deal.Number, "tg")}, {BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, масоҳати {Area(deal.Area)} ба Ҳиссагузори нав мегузаронад.")),
+                        $"Цедент уступает, а Цессионарий принимает все права и обязанности по договору {ContractLine(contract, ctx)} в отношении помещения {Unit(deal.Block, deal.Kind, deal.Number, "ru", deal.Entrance)}, {BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, площадь {Area(deal.Area)}.",
+                        $"Ҳиссагузори аввал ҳамаи ҳуқуқ ва ӯҳдадориҳои худро аз рӯи шартномаи {ContractLine(contract, ctx)} нисбат ба бинои {Unit(deal.Block, deal.Kind, deal.Number, "tg", deal.Entrance)}, {BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, масоҳати {Area(deal.Area)} ба Ҳиссагузори нав мегузаронад.")),
                     OfficialBlock.Heading(ctx.T("2. Расчёты", "2. Ҳисобҳо")),
                     OfficialBlock.List(
                         F(ctx.T("Цена по договору", "Нархи шартнома"), await AmountAsync(money.Total, deal.Currency, ctx, true, c)),
@@ -329,7 +329,7 @@ public partial class OfficialDocumentService
                 var blocks = new List<OfficialBlock>
                 {
                     OfficialBlock.List(F(ctx.T("Кому", "Ба"), deal.CustomerName + ", тел. " + deal.CustomerPhone),
-                        F(ctx.T("Объект", "Объект"), $"{BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, {Unit(deal.Block, deal.Kind, deal.Number, ctx.Lang)}")),
+                        F(ctx.T("Объект", "Объект"), $"{BuildingName(deal.BuildingRu, deal.BuildingTg, ctx)}, {deal.BuildingAddress}, {Unit(deal.Block, deal.Kind, deal.Number, ctx.Lang, deal.Entrance)}")),
                     OfficialBlock.Paragraph(ctx.T(
                         $"Сообщаем, что дом введён в эксплуатацию {commissioned:dd.MM.yyyy}. Помещение готово к передаче по акту приёма-передачи.",
                         $"Хабар медиҳем, ки бино {commissioned:dd.MM.yyyy} ба истифода дода шуд. Бино барои супурдан бо санади қабул-супурдан тайёр аст.")),
