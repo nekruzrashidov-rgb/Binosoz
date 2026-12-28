@@ -23908,7 +23908,7 @@ void main() {
       from = N.children.length; box(7230513, 4.1, 8.3, 0.52, 2.08, zf - 0.3, zf);
       for (let r1 = 0; r1 < 5; r1++) for (let q = 0; q < 14; q++) { let p = 4.25 + q * 0.3; box(r1 % 2 ? 0xb7a486 : 0xc3b192, p - 0.137, p + 0.137, 0.56 + r1 * 0.3, 0.83 + r1 * 0.3, zf - 0.32, zf - 0.3), re(le, o * (p + 0.09), 0.77 + r1 * 0.3, zf - 0.325, 0.02, 0.02, 0.012); }
       ae(rtT("sign.mail"), o * 6.2, 2.32, zf - 0.03, 1.7, 0.27, Ut), rtTag("mailboxes", from);
-      for (let [k, p] of [[0, 4.6], [1, 6.2], [2, 7.8]]) (from = N.children.length), box(bronze, p - 0.56, p + 0.56, 1.08, 2.12, zb + 0.005, zb + 0.04), (() => { let m = et(Le, rtArt(k), o * p, 1.6, zb + 0.046, 1.02, 0.94, 1); m.castShadow = !1; })(), rtTag("picture " + k, from);
+      for (let [k, p] of [[0, 4.6], [1, 6.2], [2, 7.8]]) p + 0.6 < a1 - 1.25 && ((from = N.children.length), box(bronze, p - 0.56, p + 0.56, 1.08, 2.12, zb + 0.005, zb + 0.04), (() => { let m = et(Le, rtArt(k), o * p, 1.6, zb + 0.046, 1.02, 0.94, 1); m.castShadow = !1; })(), rtTag("picture " + k, from));
       from = N.children.length; box(wood, 4.7, 7.7, 0.4, 0.47, zb + 0.12, zb + 0.55); for (let p of [4.95, 7.45]) box(bronze, p - 0.03, p + 0.03, 0, 0.4, zb + 0.16, zb + 0.5); rtTag("bench", from);
       from = N.children.length; _(o * (a1 - 0.5), 0, zb + 0.55, 1.25), rtTag("plant 1", from), (from = N.children.length), _(o * (a0 + 0.5), 0, zb + 0.55, 1.1), rtTag("plant 2", from), (from = N.children.length), _(-o * (a0 - 0.42), 0, 0.5, 0.95), rtTag("plant 3", from);
       let walk = [[lh.x0 + 0.3, lh.x1 - 0.3, -half + 0.3, hz + (bake ? 0.4 : 1.3)], [-a0 + 0.3, a0 + 0.4, -half + 0.3, half - 0.3], (() => { let r = X(a0 + 0.3, a1 - 0.3); return [r.x0, r.x1, zb + 0.3, zf - 0.6]; })()],
@@ -24196,9 +24196,9 @@ void main() {
         ee(col, 0, (h + oh) / 2, z, op, h - oh, 0.18);
       };
       for (let K of [-1, 1])
-        ee(Z ? 8160909 : te ? W : ye ? 16051683 : R ? 7831433 : F ? 15524300 : 16768957, (K * be) / 2, Ye / 2, 0, 0.18, Ye, Ae),
+        ee(Z ? 8160909 : te ? rtFinish("wood") : ye ? 16051683 : R ? 7831433 : F ? 15524300 : 16768957, (K * be) / 2, Ye / 2, 0, 0.18, Ye, Ae),
           !te && !Z && ee(De, K * (be / 2 - 0.105), 0.13, 0, 0.04, 0.26, Ae),
-          rtWall(Z ? 8620167 : te ? 6711658 : 16051683, (K * Ae) / 2, be, Ye, te || st ? 0 : K < 0 ? Math.max(0, rtBankWidth() - 0.24) : Z && rtPark ? 6.2 : 0, 2.94, K < 0 && !Z && !te && !ye && !st && rtHasStairs());
+          rtWall(Z ? 8620167 : te ? 0xb5a894 : 16051683, (K * Ae) / 2, be, Ye, st || (te && K > 0) ? 0 : te ? (rtKind ? 1.2 : 0.9) : K < 0 ? Math.max(0, rtBankWidth() - 0.24) : Z && rtPark ? 6.2 : 0, te ? 2.1 : 2.94, K < 0 && !Z && !te && !ye && !st && rtHasStairs());
       for (let K = -be / 2 + 1; K < be / 2; K += 2.1)
         for (let pe = -Ae / 2 + 1; pe < Ae / 2; pe += Z ? 5 : 3.9) ee(le, K, Ye - 0.04, pe, Z ? 1.8 : 0.82, 0.045, 0.117);
       if (!Z && !te) {
@@ -24212,11 +24212,14 @@ void main() {
         // back and the sides, a light in the ceiling; the freight cabin has a floor of steel and a wider door
         let dw = rtKind ? 1.2 : 0.9, zf = -Ae / 2, zb = Ae / 2;
         for (let K of [-1, 1]) {
-          let pe = ee(8555403, K * dw / 4, 1.05, zf + 0.07, dw / 2 - 0.01, 2.1, 0.04);
+          let pe = ee(8555403, K * dw / 4, 1.05, zf, dw / 2 - 0.01, 2.1, 0.04);
           (pe.material = rtSteel()), Ie.push(pe);
-          ee(V, K * (dw / 2 + 0.03), 1.07, zf + 0.06, 0.05, 2.14, 0.06);
+          ee(V, K * (dw / 2 + 0.03), 1.07, zf + 0.075, 0.05, 2.14, 0.06);
         }
-        ee(V, 0, 2.15, zf + 0.06, dw + 0.1, 0.05, 0.06);
+        ee(V, 0, 2.15, zf + 0.075, dw + 0.1, 0.05, 0.06);
+        // the lift hall behind the open doors: its floor, the stone wall with the lift opposite, the light
+        ee(rtFinish("floor"), 0, -0.06, zf - 1.35, 4.4, 0.12, 2.5), ee(13021870, 0, 1.45, zf - 2.6, 4.4, 2.9, 0.1), ee(16248546, 0, 2.9, zf - 1.35, 4.4, 0.1, 2.5), ee(le, 0, 2.83, zf - 1.35, 2.2, 0.03, 0.14);
+        ee(rtSteel(), 0, 1.05, zf - 2.53, 1.1, 2.1, 0.04), ee(V, 0, 2.14, zf - 2.52, 1.24, 0.08, 0.07); for (let K of [-1, 1]) ee(V, K * 0.59, 1.05, zf - 2.52, 0.08, 2.1, 0.07), ee(13021870, K * 2.2, 1.45, zf - 1.35, 0.1, 2.9, 2.6);
         // the display of the floor over the door
         ee(1842204, 0, 2.38, zf + 0.1, 0.42, 0.16, 0.02), ae(String(ge), 0, 2.38, zf + 0.115, 0.36, 0.13);
         // the panel of buttons by the door
@@ -24391,7 +24394,7 @@ void main() {
                 : Se === "lobby"
                   ? rtK ? [rtK.out * -0.25, 5.7, rtK.out * -0.12] : [0, 4.55, 0]
                   : Se === "hall"
-                    ? rtK ? [0, 0.35, Math.PI + 0.2 * rtK.out] : [-1, 1.24, -0.38]
+                    ? rtK ? [0, -0.6, Math.PI + 0.08 * rtK.out] : [-1, 1.24, -0.38]
                     : Se === "lift"
                       ? [-0.62, rtKind ? 0.58 : 0.38, -0.42] // in the back corner by the mirror, looking at the doors and the panel
                       : Se === "stairs"
@@ -24399,7 +24402,7 @@ void main() {
                         : [0, 0.95, 0];
         u.position.set(F * N.scale.x, rtFlat ? 1.6 : 1.65, R * N.scale.z),
           (m = U),
-          (h = rtFlat && Se === "flat" ? fe[w][4] : Se === "flat" ? (w === 3 ? -0.41 : w === 4 ? -0.13 : -0.22) : -0.14);
+          (h = rtFlat && Se === "flat" ? fe[w][4] : Se === "flat" ? (w === 3 ? -0.41 : w === 4 ? -0.13 : -0.22) : Se === "hall" && rtK ? -0.2 : -0.14);
       }
       xi.replaceChildren(),
         Se === "flat" &&
@@ -24465,6 +24468,7 @@ void main() {
       if (show) {
         for (let e1 of [1, 2]) RT.site.core(B.charCodeAt(0) - 65, Se === "lobby" ? 1 : Ee, e1) && jn(nav, rtT("loc.entranceN", { n: e1 }), () => { (rtEnt = e1), yn(Se); }, rtK.entrance === e1);
         Se === "hall" && jn(nav, rtT("loc.fireExit"), () => rtGoOut(), !1);
+        c("interior").style.setProperty("--core", Math.min(334, nav.offsetWidth || 330) + "px"); // (on a low screen both rows share a line)
       }
       // «Двор»: out of the entrance on foot when the living city is here, otherwise back to the view of the block.
       jn(_s, rtT("loc.yard"), () => {
@@ -26389,7 +26393,7 @@ varying vec3 wp;varying vec2 tex;
         y = It + (f - 1) * ot + 1.68;
       for (let j = 0; j < M.count; j++) {
         M.getMatrixAt(j, m4), v.setFromMatrixPosition(m4);
-        if (Math.abs(v.y - y) > 0.1) continue;
+        if (Math.abs(v.y - y) > 0.6 || Math.hypot(m4.elements[4], m4.elements[5], m4.elements[6]) > ot - 0.2) continue; // (the curtain wall of the glass core: whole-storey panes)
         let best = 1e9, e = -1;
         ring.forEach((a, k) => {
           let b = ring[(k + 1) % ring.length], ux = b.x - a.x, uz = b.z - a.z, q = Math.max(0, Math.min(1, ((v.x - a.x) * ux + (v.z - a.z) * uz) / (ux * ux + uz * uz || 1))), d = Math.hypot(v.x - a.x - ux * q, v.z - a.z - uz * q);

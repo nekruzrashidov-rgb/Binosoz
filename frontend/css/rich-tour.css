@@ -268,3 +268,9 @@ footer{justify-content:center}#views{position:static;transform:none}#views butto
 @media(max-width:760px){.rt-build{top:128px;right:8px;left:8px;width:auto;max-height:44vh}}
 .rt-build input[type=range]{accent-color:#b5652d}
 .inside #interior #coreNav[hidden]{display:none}
+/* the lift: on a wide screen the floors stand beside the doors, not over them */
+@media(min-width:1000px) and (min-height:581px){#liftUI{left:auto;right:4%;transform:translateY(-50%)}}
+/* a low window: two rows of buttons leave no room for the hint over the lifts */
+@media(max-height:640px){.inside #interior:has(#coreNav:not([hidden])) #moveHint{display:none}}
+/* a phone on its side: both rows in one line */
+@media(max-height:580px) and (min-width:700px){.inside #interior #coreNav{left:auto;right:12px;bottom:10px;transform:none;max-width:334px}.inside #interior:has(#coreNav:not([hidden])) #locations{left:auto;right:calc(var(--core,330px) + 24px);transform:none;max-width:calc(100vw - var(--core,330px) - 36px)}}

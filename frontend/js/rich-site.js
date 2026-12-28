@@ -281,11 +281,13 @@
     // the block's outline move out along the outline (the same miter as grow), the inner ones stay — neighbours still meet.
     site.reach = (i, f, ring, d) => {
       const blk = site.blocks[i], R = ccw(blk.ringAt(f)), out = grow(R, d), eds = edges(R);
-      return ring.map((q) => {
-        const v = R.findIndex((p) => Math.hypot(p.x - q.x, p.z - q.z) < 0.05);
-        if (v >= 0) { let best = out[0], bd = 1e9; for (const p of out) { const e = Math.hypot(p.x - q.x, p.z - q.z); if (e < bd) { bd = e; best = p; } } return { x: best.x, z: best.z }; }
-        const e = eds.find((ed) => segD(q.x, q.z, ed.a, ed.b) < 0.05);
-        return e ? { x: q.x + e.nx * d, z: q.z + e.nz * d } : { x: q.x, z: q.z };
+      // the outline's edge a side of the unit lies on (a unit beside the glass core has one side out, not the corner's miter)
+      const on = (a, b) => eds.find((ed) => segD(a.x, a.z, ed.a, ed.b) < 0.05 && segD(b.x, b.z, ed.a, ed.b) < 0.05 && Math.hypot(a.x - b.x, a.z - b.z) > 0.05);
+      return ring.map((q, k) => {
+        const s = [on(ring[(k + ring.length - 1) % ring.length], q), on(q, ring[(k + 1) % ring.length])].filter(Boolean);
+        if (!s.length) return { x: q.x, z: q.z };
+        if (s.length === 1 || s[0] === s[1]) return { x: q.x + s[0].nx * d, z: q.z + s[0].nz * d };
+        let best = out[0], bd = 1e9; for (const p of out) { const e = Math.hypot(p.x - q.x, p.z - q.z); if (e < bd) { bd = e; best = p; } } return { x: best.x, z: best.z };
       });
     };
     // The ramp into the parking: the «parking_ramp» zone, from the plaza's edge nearest to it inwards across the zone (the top of
@@ -312,7 +314,7 @@
   // A block with two wings (the approved form «Мавҷ»): the left wing in light travertine, the right one in terracotta, the dark
   // glass of the core between them; the white wave of the floor slabs — S.geom.slabRings, four moulds, one mesh of each mould
   // for all its floors (rich-tour.js: rtWave).
-  const SILL = 0.8, LINTEL = 2.4, WALL = 0xd9d2c4, SKIN = { left: 0xe9dfcd, right: 0xb9826a };
+  const SILL = 0.8, LINTEL = 2.4, WALL = 0xd9d2c4, SKIN = { left: 0xe9dfcd, right: 0xc39577 };
   function tower(blk, e) {
     const { O, D, L, Gl, R, P, c, rnd, ot, It } = e, J = c.white, xe = c.dark, Le = c.copper, rt = c.lightWarm, et = c.lightCool;
     const pick = (l) => l[Math.floor(rnd() * l.length)];
