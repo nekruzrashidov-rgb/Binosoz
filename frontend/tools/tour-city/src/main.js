@@ -100,7 +100,7 @@ async function start(env) {
   })().catch((e) => { groups.error = String(e); });
   function stroller() { const k = new Kit(), g = new Group(); k.box(0x2b4c5a, 0, 0.66, 0.72, 0.42, 0.26, 0.72).box(0x24404c, 0, 0.93, 0.98, 0.42, 0.36, 0.26, 0, 0.5).cyl(0x9aa5a5, 0, 0.98, 0.28, 0.03, 0.5, 0.03, 0, 0, Math.PI / 2); for (const s of [-0.2, 0.2]) { k.box(0x9aa5a5, s, 0.66, 0.5, 0.03, 0.03, 0.8, 0, 0.7).box(0x9aa5a5, s, 0.36, 0.72, 0.03, 0.03, 0.75, 0, -0.5); for (const z of [0.42, 1.02]) k.cyl(0x1c1f20, s * 1.1, 0.12, z, 0.24, 0.05, 0.24, 0, 0, Math.PI / 2); } g.add(k.build(false)); return g; }
   // ---------- the walk ----------
-  const ui = env.ui; const walk = new Walk({ rooms, camera, canvas: env.canvas, circles: solid, boxes, cars: () => traffic.cars, pad: ui.pad, still: reduced, onchange: (on) => { env.walking(on); ui.change(on); }, ondoor: (b) => ui.door(b), enter: (b) => { const e = walk.exit; walk.stop(); if (e) env.enterFrom(e.block, e.kind); } });
+  const ui = env.ui; const walk = new Walk({ rooms, camera, canvas: env.canvas, circles: solid, boxes, cars: () => traffic.cars, pad: ui.pad, still: reduced, onchange: (on) => { env.walking(on); ui.change(on); }, ondoor: (b) => ui.door(b), enter: (b) => { const e = walk.exit; walk.stop(); if (e) env.enterFrom(e.block, e.kind, e.ent); } });
   boxes.push(...rooms.boxes);
   // ---------- every frame ----------
   let time = 0; const bodies = []; const zebra = (s) => (walkers ? walkers.onZebra(s) : false) || (walk.on && Math.abs(walk.x) < 3 && Math.abs(walk.z * s - ROAD.z) < 7), winMats = []; root.traverse((o) => { if (o.userData.window) winMats.push(o.material); });

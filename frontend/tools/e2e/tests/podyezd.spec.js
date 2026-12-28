@@ -59,7 +59,7 @@ test.describe('3D tour', () => {
     // the frame of A: the floors up to its percent of the frame phase ((35 − 20) / 40 of 22 floors)
     expect(s.blocks[0].frameFloors).toBe(Math.round((15 / 40) * 22));
     // the slider ahead: the facade — «будет»
-    await page.evaluate(() => { const r = document.getElementById('buildRange'); r.value = '4'; r.dispatchEvent(new Event('input')); });
+    await page.evaluate(() => { const r = document.getElementById('buildRange'); r.value = "5"; r.dispatchEvent(new Event('input')); });
     await expect(page.locator('#buildPhase')).toHaveText('Фасад — будет');
     expect(await page.evaluate(() => RT.build.state().blocks[0].phase)).toBe('facade');
     await page.locator('#buildMode').evaluate((b) => b.click());
