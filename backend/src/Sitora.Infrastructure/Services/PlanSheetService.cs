@@ -160,12 +160,9 @@ public sealed partial class PlanSheetService(AppDbContext db, IOptions<PlanSheet
                 });
             });
             void Sheet(string id) { if (svgs.TryGetValue(id, out var s)) SvgPage(c, s); }
-            Sheet("genplan");
-            foreach (var s in sheets.Where(s => s.Kind == "floor"))
+            // порядок листов — как в sheets.json: генплан, этажи, подъезды 1:50, фасады, разрезы (номера листов — оттуда же)
+            foreach (var s in sheets)
                 Sheet(s.Id);
-            foreach (var s in sheets.Where(s => s.Kind == "facade"))
-                Sheet(s.Id);
-            Sheet("section");
             foreach (var s in typeSvgs)
                 SvgPage(c, s);
             if (colour.Count > 0)

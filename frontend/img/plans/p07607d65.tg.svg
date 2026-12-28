@@ -86,15 +86,15 @@
 <rect x="193.5" y="120.7" width="18" height="7.6" fill="#ffffff" fill-opacity="0.85" stroke="none"/>
 <rect x="187.3" y="86.5" width="15.4" height="6.2" fill="#ffffff" fill-opacity="0.85" stroke="none"/>
 <rect x="230" y="118.7" width="18" height="7.6" fill="#ffffff" fill-opacity="0.85" stroke="none"/>
-<rect x="222.5" y="85.7" width="18" height="7.6" fill="#ffffff" fill-opacity="0.85" stroke="none"/>
+<rect x="222.5" y="83.7" width="18" height="7.6" fill="#ffffff" fill-opacity="0.85" stroke="none"/>
 <text x="202.5" y="124.2" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.40" font-weight="400" text-anchor="middle" fill="#111111">Ошхона</text>
 <text x="202.5" y="127.7" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.8" font-weight="700" text-anchor="middle" fill="#111111">16,00</text>
 <text x="195" y="89.4" font-family="Onest, Arial, Helvetica, sans-serif" font-size="1.90" font-weight="400" text-anchor="middle" fill="#111111">Ҳаммом</text>
 <text x="195" y="92" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.1" font-weight="700" text-anchor="middle" fill="#111111">3,40</text>
 <text x="239" y="122.2" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.40" font-weight="400" text-anchor="middle" fill="#111111">Хобгоҳ</text>
 <text x="239" y="125.7" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.8" font-weight="700" text-anchor="middle" fill="#111111">22,14</text>
-<text x="231.5" y="89.2" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.40" font-weight="400" text-anchor="middle" fill="#111111">Даҳлез</text>
-<text x="231.5" y="92.7" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.8" font-weight="700" text-anchor="middle" fill="#111111">9,56</text>
+<text x="231.5" y="87.2" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.40" font-weight="400" text-anchor="middle" fill="#111111">Даҳлез</text>
+<text x="231.5" y="90.7" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.8" font-weight="700" text-anchor="middle" fill="#111111">9,56</text>
 <text x="223" y="159.01" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">Балкон</text>
 <line x1="184.5" y1="174.22" x2="261.5" y2="174.22" stroke="#111111" stroke-width="0.18"/>
 <line x1="185.6" y1="175.12" x2="187.4" y2="173.32" stroke="#111111" stroke-width="0.35"/>
@@ -184,7 +184,7 @@
 <line x1="350" y1="252" x2="350" y2="292" stroke="#111111" stroke-width="0.35"/>
 <text x="233" y="259.2" font-family="Onest, Arial, Helvetica, sans-serif" font-size="5" font-weight="700" text-anchor="start" fill="#111111">Rich Tower</text>
 <text x="233" y="268.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3.5" font-weight="600" text-anchor="start" fill="#111111">Нақшаи хона · Якҳуҷрагӣ</text>
-<text x="233" y="278.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3.2" font-weight="400" text-anchor="start" fill="#111111">Блок B · Ошёна {{floor}} · Хонаи № {{apt}}</text>
+<text x="233" y="278.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3.2" font-weight="400" text-anchor="start" fill="#111111">Блок B · Даромадгоҳ 2 · Ошёна {{floor}} · Хонаи № {{apt}}</text>
 <text x="233" y="288.4" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3.2" font-weight="700" text-anchor="start" fill="#111111">Консепсия, ҳуҷҷати лоиҳавӣ нест</text>
 <text x="353" y="258.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="start" fill="#111111">Масоҳат</text>
 <text x="412" y="258.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3" font-weight="600" text-anchor="end" fill="#111111">51,1 м²</text>

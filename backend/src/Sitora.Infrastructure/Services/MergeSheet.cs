@@ -22,10 +22,10 @@ public static class MergeSheet
         ["bath"] = ("Санузел", "Ҳаммом", "Bathroom"),
         ["bath2"] = ("Второй санузел", "Ҳаммоми дуюм", "Second bathroom"),
         ["wc"] = ("Уборная", "Ҳоҷатхона", "WC"),
-        ["hall"] = ("Прихожая", "Даромадгоҳ", "Hall"),
+        ["hall"] = ("Прихожая", "Даҳлез", "Hall"),
         ["dressing"] = ("Гардеробная", "Либосхона", "Dressing room"),
         ["storage"] = ("Кладовая-постирочная", "Анбор ва ҷомашӯйхона", "Storage and laundry"),
-        ["bedroom"] = ("Спальня", "Хонаи хоб", "Bedroom"),
+        ["bedroom"] = ("Спальня", "Хобгоҳ", "Bedroom"),
         ["title"] = ("Объединение квартир", "Якҷоякунии хонаҳо", "Merged apartments"),
         ["note"] = ("Концепт, требуется согласование проекта", "Консепсия, мувофиқаи лоиҳа лозим аст", "Concept, the project needs approval"),
         ["level"] = ("Уровень", "Сатҳ", "Level"),
@@ -43,7 +43,7 @@ public static class MergeSheet
     // Название комнаты: спальни с номером («Спальня 2»).
     public static string RoomName(string l, string key)
     {
-        if (key.StartsWith("bedroom", StringComparison.Ordinal) && key.Length > 7) return T(l, "bedroom") + " " + key[7..];
+        if (key.StartsWith("bedroom", StringComparison.Ordinal) && key.Length > 7) return T(l, "bedroom") + (l == "tg" ? "и " : " ") + key[7..];
         return T(l, key);
     }
 

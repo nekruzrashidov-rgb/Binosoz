@@ -33,7 +33,10 @@ public static partial class ContractMarkup
         {
             if (paragraph.Count == 0)
                 return;
-            blocks.Add(new ContractBlock(ContractBlockKind.Paragraph, Runs(Substitute(string.Join('\n', paragraph), values))));
+            // абзац из одних необязательных полей без значения (экспликация у дома без планов) не оставляет пустого места
+            var text = Substitute(string.Join('\n', paragraph), values);
+            if (!string.IsNullOrWhiteSpace(text))
+                blocks.Add(new ContractBlock(ContractBlockKind.Paragraph, Runs(text)));
             paragraph.Clear();
         }
 
@@ -133,9 +136,11 @@ public static class ContractFields
         new("apartment.number", "Номер помещения (A-45)", "Рақами бино (A-45)", "Unit number (A-45)"),
         new("apartment.full", "Помещение полностью (Блок A, кв. 45)", "Бино пурра (Блоки A, хонаи 45)", "Unit in full (Block A, apt. 45)"),
         new("apartments.list", "Все квартиры сделки с площадями (у объединения — каждая)", "Ҳамаи хонаҳои аҳд бо масоҳат (дар якҷоякунӣ — ҳар кадом)", "All the deal's apartments with their areas (each one of a merge)"),
+        new("apartment.entrance", "Подъезд", "Даромадгоҳ", "Entrance"),
         new("apartment.floor", "Этаж", "Ошёна", "Floor"),
         new("apartment.rooms", "Комнат", "Ҳуҷраҳо", "Rooms"),
         new("apartment.area", "Площадь, м²", "Масоҳат, м²", "Area, m²"),
+        new("apartment.explication", "Экспликация помещений (предложение с площадями комнат)", "Экспликатсияи ҳуҷраҳо (ҷумла бо масоҳатҳо)", "Room schedule (a sentence with the areas)"),
         new("building.name", "Дом / ЖК", "Бино / маҷмаа", "Building / complex"),
         new("building.address", "Адрес дома", "Суроғаи бино", "Building address"),
         new("deal.price", "Цена по договору", "Нархи шартнома", "Contract price"),
@@ -182,7 +187,7 @@ public static class ContractFields
     // Поля, которые могут быть пустыми и не мешают сформировать договор.
     public static readonly IReadOnlySet<string> Optional = new HashSet<string>(StringComparer.Ordinal)
     {
-        "buyer.email", "apartment.block", "deal.discount", "deal.basePrice", "org.phone", "building.address"
+        "buyer.email", "apartment.block", "apartment.entrance", "apartment.explication", "deal.discount", "deal.basePrice", "org.phone", "building.address"
     };
 
     public static Field? Find(string key) => All.FirstOrDefault(f => f.Key == key);

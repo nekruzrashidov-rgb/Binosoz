@@ -12,11 +12,12 @@
   // The drawings of the complex (frontend/tools/blender; chertezhi-script.js). The house itself is shown only as frames of
   // the 3D tour (the owner's decision of 22.12: one style of the house on the site).
   const sheetTitle = (id) => {
-    const m = /^(floor|facades)-([A-Z])(?:-(typ|top))?$/.exec(id);
+    const m = /^(floor|facades|entrance|section)-([A-Z])(?:-(typ|top|side|\d+))?$/.exec(id);
     if (id === 'genplan') return t('draw.genplan');
-    if (id === 'section') return t('draw.section');
     if (m && m[1] === 'floor') return (m[3] === 'top' ? t('draw.topPlan') : t('draw.floorPlan')) + ' · ' + t('draw.block') + ' ' + m[2];
-    if (m) return t('draw.facade') + ' · ' + t('draw.block') + ' ' + m[2];
+    if (m && m[1] === 'entrance') return t('unit.entrance') + ' ' + m[3] + ' · ' + t('draw.block') + ' ' + m[2];
+    if (m && m[1] === 'section') return t('draw.section') + ' · ' + t('draw.block') + ' ' + m[2];
+    if (m) return t(m[3] === 'side' ? 'draw.facadeEnds' : 'draw.facadeLong') + ' · ' + t('draw.block') + ' ' + m[2];
     return id;
   };
   // Frames of the 3D tour (frontend/tools/renders): name and the caption key — what is on it.

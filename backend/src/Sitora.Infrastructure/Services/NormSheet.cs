@@ -22,7 +22,7 @@ internal static class NormSheet
             "Меъёрҳои амалкунандаи Тоҷикистон дар дастрасии кушод ёфт нашуданд: ҳудудҳо аз сарчашмаҳои ҷадвал гирифта шудаанд. Мувофиқатро меъмор ва экспертиза тасдиқ мекунанд.",
             "Tajikistan's current norms were not found in open sources: the limits come from the sources in the table. An architect and an expert review confirm compliance."),
         ["house"] = ("Дом", "Бино", "Building"),
-        ["entrance"] = ("Подъезд", "Подъезд", "Entrance"),
+        ["entrance"] = ("Подъезд", "Даромадгоҳ", "Entrance"),
         ["flats"] = ("Квартиры: худший случай по каждому правилу", "Хонаҳо: ҳолати бадтарин аз рӯи ҳар қоида", "Apartments: the worst case of every rule"),
         ["list"] = ("Квартиры по номерам", "Хонаҳо аз рӯи рақам", "Apartments by number"),
         ["rule"] = ("Правило", "Қоида", "Rule"),

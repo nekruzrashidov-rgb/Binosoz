@@ -35,6 +35,8 @@ public static class DefaultContractTemplates
         ## 3. Предмет договора
         3.1. Дольщик участвует в финансировании строительства, а Застройщик после ввода дома в эксплуатацию передаёт Дольщику помещение: **{{apartment.full}}**, этаж {{apartment.floor}}, комнат: {{apartment.rooms}}, общая полезная площадь {{apartment.area}} м² ({{apartment.areaInWords}} кв. м).
 
+        {{apartment.explication}}
+
         ## 4. Цена и порядок оплаты
         4.1. Цена помещения — **{{deal.priceUsd}}** ({{deal.priceUsdInWords}}), что по курсу Национального банка Таджикистана на дату подписания ({{deal.rate}} сомони за 1 доллар США) составляет **{{deal.priceTjs}}** ({{deal.priceTjsInWords}}).
         4.2. Дольщик оплачивает цену по графику:
@@ -100,6 +102,8 @@ public static class DefaultContractTemplates
 
         ## 3. Мавзӯи шартнома
         3.1. Ҳиссагузор дар маблағгузории сохтмон иштирок мекунад, Иҷрокунанда бошад пас аз ба истифода додани бино ба Ҳиссагузор манзилро месупорад: **{{apartment.full}}**, ошёнаи {{apartment.floor}}, ҳуҷраҳо: {{apartment.rooms}}, масоҳати умумии фоиданок {{apartment.area}} м² ({{apartment.areaInWords}} метри мураббаъ).
+
+        {{apartment.explication}}
 
         ## 4. Нарх ва тартиби пардохт
         4.1. Нархи манзил — **{{deal.priceUsd}}** ({{deal.priceUsdInWords}}), ки аз рӯи қурби Бонки миллии Тоҷикистон дар санаи имзо ({{deal.rate}} сомонӣ барои 1 доллари ИМА) **{{deal.priceTjs}}** ({{deal.priceTjsInWords}})-ро ташкил медиҳад.

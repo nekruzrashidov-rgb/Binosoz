@@ -447,9 +447,11 @@ public partial class ContractService(
         Organization Organization,
         Building Building,
         // Сделка на объединение квартир (PROMPT_PLANHO_GUNOGUN, PR Б): все его квартиры по порядку; у обычной — null.
-        IReadOnlyList<MergeUnit>? Merge = null);
+        IReadOnlyList<MergeUnit>? Merge = null,
+        int? Entrance = null,
+        string Explication = "");
 
-    private sealed record MergeUnit(ApartmentKind Kind, int Number, int Floor, int Rooms, decimal Area);
+    private sealed record MergeUnit(ApartmentKind Kind, int Number, int Floor, int Rooms, decimal Area, int? Entrance);
 
     private async Task<(ContractTemplate Template, DealSource Source)> LoadAsync(Guid dealId, Guid templateId, CancellationToken ct)
     {
@@ -465,7 +467,7 @@ public partial class ContractService(
                 d.Apartment.Floor.BuildingId,
                 d.Customer.FullName, d.Customer.Phone, d.Customer.Email, CustomerId = d.Customer.Id, d.Customer.UserId,
                 d.Apartment.Floor.Building.BlockCode, d.Apartment.Kind, d.Apartment.Number, Floor = d.Apartment.Floor.Number,
-                d.Apartment.Rooms, d.Apartment.Area,
+                d.Apartment.Rooms, d.Apartment.Area, d.Apartment.Entrance, d.ApartmentId,
                 d.Apartment.Floor.Building.NameRu, d.Apartment.Floor.Building.NameTg, d.Apartment.Floor.Building.Address,
                 d.Price, d.Discount, d.Currency, d.MergeId
             })
@@ -481,19 +483,24 @@ public partial class ContractService(
         var rows = plan is null ? [] : plan.Items.OrderBy(i => i.DueDate).ThenBy(i => i.Kind)
             .Select((i, n) => new ContractScheduleRow(n + 1, i.DueDate, i.Kind, i.AmountDue)).ToList();
 
+        // Экспликация — комнаты и площади того же плана, что на сайте и в plan.pdf; у объединения — каждой квартиры.
+        var building = await db.Buildings.AsNoTracking().IgnoreQueryFilters().FirstAsync(b => b.Id == deal.BuildingId, ct);
+        var merge = deal.MergeId is { } mergeId ? await MergeUnitsAsync(mergeId, ct) : null;
+        var explication = await ApartmentPlans.ExplicationAsync(db, building, merge is null ? [deal.ApartmentId] : await db.ApartmentMerges.AsNoTracking().IgnoreQueryFilters()
+            .Where(m => m.Id == deal.MergeId).Select(m => m.ApartmentIds).FirstAsync(ct), template.Lang, ct);
+
         return (template, new DealSource(deal.Id, deal.OrganizationId, deal.BuildingId, deal.FullName, deal.Phone, deal.Email, deal.CustomerId, deal.UserId,
             deal.BlockCode, deal.Kind, deal.Number, deal.Floor, deal.Rooms, deal.Area, deal.NameRu, deal.NameTg, deal.Address,
             deal.Price, deal.Discount, deal.Price - deal.Discount, deal.Currency, rows, plan?.Months, organization,
-            await db.Buildings.AsNoTracking().IgnoreQueryFilters().FirstAsync(b => b.Id == deal.BuildingId, ct),
-            deal.MergeId is { } mergeId ? await MergeUnitsAsync(mergeId, ct) : null));
+            building, merge, deal.Entrance, explication));
     }
 
     private async Task<IReadOnlyList<MergeUnit>> MergeUnitsAsync(Guid mergeId, CancellationToken ct)
     {
         var ids = await db.ApartmentMerges.AsNoTracking().IgnoreQueryFilters().Where(m => m.Id == mergeId).Select(m => m.ApartmentIds).FirstAsync(ct);
         var units = await db.Apartments.AsNoTracking().IgnoreQueryFilters().Where(a => ids.Contains(a.Id))
-            .Select(a => new { a.Id, a.Kind, a.Number, Floor = a.Floor.Number, a.Rooms, a.Area }).ToListAsync(ct);
-        return ids.Select(id => units.Single(u => u.Id == id)).Select(u => new MergeUnit(u.Kind, u.Number, u.Floor, u.Rooms, u.Area)).ToList();
+            .Select(a => new { a.Id, a.Kind, a.Number, Floor = a.Floor.Number, a.Rooms, a.Area, a.Entrance }).ToListAsync(ct);
+        return ids.Select(id => units.Single(u => u.Id == id)).Select(u => new MergeUnit(u.Kind, u.Number, u.Floor, u.Rooms, u.Area, u.Entrance)).ToList();
     }
 
     private static readonly NumberFormatInfo Num = new() { NumberGroupSeparator = " ", NumberDecimalSeparator = "," };
@@ -525,14 +532,16 @@ public partial class ContractService(
             ["apartment.block"] = s.Block ?? "",
             // объединение квартир: в договоре все его квартиры, их общая площадь и комнаты, этажи
             ["apartment.number"] = s.Merge is { } mn ? string.Join(", ", mn.Select(u => UnitNames.Short(s.Block, u.Kind, u.Number))) : UnitNames.Short(s.Block, s.ApartmentKind, s.Number),
-            ["apartment.full"] = s.Merge is { } mf ? string.Join(", ", mf.Select(u => UnitNames.Full(s.Block, u.Kind, u.Number, lang))) : UnitNames.Full(s.Block, s.ApartmentKind, s.Number, lang),
+            ["apartment.full"] = s.Merge is { } mf ? string.Join(", ", mf.Select(u => UnitNames.Full(s.Block, u.Kind, u.Number, lang, u.Entrance))) : UnitNames.Full(s.Block, s.ApartmentKind, s.Number, lang, s.Entrance),
+            ["apartment.entrance"] = s.Merge is { } me ? string.Join(", ", me.Select(u => u.Entrance).OfType<int>().Distinct()) : s.Entrance?.ToString(CultureInfo.InvariantCulture) ?? "",
+            ["apartment.explication"] = s.Explication,
             ["apartment.floor"] = s.Merge is { } ml ? string.Join(", ", ml.Select(u => u.Floor).Distinct().Select(f => f.ToString(CultureInfo.InvariantCulture))) : s.Floor.ToString(CultureInfo.InvariantCulture),
             ["apartment.rooms"] = (s.Merge?.Sum(u => u.Rooms) ?? s.Rooms) is var rooms && rooms == 0 ? "студия" : rooms.ToString(CultureInfo.InvariantCulture),
             ["apartment.area"] = (s.Merge?.Sum(u => u.Area) ?? s.Area).ToString("0.##", Num),
             ["apartments.list"] = s.Merge is { } list
-                ? string.Join("; ", list.Select(u => UnitNames.Full(s.Block, u.Kind, u.Number, lang) + " (" + u.Area.ToString("0.##", Num) + " " + (lang == "en" ? "m²" : "м²") + ")"))
+                ? string.Join("; ", list.Select(u => UnitNames.Full(s.Block, u.Kind, u.Number, lang, u.Entrance) + " (" + u.Area.ToString("0.##", Num) + " " + (lang == "en" ? "m²" : "м²") + ")"))
                     + (lang == "tg" ? " — якҷоякунии хонаҳо, консепсия, мувофиқаи лоиҳа лозим аст" : lang == "en" ? " — merged apartments, concept, the project needs approval" : " — объединение квартир, концепт, требуется согласование проекта")
-                : UnitNames.Full(s.Block, s.ApartmentKind, s.Number, lang),
+                : UnitNames.Full(s.Block, s.ApartmentKind, s.Number, lang, s.Entrance),
             ["building.name"] = lang == "tg" && !string.IsNullOrWhiteSpace(s.BuildingTg) ? s.BuildingTg : s.BuildingRu,
             ["building.address"] = s.BuildingAddress,
             ["deal.price"] = Money(s.FinalPrice, s.Currency, lang),

@@ -15,14 +15,14 @@ public static class TestScenarios
     public static DateOnly Today => DushanbeTime.Today(DateTime.UtcNow);
 
     // Новый клиент, свободная квартира и сделка на этапе «Договор».
-    public static async Task<DealScenario> CreateDealAsync(SitoraApiFactory factory, Currency currency = Currency.TJS)
+    public static async Task<DealScenario> CreateDealAsync(SitoraApiFactory factory, Currency currency = Currency.TJS, Guid? apartmentId = null)
     {
         var manager = await factory.CreateManagerClientAsync();
         var phone = SitoraApiFactory.RandomPhone();
         var customer = await ReadAsync<CustomerResponse>(await manager.PostAsJsonAsync("/api/v1/customers",
             new CreateCustomerRequest("Покупатель Кабинета", phone, null, null, null)));
         var deal = await ReadAsync<DealResponse>(await manager.PostAsJsonAsync("/api/v1/deals",
-            new CreateDealRequest(await factory.FindFreeApartmentAsync(), customer.Id, DealStage.Contract, currency, null, null),
+            new CreateDealRequest(apartmentId ?? await factory.FindFreeApartmentAsync(), customer.Id, DealStage.Contract, currency, null, null),
             TestJson.Options));
         return new DealScenario(deal.Id, customer.Id, phone, deal.FinalPrice);
     }

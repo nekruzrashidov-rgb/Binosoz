@@ -86,15 +86,15 @@
 <rect x="231.86" y="117.45" width="18" height="7.6" fill="#ffffff" fill-opacity="0.85" stroke="none"/>
 <rect x="240.66" y="83.25" width="15.4" height="6.2" fill="#ffffff" fill-opacity="0.85" stroke="none"/>
 <rect x="198.01" y="115.45" width="18" height="7.6" fill="#ffffff" fill-opacity="0.85" stroke="none"/>
-<rect x="205.51" y="82.45" width="18" height="7.6" fill="#ffffff" fill-opacity="0.85" stroke="none"/>
+<rect x="205.51" y="80.45" width="18" height="7.6" fill="#ffffff" fill-opacity="0.85" stroke="none"/>
 <text x="240.86" y="120.95" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.40" font-weight="400" text-anchor="middle" fill="#111111">Кухня</text>
 <text x="240.86" y="124.45" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.8" font-weight="700" text-anchor="middle" fill="#111111">16,00</text>
 <text x="248.36" y="86.15" font-family="Onest, Arial, Helvetica, sans-serif" font-size="1.90" font-weight="400" text-anchor="middle" fill="#111111">Ванная</text>
 <text x="248.36" y="88.75" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.1" font-weight="700" text-anchor="middle" fill="#111111">3,40</text>
 <text x="207.01" y="118.95" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.40" font-weight="400" text-anchor="middle" fill="#111111">Спальня</text>
 <text x="207.01" y="122.45" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.8" font-weight="700" text-anchor="middle" fill="#111111">19,29</text>
-<text x="214.51" y="85.95" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.40" font-weight="400" text-anchor="middle" fill="#111111">Прихожая</text>
-<text x="214.51" y="89.45" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.8" font-weight="700" text-anchor="middle" fill="#111111">8,71</text>
+<text x="214.51" y="83.95" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.40" font-weight="400" text-anchor="middle" fill="#111111">Прихожая</text>
+<text x="214.51" y="87.45" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.8" font-weight="700" text-anchor="middle" fill="#111111">8,71</text>
 <text x="223.01" y="159" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">Балкон</text>
 <line x1="187.15" y1="177.45" x2="258.86" y2="177.45" stroke="#111111" stroke-width="0.18"/>
 <line x1="188.25" y1="178.35" x2="190.05" y2="176.55" stroke="#111111" stroke-width="0.35"/>
@@ -184,7 +184,7 @@
 <line x1="350" y1="252" x2="350" y2="292" stroke="#111111" stroke-width="0.35"/>
 <text x="233" y="259.2" font-family="Onest, Arial, Helvetica, sans-serif" font-size="5" font-weight="700" text-anchor="start" fill="#111111">Rich Tower</text>
 <text x="233" y="268.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3.5" font-weight="600" text-anchor="start" fill="#111111">План квартиры · 1-комнатная</text>
-<text x="233" y="278.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3.2" font-weight="400" text-anchor="start" fill="#111111">Блок C · Этаж {{floor}} · Квартира № {{apt}}</text>
+<text x="233" y="278.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3.2" font-weight="400" text-anchor="start" fill="#111111">Блок C · Подъезд 1 · Этаж {{floor}} · Квартира № {{apt}}</text>
 <text x="233" y="288.4" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3.2" font-weight="700" text-anchor="start" fill="#111111">Концепт, не проектная документация</text>
 <text x="353" y="258.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="start" fill="#111111">Площадь</text>
 <text x="412" y="258.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3" font-weight="600" text-anchor="end" fill="#111111">47,4 м²</text>

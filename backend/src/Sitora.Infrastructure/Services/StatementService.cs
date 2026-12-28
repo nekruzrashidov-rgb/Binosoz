@@ -14,7 +14,7 @@ public class StatementService(AppDbContext db, IPdfGenerator pdf, DocumentFrames
         db.Deals.AsNoTracking()
             .Where(d => d.Id == dealId)
             .Select(d => new DealHeader(d.Id, d.Apartment.Floor.Building.NameRu, d.Apartment.Floor.Number,
-                d.Apartment.Number, d.Customer.FullName, d.Apartment.Floor.Building.BlockCode, d.Apartment.Kind))
+                d.Apartment.Number, d.Customer.FullName, d.Apartment.Floor.Building.BlockCode, d.Apartment.Kind, d.Apartment.Entrance))
             .SingleAsync(ct);
 
     public async Task<StatementData> BuildAsync(Guid dealId, DateOnly asOf, CancellationToken ct)
@@ -52,7 +52,8 @@ public class StatementService(AppDbContext db, IPdfGenerator pdf, DocumentFrames
             payments,
             deal.BlockCode,
             deal.ApartmentKind,
-            await FrameAsync(dealId, ct));
+            await FrameAsync(dealId, ct),
+            deal.Entrance);
     }
 
     // Шапка организации сделки (логотип, название, реквизиты); документ на лету — без номера и QR.

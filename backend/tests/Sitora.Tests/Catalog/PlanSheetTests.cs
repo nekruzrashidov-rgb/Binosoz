@@ -104,8 +104,8 @@ public class PlanSheetTests(SitoraApiFactory factory) : IClassFixture<SitoraApiF
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Equal("application/pdf", res.Content.Headers.ContentType!.MediaType);
         var pages = PdfPages.Count(await res.Content.ReadAsByteArrayAsync());
-        // Обложка, генплан, 6 этажей, 3 фасада, разрез, 6 типов квартир — не меньше 18 листов.
-        Assert.True(pages >= 18, $"pages: {pages}");
+        // Обложка, генплан, 6 этажей, 6 подъездов 1:50, 6 листов фасадов, 3 разреза, 6 типов квартир — 29 листов.
+        Assert.True(pages >= 29, $"pages: {pages}");
     }
 
     [Fact]
