@@ -25456,9 +25456,12 @@ varying vec3 wp;varying vec2 tex;
         pr(Nt(F.x + U.ox * d * 0.59 + sx * 11, c + d * 0.91, F.z + U.oz * d * 0.59 + sz * 11), Nt(F.x - sx * (n ? 7 : 0), c - (n ? 0 : 6), F.z - sz * (n ? 7 : 0)), i);
         return;
       }
+      // out of the neighbouring blocks (rich-site.js «eye»)
+      let q = rtS.eye(st, U, ct < 3 ? 55 : l, ct < 3 ? 11 : 7, c);
+      ht.minDistance = Math.min(ht.minDistance, q.d);
       ct < 3
-        ? pr(Nt(U.fx + U.ox * 55 + sx * 11, 6.7, U.fz + U.oz * 55 + sz * 11), Nt(tx, c - 4.8, tz), i)
-        : pr(Nt(U.fx + U.ox * l + sx * 7, Math.max(c + 6, 15), U.fz + U.oz * l + sz * 7), Nt(tx, c - l * 0.088 * Math.max(1, 0.91 / e), tz), i);
+        ? pr(Nt(q.x, 6.7, q.z), Nt(tx, c - 4.8, tz), i)
+        : pr(Nt(q.x, Math.max(c + 6, 15), q.z), Nt(tx, c - q.d * 0.088 * Math.max(1, 0.91 / e), tz), i);
       return;
     }
     if (st >= 0) {
@@ -26040,6 +26043,7 @@ varying vec3 wp;varying vec2 tex;
       view: Oi,
       film: !!zn,
       quality: { mode: RT_Q, pixelRatio: Tt.getPixelRatio(), shadows: Tt.shadowMap.enabled },
+      camera: (kn ? kn.to : St.position).toArray(),
       shot: zn ? Math.floor(mr / 6) : -1,
       filmTime: zn ? mr : 0,
       hour: rtHour,
