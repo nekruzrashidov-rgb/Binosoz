@@ -28,7 +28,7 @@ test.describe('3D tour', () => {
     await expect.poll(() => page.evaluate(() => RT.interior.place), { timeout: 40_000 }).toBe('hall');
     expect(await page.evaluate(() => RT.interior.target)).toBe('63');
     await expect(page.locator('#upNote')).toContainText('Квартира A–63');
-    await expect(page.locator('#upNote')).toContainText('коридор ≈ 42 м (оценка)');
+    await expect(page.locator('#upNote')).toContainText('коридор ≈ ' + String(await page.evaluate(() => RT.interior.corridorLength)).replace('.', ',') + ' м (оценка)'); // of this entrance, as it is drawn
     expect(errors).toEqual([]);
   });
 

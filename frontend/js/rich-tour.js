@@ -24439,7 +24439,7 @@ void main() {
       } else if (Se === "hall" && window.RT && RT.interior && RT.interior.target) {
         let d = (RT.interior.doors || []).find((q) => q.number === RT.interior.target);
         bar.hidden = !d, (c("upFloor").hidden = !0);
-        d && (c("upNote").textContent = rtT("up.note", { n: B + "\u2013" + d.number, m: String(Math.round(Math.abs(d.x))).replace(".", ",") }) + (tr && tr.corridorLengthM != null ? " · " + rtT("up.corridor", { m: String(tr.corridorLengthM).replace(".", ",") }) : ""));
+        d && (c("upNote").textContent = rtT("up.note", { n: B + "\u2013" + d.number, m: String(Math.round(Math.abs(d.x))).replace(".", ",") }) + (tr && tr.corridorLengthM != null ? " · " + rtT("up.corridor", { m: String(rtK ? RT.interior.corridorLength : tr.corridorLengthM).replace(".", ",") }) : ""));
       } else bar.hidden = !0;
     }
     // stand in the corridor in front of the door of apartment `number`, looking at it
