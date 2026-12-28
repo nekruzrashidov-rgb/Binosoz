@@ -135,7 +135,7 @@ export class Rooms {
     for (const s of [-1, 1]) { k.lit(WALL, s * (hw + 0.05), y(top / 2), (z0 + z1) / 2, 0.1, top, z0 - z1).lit(0xcfc7b8, s * (hw + lh) / 2, y(top / 2), z1, hw - lh, top, 0.12); k.lit(0x5b4a3a, s * 2.5, y(0.25), z1 + 0.42, 0.42, 0.5, 0.42).ball(0x5c8f52, s * 2.5, y(0.9), z1 + 0.42, 0.6, 0.85, 0.6); this.boxes.push({ x: s * 2.5, z: z1 + 0.42, hx: 0.24, hz: 0.24 }); }
     k.lit(0xcfc7b8, 0, y(2.62), z1, lh * 2, 0.3, 0.12); g.add(k.build(false));
     this.areas.push({ x0: -hw, x1: hw, z0: z1, z1: z0 }); const c = lobby && lobby.userData.city;
-    if (lobby) g.add(this.bake(lobby, new Matrix4().makeTranslation(0, FLOOR, CORE.z), !!c));
+    if (lobby) { const inside = this.bake(lobby, new Matrix4().makeTranslation(0, FLOOR, CORE.z), !!c), [wx, wz] = toWorld(ENTRIES[i], 0, 0); g.add(inside); (this.insides || (this.insides = [])).push({ g: inside, x: wx, z: wz }); }
     if (c) { for (const a of c.areas) this.areas.push({ x0: a.x0, x1: a.x1, z0: a.z0 + CORE.z, z1: a.z1 + CORE.z }); for (const q of c.boxes) this.boxes.push({ x: q.x, z: q.z + CORE.z, hx: q.hx, hz: q.hz }); }
     this.add(g, { x: 0, z: z0, w: 2.2, block: i, kind: 'entrance' }); this.add(g, { x: 0, z: z1, w: 2.2, block: i, kind: 'lobby' });
   }
@@ -203,6 +203,8 @@ export class Rooms {
   // Where the visitor can take the lift or the stairs: { block, kind }.
   exitAt(x, z) { for (const b of ENTRIES) { const i = b.block, [lx, lz] = toLocal(b, x, z), dx = lx - b.lobby, dz = lz - LOBBY.z; if (b.wing) { const out = b.ent === 1 ? -1 : 1; if (Math.abs(lx - out * 2.4) < 0.75 && lz > 1.4 && lz < 2.7) return { block: i, kind: 'stairs', ent: b.ent }; if (Math.abs(lx) < 1.25 && lz > 3.5 && lz < 8.7) return { block: i, kind: 'lift', ent: b.ent }; continue; } if (dz < -3.7 && dz > -6 && Math.abs(dx) < 2.7) return { block: i, kind: 'lift' }; if (dz < -4 && dz > -6 && dx >= 2.7 && dx < 5.9) return { block: i, kind: 'stairs' }; } return null; }
   update(dt, bodies, me, cam) {
+    // LOD: what stands behind the entrance's glass is drawn only near it (from afar it is a few pixels, and a hundred draws)
+    if (this.insides && cam) for (const q of this.insides) q.g.visible = Math.hypot(cam.x - q.x, cam.y - 2, cam.z - q.z) < 55;
     this.parts.forEach((g, i) => { const w = this.towers[g.userData.block]; g.visible = !w || (w.visible && !w.userData.unbuilt); }); for (const d of this.doors) d.update(dt, bodies);
     let hint = null; if (me) for (const d of this.doors) { const e = Math.hypot(me.x - d.x, me.z - d.z); if (d.kind !== 'lobby' && e < 5 && (!hint || e < hint.e)) hint = { d, e, out: (d.frame ? toLocal(d.frame, me.x, me.z)[1] : me.z) < d.lz }; }
     this.hintMesh.visible = !!hint && hint.e > 0.9; if (this.hintMesh.visible) { const d = hint.d, [hx, hz] = d.frame ? toWorld(d.frame, d.lx, d.lz + (hint.out ? -0.14 : 0.14)) : [d.x, d.z + (hint.out ? -0.14 : 0.14)]; this.hintMesh.position.set(hx, FLOOR + 2.29, hz); this.hintMesh.rotation.y = (d.frame ? d.frame.rot : 0) + (hint.out ? Math.PI : 0); const map = hint.out ? this.hintOut : this.hintIn; if (this.hintMesh.material.map !== map) { this.hintMesh.material.map = map; } }
