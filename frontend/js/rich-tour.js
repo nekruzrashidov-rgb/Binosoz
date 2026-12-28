@@ -24362,7 +24362,7 @@ void main() {
       xs = c("liftUI");
     function jn(w, F, R, U = !1) {
       let W = document.createElement("button");
-      return (W.textContent = F), (W.type = "button"), W.classList.toggle("on", U), (W.onclick = R), w.append(W), W;
+      return (W.textContent = F), (W.type = "button"), W.classList.toggle("on", U), U && W.setAttribute("aria-current", "true"), (W.onclick = R), w.append(W), W;
     }
     function ki() {
       if (((u.aspect = innerWidth / innerHeight), (u.fov = g === 0 ? 46 : rtFlat && Se === "flat" ? (innerWidth < 670 ? 75 : 70) : innerWidth < 670 ? 87 : 76), u.updateProjectionMatrix(), !g)) {
