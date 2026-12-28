@@ -275,7 +275,7 @@
           const pos = a, fromOuter = (q) => pos + (outStart ? q : len - q), over = typL - wg.width, step = half - (WING.depth / 2);
           units[slot] = { poly: [at(0, 0), at(len, 0), at(len, D), at(0, D)], facade, stations: [{ o: at(0, 0), i: at(0, D), s: 0, arc: false }, { o: at(len, 0), i: at(len, D), s: len, arc: false }], length: len, depth: D, area: len * D,
             row: ri, wing: wi, entrance: wi + 1,
-            section: { F: len, D, o, u, n: nn, endStart, endEnd, wetEnd: outStart, wing: wi, back, key: [wi, ri, +pos.toFixed(4), W.k].join(),
+            section: { F: len, D, o, u, n: nn, endStart, endEnd, wetEnd: outStart, wing: wi, back, seat: p + ri, key: [wi, ri, +pos.toFixed(4), W.k].join(),
               // the slab in front of the apartment: x of its own frame → how far it reaches from its facade; mould — another floor's
               reach: w.slab && W.k != null && step < 0.5 ? (q, mould) => Math.max(0, slabReach(w, wi, back, fromOuter(q) + over, typL, mould == null ? W.k : mould) - step) : null,
               // the terrace of a penthouse at the outer end: the slab of the floor below that the shorter wing leaves open

@@ -1,0 +1,22 @@
+{
+ "kitchen": 1.8,
+ "hall": 1.4,
+ "corridor": 0.9,
+ "wc": [
+  0.8,
+  1.2
+ ],
+ "tub": [
+  1.5,
+  1.7
+ ],
+ "shower": [
+  1.2,
+  1.5
+ ],
+ "bedroom": 2.4,
+ "living": 3,
+ "single": 2.8,
+ "ratio": 2.2,
+ "windowHeight": 1.6
+}

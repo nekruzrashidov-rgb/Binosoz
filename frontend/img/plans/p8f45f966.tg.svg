@@ -1,0 +1,197 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="297mm" viewBox="0 0 420 297">
+<defs><pattern id="hatch" width="1" height="1" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1" height="1" fill="#ffffff"/><line x1="0" y1="0" x2="0" y2="1" stroke="#111111" stroke-width="0.14"/></pattern></defs>
+<rect x="0" y="0" width="420" height="297" fill="#ffffff"/>
+<rect x="20" y="5" width="395" height="287" fill="none" stroke="#111111" stroke-width="0.6"/>
+<polygon points="188.8,146.55 257.23,146.55 257.23,152.9 252.34,160.14 247.45,164.53 242.57,167.31 237.68,168.89 232.79,169.43 227.9,169.22 223.01,168.84 218.13,168.33 213.24,167.69 208.35,166.94 203.46,166.09 198.58,165.17 193.69,164.17 188.8,163.13" fill="#f2f2f2" stroke="#111111" stroke-width="0.35"/>
+<polygon points="259.23,144.55 227.23,144.55 227.23,148.55 259.23,148.55" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="229.83,147.15 229.83,95.95 228.63,95.95 228.63,147.15" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="228.63,97.15 230.73,97.15 230.73,95.95 228.63,95.95" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="238.73,97.15 240.83,97.15 240.83,95.95 238.73,95.95" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="239.63,97.15 257.83,97.15 257.83,95.95 239.63,95.95" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="256.23,95.55 256.23,147.55 258.23,147.55 258.23,95.55" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="240.83,97.15 240.83,95.05 239.63,95.05 239.63,97.15" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="240.83,88.05 240.83,75.95 239.63,75.95 239.63,88.05" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="239.23,77.55 258.23,77.55 258.23,75.55 239.23,75.55" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="256.23,75.55 256.23,97.55 258.23,97.55 258.23,75.55" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="231.23,144.55 186.8,144.55 186.8,148.55 231.23,148.55" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="189.8,147.55 189.8,91.55 187.8,91.55 187.8,147.55" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="188.2,93.15 205.01,93.15 205.01,91.95 188.2,91.95" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="213.01,93.15 229.83,93.15 229.83,91.95 213.01,91.95" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="228.63,91.95 228.63,97.15 229.83,97.15 229.83,91.95" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="189.8,93.55 189.8,75.55 187.8,75.55 187.8,93.55" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="187.8,77.55 228.23,77.55 228.23,75.55 187.8,75.55" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="237.23,77.55 241.23,77.55 241.23,75.55 237.23,75.55" fill="none" stroke="#111111" stroke-width="0.6" stroke-linejoin="miter"/>
+<polygon points="229.83,147.15 229.83,95.95 228.63,95.95 228.63,147.15" fill="#ffffff" stroke="none"/>
+<polygon points="228.63,97.15 230.73,97.15 230.73,95.95 228.63,95.95" fill="#ffffff" stroke="none"/>
+<polygon points="238.73,97.15 240.83,97.15 240.83,95.95 238.73,95.95" fill="#ffffff" stroke="none"/>
+<polygon points="239.63,97.15 257.83,97.15 257.83,95.95 239.63,95.95" fill="#ffffff" stroke="none"/>
+<polygon points="240.83,97.15 240.83,95.05 239.63,95.05 239.63,97.15" fill="#ffffff" stroke="none"/>
+<polygon points="240.83,88.05 240.83,75.95 239.63,75.95 239.63,88.05" fill="#ffffff" stroke="none"/>
+<polygon points="188.2,93.15 205.01,93.15 205.01,91.95 188.2,91.95" fill="#ffffff" stroke="none"/>
+<polygon points="213.01,93.15 229.83,93.15 229.83,91.95 213.01,91.95" fill="#ffffff" stroke="none"/>
+<polygon points="228.63,91.95 228.63,97.15 229.83,97.15 229.83,91.95" fill="#ffffff" stroke="none"/>
+<polygon points="259.23,144.55 227.23,144.55 227.23,148.55 259.23,148.55" fill="#ffffff" stroke="none"/>
+<path d="M227.23 148.03L227.75 148.55M227.23 146.62L229.16 148.55M227.23 145.21L230.57 148.55M227.99 144.55L231.99 148.55M229.4 144.55L233.4 148.55M230.82 144.55L234.82 148.55M232.23 144.55L236.23 148.55M233.65 144.55L237.65 148.55M235.06 144.55L239.06 148.55M236.47 144.55L240.47 148.55M237.89 144.55L241.89 148.55M239.3 144.55L243.3 148.55M240.72 144.55L244.72 148.55M242.13 144.55L246.13 148.55M243.54 144.55L247.54 148.55M244.96 144.55L248.96 148.55M246.37 144.55L250.37 148.55M247.79 144.55L251.79 148.55M249.2 144.55L253.2 148.55M250.62 144.55L254.62 148.55M252.03 144.55L256.03 148.55M253.44 144.55L257.44 148.55M254.86 144.55L258.86 148.55M256.27 144.55L259.23 147.51M257.69 144.55L259.23 146.09M259.1 144.55L259.23 144.68" fill="none" stroke="#111111" stroke-width="0.13"/>
+<polygon points="256.23,95.55 256.23,147.55 258.23,147.55 258.23,95.55" fill="#ffffff" stroke="none"/>
+<path d="M256.23 147.34L256.44 147.55M256.23 145.92L257.86 147.55M256.23 144.51L258.23 146.51M256.23 143.09L258.23 145.09M256.23 141.68L258.23 143.68M256.23 140.26L258.23 142.26M256.23 138.85L258.23 140.85M256.23 137.44L258.23 139.44M256.23 136.02L258.23 138.02M256.23 134.61L258.23 136.61M256.23 133.19L258.23 135.19M256.23 131.78L258.23 133.78M256.23 130.36L258.23 132.36M256.23 128.95L258.23 130.95M256.23 127.54L258.23 129.54M256.23 126.12L258.23 128.12M256.23 124.71L258.23 126.71M256.23 123.29L258.23 125.29M256.23 121.88L258.23 123.88M256.23 120.47L258.23 122.47M256.23 119.05L258.23 121.05M256.23 117.64L258.23 119.64M256.23 116.22L258.23 118.22M256.23 114.81L258.23 116.81M256.23 113.39L258.23 115.39M256.23 111.98L258.23 113.98M256.23 110.57L258.23 112.57M256.23 109.15L258.23 111.15M256.23 107.74L258.23 109.74M256.23 106.32L258.23 108.32M256.23 104.91L258.23 106.91M256.23 103.49L258.23 105.49M256.23 102.08L258.23 104.08M256.23 100.67L258.23 102.67M256.23 99.25L258.23 101.25M256.23 97.84L258.23 99.84M256.23 96.42L258.23 98.42M256.77 95.55L258.23 97.01M258.18 95.55L258.23 95.6" fill="none" stroke="#111111" stroke-width="0.13"/>
+<polygon points="239.23,77.55 258.23,77.55 258.23,75.55 239.23,75.55" fill="#ffffff" stroke="none"/>
+<path d="M239.23 76.6L240.18 77.55M239.6 75.55L241.6 77.55M241.01 75.55L243.01 77.55M242.43 75.55L244.43 77.55M243.84 75.55L245.84 77.55M245.26 75.55L247.26 77.55M246.67 75.55L248.67 77.55M248.08 75.55L250.08 77.55M249.5 75.55L251.5 77.55M250.91 75.55L252.91 77.55M252.33 75.55L254.33 77.55M253.74 75.55L255.74 77.55M255.16 75.55L257.16 77.55M256.57 75.55L258.23 77.21M257.98 75.55L258.23 75.8" fill="none" stroke="#111111" stroke-width="0.13"/>
+<polygon points="256.23,75.55 256.23,97.55 258.23,97.55 258.23,75.55" fill="#ffffff" stroke="none"/>
+<path d="M256.23 96.42L257.36 97.55M256.23 95.01L258.23 97.01M256.23 93.6L258.23 95.6M256.23 92.18L258.23 94.18M256.23 90.77L258.23 92.77M256.23 89.35L258.23 91.35M256.23 87.94L258.23 89.94M256.23 86.52L258.23 88.52M256.23 85.11L258.23 87.11M256.23 83.7L258.23 85.7M256.23 82.28L258.23 84.28M256.23 80.87L258.23 82.87M256.23 79.45L258.23 81.45M256.23 78.04L258.23 80.04M256.23 76.62L258.23 78.62M256.57 75.55L258.23 77.21M257.98 75.55L258.23 75.8" fill="none" stroke="#111111" stroke-width="0.13"/>
+<polygon points="231.23,144.55 186.8,144.55 186.8,148.55 231.23,148.55" fill="#ffffff" stroke="none"/>
+<path d="M186.8 147.2L188.15 148.55M186.8 145.79L189.56 148.55M186.98 144.55L190.98 148.55M188.39 144.55L192.39 148.55M189.8 144.55L193.8 148.55M191.22 144.55L195.22 148.55M192.63 144.55L196.63 148.55M194.05 144.55L198.05 148.55M195.46 144.55L199.46 148.55M196.88 144.55L200.88 148.55M198.29 144.55L202.29 148.55M199.7 144.55L203.7 148.55M201.12 144.55L205.12 148.55M202.53 144.55L206.53 148.55M203.95 144.55L207.95 148.55M205.36 144.55L209.36 148.55M206.78 144.55L210.78 148.55M208.19 144.55L212.19 148.55M209.6 144.55L213.6 148.55M211.02 144.55L215.02 148.55M212.43 144.55L216.43 148.55M213.85 144.55L217.85 148.55M215.26 144.55L219.26 148.55M216.67 144.55L220.67 148.55M218.09 144.55L222.09 148.55M219.5 144.55L223.5 148.55M220.92 144.55L224.92 148.55M222.33 144.55L226.33 148.55M223.75 144.55L227.75 148.55M225.16 144.55L229.16 148.55M226.57 144.55L230.57 148.55M227.99 144.55L231.23 147.79M229.4 144.55L231.23 146.38M230.82 144.55L231.23 144.96" fill="none" stroke="#111111" stroke-width="0.13"/>
+<polygon points="189.8,147.55 189.8,91.55 187.8,91.55 187.8,147.55" fill="#ffffff" stroke="none"/>
+<path d="M187.8 146.79L188.56 147.55M187.8 145.37L189.8 147.37M187.8 143.96L189.8 145.96M187.8 142.55L189.8 144.55M187.8 141.13L189.8 143.13M187.8 139.72L189.8 141.72M187.8 138.3L189.8 140.3M187.8 136.89L189.8 138.89M187.8 135.47L189.8 137.47M187.8 134.06L189.8 136.06M187.8 132.65L189.8 134.65M187.8 131.23L189.8 133.23M187.8 129.82L189.8 131.82M187.8 128.4L189.8 130.4M187.8 126.99L189.8 128.99M187.8 125.57L189.8 127.57M187.8 124.16L189.8 126.16M187.8 122.75L189.8 124.75M187.8 121.33L189.8 123.33M187.8 119.92L189.8 121.92M187.8 118.5L189.8 120.5M187.8 117.09L189.8 119.09M187.8 115.68L189.8 117.68M187.8 114.26L189.8 116.26M187.8 112.85L189.8 114.85M187.8 111.43L189.8 113.43M187.8 110.02L189.8 112.02M187.8 108.6L189.8 110.6M187.8 107.19L189.8 109.19M187.8 105.78L189.8 107.78M187.8 104.36L189.8 106.36M187.8 102.95L189.8 104.95M187.8 101.53L189.8 103.53M187.8 100.12L189.8 102.12M187.8 98.7L189.8 100.7M187.8 97.29L189.8 99.29M187.8 95.88L189.8 97.88M187.8 94.46L189.8 96.46M187.8 93.05L189.8 95.05M187.8 91.63L189.8 93.63M189.13 91.55L189.8 92.22" fill="none" stroke="#111111" stroke-width="0.13"/>
+<polygon points="189.8,93.55 189.8,75.55 187.8,75.55 187.8,93.55" fill="#ffffff" stroke="none"/>
+<path d="M187.8 93.05L188.3 93.55M187.8 91.63L189.72 93.55M187.8 90.22L189.8 92.22M187.8 88.81L189.8 90.81M187.8 87.39L189.8 89.39M187.8 85.98L189.8 87.98M187.8 84.56L189.8 86.56M187.8 83.15L189.8 85.15M187.8 81.73L189.8 83.73M187.8 80.32L189.8 82.32M187.8 78.91L189.8 80.91M187.8 77.49L189.8 79.49M187.8 76.08L189.8 78.08M188.69 75.55L189.8 76.66" fill="none" stroke="#111111" stroke-width="0.13"/>
+<polygon points="187.8,77.55 228.23,77.55 228.23,75.55 187.8,75.55" fill="#ffffff" stroke="none"/>
+<path d="M187.8 77.49L187.86 77.55M187.8 76.08L189.27 77.55M188.69 75.55L190.69 77.55M190.1 75.55L192.1 77.55M191.52 75.55L193.52 77.55M192.93 75.55L194.93 77.55M194.34 75.55L196.34 77.55M195.76 75.55L197.76 77.55M197.17 75.55L199.17 77.55M198.59 75.55L200.59 77.55M200 75.55L202 77.55M201.42 75.55L203.42 77.55M202.83 75.55L204.83 77.55M204.24 75.55L206.24 77.55M205.66 75.55L207.66 77.55M207.07 75.55L209.07 77.55M208.49 75.55L210.49 77.55M209.9 75.55L211.9 77.55M211.31 75.55L213.31 77.55M212.73 75.55L214.73 77.55M214.14 75.55L216.14 77.55M215.56 75.55L217.56 77.55M216.97 75.55L218.97 77.55M218.39 75.55L220.39 77.55M219.8 75.55L221.8 77.55M221.21 75.55L223.21 77.55M222.63 75.55L224.63 77.55M224.04 75.55L226.04 77.55M225.46 75.55L227.46 77.55M226.87 75.55L228.23 76.91" fill="none" stroke="#111111" stroke-width="0.13"/>
+<polygon points="237.23,77.55 241.23,77.55 241.23,75.55 237.23,75.55" fill="#ffffff" stroke="none"/>
+<path d="M237.23 77.42L237.36 77.55M237.23 76.01L238.77 77.55M238.18 75.55L240.18 77.55M239.6 75.55L241.23 77.18M241.01 75.55L241.23 75.77" fill="none" stroke="#111111" stroke-width="0.13"/>
+<polygon points="252.23,144.55 234.23,144.55 234.23,148.55 252.23,148.55" fill="#ffffff" stroke="#111111" stroke-width="0.18"/>
+<line x1="252.23" y1="146.9" x2="234.23" y2="146.9" stroke="#111111" stroke-width="0.18"/>
+<line x1="252.23" y1="146.2" x2="234.23" y2="146.2" stroke="#111111" stroke-width="0.18"/>
+<polygon points="218.8,144.55 200.8,144.55 200.8,148.55 218.8,148.55" fill="#ffffff" stroke="#111111" stroke-width="0.18"/>
+<line x1="218.8" y1="146.9" x2="200.8" y2="146.9" stroke="#111111" stroke-width="0.18"/>
+<line x1="218.8" y1="146.2" x2="200.8" y2="146.2" stroke="#111111" stroke-width="0.18"/>
+<line x1="218.8" y1="148.55" x2="218.4" y2="139.55" stroke="#111111" stroke-width="0.18"/>
+<line x1="238.73" y1="96.55" x2="238.73" y2="104.55" stroke="#111111" stroke-width="0.35"/>
+<path d="M 238.73 104.55 A 8.00 8.00 0 0 1 230.73 96.55" fill="none" stroke="#111111" stroke-width="0.18" stroke-dasharray="1 0.6"/>
+<line x1="240.23" y1="88.05" x2="233.23" y2="88.05" stroke="#111111" stroke-width="0.35"/>
+<path d="M 233.23 88.05 A 7.00 7.00 0 0 0 240.23 95.05" fill="none" stroke="#111111" stroke-width="0.18" stroke-dasharray="1 0.6"/>
+<line x1="213.01" y1="92.55" x2="213.01" y2="100.55" stroke="#111111" stroke-width="0.35"/>
+<path d="M 213.01 100.55 A 8.00 8.00 0 0 1 205.01 92.55" fill="none" stroke="#111111" stroke-width="0.18" stroke-dasharray="1 0.6"/>
+<line x1="228.23" y1="76.55" x2="228.23" y2="85.55" stroke="#111111" stroke-width="0.6"/>
+<path d="M 228.23 85.55 A 9.00 9.00 0 0 0 237.23 76.55" fill="none" stroke="#111111" stroke-width="0.18" stroke-dasharray="1 0.6"/>
+<polygon points="256.23,100.15 253.23,100.15 253.23,97.15 256.23,97.15" fill="#ffffff" stroke="#111111" stroke-width="0.35"/>
+<line x1="256.23" y1="100.15" x2="253.23" y2="97.15" stroke="#111111" stroke-width="0.18"/>
+<line x1="253.23" y1="100.15" x2="256.23" y2="97.15" stroke="#111111" stroke-width="0.18"/>
+<polygon points="256.23,88.25 253.23,88.25 253.23,85.25 256.23,85.25" fill="#ffffff" stroke="#111111" stroke-width="0.35"/>
+<line x1="256.23" y1="88.25" x2="253.23" y2="85.25" stroke="#111111" stroke-width="0.18"/>
+<line x1="253.23" y1="88.25" x2="256.23" y2="85.25" stroke="#111111" stroke-width="0.18"/>
+<g transform="translate(233.13 126.25) rotate(-90.00) scale(10)"><rect x="-1.8" y="-0.3" width="3.6" height="0.6" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><rect x="-1.8" y="-0.3" width="0.6" height="0.6" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><line x1="-1.8" y1="-0.3" x2="-1.2" y2="0.3" stroke="#111111" stroke-width="0.018"/><line x1="-1.2" y1="-0.3" x2="-1.8" y2="0.3" stroke="#111111" stroke-width="0.018"/><rect x="-0.74" y="-0.2" width="0.48" height="0.4" fill="#ffffff" stroke="#111111" stroke-width="0.018" rx="0.06"/><circle cx="-0.5" cy="-0.12" r="0.025" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><circle cx="0.6850000000000002" cy="-0.12" r="0.1" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><circle cx="0.9650000000000001" cy="-0.12" r="0.08" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><circle cx="0.6850000000000002" cy="0.12" r="0.08" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><circle cx="0.9650000000000001" cy="0.12" r="0.1" fill="#ffffff" stroke="#111111" stroke-width="0.018"/></g>
+<g transform="translate(244.23 103.55) rotate(-90.00) scale(10)"><rect x="-0.21" y="-0.84" width="0.42" height="0.42" fill="#ffffff" stroke="#111111" stroke-width="0.018" rx="0.04"/><line x1="-0.21" y1="-0.84" x2="0.21" y2="-0.84" stroke="#111111" stroke-width="0.018"/><rect x="-0.21" y="0.42" width="0.42" height="0.42" fill="#ffffff" stroke="#111111" stroke-width="0.018" rx="0.04"/><line x1="-0.21" y1="0.84" x2="0.21" y2="0.84" stroke="#111111" stroke-width="0.018"/><rect x="-0.45" y="-0.45" width="0.9" height="0.9" fill="#ffffff" stroke="#111111" stroke-width="0.018"/></g>
+<g transform="translate(245.45 82.17) rotate(0.00) scale(10)"><rect x="-0.45" y="-0.45" width="0.9" height="0.9" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><line x1="-0.45" y1="-0.45" x2="0.45" y2="0.45" stroke="#111111" stroke-width="0.018"/><line x1="0.45" y1="-0.45" x2="-0.45" y2="0.45" stroke="#111111" stroke-width="0.018"/><circle cx="0" cy="0" r="0.04" fill="#ffffff" stroke="#111111" stroke-width="0.018"/></g>
+<g transform="translate(254.11 92.73) rotate(180.00) scale(10)"><rect x="-0.18" y="-0.31" width="0.36" height="0.18" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><ellipse cx="0" cy="0.09" rx="0.18000000000000002" ry="0.22" fill="#ffffff" stroke="#111111" stroke-width="0.018"/></g>
+<g transform="translate(253.11 80.67) rotate(0.00) scale(10)"><rect x="-0.3" y="-0.3" width="0.6" height="0.6" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><circle cx="0" cy="0.02" r="0.19999999999999998" fill="#ffffff" stroke="#111111" stroke-width="0.018"/></g>
+<g transform="translate(248.43 93.58) rotate(180.00) scale(10)"><rect x="-0.3" y="-0.22" width="0.6" height="0.45" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><ellipse cx="0" cy="0.03" rx="0.21999999999999997" ry="0.14500000000000002" fill="#ffffff" stroke="#111111" stroke-width="0.018"/></g>
+<g transform="translate(202.10 80.10) rotate(0.00) scale(10)"><rect x="-1.2" y="-0.22" width="2.4" height="0.45" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><line x1="-1.15" y1="0" x2="1.15" y2="0" stroke="#111111" stroke-width="0.018" stroke-dasharray="0.12 0.06"/><line x1="-0.95" y1="-0.12" x2="-0.87" y2="0.12" stroke="#111111" stroke-width="0.018"/><line x1="-0.6" y1="-0.12" x2="-0.52" y2="0.12" stroke="#111111" stroke-width="0.018"/><line x1="-0.25" y1="-0.12" x2="-0.17" y2="0.12" stroke="#111111" stroke-width="0.018"/><line x1="0.1" y1="-0.12" x2="0.18" y2="0.12" stroke="#111111" stroke-width="0.018"/><line x1="0.45" y1="-0.12" x2="0.53" y2="0.12" stroke="#111111" stroke-width="0.018"/><line x1="0.8" y1="-0.12" x2="0.88" y2="0.12" stroke="#111111" stroke-width="0.018"/></g>
+<g transform="translate(223.10 79.75) rotate(0.00) scale(10)"><rect x="-0.45" y="-0.19" width="0.9" height="0.38" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><line x1="-0.3" y1="-0.14" x2="-0.3" y2="0.14" stroke="#111111" stroke-width="0.018"/><line x1="-0.15" y1="-0.14" x2="-0.15" y2="0.14" stroke="#111111" stroke-width="0.018"/><line x1="0" y1="-0.14" x2="0" y2="0.14" stroke="#111111" stroke-width="0.018"/><line x1="0.15" y1="-0.14" x2="0.15" y2="0.14" stroke="#111111" stroke-width="0.018"/><line x1="0.3" y1="-0.14" x2="0.3" y2="0.14" stroke="#111111" stroke-width="0.018"/><line x1="0.45" y1="-0.14" x2="0.45" y2="0.14" stroke="#111111" stroke-width="0.018"/></g>
+<g transform="translate(218.33 119.35) rotate(90.00) scale(10)"><rect x="-0.8" y="-1" width="1.6" height="2" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><rect x="-0.7" y="-0.92" width="0.65" height="0.32" fill="#ffffff" stroke="#111111" stroke-width="0.018" rx="0.05"/><rect x="0.05" y="-0.92" width="0.65" height="0.32" fill="#ffffff" stroke="#111111" stroke-width="0.018" rx="0.05"/><line x1="-0.8" y1="-0.4" x2="0.8" y2="-0.4" stroke="#111111" stroke-width="0.018"/><line x1="0.08" y1="-0.4" x2="0.8" y2="0.05" stroke="#111111" stroke-width="0.018"/></g>
+<g transform="translate(226.33 108.65) rotate(90.00) scale(10)"><rect x="-0.22" y="-0.2" width="0.45" height="0.4" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><circle cx="0" cy="0" r="0.1" fill="#ffffff" stroke="#111111" stroke-width="0.018"/></g>
+<g transform="translate(226.33 130.05) rotate(90.00) scale(10)"><rect x="-0.22" y="-0.2" width="0.45" height="0.4" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><circle cx="0" cy="0" r="0.1" fill="#ffffff" stroke="#111111" stroke-width="0.018"/></g>
+<g transform="translate(193.10 103.25) rotate(-90.00) scale(10)"><rect x="-1" y="-0.3" width="2" height="0.6" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><line x1="-0.95" y1="0" x2="0.95" y2="0" stroke="#111111" stroke-width="0.018" stroke-dasharray="0.12 0.06"/><line x1="-0.75" y1="-0.12" x2="-0.67" y2="0.12" stroke="#111111" stroke-width="0.018"/><line x1="-0.4" y1="-0.12" x2="-0.32" y2="0.12" stroke="#111111" stroke-width="0.018"/><line x1="-0.05" y1="-0.12" x2="0.03" y2="0.12" stroke="#111111" stroke-width="0.018"/><line x1="0.3" y1="-0.12" x2="0.38" y2="0.12" stroke="#111111" stroke-width="0.018"/><line x1="0.65" y1="-0.12" x2="0.73" y2="0.12" stroke="#111111" stroke-width="0.018"/></g>
+<g transform="translate(193.10 119.75) rotate(-90.00) scale(10)"><rect x="-0.6" y="-0.3" width="1.2" height="0.6" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><rect x="-0.21" y="0.42" width="0.42" height="0.42" fill="#ffffff" stroke="#111111" stroke-width="0.018" rx="0.04"/></g>
+<g transform="translate(192.10 131.75) rotate(-90.00) scale(10)"><rect x="-0.6" y="-0.2" width="1.2" height="0.4" fill="#ffffff" stroke="#111111" stroke-width="0.018"/><rect x="-0.5" y="0.14" width="1" height="0.04" fill="#ffffff" stroke="#111111" stroke-width="0.018"/></g>
+<rect x="234.23" y="117.45" width="18" height="7.6" fill="#ffffff" fill-opacity="0.85" stroke="none"/>
+<rect x="241.03" y="83.25" width="15.4" height="6.2" fill="#ffffff" fill-opacity="0.85" stroke="none"/>
+<rect x="200.01" y="115.45" width="18" height="7.6" fill="#ffffff" fill-opacity="0.85" stroke="none"/>
+<rect x="205.51" y="82.45" width="18" height="7.6" fill="#ffffff" fill-opacity="0.85" stroke="none"/>
+<text x="243.23" y="120.95" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.40" font-weight="400" text-anchor="middle" fill="#111111">Ошхона</text>
+<text x="243.23" y="124.45" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.8" font-weight="700" text-anchor="middle" fill="#111111">14,00</text>
+<text x="248.73" y="86.15" font-family="Onest, Arial, Helvetica, sans-serif" font-size="1.90" font-weight="400" text-anchor="middle" fill="#111111">Ҳаммом</text>
+<text x="248.73" y="88.75" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.1" font-weight="700" text-anchor="middle" fill="#111111">3,40</text>
+<text x="209.01" y="118.95" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.40" font-weight="400" text-anchor="middle" fill="#111111">Хобгоҳ</text>
+<text x="209.01" y="122.45" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.8" font-weight="700" text-anchor="middle" fill="#111111">21,83</text>
+<text x="214.51" y="85.95" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.40" font-weight="400" text-anchor="middle" fill="#111111">Даҳлез</text>
+<text x="214.51" y="89.45" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.8" font-weight="700" text-anchor="middle" fill="#111111">8,67</text>
+<text x="223.02" y="158.99" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">Балкон</text>
+<line x1="186.8" y1="177.43" x2="259.23" y2="177.43" stroke="#111111" stroke-width="0.18"/>
+<line x1="187.9" y1="178.33" x2="189.7" y2="176.53" stroke="#111111" stroke-width="0.35"/>
+<line x1="188.8" y1="169.43" x2="188.8" y2="178.93" stroke="#111111" stroke-width="0.18"/>
+<line x1="199.9" y1="178.33" x2="201.7" y2="176.53" stroke="#111111" stroke-width="0.35"/>
+<line x1="200.8" y1="169.43" x2="200.8" y2="178.93" stroke="#111111" stroke-width="0.18"/>
+<line x1="217.9" y1="178.33" x2="219.7" y2="176.53" stroke="#111111" stroke-width="0.35"/>
+<line x1="218.8" y1="169.43" x2="218.8" y2="178.93" stroke="#111111" stroke-width="0.18"/>
+<line x1="228.33" y1="178.33" x2="230.13" y2="176.53" stroke="#111111" stroke-width="0.35"/>
+<line x1="229.23" y1="169.43" x2="229.23" y2="178.93" stroke="#111111" stroke-width="0.18"/>
+<line x1="233.33" y1="178.33" x2="235.13" y2="176.53" stroke="#111111" stroke-width="0.35"/>
+<line x1="234.23" y1="169.43" x2="234.23" y2="178.93" stroke="#111111" stroke-width="0.18"/>
+<line x1="251.33" y1="178.33" x2="253.13" y2="176.53" stroke="#111111" stroke-width="0.35"/>
+<line x1="252.23" y1="169.43" x2="252.23" y2="178.93" stroke="#111111" stroke-width="0.18"/>
+<line x1="256.33" y1="178.33" x2="258.13" y2="176.53" stroke="#111111" stroke-width="0.35"/>
+<line x1="257.23" y1="169.43" x2="257.23" y2="178.93" stroke="#111111" stroke-width="0.18"/>
+<text x="194.8" y="176.43" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">1200</text>
+<text x="209.8" y="176.43" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">1800</text>
+<text x="224.02" y="176.43" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">1040</text>
+<text x="231.73" y="176.43" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">500</text>
+<text x="243.23" y="176.43" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">1800</text>
+<text x="254.73" y="176.43" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">500</text>
+<line x1="186.8" y1="184.43" x2="259.23" y2="184.43" stroke="#111111" stroke-width="0.18"/>
+<line x1="187.9" y1="185.33" x2="189.7" y2="183.53" stroke="#111111" stroke-width="0.35"/>
+<line x1="188.8" y1="182.43" x2="188.8" y2="185.93" stroke="#111111" stroke-width="0.18"/>
+<line x1="256.33" y1="185.33" x2="258.13" y2="183.53" stroke="#111111" stroke-width="0.35"/>
+<line x1="257.23" y1="182.43" x2="257.23" y2="185.93" stroke="#111111" stroke-width="0.18"/>
+<text x="223.02" y="183.43" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">6840</text>
+<line x1="186.8" y1="68.55" x2="259.23" y2="68.55" stroke="#111111" stroke-width="0.18"/>
+<line x1="187.9" y1="69.45" x2="189.7" y2="67.65" stroke="#111111" stroke-width="0.35"/>
+<line x1="188.8" y1="66.55" x2="188.8" y2="70.05" stroke="#111111" stroke-width="0.18"/>
+<line x1="239.33" y1="69.45" x2="241.13" y2="67.65" stroke="#111111" stroke-width="0.35"/>
+<line x1="240.23" y1="66.55" x2="240.23" y2="70.05" stroke="#111111" stroke-width="0.18"/>
+<line x1="256.33" y1="69.45" x2="258.13" y2="67.65" stroke="#111111" stroke-width="0.35"/>
+<line x1="257.23" y1="66.55" x2="257.23" y2="70.05" stroke="#111111" stroke-width="0.18"/>
+<text x="214.52" y="67.55" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">5140</text>
+<text x="248.73" y="67.55" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">1700</text>
+<line x1="180.8" y1="74.55" x2="180.8" y2="148.55" stroke="#111111" stroke-width="0.18"/>
+<line x1="179.9" y1="77.45" x2="181.7" y2="75.65" stroke="#111111" stroke-width="0.35"/>
+<line x1="172.8" y1="76.55" x2="182.3" y2="76.55" stroke="#111111" stroke-width="0.18"/>
+<line x1="179.9" y1="93.45" x2="181.7" y2="91.65" stroke="#111111" stroke-width="0.35"/>
+<line x1="172.8" y1="92.55" x2="182.3" y2="92.55" stroke="#111111" stroke-width="0.18"/>
+<line x1="179.9" y1="147.45" x2="181.7" y2="145.65" stroke="#111111" stroke-width="0.35"/>
+<line x1="172.8" y1="146.55" x2="182.3" y2="146.55" stroke="#111111" stroke-width="0.18"/>
+<text x="179.8" y="84.55" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111" transform="rotate(-90 179.8 84.55)">1600</text>
+<text x="179.8" y="119.55" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111" transform="rotate(-90 179.8 119.55)">5400</text>
+<line x1="173.8" y1="74.55" x2="173.8" y2="148.55" stroke="#111111" stroke-width="0.18"/>
+<line x1="172.9" y1="77.45" x2="174.7" y2="75.65" stroke="#111111" stroke-width="0.35"/>
+<line x1="171.8" y1="76.55" x2="175.3" y2="76.55" stroke="#111111" stroke-width="0.18"/>
+<line x1="172.9" y1="147.45" x2="174.7" y2="145.65" stroke="#111111" stroke-width="0.35"/>
+<line x1="171.8" y1="146.55" x2="175.3" y2="146.55" stroke="#111111" stroke-width="0.18"/>
+<text x="172.8" y="111.55" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111" transform="rotate(-90 172.8 111.55)">7000</text>
+<line x1="265.23" y1="74.55" x2="265.23" y2="148.55" stroke="#111111" stroke-width="0.18"/>
+<line x1="264.33" y1="77.45" x2="266.13" y2="75.65" stroke="#111111" stroke-width="0.35"/>
+<line x1="263.23" y1="76.55" x2="266.73" y2="76.55" stroke="#111111" stroke-width="0.18"/>
+<line x1="264.33" y1="97.45" x2="266.13" y2="95.65" stroke="#111111" stroke-width="0.35"/>
+<line x1="263.23" y1="96.55" x2="266.73" y2="96.55" stroke="#111111" stroke-width="0.18"/>
+<line x1="264.33" y1="147.45" x2="266.13" y2="145.65" stroke="#111111" stroke-width="0.35"/>
+<line x1="263.23" y1="146.55" x2="266.73" y2="146.55" stroke="#111111" stroke-width="0.18"/>
+<text x="264.23" y="86.55" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111" transform="rotate(-90 264.23 86.55)">2000</text>
+<text x="264.23" y="121.55" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111" transform="rotate(-90 264.23 121.55)">5000</text>
+<line x1="188.8" y1="185.43" x2="188.8" y2="191.43" stroke="#111111" stroke-width="0.18" stroke-dasharray="3 1 0.5 1"/>
+<circle cx="188.80" cy="194.43" r="3" fill="#ffffff" stroke="#111111" stroke-width="0.18"/>
+<text x="188.8" y="195.43" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.6" font-weight="400" text-anchor="middle" fill="#111111">1</text>
+<line x1="229.23" y1="185.43" x2="229.23" y2="191.43" stroke="#111111" stroke-width="0.18" stroke-dasharray="3 1 0.5 1"/>
+<circle cx="229.23" cy="194.43" r="3" fill="#ffffff" stroke="#111111" stroke-width="0.18"/>
+<text x="229.23" y="195.43" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.6" font-weight="400" text-anchor="middle" fill="#111111">2</text>
+<line x1="257.23" y1="185.43" x2="257.23" y2="191.43" stroke="#111111" stroke-width="0.18" stroke-dasharray="3 1 0.5 1"/>
+<circle cx="257.23" cy="194.43" r="3" fill="#ffffff" stroke="#111111" stroke-width="0.18"/>
+<text x="257.23" y="195.43" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.6" font-weight="400" text-anchor="middle" fill="#111111">3</text>
+<line x1="172.8" y1="76.55" x2="166.8" y2="76.55" stroke="#111111" stroke-width="0.18" stroke-dasharray="3 1 0.5 1"/>
+<circle cx="163.80" cy="76.55" r="3" fill="#ffffff" stroke="#111111" stroke-width="0.18"/>
+<text x="163.8" y="77.55" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.6" font-weight="400" text-anchor="middle" fill="#111111">А</text>
+<line x1="172.8" y1="92.55" x2="166.8" y2="92.55" stroke="#111111" stroke-width="0.18" stroke-dasharray="3 1 0.5 1"/>
+<circle cx="163.80" cy="92.55" r="3" fill="#ffffff" stroke="#111111" stroke-width="0.18"/>
+<text x="163.8" y="93.55" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.6" font-weight="400" text-anchor="middle" fill="#111111">Б</text>
+<line x1="172.8" y1="146.55" x2="166.8" y2="146.55" stroke="#111111" stroke-width="0.18" stroke-dasharray="3 1 0.5 1"/>
+<circle cx="163.80" cy="146.55" r="3" fill="#ffffff" stroke="#111111" stroke-width="0.18"/>
+<text x="163.8" y="147.55" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.6" font-weight="400" text-anchor="middle" fill="#111111">В</text>
+<circle cx="398" cy="22" r="7" fill="none" stroke="#111111" stroke-width="0.18"/><polygon points="404.58,19.61 394.94,25.88 396.36,22.6 393.16,20.99" fill="#111111" stroke="#111111" stroke-width="0.18"/><text x="408.34" y="19.44" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3.5" font-weight="700" text-anchor="middle" fill="#111111">Ш</text><text x="398" y="39" font-family="Onest, Arial, Helvetica, sans-serif" font-size="1.8" font-weight="400" text-anchor="middle" fill="#111111">шимол — аз рӯи нақшаи қитъа</text>
+<text x="27" y="14" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.5" font-weight="600" text-anchor="start" fill="#111111">Миқёс 1:100</text><rect x="27" y="16" width="10" height="1.2" fill="#111111" stroke="#111111" stroke-width="0.18"/><rect x="37" y="16" width="10" height="1.2" fill="#ffffff" stroke="#111111" stroke-width="0.18"/><rect x="47" y="16" width="10" height="1.2" fill="#111111" stroke="#111111" stroke-width="0.18"/><rect x="57" y="16" width="10" height="1.2" fill="#ffffff" stroke="#111111" stroke-width="0.18"/><rect x="67" y="16" width="10" height="1.2" fill="#111111" stroke="#111111" stroke-width="0.18"/><text x="27" y="20.2" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2" font-weight="400" text-anchor="middle" fill="#111111">0</text><text x="77" y="20.2" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2" font-weight="400" text-anchor="middle" fill="#111111">5 м</text>
+<text x="25" y="253.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.8" font-weight="700" text-anchor="start" fill="#111111">Экспликатсияи ҳуҷраҳо</text><rect x="25" y="255" width="98" height="21" fill="none" stroke="#111111" stroke-width="0.35"/><line x1="25" y1="259.2" x2="123" y2="259.2" stroke="#111111" stroke-width="0.35"/><line x1="33" y1="255" x2="33" y2="276" stroke="#111111" stroke-width="0.18"/><line x1="103" y1="255" x2="103" y2="276" stroke="#111111" stroke-width="0.18"/><text x="29" y="258.1" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">№</text><text x="35" y="258.1" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="start" fill="#111111">Ҳуҷра</text><text x="121" y="258.1" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="end" fill="#111111">м²</text><text x="29" y="262.3" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">1</text><text x="35" y="262.3" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="start" fill="#111111">Ошхона</text><text x="121" y="262.3" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="end" fill="#111111">14,00</text><line x1="25" y1="263.4" x2="123" y2="263.4" stroke="#111111" stroke-width="0.1"/><text x="29" y="266.5" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">2</text><text x="35" y="266.5" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="start" fill="#111111">Ҳаммом</text><text x="121" y="266.5" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="end" fill="#111111">3,40</text><line x1="25" y1="267.6" x2="123" y2="267.6" stroke="#111111" stroke-width="0.1"/><text x="29" y="270.7" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">3</text><text x="35" y="270.7" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="start" fill="#111111">Хобгоҳ</text><text x="121" y="270.7" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="end" fill="#111111">21,83</text><line x1="25" y1="271.8" x2="123" y2="271.8" stroke="#111111" stroke-width="0.1"/><text x="29" y="274.9" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="middle" fill="#111111">4</text><text x="35" y="274.9" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="start" fill="#111111">Даҳлез</text><text x="121" y="274.9" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="end" fill="#111111">8,67</text><text x="25" y="280" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.6" font-weight="700" text-anchor="start" fill="#111111">Масоҳати умумӣ: 47,9 м²</text><text x="25" y="284" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.1" font-weight="400" text-anchor="start" fill="#111111">Мебел ва ороиш — намуна. Андозаҳо — аз рӯи тири деворҳо, мм. Балкон ба масоҳати манзил дохил нест; чуқурии он аз ошёна вобаста аст, ошёнаи 3 нишон дода шудааст.</text>
+<rect x="230" y="252" width="185" height="40" fill="#ffffff" stroke="#111111" stroke-width="0.6"/>
+<line x1="230" y1="262" x2="415" y2="262" stroke="#111111" stroke-width="0.35"/>
+<line x1="230" y1="272" x2="415" y2="272" stroke="#111111" stroke-width="0.18"/>
+<line x1="230" y1="282" x2="415" y2="282" stroke="#111111" stroke-width="0.35"/>
+<line x1="350" y1="252" x2="350" y2="292" stroke="#111111" stroke-width="0.35"/>
+<text x="233" y="259.2" font-family="Onest, Arial, Helvetica, sans-serif" font-size="5" font-weight="700" text-anchor="start" fill="#111111">Rich Tower</text>
+<text x="233" y="268.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3.5" font-weight="600" text-anchor="start" fill="#111111">Нақшаи хона · Якҳуҷрагӣ</text>
+<text x="233" y="278.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3.2" font-weight="400" text-anchor="start" fill="#111111">Блок A · Ошёна {{floor}} · Хонаи № {{apt}}</text>
+<text x="233" y="288.4" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3.2" font-weight="700" text-anchor="start" fill="#111111">Консепсия, ҳуҷҷати лоиҳавӣ нест</text>
+<text x="353" y="258.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="start" fill="#111111">Масоҳат</text>
+<text x="412" y="258.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3" font-weight="600" text-anchor="end" fill="#111111">47,9 м²</text>
+<text x="353" y="268.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="start" fill="#111111">Миқёс</text>
+<text x="412" y="268.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3" font-weight="600" text-anchor="end" fill="#111111">1:100</text>
+<text x="353" y="278.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="start" fill="#111111">Варақ</text>
+<text x="412" y="278.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3" font-weight="600" text-anchor="end" fill="#111111">1</text>
+<text x="353" y="288.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="2.2" font-weight="400" text-anchor="start" fill="#111111">Сана</text>
+<text x="412" y="288.6" font-family="Onest, Arial, Helvetica, sans-serif" font-size="3" font-weight="600" text-anchor="end" fill="#111111">{{date}}</text>
+</svg>

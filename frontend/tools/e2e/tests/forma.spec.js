@@ -94,7 +94,7 @@ test('the apartment inside is the drawing: rooms, doors, windows and furniture o
     }
     return out;
   });
-  expect(res.length).toBe(86); // every layout variant of the corridor sections (PROMPT_PLANHO_GUNOGUN on FORMA v2)
+  expect(res.length).toBe(74); // every layout variant of the two wings («Мавҷ», stage 2)
   expect(res.filter((r) => r.missing).map((r) => r.key), 'plans without a tour apartment').toEqual([]);
   expect(res.filter((r) => r.bad.length).map((r) => r.key + ': ' + r.bad.slice(0, 4).join(', ')), 'the tour differs from the drawing').toEqual([]);
 });

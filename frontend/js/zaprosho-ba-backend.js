@@ -632,6 +632,9 @@
     // The building tells the server which developer the lead is for.
     createLead(b) { return request('POST', '/leads', { auth: false, body: { name: b.name, phone: b.phone, comment: b.comment || null, apartmentId: b.apartmentId || null, buildingId: b.buildingId || S.siteBuildingId || null, source: 'Website' } }); },
     // Объединение квартир (PROMPT_PLANHO_GUNOGUN, PR Б)
+    // «Проверка норм» (leaders): the house, the entrances and every apartment against norms.json; one apartment — all its rules.
+    norms(buildingId) { return request('GET', '/buildings/' + buildingId + '/norms'); },
+    normsFlat(buildingId, aptId) { return request('GET', '/buildings/' + buildingId + '/norms/' + aptId); },
     merges(buildingId) { return request('GET', '/buildings/' + buildingId + '/merges').then((r) => r || []); },
     merge(id) { return request('GET', '/merges/' + id); },
     mergeDeal(dealId, mergeId) { return request('POST', '/deals/' + dealId + '/merge', { body: { mergeId } }); },

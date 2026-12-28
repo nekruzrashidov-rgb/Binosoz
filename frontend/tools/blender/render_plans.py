@@ -17,7 +17,7 @@ import scene_lib as L  # noqa: E402
 CUT = 1.4          # the plan's cut height (m)
 SILL = 0.9         # window sill (m)
 THICK = {'outer': 0.4, 'party': 0.2, 'inner': 0.12}
-WET = {'bath', 'bath2', 'wc', 'kitchen'}
+WET = {'bath', 'bath2', 'wc', 'kitchen', 'storage'}
 
 
 def seg_dist(p, a, b):
@@ -98,6 +98,11 @@ def build(plan, M, col):
             nx, ny = -nx, -ny
         c = {'x': a['x'] + nx * wdt / 2 + ux * 0.03, 'y': a['y'] + ny * wdt / 2 + uy * 0.03}
         L.box(f'leaf{k}', c, wdt, 0.04, math.atan2(ny, nx), 0, CUT - 0.05, M['white'], col)
+
+    # Ventilation ducts and risers: closed boxes of the wall's height.
+    for k, q in enumerate(plan.get('shafts') or []):
+        L.prism(f'shaft{k}', [L.bl(p) for p in q['poly']], 0.0, CUT, M['wallside'], col)
+        L.prism(f'shaftcap{k}', [L.bl(p) for p in q['poly']], CUT, CUT + 0.01, M['wall'], col)
 
     for k, it in enumerate(plan['furniture']):
         furniture(it, k, M, col)

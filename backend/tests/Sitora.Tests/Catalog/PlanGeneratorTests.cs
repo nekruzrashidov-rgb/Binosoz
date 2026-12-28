@@ -188,7 +188,7 @@ public class PlanGeneratorTests
             var list = PlanGenerator.Variants(units[slot], f.Rooms[slot], slot);
             var where = $"{block}, этаж {floor}, позиция {slot}";
             Assert.InRange(list.Count, 1, 3);
-            if (f.Rooms[slot] == 0) Assert.Single(list);
+            if (f.Rooms[slot] == 0 && f.Wings is null) Assert.Single(list);
             Assert.Single(list.Select(PlanGenerator.WetSig).Distinct());
             Assert.Equal(list.Count, list.Select(p => string.Join("|", p.Rooms.Select(r => r.Key + r.Area.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)))).Distinct().Count());
             foreach (var p in list)

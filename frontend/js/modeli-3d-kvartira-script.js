@@ -261,10 +261,13 @@
       }
       return null;
     };
+    const shafts = S.plans.shafts ? S.plans.shafts(lay) : [];
     lay.rooms.forEach((room) => {
       // The furniture stands in the largest rectangle inside the room (a polygon room keeps its corners free).
       const r = Object.assign({ key: room.key, i: room.i, poly: room.poly }, S.plans.innerRect ? S.plans.innerRect(room.poly) : room);
       const W = roomWalls(r, r.i);
+      // The ventilation ducts and risers: boxes from the floor to the ceiling, their place is taken.
+      shafts.filter((q) => q[0] === r.i).forEach(([, x0, y0, x1, y1]) => { box(x1 - x0, WALL_H, y1 - y0, M.wall, (x0 + x1) / 2, WALL_H / 2, (y0 + y1) / 2); taken(r).push([x0 - r.x, y0 - r.y, x1 - r.x, y1 - r.y]); });
       const fitLen = (max, wall) => Math.min(max, Math.max(r.w, r.h) - 0.6);
       if (r.key === 'living') {
         const s = place(r, W, 'sofa', fitLen(2.2), 0.95, ['back', 'left', 'right']);
@@ -277,12 +280,16 @@
       } else if (r.key === 'kitchen') {
         place(r, W, 'kitchen', Math.min(3.0, fitLen(3.0)), 0.65, ['back', 'right', 'left']);
         if (r.w > 2.4 && r.h > 2.4) { const four = r.w > 3 && r.h > 3; if (!centre(r, 'table', four ? 4 : 2, [four ? 0.9 : 0.46, 0.9], -0.2) && four) centre(r, 'table', 2, [0.46, 0.9], 0); }
-      } else if (r.key === 'bath') {
+      } else if (r.key === 'bath' || r.key === 'bath2') {
         place(r, W, 'tub', Math.min(1.7, Math.max(r.w, r.h) - 0.3), 0.72, ['back', 'left', 'right', 'front']);
         place(r, W, 'sink', 0.6, 0.45, ['left', 'right', 'back', 'front']);
         place(r, W, 'toilet', 0.42, 0.7, ['right', 'left', 'back', 'front']);
       } else if (r.key === 'wc') {
         place(r, W, 'toilet', 0.42, 0.7, ['back', 'left', 'right']);
+      } else if (r.key === 'dressing' || r.key === 'storage') {
+        place(r, W, 'wardrobe', Math.min(1.6, fitLen(1.6)), 0.6, ['left', 'right', 'back', 'front']);
+      } else if (r.key === 'study' || r.key === 'dining') {
+        centre(r, 'table', r.key === 'study' ? 2 : 4, [r.key === 'study' ? 0.46 : 0.9, 0.9], 0);
       } else if (r.key === 'hall') {
         place(r, W, 'shoe', Math.min(1.4, fitLen(1.4)), 0.4, ['left', 'right', 'back', 'front']);
       }

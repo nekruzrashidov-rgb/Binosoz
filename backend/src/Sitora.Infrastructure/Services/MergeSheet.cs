@@ -24,6 +24,7 @@ public static class MergeSheet
         ["wc"] = ("Уборная", "Ҳоҷатхона", "WC"),
         ["hall"] = ("Прихожая", "Даромадгоҳ", "Hall"),
         ["dressing"] = ("Гардеробная", "Либосхона", "Dressing room"),
+        ["storage"] = ("Кладовая-постирочная", "Анбор ва ҷомашӯйхона", "Storage and laundry"),
         ["bedroom"] = ("Спальня", "Хонаи хоб", "Bedroom"),
         ["title"] = ("Объединение квартир", "Якҷоякунии хонаҳо", "Merged apartments"),
         ["note"] = ("Концепт, требуется согласование проекта", "Консепсия, мувофиқаи лоиҳа лозим аст", "Concept, the project needs approval"),

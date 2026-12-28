@@ -4,15 +4,18 @@
 // example finish. Checked on the drawings' data (tools/blender/data/plans.json, img/plans/manifest.json) with the site's own
 // S.plans.layoutOf; the furniture, the doors and the areas are checked by export_data.mjs when the data is made.
 const { test, expect } = require('@playwright/test');
+const { BLOCKS } = require('./complex-mock');
 
 test('variants: same wet zone, areas from the API, groups and neighbours differ', async ({ page }) => {
   await page.goto('/404.html');
   await page.addScriptTag({ url: '/js/geometriya-blok-script.js' });
   await page.addScriptTag({ url: '/js/planirovki-data.js' });
-  const res = await page.evaluate(async () => {
+  const res = await page.evaluate(async (blocks) => {
     const data = await (await fetch('/tools/blender/data/plans.json')).json(), man = await (await fetch('/img/plans/manifest.json')).json();
     const byKey = Object.fromEntries(data.plans.map((p) => [p.key, p])), bad = [];
-    const wet = (p) => p.rooms.filter((r) => r.key === 'kitchen' || r.key === 'bath').map((r) => r.key + ':' + r.poly.map((q) => q.x.toFixed(2) + ',' + q.y.toFixed(2)).join(' ')).join('|');
+    // the risers: the bathroom's place, the ventilation ducts and the kitchen's side by the bathroom (its dry side may be wider)
+    const pt = (q) => q.x.toFixed(2) + ',' + q.y.toFixed(2);
+    const wet = (p) => p.rooms.filter((r) => r.key === 'bath').map((r) => r.poly.map(pt).join(' ')).concat(p.shafts.filter((q) => /^(kitchen|bath|living)$/.test(p.rooms[q.room].key)).map((q) => q.poly.map(pt).join(' '))).join('|');
     let positions = 0, multi = 0;
     for (const [block, groups] of Object.entries(man.blocks)) for (const g of groups) g.variants.forEach((keys, slot) => {
       positions++; if (keys.length >= 2) multi++;
@@ -26,15 +29,22 @@ test('variants: same wet zone, areas from the API, groups and neighbours differ'
       // two groups of floors one over the other (8 | 9, 14 | 15) take different variants
       if (keys.length >= 2) for (const [lo, hi] of [[8, 9], [14, 15]]) if (g.floors.includes(lo) && g.floors.includes(hi) && S.plans.layoutOf(null, lo, slot, keys.length) === S.plans.layoutOf(null, hi, slot, keys.length)) bad.push(`${block}/${slot}: floors ${lo} and ${hi} share a variant`);
     });
-    // the neighbours on a floor (positions one after the other) have different styles of the example finish
+    // the neighbours on a floor — two apartments with a common wall — have different styles of the example finish
+    let pairs = 0;
     for (const [block, groups] of Object.entries(man.blocks)) for (const g of groups) for (const f of g.floors) {
-      const styles = g.variants.map((keys, slot) => byKey[keys[S.plans.layoutOf(null, f, slot, keys.length) - 1]].look.style);
-      for (let s = 1; s < styles.length; s++) if (styles[s] === styles[s - 1]) bad.push(`${block}${f}: positions ${s - 1} and ${s} share the style ${styles[s]}`);
+      const plans = g.variants.map((keys, slot) => byKey[keys[S.plans.layoutOf(null, f, slot, keys.length) - 1]]), b = blocks.find((x) => x.code === block);
+      const geo = { footprint: b.footprint, setbacks: b.setbacks, wings: b.wings, floors: b.floors };
+      const units = S.geom.band(S.geom.footprintOf(geo, f), S.geom.depthOf(geo, f), plans.map((p) => p.area), S.geom.wingsOf(geo, f)).units.map((u) => (u.poly || u.outline || u).map((q) => (Array.isArray(q) ? { x: q[0], y: q[1] } : q)));
+      for (let s = 0; s < units.length; s++) for (let t = s + 1; t < units.length; t++) {
+        if (S.plans.sharedWall(units[s], units[t]) < S.plans.MIN_SHARED_WALL) continue;
+        pairs++; if (plans[s].look.style === plans[t].look.style) bad.push(`${block}${f}: neighbours ${s} and ${t} share the style ${plans[s].look.style}`);
+      }
     }
-    return { bad, positions, multi, plans: data.plans.length };
-  });
+    return { bad, positions, multi, pairs, plans: data.plans.length };
+  }, BLOCKS);
   expect(res.bad).toEqual([]);
-  expect(res.plans).toBe(86);
+  expect(res.plans).toBe(74);
+  expect(res.pairs).toBeGreaterThan(200); // the wings: 4 pairs a floor at least
   // all but the studios and the one-room flats (9 positions: one room, one order of rooms) have two or three variants
   expect(res.multi).toBeGreaterThanOrEqual(res.positions - 9);
 });
