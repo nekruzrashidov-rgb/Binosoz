@@ -271,6 +271,6 @@ footer{justify-content:center}#views{position:static;transform:none}#views butto
 /* the lift: on a wide screen the floors stand beside the doors, not over them */
 @media(min-width:1000px) and (min-height:581px){#liftUI{left:auto;right:4%;transform:translateY(-50%)}}
 /* a low window: two rows of buttons leave no room for the hint over the lifts — it goes to the ceiling */
-@media(max-height:640px) and (min-height:581px){.inside #interior:has(#coreNav:not([hidden])) #moveHint{top:76px;bottom:auto}}
+@media(max-height:640px) and (min-height:581px) and (min-width:761px){.inside #interior:has(#coreNav:not([hidden])) #moveHint{top:126px;bottom:auto;left:12px;right:auto;transform:none;max-width:200px;white-space:normal;text-align:left}}
 /* a phone on its side: both rows in one line */
 @media(max-height:580px) and (min-width:700px){.inside #interior #coreNav{left:auto;right:12px;bottom:10px;transform:none;max-width:334px}.inside #interior:has(#coreNav:not([hidden])) #locations{left:auto;right:calc(var(--core,330px) + 24px);transform:none;max-width:calc(100vw - var(--core,330px) - 36px)}}
