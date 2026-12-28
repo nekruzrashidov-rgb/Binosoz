@@ -487,4 +487,4 @@
 - В штампе плана квартиры — подъезд. Альбом PDF собирает все листы по порядку `sheets.json`.
 - Договор: `{{apartment.entrance}}`, `{{apartment.explication}}`; подъезд — во всех документах сделки. Созданные файлы прежние.
 - Тесты: C# `EntranceDocumentsTests`; e2e `sheets-labels.spec.js` (подписи не налезают), `drawings.spec.js`.
-- Снимки: `docs/screens/mavj/3/`.
+- Снимки: `docs/screens/mavj/3/`. Прогон 28.12.2026: `dotnet test` 853 прошло, 0 упало, 3 пропущено; e2e чертежей, планов, объединений и норм — 30 прошло.
