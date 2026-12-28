@@ -19,14 +19,14 @@ test.describe('3D tour flat', () => {
   test.beforeEach(async ({ page, isMobile }) => { if (!isMobile) await page.setViewportSize({ width: 800, height: 600 }); });
 
   // Windows as in a real house (PROMPT_FORMA_CHATGPT v2): the plan's own openings — 1 on a wall up to 4.8 m, 2 on a longer one,
-  // 0.6–1.8 m wide, piers ≥ 0.9 m; no window in a bathroom or the hall.
-  test('the windows are the plan\'s openings: 1–2 a wall, 0.6–1.8 m, piers ≥ 0.9 m, none in the bath', async ({ page }) => {
+  // 0.6–2.4 m wide (the glass of a room is a share of its floor: norms.json), piers ≥ 0.9 m; no window in a bathroom or the hall.
+  test('the windows are the plan\'s openings: 1–2 a wall, 0.6–2.4 m, piers ≥ 0.9 m, none in the bath', async ({ page }) => {
     const errors = await open(page);
     const all = await page.evaluate((L) => L.map((a) => { window.RT.select(...a); document.getElementById('goFlat').click(); return window.RT.furniture().windows; }), FLATS);
     for (const [i, W] of all.entries()) {
       const W1 = W.filter((w) => !w.frosted); expect(W1.length, String(FLATS[i])).toBeGreaterThan(0);
       expect(W.filter((w) => /^(bath|wc|hall)/.test(w.key)), String(FLATS[i])).toEqual([]);
-      for (const w of W1) { expect(w.width, String(FLATS[i])).toBeGreaterThanOrEqual(0.59); expect(w.width, String(FLATS[i])).toBeLessThanOrEqual(1.81); }
+      for (const w of W1) { expect(w.width, String(FLATS[i])).toBeGreaterThanOrEqual(0.59); expect(w.width, String(FLATS[i])).toBeLessThanOrEqual(2.41); }
       for (const k of new Set(W1.map((w) => w.room + '|' + w.wall))) { const own = W1.filter((w) => w.room + '|' + w.wall === k); expect(own.length, FLATS[i] + ' wall ' + k).toBeLessThanOrEqual(2); expect(own[0].wall - own.reduce((q, w) => q + w.width, 0), FLATS[i] + ' piers ' + k).toBeGreaterThanOrEqual(0.9 * own.length - 0.01); }
     }
     expect(errors).toEqual([]);
@@ -35,13 +35,17 @@ test.describe('3D tour flat', () => {
   test('every room has its furniture, on the floor and at the walls, nothing runs into anything; an apartment is built within a second', async ({ page }) => {
     const errors = await open(page);
     const bad = await page.evaluate((N) => {
-      const need = { kitchen: ['kitchen'], living: ['sofa'], bedroom: ['bed'], bath: ['sink', 'toilet'] }, out = [], times = [];
+      const need = { kitchen: ['kitchen'], bedroom: ['bed'], bath: ['sink'], wc: ['toilet'] }, out = [], times = [];
       for (let b = 0; b < 3; b++) for (const f of [3, 12, N[b]]) for (let u = 0; u < (f === N[b] ? 4 : 8); u++) {
         window.RT.select(b, f, u); const t = performance.now(); document.getElementById('goFlat').click(); const ms = performance.now() - t, name = 'ABC'[b] + '-' + window.RT.state().number;
         times.push(ms);
         // a hall of 2 m² has a door in each of its four walls: only the entrance, the mat and the lamp fit there
         const rooms = window.RT.rooms(), F = window.RT.furniture().items; for (const c of window.RT.clashes()) out.push(name + ' ' + c.join(' × '));
-        for (const r of rooms) { const own = F.filter((q) => q.room === r.i).map((q) => q.o); for (const o of need[r.key.replace(/\d/, '')] || []) if (!own.includes(o)) out.push(name + ' ' + r.name + ': no ' + o); if (/^bath$/.test(r.key) && !own.includes('tub') && !own.includes('shower')) out.push(name + ' no bath and no shower'); if (r.key === 'hall' && r.area > 3 && !own.length) out.push(name + ': the hall is empty'); }
+        const has = (o, k) => F.some((q) => q.o === o && rooms.some((r) => r.i === q.room && k.test(r.key))), any = (k) => rooms.some((r) => k.test(r.key));
+        // the toilet: in the bathroom or in a room of its own; a studio sleeps in the living room — the bed instead of the sofa
+        if (!has('toilet', /^(bath|wc)/)) out.push(name + ' no toilet');
+        if (any(/^living/) && !has('sofa', /^living/) && !(!any(/^bedroom/) && has('bed', /^living/))) out.push(name + ' no sofa');
+        for (const r of rooms) { const own = F.filter((q) => q.room === r.i).map((q) => q.o); for (const o of need[r.key.replace(/\d/, '')] || []) if (!own.includes(o)) out.push(name + ' ' + r.name + ': no ' + o); if (/^bath$/.test(r.key) && !own.includes('tub') && !own.includes('shower')) out.push(name + ' no bath and no shower'); if (r.key === 'hall' && r.area > 3 && !own.length && !any(/^dressing/)) out.push(name + ': the hall is empty'); }
       }
       times.sort((x, y) => x - y); if (times[times.length >> 1] > 1000) out.push('an apartment takes ' + Math.round(times[times.length >> 1]) + ' ms'); // the middle one: a busy machine stumbles now and then
       return out;
