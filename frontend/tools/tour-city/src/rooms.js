@@ -2,10 +2,11 @@
 // same room as the tour's «Вход», baked into a few draw calls) and the shops of the API's «groundFloorCommercial». The panes of
 // the tower's own façade are taken out where a room stands. Nothing is teleported: it is all in the scene of the street.
 import { Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
-import { BLOCKS, OUTLINES, toLocal, toWorld, rectWorld } from './layout.js';
+import { BLOCKS, CORE_X, ENTRIES, OUTLINES, toLocal, toWorld, rectWorld } from './layout.js';
 import { Kit, canvasTexture, litGeometry, plane } from './kit.js';
 
 export const FLOOR = 0.36, FRONT = 10.62; // the floor over the plaza; the glass line, metres from the middle of a block
+const CORE = { inner: 9, z: 2.5 }; // a winged block: the inner doors at the lift hall, the corridor's axis (js/rich-tour.js, rtWingLobby)
 const INNER = 8.3, LOBBY = { z: 2.2, h: 6, k: 0.86 }, SHOP = { x: 9, hx: 2.85, back: 4.7 }, SLIDE = 1 / 0.8;
 const DARK = 0x232b2c, METAL = 0x9aa3a6, WALL = 0xece3d3;
 const KINDS = ['food', 'pharmacy', 'cafe'];
@@ -42,20 +43,20 @@ export class Rooms {
     this.hintIn = this.hint(t('city.enter')); this.hintOut = this.hint(t('city.leave')); this.hintMesh = plane(0.84, 0.23, this.hintIn, { basic: true, transparent: true }); this.hintMesh.material.side = 2; this.hintMesh.visible = false; this.group.add(this.hintMesh);
     // Each block's rooms are built in its frame (the door along local +z, the middle of the virtual box at 0, 0), the group is
     // turned into the scene; what the walk needs (areas, boxes, doors) goes to the scene's coordinates, the frame's are kept too.
-    this.local = BLOCKS.map(() => ({ areas: [], doors: [] }));
-    BLOCKS.forEach((b, i) => {
-      const g = new Group(), with_ = shops.includes(i), o = { x: 0, z: 0, i }, a0 = this.areas.length, b0 = this.boxes.length, d0 = this.doors.length;
-      g.position.set(b.x, 0, b.z); g.rotation.y = b.rot; this.parts.push(g); this.group.add(g); this.openFront(i, with_); this.entrance(g, o, i, lobby(i));
+    this.local = ENTRIES.map(() => ({ areas: [], doors: [] }));
+    ENTRIES.forEach((b, e) => {
+      const i = b.block, g = new Group(), with_ = b === BLOCKS[i] && shops.includes(i), o = { x: 0, z: 0, i }, a0 = this.areas.length, b0 = this.boxes.length, d0 = this.doors.length;
+      g.position.set(b.x, 0, b.z); g.rotation.y = b.rot; this.parts.push(g); this.group.add(g); this.openFront(i, with_, b); g.userData.block = i; if (b.wing) this.wingEntrance(g, i, lobby(i, b.ent)); else this.entrance(g, o, i, lobby(i));
       if (with_) for (const s of b.shops) this.shop(g, { x: s.x - s.side * SHOP.x, z: s.dz, i }, s.side, KINDS[(i * 2 + (s.side + 1) / 2) % 3], t);
-      for (let k = a0; k < this.areas.length; k++) { this.local[i].areas.push(this.areas[k]); this.areas[k] = rectWorld(b, this.areas[k]); }
+      for (let k = a0; k < this.areas.length; k++) { this.local[e].areas.push(this.areas[k]); this.areas[k] = rectWorld(b, this.areas[k]); }
       for (let k = b0; k < this.boxes.length; k++) this.boxes[k] = rectWorld(b, this.boxes[k]);
-      for (let k = d0; k < this.doors.length; k++) { const d = this.doors[k]; d.frame = b; d.lx = d.x; d.lz = d.z; [d.x, d.z] = toWorld(b, d.lx, d.lz); this.local[i].doors.push(d); }
+      for (let k = d0; k < this.doors.length; k++) { const d = this.doors[k]; d.frame = b; d.lx = d.x; d.lz = d.z; [d.x, d.z] = toWorld(b, d.lx, d.lz); this.local[e].doors.push(d); }
     });
   }
   hint(text) { return canvasTexture(256, 70, (c, w, h) => { c.fillStyle = 'rgba(18,44,40,.88)'; c.beginPath(); c.roundRect(2, 2, w - 4, h - 4, 33); c.fill(); c.fillStyle = '#ffe6bd'; c.font = '700 36px Onest, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2 + 2); }); }
   // The façade's own panes, posts and the lit box behind them leave the places of the rooms.
-  openFront(i, shops) {
-    if (OUTLINES) { this.openPodium(i, shops); return; }
+  openFront(i, shops, entry) {
+    if (OUTLINES) { this.openPodium(i, shops, entry); return; }
     const b = BLOCKS[i], zero = new Matrix4().makeScale(0, 0, 0), m = new Matrix4(), p = new Vector3(), inRoom = (x, e) => Math.abs(x) < 4.5 - e || (shops && Math.abs(x) > 6 + e && Math.abs(x) < 12 - e);
     const long = Math.min(20, (b.L || 24) - 1); // a bar along the whole door's facade
     for (const mesh of this.towers[i] ? this.towers[i].children : []) {
@@ -76,8 +77,8 @@ export class Rooms {
   // The same for a block of the database: the podium's glass line is 1.62 m out of the outline on every facade. The panes, the
   // mullions and the pillars in front of a room go; a box along the facade is cut in two around it (the second part takes the
   // place of a removed one).
-  openPodium(i, shops) {
-    const b = BLOCKS[i], m = new Matrix4(), p = new Vector3(), col = new (this.glass.color.constructor)(), rooms = [{ x: 0, h: 4.4, z: FRONT }].concat(shops ? b.shops.map((s) => ({ x: s.x, h: SHOP.hx, z: FRONT + s.dz })) : []);
+  openPodium(i, shops, b) {
+    const m = new Matrix4(), p = new Vector3(), col = new (this.glass.color.constructor)(), rooms = [{ x: 0, h: b.wing ? CORE_X : 4.4, z: FRONT }].concat(shops ? b.shops.map((s) => ({ x: s.x, h: SHOP.hx, z: FRONT + s.dz })) : []);
     for (const mesh of this.towers[i] ? this.towers[i].children : []) {
       if (!mesh.isInstancedMesh || !/solid|glass/.test(mesh.name)) continue; const free = [], cut = [], hide = (k) => { mesh.setMatrixAt(k, m.makeScale(0, 0, 0)); free.push(k); };
       for (let k = 0; k < mesh.count; k++) {
@@ -125,6 +126,19 @@ export class Rooms {
     const box = (x, z, hx, hz) => this.boxes.push({ x: lx + x, z: cz + z, hx, hz }); box(-5, 0.3, 0.85, 2.5); box(-3.39, 0, 0.6, 0.6); box(4.6, 0, 0.2, 1.65); /* the mailboxes (no reception desk: PROMPT_FORMA_CHATGPT v2) */ box(-4.29, -4.9, 0.4, 0.4); box(5.3, -3.45, 0.32, 0.32); for (const s of [-1, 1]) { box(s * 5.2, 4.9, 0.35, 0.35); this.boxes.push({ x: b.x + s * 3.5, z: (z0 + z1) / 2, hx: 0.3, hz: 0.3 }); }
     const post = Math.min(3.57, BLOCKS[i].L / 2 - 0.355); for (const s of [-1, 1]) this.boxes.push({ x: b.x + s * post, z: b.z + 13.37, hx: 0.12, hz: 0.12 });
   }
+  // The entrance of a winged block: the podium's glass doors, a vestibule as wide as the core, the inner doors into the lift
+  // hall; the lobby itself (the lift hall, the corridor, the lounge) is the tour's «Вход» — the same rooms (js/rich-tour.js).
+  wingEntrance(g, i, lobby) {
+    const k = new Kit(), z0 = FRONT, z1 = CORE.inner, y = (v) => FLOOR + v, top = 2.75, hw = CORE_X, lh = 1.25;
+    this.front(g, k, -hw, hw, z0, 0, 2.2, 2.5); this.front(g, k, -lh, lh, z1, 0, 2.2, 2.5);
+    k.lit(0x8c8f8c, 0, y(0.005), (z0 + z1) / 2, hw * 2, 0.02, z0 - z1).lit(0xf3ead9, 0, y(top), (z0 + z1) / 2, hw * 2, 0.1, z0 - z1 + 0.2).light('box', 0xffefcf, 0, y(top - 0.07), (z0 + z1) / 2, 2.2, 0.03, 0.12); k.box(0x39403e, 0, y(0.02), z0 + 0.62, 2.3, 0.03, 0.9).box(0x39403e, 0, y(0.03), (z0 + z1) / 2, 2.3, 0.03, 1);
+    for (const s of [-1, 1]) { k.lit(WALL, s * (hw + 0.05), y(top / 2), (z0 + z1) / 2, 0.1, top, z0 - z1).lit(0xcfc7b8, s * (hw + lh) / 2, y(top / 2), z1, hw - lh, top, 0.12); k.lit(0x5b4a3a, s * 2.5, y(0.25), z1 + 0.42, 0.42, 0.5, 0.42).ball(0x5c8f52, s * 2.5, y(0.9), z1 + 0.42, 0.6, 0.85, 0.6); this.boxes.push({ x: s * 2.5, z: z1 + 0.42, hx: 0.24, hz: 0.24 }); }
+    k.lit(0xcfc7b8, 0, y(2.62), z1, lh * 2, 0.3, 0.12); g.add(k.build(false));
+    this.areas.push({ x0: -hw, x1: hw, z0: z1, z1: z0 }); const c = lobby && lobby.userData.city;
+    if (lobby) { const inside = this.bake(lobby, new Matrix4().makeTranslation(0, FLOOR, CORE.z), !!c), [wx, wz] = toWorld(ENTRIES[i], 0, 0); g.add(inside); (this.insides || (this.insides = [])).push({ g: inside, x: wx, z: wz }); }
+    if (c) { for (const a of c.areas) this.areas.push({ x0: a.x0, x1: a.x1, z0: a.z0 + CORE.z, z1: a.z1 + CORE.z }); for (const q of c.boxes) this.boxes.push({ x: q.x, z: q.z + CORE.z, hx: q.hx, hz: q.hz }); }
+    this.add(g, { x: 0, z: z0, w: 2.2, block: i, kind: 'entrance' }); this.add(g, { x: 0, z: z1, w: 2.2, block: i, kind: 'lobby' });
+  }
   shop(g, b, s, kind, t) {
     const k = new Kit(), cx = b.x + s * SHOP.x, x0 = cx - SHOP.hx, x1 = cx + SHOP.hx, z0 = b.z + FRONT, z1 = b.z + SHOP.back, y = (v) => FLOOR + v, top = 2.75, pal = GOODS[kind]; let seed = Math.abs(BLOCKS[b.i != null ? b.i : BLOCKS.indexOf(b)].x * 7 + s * 13) + 100; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     this.front(g, k, x0, x1, z0, cx, 1.9, 2.5); const cz = (z0 + z1) / 2, d = z0 - z1;
@@ -145,46 +159,53 @@ export class Rooms {
   }
   add(g, o) { const d = new Door(o, this.glass); g.add(d.group); this.doors.push(d); }
   // The tour's lobby (about 600 separate meshes) → instanced copies with the light painted on the faces: the same day and night.
-  bake(src, at) {
+  bake(src, at, whole) { // whole — a lobby with its own ceiling and without the wall of the exit
     const by = new Map(), g = new Group(), m = new Matrix4(); src.updateMatrixWorld(true);
     src.traverse((o) => {
-      if (!o.isMesh || !o.visible) return; const n = o.isInstancedMesh ? o.count : 1, map = o.material.map || null;
+      if (!o.isMesh || !o.visible || o.material.blending === 2 || o.material.opacity === 0) return; /* the pools of light are added to the lit floor: here the light is painted */ const n = o.isInstancedMesh ? o.count : 1, map = o.material.map || null;
       for (let i = 0; i < n; i++) {
         if (o.isInstancedMesh) { o.getMatrixAt(i, m); m.premultiply(o.matrixWorld); } else m.copy(o.matrixWorld);
-        if (m.elements[14] > 5.75 || (m.elements[13] > 3.3 && Math.abs(m.elements[0]) > 11)) continue; // the wall with the exit: here are the doors; its ceiling goes with the vestibule's
+        if (!whole && (m.elements[14] > 5.75 || (m.elements[13] > 3.3 && Math.abs(m.elements[0]) > 11))) continue; // the wall with the exit: here are the doors; its ceiling goes with the vestibule's
         const key = o.geometry.uuid + (map ? map.uuid : '') + (o.material.transparent ? 't' : ''); if (!by.has(key)) by.set(key, { o, map, list: [] });
         by.get(key).list.push([at.clone().multiply(m), o.isInstancedMesh && o.instanceColor ? [o.instanceColor.getX(i), o.instanceColor.getY(i), o.instanceColor.getZ(i)] : o.material.color]);
       }
     });
-    const ceil = new Kit(); ceil.lit(0xf7ebd6, 0, 3.36, 0, 12, 0.08, 12); by.forEach(({ o, map, list }) => {
+    const ceil = new Kit(); if (!whole) ceil.lit(0xf7ebd6, 0, 3.36, 0, 12, 0.08, 12); by.forEach(({ o, map, list }) => {
       const mesh = new InstancedMesh(litGeometry(o.geometry), new MeshBasicMaterial({ map, vertexColors: true, transparent: o.material.transparent, opacity: o.material.opacity, side: o.material.side }), list.length), c = new (this.Color || (this.Color = mesh.material.color.constructor))();
       list.forEach(([mx, col], i) => { mesh.setMatrixAt(i, mx); Array.isArray(col) ? c.setRGB(...col) : c.copy(col); mesh.setColorAt(i, c); }); mesh.frustumCulled = false; g.add(mesh);
     });
-    const top = ceil.build(false); top.applyMatrix4(at); g.add(top); return g;
+    if (!whole) { const top = ceil.build(false); top.applyMatrix4(at); g.add(top); } return g;
   }
   // ---------- walking ----------
   // The height of the floor under a point: the plaza, the steps to the doors, the rooms.
   y(x, z) {
-    for (let i = 0; i < BLOCKS.length; i++) {
-      const b = BLOCKS[i], [lx, lz] = toLocal(b, x, z); if (this.local[i].areas.some((a) => lx > a.x0 - 0.1 && lx < a.x1 + 0.1 && lz > a.z0 - 0.1 && lz < a.z1 + 0.1)) return FLOOR;
-      if (Math.abs(lx) < 5 && lz > FRONT && lz < 12.8) return FLOOR * Math.min(1, Math.max(0, (12.75 - lz) / 1.2));
+    for (let i = 0; i < ENTRIES.length; i++) {
+      const b = ENTRIES[i], [lx, lz] = toLocal(b, x, z); if (this.local[i].areas.some((a) => lx > a.x0 - 0.1 && lx < a.x1 + 0.1 && lz > a.z0 - 0.1 && lz < a.z1 + 0.1)) return FLOOR;
+      if (Math.abs(lx) < (b.wing ? CORE_X : 5) && lz > FRONT && lz < 12.8) return FLOOR * Math.min(1, Math.max(0, (12.75 - lz) / 1.2));
       if (this.local[i].doors.some((d) => d.kind === 'shop')) for (const s of b.shops) { const dz = lz - s.dz; if (Math.abs(lx - s.x) < 1.3 && dz > FRONT && dz < 12.1) return FLOOR * Math.min(1, (12.1 - dz) / 0.7); }
     }
     return 0;
   }
   // A point of a block's ground floor: may a body of radius r stand there? null — it is not in a block at all.
   free(x, z, r) {
-    const i = BLOCKS.findIndex((q, n) => { const [lx, lz] = toLocal(q, x, z); return OUTLINES ? this.local[n].areas.some((a) => lx > a.x0 - r && lx < a.x1 + r && lz > a.z0 - r && lz < a.z1 + r + 1.2) : Math.abs(lx) < 14.5 + r && Math.abs(lz) < 11.2 + r; }); if (i < 0) return null;
-    const [lx, lz] = toLocal(BLOCKS[i], x, z), L = this.local[i];
+    let out = null; // the blocks' entrances in turn: free in one of them is free, a wall of any — a wall
+    for (let i = 0; i < ENTRIES.length; i++) { const v = this.freeAt(i, x, z, r); if (v) return true; if (v === false) out = false; }
+    return out;
+  }
+  freeAt(i, x, z, r) {
+    const [lx, lz] = toLocal(ENTRIES[i], x, z), L = this.local[i];
+    if (!(OUTLINES ? L.areas.some((a) => lx > a.x0 - r && lx < a.x1 + r && lz > a.z0 - r && lz < a.z1 + r + 1.2) : Math.abs(lx) < 14.5 + r && Math.abs(lz) < 11.2 + r)) return null;
     for (const d of L.doors) if (Math.abs(lx - d.lx) < d.w / 2 - r * 0.75) { const out = d.kind === 'lobby' ? 0.5 : 1.1; if (lz > d.lz - 0.5 && lz < d.lz + out && (d.pass || Math.abs(lz - d.lz) > r + 0.05)) return true; }
     if (L.areas.some((a) => lx > a.x0 + r && lx < a.x1 - r && lz > a.z0 + r && lz < a.z1 - r)) return true;
     return OUTLINES && !L.areas.some((a) => lx > a.x0 - r && lx < a.x1 + r && lz > a.z0 - r && lz < a.z1 + r) ? null : false; // outside the walls: the street
   }
-  roomAt(x, z) { let n = 0; for (let i = 0; i < BLOCKS.length; i++) { const [lx, lz] = toLocal(BLOCKS[i], x, z), L = this.local[i].areas, d = L.findIndex((a) => lx > a.x0 && lx < a.x1 && lz > a.z0 && lz < a.z1); if (d >= 0) return n + d; n += L.length; } return null; }
+  roomAt(x, z) { let n = 0; for (let i = 0; i < ENTRIES.length; i++) { const [lx, lz] = toLocal(ENTRIES[i], x, z), L = this.local[i].areas, d = L.findIndex((a) => lx > a.x0 && lx < a.x1 && lz > a.z0 && lz < a.z1); if (d >= 0) return n + d; n += L.length; } return null; }
   // Where the visitor can take the lift or the stairs: { block, kind }.
-  exitAt(x, z) { for (let i = 0; i < BLOCKS.length; i++) { const [lx, lz] = toLocal(BLOCKS[i], x, z), dx = lx - BLOCKS[i].lobby, dz = lz - LOBBY.z; if (dz < -3.7 && dz > -6 && Math.abs(dx) < 2.7) return { block: i, kind: 'lift' }; if (dz < -4 && dz > -6 && dx >= 2.7 && dx < 5.9) return { block: i, kind: 'stairs' }; } return null; }
+  exitAt(x, z) { for (const b of ENTRIES) { const i = b.block, [lx, lz] = toLocal(b, x, z), dx = lx - b.lobby, dz = lz - LOBBY.z; if (b.wing) { const out = b.ent === 1 ? -1 : 1; if (Math.abs(lx - out * 2.4) < 0.75 && lz > 1.4 && lz < 2.7) return { block: i, kind: 'stairs', ent: b.ent }; if (Math.abs(lx) < 1.25 && lz > 3.5 && lz < 8.7) return { block: i, kind: 'lift', ent: b.ent }; continue; } if (dz < -3.7 && dz > -6 && Math.abs(dx) < 2.7) return { block: i, kind: 'lift' }; if (dz < -4 && dz > -6 && dx >= 2.7 && dx < 5.9) return { block: i, kind: 'stairs' }; } return null; }
   update(dt, bodies, me, cam) {
-    this.parts.forEach((g, i) => { g.visible = !this.towers[i] || this.towers[i].visible; }); for (const d of this.doors) d.update(dt, bodies);
+    // LOD: what stands behind the entrance's glass is drawn only near it (from afar it is a few pixels, and a hundred draws)
+    if (this.insides && cam) for (const q of this.insides) q.g.visible = Math.hypot(cam.x - q.x, cam.y - 2, cam.z - q.z) < 55;
+    this.parts.forEach((g, i) => { const w = this.towers[g.userData.block]; g.visible = !w || (w.visible && !w.userData.unbuilt); }); for (const d of this.doors) d.update(dt, bodies);
     let hint = null; if (me) for (const d of this.doors) { const e = Math.hypot(me.x - d.x, me.z - d.z); if (d.kind !== 'lobby' && e < 5 && (!hint || e < hint.e)) hint = { d, e, out: (d.frame ? toLocal(d.frame, me.x, me.z)[1] : me.z) < d.lz }; }
     this.hintMesh.visible = !!hint && hint.e > 0.9; if (this.hintMesh.visible) { const d = hint.d, [hx, hz] = d.frame ? toWorld(d.frame, d.lx, d.lz + (hint.out ? -0.14 : 0.14)) : [d.x, d.z + (hint.out ? -0.14 : 0.14)]; this.hintMesh.position.set(hx, FLOOR + 2.29, hz); this.hintMesh.rotation.y = (d.frame ? d.frame.rot : 0) + (hint.out ? Math.PI : 0); const map = hint.out ? this.hintOut : this.hintIn; if (this.hintMesh.material.map !== map) { this.hintMesh.material.map = map; } }
   }

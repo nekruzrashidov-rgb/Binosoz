@@ -128,7 +128,7 @@ export function makeFlat(S, u, t) { // u: { block: {footprint, setbacks, floors}
         // the openings of the facade wall as they stand (a window over a rounded corner is several, one on each facet — the test
         // measures their span along the drawing's window)
         windows: built.openings.map((o) => ({ i: o.i, room: o.room, a: T(...o.ends[0]), b: T(...o.ends[1]) })),
-        furniture: built.items.map((e) => { const r = e.rect, x = (r[0][0] + r[2][0]) / 2, y = (r[0][1] + r[2][1]) / 2; return { type: NAMES[e.o] || e.o, c: T(x, y) }; }),
+        furniture: built.items.map((e) => { const r = e.rect, x = (r[0][0] + r[2][0]) / 2, y = (r[0][1] + r[2][1]) / 2; return { type: NAMES[e.o] || e.o, c: T(x, y), decor: e.decor }; }),
       };
     },
     // For the tests: things that run into each other (> 2 cm), stand in a wall or hang in the air.

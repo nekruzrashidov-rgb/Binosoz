@@ -16,7 +16,7 @@ test.describe('3D tour', () => {
   test('the facade: every floor has the panes of its apartments\' windows; a flat has its card\'s windows', async ({ page }) => {
     await mockComplex(page, { tour: true }); await mockRest(page);
     const errors = watchErrors(page);
-    await page.goto('/tour.html'); await ready(page);
+    await page.goto('/tour.html'); await ready(page); await page.waitForFunction(() => window.RT.flat, null, { timeout: 60_000 }); // the apartments come with the city's module
     const res = await page.evaluate((blocks) => {
       const out = [], corridor = window.RT.data.blocks.A.tour && window.RT.data.blocks.A.tour.corridorHasWindow === true ? 2 : 0;
       blocks.forEach((b, i) => {

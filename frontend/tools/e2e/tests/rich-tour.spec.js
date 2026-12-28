@@ -289,7 +289,7 @@ test.describe('answers for buyers', () => {
     const hall = await page.evaluate(() => window.RT.interior);
     expect(hall.lifts).toEqual(['passenger', 'passenger', 'passenger', 'freight']);
     expect(hall.corridorWindow).toBe(true);
-    expect(hall.corridorLength).toBe(40);
+    expect(hall.corridorLength).toBe(29.1); // the wing of this entrance (22.68 m) and its core (6.4 m)
   });
 });
 });

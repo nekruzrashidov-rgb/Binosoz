@@ -7,7 +7,7 @@ const SITE = (typeof window !== 'undefined' && window.RT && window.RT.site) || n
 // is the door's (10.62 m out, as on ChatGPT's towers), rot — the turn of the frame, exactly the facade's (a block may stand at
 // any angle on the site). The old blocks: rot 0.
 export const BLOCKS = SITE
-  ? SITE.blocks.map((b) => { const rot = b.door.angle, nx = Math.sin(rot), nz = Math.cos(rot); return { x: b.door.x - nx * 9, z: b.door.z - nz * 9, code: b.code, rot, L: b.door.L }; })
+  ? SITE.blocks.map((b) => { const rot = b.door.angle, nx = Math.sin(rot), nz = Math.cos(rot); return { x: b.door.x - nx * 9, z: b.door.z - nz * 9, code: b.code, rot, L: b.door.L, ent: b.door.entrance || null }; })
   : [{ x: -42, z: -2, code: 'A', rot: 0, L: 24 }, { x: 0, z: -19, code: 'B', rot: 0, L: 24 }, { x: 42, z: -1, code: 'C', rot: 0, L: 24 }];
 // local (x along the door's facade, z out of the door) ↔ the scene
 export const toWorld = (b, x, z) => { const c = Math.cos(b.rot), s = Math.sin(b.rot); return [b.x + x * c + z * s, b.z - x * s + z * c]; };
@@ -39,8 +39,23 @@ export const nearBlock = (x, z, d) => !!OUTLINES && OUTLINES.some((g) => inOutli
 // core of a winged block is narrower than the lobby); shops — { side, x, dz }: the middle and the facade of each shop, dz — from
 // the door's facade. The shops stand on the straight facades that look the way the door does, next to the lobby on each side.
 const LOBBY_X = 6.05, SHOP_X = 2.95;
+// A winged block: the entrances stand in the recessed cores (6.4 m each, side by side), a shop on the front of each wing, by the core.
+export const CORE_X = 3.05;
+function wingShops(b, ring) {
+  const g = ring.map((q) => toLocal(b, q.x, q.z)), cz = g.reduce((a, q) => a + q[1], 0) / g.length, shops = [];
+  for (const side of [-1, 1]) {
+    let best = null;
+    g.forEach((p, i) => {
+      const q = g[(i + 1) % g.length], x0 = Math.min(p[0], q[0]), x1 = Math.max(p[0], q[0]), z = (p[1] + q[1]) / 2; if (Math.abs(p[1] - q[1]) > 0.05 || x1 - x0 < SHOP_X * 2 + 1.2 || z < cz || (x0 + x1) * side < 0) return;
+      const near = side > 0 ? x0 + SHOP_X + 0.6 : x1 - SHOP_X - 0.6; if (!best || Math.abs(near) < Math.abs(best.x)) best = { side, x: near, dz: z - 9 };
+    });
+    if (best) shops.push(best);
+  }
+  return shops;
+}
 function roomsOf(b, ring) {
-  if (!ring) return { lobby: 0, shops: [-1, 1].map((side) => ({ side, x: side * 9, dz: 0 })) };
+  if (!ring) return { lobby: 0, wing: false, shops: [-1, 1].map((side) => ({ side, x: side * 9, dz: 0 })) };
+  if (b.ent) return { lobby: 0, wing: true, shops: wingShops(b, ring) };
   const reach = (s) => { let x = 4.4; for (; x < LOBBY_X * 2; x += 0.05) for (let z = -3.1; z <= 8.3; z += 0.3) { const [X, Z] = toWorld(b, s * x, z); if (!inOutline(ring, X, Z) && ringDist(ring, X, Z) > PODIUM - 0.12) return x - 0.05; } return x; };
   const right = reach(1), left = reach(-1), lobby = right < LOBBY_X && left >= 2 * LOBBY_X - right ? right - LOBBY_X : left < LOBBY_X && right >= 2 * LOBBY_X - left ? LOBBY_X - left : 0;
   const g = ring.map((q) => toLocal(b, q.x, q.z)), cz = g.reduce((a, q) => a + q[1], 0) / g.length, shops = [];
@@ -56,6 +71,8 @@ function roomsOf(b, ring) {
   return { lobby, shops };
 }
 BLOCKS.forEach((b, i) => Object.assign(b, roomsOf(b, OUTLINES && OUTLINES[i])));
+// Every door one can walk in: the block's main one first (the same frame), then the other entrances of a winged block.
+export const ENTRIES = BLOCKS.flatMap((b, i) => { b.block = i; if (!b.ent) return [b]; return [b].concat(SITE.blocks[i].doors.filter((d) => d.entrance && d.entrance !== b.ent).map((d) => ({ x: d.x - Math.sin(d.angle) * 9, z: d.z - Math.cos(d.angle) * 9, code: b.code, rot: d.angle, L: d.L, ent: d.entrance, lobby: 0, wing: true, shops: [], block: i }))); });
 export const inRect = (x, z, r, pad = 0) => Math.abs(x - r.x) < r.hx + pad && Math.abs(z - r.z) < r.hz + pad;
 
 // The ramps into the underground parking: from the street on the API's side down under the plaza (rich-tour.js, rtRampSpot).

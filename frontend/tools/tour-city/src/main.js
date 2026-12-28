@@ -100,7 +100,7 @@ async function start(env) {
   })().catch((e) => { groups.error = String(e); });
   function stroller() { const k = new Kit(), g = new Group(); k.box(0x2b4c5a, 0, 0.66, 0.72, 0.42, 0.26, 0.72).box(0x24404c, 0, 0.93, 0.98, 0.42, 0.36, 0.26, 0, 0.5).cyl(0x9aa5a5, 0, 0.98, 0.28, 0.03, 0.5, 0.03, 0, 0, Math.PI / 2); for (const s of [-0.2, 0.2]) { k.box(0x9aa5a5, s, 0.66, 0.5, 0.03, 0.03, 0.8, 0, 0.7).box(0x9aa5a5, s, 0.36, 0.72, 0.03, 0.03, 0.75, 0, -0.5); for (const z of [0.42, 1.02]) k.cyl(0x1c1f20, s * 1.1, 0.12, z, 0.24, 0.05, 0.24, 0, 0, Math.PI / 2); } g.add(k.build(false)); return g; }
   // ---------- the walk ----------
-  const ui = env.ui; const walk = new Walk({ rooms, camera, canvas: env.canvas, circles: solid, boxes, cars: () => traffic.cars, pad: ui.pad, still: reduced, onchange: (on) => { env.walking(on); ui.change(on); }, ondoor: (b) => ui.door(b), enter: (b) => { const e = walk.exit; walk.stop(); if (e) env.enterFrom(e.block, e.kind); } });
+  const ui = env.ui; const walk = new Walk({ rooms, camera, canvas: env.canvas, circles: solid, boxes, cars: () => traffic.cars, pad: ui.pad, still: reduced, onchange: (on) => { env.walking(on); ui.change(on); }, ondoor: (b) => ui.door(b), enter: (b) => { const e = walk.exit; walk.stop(); if (e) env.enterFrom(e.block, e.kind, e.ent); } });
   boxes.push(...rooms.boxes);
   // ---------- every frame ----------
   let time = 0; const bodies = []; const zebra = (s) => (walkers ? walkers.onZebra(s) : false) || (walk.on && Math.abs(walk.x) < 3 && Math.abs(walk.z * s - ROAD.z) < 7), winMats = []; root.traverse((o) => { if (o.userData.window) winMats.push(o.material); });
@@ -108,7 +108,7 @@ async function start(env) {
     const n = env.night(); for (const m of lamps) { const u = m.userData, on = u.car ? u.car === lights.cars : u.walk === lights.walk; m.material.color.copy(u.c).multiplyScalar(on ? 1 : 0.13); }
     beamMat.opacity = 0.75 * n; for (const c of traffic.cars) { c.head.forEach((m) => { m.material.opacity = Math.max(0, n * 1.2 - 0.1); }); c.tail.forEach((m) => { m.material.opacity = Math.max(n * 0.5, c.brake ? 0.95 : 0); }); if (c.mats.rear) c.mats.rear.emissive.setRGB(n * 0.35 + c.brake * 0.9, 0.01, 0.01); if (c.mats.front) c.mats.front.emissive.setScalar(0.1 + n * 1.4); }
     for (const m of winMats) m.color.setScalar(0.92 - 0.12 * n);
-    bodies.length = 0; if (walk.on) bodies.push({ x: walk.x, z: walk.z, near: 1.6 }); if (walkers) for (const p of walkers.list) if (!p.hidden && p.phase) bodies.push({ x: p.x, z: p.z, near: 2.1 }); rooms.update(dt, bodies, walk.on ? walk : null); // the doors work with reduced motion too
+    bodies.length = 0; if (walk.on) bodies.push({ x: walk.x, z: walk.z, near: 1.6 }); if (walkers) for (const p of walkers.list) if (!p.hidden && p.phase) bodies.push({ x: p.x, z: p.z, near: 2.1 }); rooms.update(dt, bodies, walk.on ? walk : null, camera.position); // the doors work with reduced motion too
     if (reduced && !force) return; time += dt; lights.update(dt); if (!reduced) traffic.update(dt, zebra);
     if (walkers) walkers.update(dt); if (game) game.update(dt); if (play) play.update(dt, time); for (const p of persons) if (p.obj.visible) p.draw(dt, camera.position);
   }

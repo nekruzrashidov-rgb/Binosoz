@@ -62,23 +62,34 @@ test.describe('3D tour rooms', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the corridor: doors 0.9 × 2.1 m on the walls, 0.6 m from the lifts, with their numbers; at least 1.6 m to walk', async ({ page }) => {
+  // The floor is the entrance's own (PROMPT_RICH_TOWER_MAKSIMUM, stage 4): its corridor along the wing, two lifts facing two, the
+  // open passage to the stairs. The doors — only the entrance's, where the plan has them (RT.site.core).
+  test('the corridor: the doors of this entrance on the walls, with their numbers, away from the lifts; the fire exit; at least 1.6 m to walk', async ({ page }) => {
     const errors = await inside(page, 1, 1);
     for (const f of [1, 5, 20]) {
       await page.evaluate((y) => { window.RT.select(1, y, 1); document.getElementById('lobbyAlt').click(); }, f);
       await place(page, 3, 'hall');
-      const t = await things(page), doors = t.filter((x) => /^door/.test(x.o) && x.o !== 'door stairs'), lifts = t.filter((x) => /^lift/.test(x.o));
-      expect(doors.length, 'floor ' + f).toBe(f <= 2 ? 6 : f === 20 ? 4 : 8);
-      const x0 = Math.min(...lifts.map((x) => x.x0)), x1 = Math.max(...lifts.map((x) => x.x1));
-      for (const d of doors) {
-        expect(d.y1 - d.y0, d.o).toBeCloseTo(2.15, 1); expect(d.x1 - d.x0, d.o).toBeCloseTo(1, 1); // with the frame
-        expect(Math.min(Math.abs(d.z0), Math.abs(d.z1)), d.o + ' in the plane of the wall').toBeGreaterThan(2.3);
-        if (d.z1 < 0) expect(Math.max(x0 - d.x1, d.x0 - x1), d.o + ' from the lifts').toBeGreaterThanOrEqual(0.59);
+      const seen = [];
+      for (const ent of [1, 2]) {
+        await page.locator('#coreNav button').nth(ent - 1).evaluate((b) => b.click());
+        await expect.poll(async () => (await I(page)).core.entrance).toBe(ent);
+        const t = await things(page), doors = t.filter((x) => /^door \d/.test(x.o)), lifts = t.filter((x) => /^lift/.test(x.o)), by = (o) => t.find((x) => x.o === o);
+        const K = await page.evaluate(([y, e]) => { const k = window.RT.site.core(1, y, e); return { width: k.width, n: k.doors.length }; }, [f, ent]);
+        expect(doors.length, 'floor ' + f + ' entrance ' + ent).toBe(K.n); seen.push(...doors.map((d) => d.o));
+        expect(K.width).toBeGreaterThanOrEqual(1.6);
+        const x0 = Math.min(...lifts.map((x) => x.x0)), x1 = Math.max(...lifts.map((x) => x.x1));
+        for (const d of doors) {
+          expect(d.y1 - d.y0, d.o).toBeCloseTo(2.15, 1); expect(Math.max(d.x1 - d.x0, d.z1 - d.z0), d.o).toBeCloseTo(1, 1); // with the frame
+          expect(Math.max(x0 - d.x1, d.x0 - x1), d.o + ' from the lifts').toBeGreaterThanOrEqual(0.59);
+        }
+        for (const o of ['sign floor', 'sign flats', 'sign entrance', 'sign exit', 'door exit', 'door stairs', 'sign stairs']) expect(by(o), 'floor ' + f + ' ' + o).toBeTruthy();
       }
-      expect(t.find((x) => x.o === 'sign floor').z0).toBeGreaterThan(2); // on the wall opposite the lifts
-      // the stairs' fire door beside the lifts, on the same wall (PROMPT_FORMA_CHATGPT v2)
-      const sd = t.find((x) => x.o === 'door stairs'); expect(sd, 'floor ' + f + ' stairs door').toBeTruthy(); expect(sd.z1).toBeLessThan(-2.2); expect(sd.x0).toBeGreaterThanOrEqual(x1 - 0.01);
+      // both entrances together — every door of the floor once
+      expect(new Set(seen).size, 'floor ' + f).toBe(seen.length); expect(seen.length, 'floor ' + f).toBe(f <= 2 ? 6 : f === 20 ? 4 : 8);
     }
+    // «Запасной выход»: the open passage with the stairs' door
+    await page.locator('#coreNav button').nth(2).evaluate((b) => b.click());
+    expect((await I(page)).spot).toBe('gallery');
     expect(errors).toEqual([]);
   });
 
@@ -149,8 +160,8 @@ test.describe('3D tour rooms', () => {
         await page.waitForTimeout(400);
         const r = await page.evaluate(() => {
           const box = (s) => { const e = document.querySelector(s); if (!e || e.closest('[hidden]') || getComputedStyle(e).display === 'none') return null; const b = e.getBoundingClientRect(); return { s, x0: b.left, y0: b.top, x1: b.right, y1: b.bottom }; };
-          const ui = ['#flatNote', '#moveHint', '#locations', '#roomNav', '#roomName', '#pad', '#times', '#full', '#lamps', '.rt-return'].map(box).filter(Boolean), out = [];
-          for (const a of ui) for (const b of document.querySelector('#roomNav').hidden ? window.RT.onScreen() : []) { const x = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), y = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); if (x > 2 && y > 2 && /Hint|locations|roomNav/.test(a.s)) out.push(a.s + ' × ' + b.o); }
+          const ui = ['#flatNote', '#moveHint', '#locations', '#roomNav', '#coreNav', '#roomName', '#pad', '#times', '#full', '#lamps', '.rt-return'].map(box).filter(Boolean), out = [];
+          for (const a of ui) for (const b of document.querySelector('#roomNav').hidden ? window.RT.onScreen() : []) { const x = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), y = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); const strip = /^lift/.test(b.o) && x * y < 0.2 * (b.x1 - b.x0) * (b.y1 - b.y0); /* the lifts face each other: the foot of a near one runs under the panel */ if (x > 2 && y > 2 && !strip && /Hint|locations|roomNav|coreNav/.test(a.s)) out.push(a.s + ' × ' + b.o); }
           const cut = [...document.querySelectorAll('#locations button, #roomName, #moveHint, #pad small')].filter((e) => !e.closest('[hidden]') && e.offsetParent !== null && e.scrollWidth > e.clientWidth + 1).map((e) => e.id || e.textContent);
           const off = ui.filter((a) => a.x0 < -1 || a.x1 > innerWidth + 1 || a.y0 < -1 || a.y1 > innerHeight + 1).map((a) => a.s);
           const L = document.querySelector('#locations'), on = L.querySelector('.on').getBoundingClientRect(), lb = L.getBoundingClientRect();

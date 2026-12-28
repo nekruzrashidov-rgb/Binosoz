@@ -21389,6 +21389,7 @@ void main() {
         O,
         D: (c, ...a) => D(c, ...a),
         L: (c, ...a) => $(c, ...a),
+        C: (c, x, y, zz, d, h) => he(c, x, y, zz, d, h, d), // a round column
         Gl: (c, x, y, zz, w, h) => oe(c, x, y, zz, w, h),
         R: (x, y, zz, w, h) => ne(x, y, zz, w, h),
         P: (x, y, zz, w) => j(x, y, zz, w),
@@ -21748,6 +21749,19 @@ void main() {
       let m = new _t(geo, new Un({ color: col, side: sn }));
       (m.name = "slab"), (m.castShadow = !0), (m.receiveShadow = !0);
       a[grp] || ((a[grp] = new Gt()), (a[grp].name = grp), n.add(a[grp])), a[grp].add(m);
+    }
+    // the wave of the winged towers: one instanced mesh of a slab (and of its glass rail) per wing and mould, for all its floors
+    for (let F of Ft) {
+      if (!F.b) continue;
+      for (let w of window.S.richSite.waves(F.b))
+        for (let [nm, arr, mat] of [["wave", w.prism, (s.wave ??= new Un({ color: 15920610, side: sn }))], ["waverail", w.rail, s.rail]]) {
+          if (!arr.length || !mat) continue;
+          let geo = new Wt();
+          geo.setAttribute("position", new qt(arr, 3)), geo.computeVertexNormals();
+          let m = new ci(geo, mat, w.floors.length), mt = new at();
+          w.floors.forEach((f1, k1) => m.setMatrixAt(k1, mt.makeTranslation(0, It + (f1 - 1) * ot + 0.1, 0)));
+          (m.name = nm), (m.userData.floors = w.floors), (m.castShadow = nm === "wave"), a["Tower " + F.letter].add(m);
+        }
     }
     for (let k of [...l, ...c])
       (k.obj = a[k.name]),
@@ -23584,18 +23598,21 @@ void main() {
       for (let k = 0; k < (tr.freightLiftsPerEntrance || 0); k++) list.push(1);
       let wid = (q) => (q ? 2 : 1.66),
         W = list.reduce((a, q) => a + wid(q), 0),
-        x = -W / 2 + rtBankX(),
-        H2 = 2.1; // the height of a door
+        x = -W / 2 + rtBankX();
       window.RT && RT.interior && (RT.interior.lifts = list.map((q) => (q ? "freight" : "passenger")));
-      list.forEach((q, k) => {
-        let w = wid(q), from = N.children.length,
-          c = x + w / 2,
+      if (rtK) { rtK.lifts.length && list.forEach((q, k) => { let r = rtK.lifts[(k + 1) % rtK.lifts.length], right = r.x0 > 0; rtLiftOne(k, q, 0, 0, { x: (right ? 1 : -1) * (rtK.liftHall.x1 + 0.08), z: (r.z0 + r.z1) / 2, ry: right ? -Ut / 2 : Ut / 2 }); }); return !0; }
+      list.forEach((q, k) => { let w = wid(q); rtLiftOne(k, q, x + w / 2, F), (x += w); });
+      return !0;
+    }
+    // One lift: its doors in the plane z = F, their middle at x = c; at — the bank's frame turned and moved into its place.
+    function rtLiftOne(k, q, c, F, at) {
+        let w = q ? 2 : 1.66, H2 = 2.1, // the height of a door
+          from0 = N.children.length, from = from0,
           dw = q ? 1.4 : 1.1,
           pw = (w - dw) / 2, // a pier beside the door
           call = () => rtCall(k),
-          dp = q ? 1.9 : 1.5, // the cabin's depth
+          dp = q && !at ? 1.9 : 1.5, // the cabin's depth
           zb = F - 0.16 - dp;
-        x += w;
         for (let R of [-1, 1]) ee(rtStone(), c + R * (dw / 2 + pw / 2), 1.475, F, pw, 2.95, 0.2), ee(3817025, c + R * (dw / 2 + 0.022), H2 / 2, F + 0.105, 0.045, H2, 0.05);
         ee(rtStone(), c, (H2 + 2.95) / 2, F, dw, 2.95 - H2, 0.2), ee(3817025, c, H2 + 0.022, F + 0.105, dw + 0.09, 0.045, 0.05);
         ee(q ? 9541015 : 7296050, c, 0.005, F - 0.14 - dp / 2, w - 0.1, 0.03, dp);
@@ -23614,14 +23631,17 @@ void main() {
         (L.btn = Be(et(Le, rtCallMat(!1), c + dw / 2 + pw / 2 + 0.01, 1.12, F + 0.104, 0.11, 0.24, 1), call));
         rtTag("lift " + (k + 1), from), (from = N.children.length);
         ae(q ? rtT("sign.freight") : rtT("sign.liftN", { n: k + 1 }), c, 2.66, F + 0.104, 1.1, 0.27, 0, call), rtTag("sign lift " + (k + 1), from);
-      });
-      return !0;
+        if (at) {
+          let cs = Math.cos(at.ry), sn = Math.sin(at.ry);
+          for (let n = from0; n < N.children.length; n++) { let p = N.children[n].position, X = p.x, Z = p.z; p.set(at.x + X * cs + Z * sn, p.y, at.z - X * sn + Z * cs), (N.children[n].rotation.y += at.ry); }
+          (L.at = at), rtLeaves(L);
+        }
     }
     let rtStoneM = null, rtPoolM = null;
     function rtStone() {
       return (rtStoneM ||= new es({ roughness: 0.7, map: r(256, 512, (w, F, R) => {
         (w.fillStyle = "#cfc7b8"), w.fillRect(0, 0, F, R);
-        for (let k = 0; k < 900; k++) (w.fillStyle = k % 2 ? "rgba(255,252,240,.16)" : "rgba(96,82,62,.09)"), w.fillRect(Math.random() * F, Math.random() * R, 2 + Math.random() * 26, 1 + Math.random() * 3);
+        for (let k = 0; k < 1400; k++) (w.fillStyle = k % 2 ? "rgba(255,252,240,.1)" : "rgba(96,82,62,.05)"), w.fillRect(Math.random() * F, Math.random() * R, 1 + Math.random() * 5, 1 + Math.random() * 4);
         (w.fillStyle = "rgba(70,60,48,.35)"), w.fillRect(0, 170, F, 2), w.fillRect(0, 341, F, 2);
       }) }));
     }
@@ -23712,8 +23732,8 @@ void main() {
       window.RT && RT.interior && (RT.interior.stairDoor = !0);
     }
     // The floor corridor: its doors stand on its walls, 0.9 × 2.1 m, flush, at least 0.6 m from the lifts.
-    function rtFlatDoor(x, side, number, run) {
-      let from = N.children.length, z = side * 2.385, r1 = side > 0 ? Ut : 0;
+    function rtFlatDoor(x, side, number, run, zw = 2.385) {
+      let from = N.children.length, z = side * zw, r1 = side > 0 ? Ut : 0;
       // the doors of the floor (PROMPT_GENPLAN_PODYEZD, PR Б): «Подняться на этаж» brings the visitor to the chosen one
       window.RT && RT.interior && (RT.interior.doors = (RT.interior.doors || []).concat([{ number: String(number), x, z, side }]));
       for (let q of [-1, 1]) ee(3817025, x + q * 0.475, 1.07, z, 0.05, 2.14, 0.09);
@@ -23721,6 +23741,212 @@ void main() {
       for (let y of [0.5, 1.3]) ee(8934718, x, y, z - side * 0.028, 0.62, y < 1 ? 0.66 : 0.5, 0.008);
       ee(b, x - side * 0.36, 1.02, z - side * 0.05, 0.13, 0.025, 0.03), re(1842204, x, 1.56, z - side * 0.028, 0.035, 0.035, 0.02), re(b, x, 1.56, z - side * 0.026, 0.055, 0.055, 0.012), rtTag("door " + number, from);
       ae(B + "\u2013" + number, x, 1.74, z - side * 0.034, 0.34, 0.13, r1, run), rtTag("door " + number, from);
+    }
+    // The floor of a winged block (the form «Мавҷ»): the corridor of the entrance's wing, the lift hall with two lifts against
+    // two, the way out through the open gallery into the smoke-free stairs — the geometry of the drawing (RT.site.core), the
+    // doors where the apartments' plans have them. x — along the facade, z — to the main facade; the windows are real openings.
+    let rtK = null, rtEnt = 0, rtNext = 0, rtBakeK = null;
+    function rtCoreOf() {
+      let s = window.RT && RT.site; if (!s || !s.core) return null;
+      let i3 = B.charCodeAt(0) - 65, num = String(Bn(i3, Ee, Ge).number), all = [1, 2].map((e) => s.core(i3, Ee, e));
+      if (Ee < 3 && all[0] && all[1]) rtShopDoors(all, i3);
+      if (!all[0] && !all[1]) return null;
+      return (rtEnt && all[rtEnt - 1]) || all.find((q) => q && q.doors.some((d) => d.number === num)) || all[0] || all[1];
+    }
+    // The floors of shops and offices: their units have no plans — the doors stand evenly along both sides of the two wings.
+    function rtShopDoors(all, i3) {
+      if (all[0].doors.length || all[1].doors.length) return;
+      let list = Jn(i3, Ee), half = Math.ceil(list.length / 2);
+      list.forEach((q, k) => {
+        let K = all[k < half ? 0 : 1], n = k < half ? k : k - half, far = K.out < 0 ? -K.corridor.x0 : K.corridor.x1, step = Math.min(6.4, (far - 6.4) / Math.max(1, Math.ceil(half / 2) - 0.5));
+        K.doors.push({ number: String(Bn(i3, Ee, q.u).number), slot: q.u, x: K.out * (5.4 + Math.floor(n / 2) * step + (n % 2 ? 0.9 : 0)), z: n % 2 ? -1 : 1, along: "x" });
+      });
+    }
+    let rtMat = {};
+    function rtFinish(k) {
+      let paint = {
+        floor: (w, F, R) => { (w.fillStyle = "#c9c1b3"), w.fillRect(0, 0, F, R); for (let q = 0; q < 700; q++) (w.fillStyle = q % 2 ? "rgba(255,255,255,.12)" : "rgba(80,70,58,.10)"), w.fillRect(Math.random() * F, Math.random() * R, 2 + Math.random() * 12, 1 + Math.random() * 3); (w.fillStyle = "rgba(74,66,56,.5)"), w.fillRect(0, 0, F, 2), w.fillRect(0, 0, 2, R); },
+        wood: (w, F, R) => { (w.fillStyle = "#8a5f3f"), w.fillRect(0, 0, F, R); for (let q = 0; q < 260; q++) (w.fillStyle = q % 3 ? "rgba(58,34,18,.13)" : "rgba(222,170,120,.12)"), w.fillRect(Math.random() * F, 0, 1 + Math.random() * 3, R); },
+      }[k];
+      return (rtMat[k] ||= new es({ roughness: k === "floor" ? 0.45 : 0.62, map: r(256, 256, paint) }));
+    }
+    // The walls, floors and windows of a core's rooms.
+    function rtWingKit(H3, T3, dark) {
+      // a wall with openings [from, to, top, bottom]: along x (its inner face at z = z0, the wall behind it on the side s) or along z
+      let wall = (ax, col, a, b1, at, s, holes = []) => {
+        let put = (p, q, y0, y1) => { if (q - p < 0.01 || y1 - y0 < 0.01) return; let m = (p + q) / 2, o = at + (s * T3) / 2; ax === "x" ? ee(col, m, (y0 + y1) / 2, o, q - p, y1 - y0, T3) : ee(col, o, (y0 + y1) / 2, m, T3, y1 - y0, q - p); };
+        let p = a; for (let [h0, h1, top, bot = 0] of holes.slice().sort((x, y) => x[0] - y[0])) put(p, h0, 0, H3), put(h0, h1, top, H3), put(h0, h1, 0, bot), (p = h1); put(p, b1, 0, H3);
+      };
+      let slab = (mat, q, y) => { let m = et(Le, mat, (q.x0 + q.x1) / 2, y, (q.z0 + q.z1) / 2, q.x1 - q.x0, q.z1 - q.z0, 1, 0, 0, -Ut / 2); m.castShadow = !1; return m; };
+      let lay = (q) => { let fm = rtFinish("floor").clone(); fm.map = fm.map.clone(); fm.map.wrapS = fm.map.wrapT = 1000; fm.map.repeat.set((q.x1 - q.x0) / 0.6, (q.z1 - q.z0) / 0.6); fm.map.needsUpdate = !0; slab(fm, q, 0.002); };
+      let frame = (ax, a, b1, y0, y1, at) => { // a window: the frame, a mullion, glass one sees through
+        let bar = (p, q, y2, y3) => (ax === "x" ? ee(dark, (p + q) / 2, (y2 + y3) / 2, at, q - p, y3 - y2, 0.07) : ee(dark, at, (y2 + y3) / 2, (p + q) / 2, 0.07, y3 - y2, q - p));
+        bar(a, b1, y0, y0 + 0.06), bar(a, b1, y1 - 0.06, y1), bar(a, a + 0.06, y0, y1), bar(b1 - 0.06, b1, y0, y1);
+        let g1 = (rtMat.pane ||= new Pt({ color: 12904170, transparent: !0, opacity: 0.12, depthWrite: !1, side: sn })), m = et(Le, g1, ax === "x" ? (a + b1) / 2 : at, (y0 + y1) / 2, ax === "x" ? at : (a + b1) / 2, b1 - a, y1 - y0, 1, ax === "x" ? 0 : Ut / 2); m.castShadow = !1; m.userData.rtWindow = 1; return bar;
+      };
+      return { wall, slab, lay, frame };
+    }
+    function rtWingHall(K, run) {
+      let H3 = 3.02, W3 = 15788250, T3 = 0.16, cor = K.corridor, half = K.width / 2, out = K.out, gl = K.gallery, bronze = 10582616, dark = V,
+        lh = K.liftHall, hz = lh.z1, ends = [Math.min(cor.x0, K.hall.x0), Math.max(cor.x1, K.hall.x1)], xo = out < 0 ? ends[0] : ends[1], xi1 = out < 0 ? ends[1] : ends[0];
+      window.RT && Object.assign(RT.interior, { core: { entrance: K.entrance, doors: K.doors.length, width: K.width }, corridorLength: +(ends[1] - ends[0]).toFixed(1), doors: [] });
+      let { wall, slab, lay, frame } = rtWingKit(H3, T3, dark);
+      // the floor: porcelain slabs of 0.6 m, a border of dark stone; the gallery — concrete
+      ee(9276556, (ends[0] + ends[1]) / 2, -0.09, 0, ends[1] - ends[0], 0.15, 2 * half + 0.4), ee(9276556, 0, -0.09, (half + hz) / 2 + 0.1, 2 * lh.x1 + 0.7, 0.15, hz - half);
+      lay({ x0: ends[0], x1: ends[1], z0: -half, z1: half }), lay({ x0: lh.x0, x1: lh.x1, z0: half, z1: hz });
+      slab(9934743, { x0: K.pass.x0, x1: K.pass.x1, z0: K.pass.z0, z1: -half }, 0.002), slab(8553090, gl, 0.002);
+      for (let s of [-1, 1]) slab(6052442, { x0: ends[0], x1: ends[1], z0: s > 0 ? half - 0.12 : -half, z1: s > 0 ? half : -half + 0.12 }, 0.006);
+      // the ceiling, one plate over everything; a line of light along the corridor and spots over the lift hall
+      (I = ee(16316137, (ends[0] + ends[1]) / 2, H3 + 0.09, (gl.z0 + hz) / 2, ends[1] - ends[0] + 0.4, 0.18, hz - gl.z0 + 0.3)), (I.castShadow = !1);
+      for (let x = ends[0] + 1.2; x < ends[1] - 0.6; x += 2.4) ee(le, x, H3 - 0.012, 0, 1.7, 0.02, 0.07);
+      for (let x = ends[0] + 2; x < ends[1] - 1; x += 4) rtPool(x, 0, 2.6, 1.9);
+      for (let z of [1.7, 3.3, 4.9]) ee(le, 0, H3 - 0.012, z, 1.1, 0.02, 0.07), rtPool(0, z, 2.2, 2.2);
+      // the walls: warm plaster, at the lifts — stone with bronze lines
+      let side = (s) => K.doors.filter((d) => d.along === "x" && Math.sign(d.z) === s);
+      wall("x", W3, ends[0], lh.x0, half, 1), wall("x", W3, lh.x1, ends[1], half, 1);
+      let pd = K.passDoor, pr1 = K.pram, pdx = (pr1.x0 + pr1.x1) / 2;
+      wall("x", W3, ends[0], ends[1], -half, -1, [[pd.x0, pd.x1, 2.1]]);
+      wall("z", W3, -half, half, xi1, -out);
+      let tr = rtTour(), win = !!(tr && tr.corridorHasWindow === !0);
+      wall("z", W3, -half, half, xo, out, win ? [[-0.65, 0.65, 2.35, 0.85]] : []);
+      window.RT && (RT.interior.corridorWindow = win);
+      win && frame("z", -0.65, 0.65, 0.85, 2.35, xo + (out * T3) / 2), win && ee(k, xo - out * 0.03, 0.84, 0, 0.16, 0.03, 1.4);
+      // the lift hall: stone round the doors (rtLiftBank draws a pier on each side of a door), the window at its end
+      let piers = (r) => { let c1 = (r.z0 + r.z1) / 2, w1 = K.lifts.indexOf(r) === 0 && tr && tr.freightLiftsPerEntrance ? 2 : 1.66; return [c1 - w1 / 2, c1 + w1 / 2, 2.95]; };
+      for (let s of [-1, 1]) wall("z", rtStone(), half + T3 * 0, hz, s * lh.x1, s, K.lifts.filter((r) => (r.x0 > 0) === s > 0).map(piers));
+      let wn = K.window; wall("x", W3, lh.x0, lh.x1, hz, 1, [[wn.x0, wn.x1, 2.5, 0.3]]);
+      { let bar = frame("x", wn.x0, wn.x1, 0.3, 2.5, hz + 0.08); bar(-0.03, 0.03, 0.3, 2.5); }
+      rtLiftBank(0);
+      for (let s of [-1, 1]) ee(bronze, s * (lh.x1 - 0.008), 2.98, (half + hz) / 2, 0.016, 0.05, hz - half), ee(rtFinish("wood"), s * (lh.x1 + 0.16), H3 / 2, half - 0.012, 0.32, H3, 0.024), ee(bronze, s * (lh.x1 + 0.33), H3 / 2, half - 0.016, 0.02, H3, 0.032);
+      // the skirting and the bronze line over the doors
+      let cut = (x0, x1, s) => { let xs = side(s).map((d) => [d.x - 0.56, d.x + 0.56]).concat(s < 0 ? [[pd.x0 - 0.06, pd.x1 + 0.06], [pdx - 0.51, pdx + 0.51]] : [[lh.x0, lh.x1]]).sort((a, b1) => a[0] - b1[0]), p = x0, o = []; for (let [a, b1] of xs) a > p && o.push([p, a]), (p = Math.max(p, b1)); x1 > p && o.push([p, x1]); return o; };
+      for (let s of [-1, 1]) for (let [a, b1] of cut(ends[0], ends[1], s)) ee(6245424, (a + b1) / 2, 0.05, s * (half - 0.01), b1 - a, 0.1, 0.02);
+      // the doors of the apartments in panels of oak, a lamp over each
+      for (let d of K.doors) {
+        let s = Math.sign(d.z) || 1; let from = N.children.length;
+        for (let q of [-1, 1]) ee(rtFinish("wood"), d.x + q * 0.68, H3 / 2, s * (half - 0.008), 0.34, H3, 0.016);
+        ee(rtFinish("wood"), d.x, (2.16 + H3) / 2, s * (half - 0.008), 1.02, H3 - 2.16, 0.016), ee(le, d.x, 2.32, s * (half - 0.03), 0.5, 0.025, 0.03), rtTag("panel " + d.number, from);
+        rtFlatDoor(d.x, s, d.number, run(d.number), half - 0.035);
+      }
+      // the pram room behind its door, the mirror between the doors opposite the lifts
+      { let from = N.children.length; ee(3817025, pdx, 1.07, -half + 0.012, 0.98, 2.14, 0.024), ee(12433314, pdx, 1.05, -half + 0.026, 0.88, 2.08, 0.024), ee(b, pdx + 0.34, 1.02, -half + 0.05, 0.12, 0.025, 0.03), rtTag("door pram", from), (from = N.children.length), ae(rtT("sign.pram"), pdx, 2.3, -half + 0.03, 1, 0.2, 0), rtTag("sign pram", from); }
+      let st = K.stair, mx = (st.x0 + st.x1) / 2 + (st.x0 > 0 ? 0.25 : -0.25), from = N.children.length;
+      ee(rtGlass(), mx, 1.5, -half + 0.02, 1.5, 1.9, 0.02), ee(bronze, mx, 2.47, -half + 0.02, 1.58, 0.04, 0.04), ee(bronze, mx, 0.53, -half + 0.02, 1.58, 0.04, 0.04); for (let s of [-1, 1]) ee(bronze, mx + s * 0.77, 1.5, -half + 0.02, 0.04, 1.98, 0.04); rtTag("mirror", from), (from = N.children.length);
+      ee(rtFinish("wood"), mx, 0.24, -half + 0.2, 1.4, 0.06, 0.34); for (let s of [-1, 1]) ee(bronze, mx + s * 0.6, 0.11, -half + 0.2, 0.04, 0.2, 0.3); rtTag("bench", from), (from = N.children.length);
+      // the signs: the floor and the entrance, the numbers of the wing's apartments with an arrow, the way out
+      ae(rtT("sign.floor", { n: Ee }), mx, 2.72, -half + 0.03, 1.5, 0.34, 0), rtTag("sign floor", from), (from = N.children.length);
+      let nums = K.doors.map((d) => +d.number).sort((a, b1) => a - b1), xs = lh.x0 < 0 ? out * (lh.x1 + 1.02) : 0;
+      nums.length && ae((out < 0 ? "\u2190 " : "") + rtT("sign.flats", { n: nums[0] + "\u2013" + nums[nums.length - 1] }) + (out > 0 ? " \u2192" : ""), xs, 2.36, half - 0.03, 1.25, 0.24, Ut), rtTag("sign flats", from), (from = N.children.length);
+      ae(rtT("sign.entrance", { n: K.entrance }), -xs, 2.36, half - 0.03, 1.25, 0.24, Ut), rtTag("sign entrance", from), (from = N.children.length);
+      let exitX = (pd.x0 + pd.x1) / 2, green = (rtMat.green ||= new Pt({ color: 2065246 }));
+      ee(green, exitX, 2.36, -half + 0.02, 1.06, 0.3, 0.02), ae(rtT("sign.fireExit"), exitX, 2.36, -half + 0.036, 0.98, 0.22, 0, () => rtGoOut()), rtTag("sign exit", from), (from = N.children.length);
+      // the way out: the door stands open, the passage, the open gallery with its parapet, the door of the stairs
+      for (let s of [-1, 1]) ee(3817025, exitX + s * 0.53, 1.07, -half - 0.08, 0.05, 2.14, 0.2), wall("z", W3, K.pass.z0, -half - T3, s < 0 ? K.pass.x0 : K.pass.x1, s);
+      ee(13421772, pd.x0 + (out < 0 ? 1.0 : 0.0), 1.05, -half - 0.66, 0.05, 2.1, 0.98), rtTag("door exit", from);
+      ee(le, (K.pass.x0 + K.pass.x1) / 2, H3 - 0.012, -3.6, 0.3, 0.02, 2.4);
+      let gd = K.galleryDoor, sd = K.stairDoor; from = N.children.length;
+      wall("x", 13090480, gl.x0, gl.x1, gl.z1, 1, [[gd.x0, gd.x1, 2.1]]);
+      for (let s of [-1, 1]) wall("z", 13090480, gl.z0, gl.z1, s < 0 ? gl.x0 : gl.x1, s);
+      ee(13090480, (gl.x0 + gl.x1) / 2, 0.55, gl.z0 + 0.06, gl.x1 - gl.x0, 1.1, 0.12), ee(dark, (gl.x0 + gl.x1) / 2, 1.22, gl.z0 + 0.06, gl.x1 - gl.x0, 0.05, 0.06), ee(le, 0, H3 - 0.012, (gl.z0 + gl.z1) / 2, 1.4, 0.02, 0.1);
+      from = N.children.length; let sx = (sd.x0 + sd.x1) / 2, go = () => yn("stairs");
+      ee(3817025, sx, 1.07, gl.z1 - 0.02, 1.1, 2.14, 0.03), (Be(ee(13421772, sx, 1.05, gl.z1 - 0.045, 1, 2.1, 0.03), go).userData.rtStair = 1), ee(b, sx - 0.38, 1.02, gl.z1 - 0.075, 0.14, 0.03, 0.03), rtTag("door stairs", from), (from = N.children.length);
+      ae(rtT("sign.stair." + ((tr && tr.stairType) || "Enclosed")), sx, 2.4, gl.z1 - 0.035, 1.1, 0.24, Ut, go), rtTag("sign stairs", from);
+      window.RT && Object.assign(RT.interior, { stairs: (tr && tr.stairType) || null, stairDoor: !0, gallery: !0 });
+      // where one may stand
+      rtK.walk = [[ends[0] + 0.35, ends[1] - 0.35, -half + 0.3, half - 0.3], [lh.x0 + 0.3, lh.x1 - 0.3, -half + 0.3, hz - 0.35], [pd.x0 + 0.18, pd.x1 - 0.18, -half - 0.8, 0], [K.pass.x0 + 0.3, K.pass.x1 - 0.3, K.pass.z0 + 0.3, -half - 0.45], [gd.x0 + 0.18, gd.x1 - 0.18, gl.z1 - 0.5, gl.z1 + 0.5], [gl.x0 + 0.3, gl.x1 - 0.3, gl.z0 + 0.4, gl.z1 - 0.3]];
+    }
+    // The ground floor of an entrance (the form «Мавҷ»): the glass doors, the lift hall between the same shafts as above, the
+    // corridor and beside it the residents' lounge with the mailboxes. The furniture and the finish are an example («концепт»);
+    // the core is the drawing's. bake — for the living city, which builds its own vestibule and doors.
+    function rtWingLobby(K, bake) {
+      let H3 = 3.02, T3 = 0.16, W3 = 15788250, o = K.out, half = K.width / 2, lh = K.liftHall, hz = lh.z1, bronze = 10582616, wood = rtFinish("wood"), stone = rtStone(), tr = rtTour(),
+        { wall, slab, lay, frame } = rtWingKit(H3, T3, V), a0 = 3.2, a1 = 9.2, zb = -4, zf = 2.6, X = (p, q) => ({ x0: Math.min(o * p, o * q), x1: Math.max(o * p, o * q) }), from,
+        box = (m, p, q, y0, y1, z0, z1) => { let r = X(p, q); return ee(m, (r.x0 + r.x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, r.x1 - r.x0, y1 - y0, z1 - z0); };
+      window.RT && RT.interior && Object.assign(RT.interior, { core: { entrance: K.entrance, doors: 0, width: K.width }, reception: !1, mailboxes: !0, corridorWindow: !1, stairs: (tr && tr.stairType) || null, stairDoor: !0 });
+      // floors
+      ee(9276556, 0, -0.09, (hz - half) / 2, 6.6, 0.15, hz + half + 0.4), box(9276556, a0, a1, -0.165, -0.015, zb - 0.2, zf + 0.2);
+      lay({ x0: -a0, x1: a0, z0: -half, z1: half }), lay({ x0: lh.x0, x1: lh.x1, z0: half, z1: hz }), lay(Object.assign(X(a0, a1), { z0: zb, z1: zf }));
+      slab(6052442, { x0: lh.x0, x1: lh.x1, z0: half - 0.06, z1: half + 0.06 }, 0.006), slab(6052442, Object.assign(X(a0 - 0.06, a0 + 0.06), { z0: -half, z1: half }), 0.006);
+      // the ceiling with lines of light
+      (I = ee(16316137, 0, H3 + 0.09, (hz - half) / 2, 6.7, 0.18, hz + half + 0.3)), (I.castShadow = !1), (box(16316137, a0, a1 + 0.2, H3, H3 + 0.18, zb - 0.2, zf + 0.2).castShadow = !1);
+      for (let z of [1.8, 3.4, 5]) ee(le, 0, H3 - 0.012, z, 1.3, 0.02, 0.07), rtPool(0, z, 2.2, 2.2);
+      ee(le, 0, H3 - 0.012, 0, 5.4, 0.02, 0.07), rtPool(0, 0, 3, 2);
+      for (let z of [-2.6, 1.4]) box(le, a0 + 0.6, a1 - 0.6, H3 - 0.022, H3 - 0.002, z - 0.035, z + 0.035); // a line round the ceiling
+      for (let p of [a0 + 0.6, a1 - 0.6]) box(le, p - 0.035, p + 0.035, H3 - 0.022, H3 - 0.002, -2.6, 1.4);
+      for (let p of [4.9, 7.4]) rtPool(o * p, -0.7, 3.4, 3.4);
+      // the walls: stone at the lifts, oak and bronze in the corridor, plaster and stone in the lounge
+      let piers = (r) => { let c1 = (r.z0 + r.z1) / 2, w1 = K.lifts.indexOf(r) === 0 && tr && tr.freightLiftsPerEntrance ? 2 : 1.66; return [c1 - w1 / 2, c1 + w1 / 2, 2.95]; };
+      for (let s of [-1, 1]) wall("z", stone, half, hz, s * lh.x1, s, K.lifts.filter((r) => (r.x0 > 0) === s > 0).map(piers));
+      { let r = X(-a0, -lh.x1); wall("x", stone, r.x0, r.x1, half, 1), (r = X(lh.x1, a0)), wall("x", stone, r.x0, r.x1, half, 1); }
+      wall("x", wood, -a0, a0, -half, -1), wall("z", stone, -half, half, -o * a0, -o);
+      for (let k = -9; k <= 9; k++) ee(bronze, k * 0.34, H3 / 2, -half + 0.006, 0.012, H3, 0.012);
+      wall("z", W3, half + 0.001, zf, o * a0, -o), wall("z", W3, zb, -half - T3, o * a0, -o), wall("z", stone, zb, zf, o * a1, o);
+      { let r = X(a0, a1); wall("x", W3, r.x0, r.x1, zf, 1), wall("x", W3, r.x0, r.x1, zb, -1); }
+      for (let s of [-1, 1]) ee(bronze, s * (lh.x1 - 0.008), 2.98, (half + hz) / 2, 0.016, 0.05, hz - half);
+      box(6245424, a0, a1, 0, 0.1, zb, zb + 0.02), box(6245424, a0, a1, 0, 0.1, zf - 0.02, zf);
+      rtLiftBank(0);
+      // the corridor's wall: the mirror, the fire door to the smoke-free stairs, the pram room
+      let st = K.stair, mx = (st.x0 + st.x1) / 2 - o * 0.1, pd = (K.passDoor.x0 + K.passDoor.x1) / 2, pr1 = (K.pram.x0 + K.pram.x1) / 2, go = () => yn("stairs");
+      from = N.children.length; ee(rtGlass(), mx, 1.5, -half + 0.03, 1.9, 2.2, 0.02); for (let s of [-1, 1]) ee(bronze, mx, 1.5 + s * 1.12, -half + 0.03, 1.98, 0.04, 0.05), ee(bronze, mx + s * 0.97, 1.5, -half + 0.03, 0.04, 2.28, 0.05); rtTag("mirror", from);
+      from = N.children.length; ee(3817025, pd, 1.07, -half + 0.022, 1.1, 2.14, 0.024), (Be(ee(13421772, pd, 1.05, -half + 0.04, 1, 2.1, 0.024), go).userData.rtStair = 1), ee(b, pd - o * 0.38, 1.02, -half + 0.065, 0.14, 0.03, 0.03), rtTag("door stairs", from), (from = N.children.length);
+      ae(rtT("sign.stair." + ((tr && tr.stairType) || "Enclosed")), pd, 2.36, -half + 0.03, 1.05, 0.23, 0, go), rtTag("sign stairs", from), (from = N.children.length);
+      ee(3817025, pr1, 1.07, -half + 0.022, 0.98, 2.14, 0.024), ee(0xd6cab4, pr1, 1.05, -half + 0.036, 0.88, 2.08, 0.024), ee(b, pr1 + 0.34, 1.02, -half + 0.06, 0.12, 0.025, 0.03), rtTag("door pram", from), (from = N.children.length), ae(rtT("sign.pram"), pr1, 2.36, -half + 0.03, 1, 0.2, 0), rtTag("sign pram", from), (from = N.children.length);
+      // the house's name on the stone at the end of the lounge, the entrance's number
+      let ry = o < 0 ? Ut / 2 : -Ut / 2;
+      ae("RICH TOWER", o * (a1 - 0.03), 2.0, -0.7, 2.5, 0.42, ry), ae(rtT("sign.entrance", { n: K.entrance }), o * (a1 - 0.03), 1.62, -0.7, 1.4, 0.24, ry), rtTag("sign house", from);
+      // the lounge: a sofa under the name, two armchairs, a table on a rug, a floor lamp, plants, pictures
+      let sf = 0x4f6062, sf2 = 0xb8a486, cz = -0.7; from = N.children.length;
+      box(sf, a1 - 0.98, a1 - 0.12, 0.12, 0.42, cz - 1.3, cz + 1.3), box(sf, a1 - 0.36, a1 - 0.12, 0.42, 0.86, cz - 1.3, cz + 1.3);
+      for (let s of [-1, 1]) box(sf, a1 - 0.98, a1 - 0.12, 0.42, 0.62, cz + s * 1.3 - (s > 0 ? 0.2 : 0), cz + s * 1.3 + (s > 0 ? 0 : 0.2)), box(sf2, a1 - 0.95, a1 - 0.38, 0.42, 0.52, cz + s * 0.54 - 0.53, cz + s * 0.54 + 0.53), box(0xc58b5e, a1 - 0.52, a1 - 0.38, 0.52, 0.86, cz + s * 0.72 - 0.2, cz + s * 0.72 + 0.2);
+      rtTag("sofa", from), (from = N.children.length);
+      box(12101005, 5, 8.05, 0.004, 0.016, cz - 1.5, cz + 1.5), box(9731439, 5.12, 7.93, 0.016, 0.019, cz - 1.38, cz + 1.38), rtTag("rug", from), (from = N.children.length);
+      j(bronze, o * 7.25, 0.21, cz, 0.34, 0.38, 0.34), j(3354152, o * 7.25, 0.42, cz, 1.05, 0.05, 1.05), box(15788250, 7.05, 7.3, 0.445, 0.475, cz - 0.3, cz - 0.05), j(4413747, o * 7.35, 0.53, cz + 0.2, 0.1, 0.17, 0.1), rtTag("table", from);
+      for (let s of [-1, 1]) (from = N.children.length), box(sf2, 5.35, 6.15, 0.14, 0.43, cz + s * 0.95 - 0.38, cz + s * 0.95 + 0.38), box(sf2, 5.35, 5.53, 0.43, 0.84, cz + s * 0.95 - 0.38, cz + s * 0.95 + 0.38), box(sf, 5.55, 6.15, 0.43, 0.5, cz + s * 0.95 - 0.3, cz + s * 0.95 + 0.3), rtTag("chair " + s, from);
+      from = N.children.length; j(V, o * (a1 - 0.45), 0.02, cz + 1.85, 0.34, 0.03, 0.34), j(bronze, o * (a1 - 0.45), 0.8, cz + 1.85, 0.03, 1.55, 0.03), j(le, o * (a1 - 0.45), 1.68, cz + 1.85, 0.36, 0.26, 0.36), rtTag("lamp", from), (from = N.children.length);
+      for (let s of [-1, 1]) H(o * 7.25 + s * 0.42, cz, 0.5 + (s > 0 ? 0.12 : 0), H3); H(o * 7.25, cz + 0.4, 0.4, H3), rtTag("pendants", from);
+      // the residents' mailboxes on the front wall, pictures on the back one
+      from = N.children.length; box(7230513, 4.1, 8.3, 0.52, 2.08, zf - 0.3, zf);
+      for (let r1 = 0; r1 < 5; r1++) for (let q = 0; q < 14; q++) { let p = 4.25 + q * 0.3; box(r1 % 2 ? 0xb7a486 : 0xc3b192, p - 0.137, p + 0.137, 0.56 + r1 * 0.3, 0.83 + r1 * 0.3, zf - 0.32, zf - 0.3), re(le, o * (p + 0.09), 0.77 + r1 * 0.3, zf - 0.325, 0.02, 0.02, 0.012); }
+      ae(rtT("sign.mail"), o * 6.2, 2.32, zf - 0.03, 1.7, 0.27, Ut), rtTag("mailboxes", from);
+      for (let [k, p] of [[0, 4.6], [1, 6.2], [2, 7.8]]) p + 0.6 < a1 - 1.25 && ((from = N.children.length), box(bronze, p - 0.56, p + 0.56, 1.08, 2.12, zb + 0.005, zb + 0.04), (() => { let m = et(Le, rtArt(k), o * p, 1.6, zb + 0.046, 1.02, 0.94, 1); m.castShadow = !1; })(), rtTag("picture " + k, from));
+      from = N.children.length; box(wood, 4.7, 7.7, 0.4, 0.47, zb + 0.12, zb + 0.55); for (let p of [4.95, 7.45]) box(bronze, p - 0.03, p + 0.03, 0, 0.4, zb + 0.16, zb + 0.5); rtTag("bench", from);
+      from = N.children.length; _(o * (a1 - 0.5), 0, zb + 0.55, 1.25), rtTag("plant 1", from), (from = N.children.length), _(o * (a0 + 0.5), 0, zb + 0.55, 1.1), rtTag("plant 2", from), (from = N.children.length), _(-o * (a0 - 0.42), 0, 0.5, 0.95), rtTag("plant 3", from);
+      let walk = [[lh.x0 + 0.3, lh.x1 - 0.3, -half + 0.3, hz + (bake ? 0.4 : 1.3)], [-a0 + 0.3, a0 + 0.4, -half + 0.3, half - 0.3], (() => { let r = X(a0 + 0.3, a1 - 0.3); return [r.x0, r.x1, zb + 0.3, zf - 0.6]; })()],
+        solid = [[a1 - 1.1, a1, cz - 1.45, cz + 1.45], [6.65, 7.85, cz - 0.6, cz + 0.6], [5.25, 6.25, cz + 0.45, cz + 1.45], [5.25, 6.25, cz - 1.45, cz - 0.45], [4.6, 7.8, zb, zb + 0.7], [a1 - 0.9, a1, zb, zb + 0.95], [a0, a0 + 0.9, zb, zb + 0.95], [a1 - 0.75, a1, cz + 1.6, cz + 2.1], [-a0, -a0 + 0.75, 0.2, 0.9]].map(([p, q, z0, z1]) => { let r = X(p, q); return [r.x0, r.x1, z0, z1]; });
+      (K.walk = walk), (K.solid = solid);
+      N.userData.city = { areas: [{ x0: lh.x0, x1: lh.x1, z0: half, z1: hz }, { x0: -a0, x1: a0, z0: -half, z1: half }, Object.assign(X(a0 - 0.3, a1), { z0: -half, z1: half }), Object.assign(X(a0, a1), { z0: zb, z1: zf })], boxes: solid.map((q) => ({ x: (q[0] + q[1]) / 2, z: (q[2] + q[3]) / 2, hx: (q[1] - q[0]) / 2 - 0.1, hz: (q[3] - q[2]) / 2 - 0.1 })), depth: hz };
+      if (bake) return;
+      // the vestibule in the podium's glass: two fronts with doors in dark frames, a mat; a click on a door — out to the yard
+      let z2 = hz + 1.62, w2 = 3.05;
+      ee(9276556, 0, -0.09, (hz + z2) / 2, 2 * w2, 0.15, z2 - hz), slab(9212041, { x0: -w2, x1: w2, z0: hz, z1: z2 }, 0.003), ee(3752254, 0, 0.012, hz + 0.8, 2.3, 0.02, 1);
+      (ee(16316137, 0, H3 + 0.09, (hz + z2) / 2, 2 * w2, 0.18, z2 - hz).castShadow = !1), ee(le, 0, H3 - 0.012, hz + 0.8, 2.2, 0.02, 0.08);
+      for (let s of [-1, 1]) wall("z", W3, hz, z2, s * w2, s), wall("x", stone, s < 0 ? -w2 : lh.x1, s < 0 ? lh.x0 : w2, hz, 1);
+      for (let [z, x1] of [[hz + 0.06, lh.x1], [z2, w2]]) {
+        frame("x", -x1, x1, 2.3, H3, z), frame("x", -1.1, 0, 0, 2.3, z), frame("x", 0, 1.1, 0, 2.3, z); x1 > 2 && (frame("x", -x1, -1.1, 0, 2.3, z), frame("x", 1.1, x1, 0, 2.3, z));
+        for (let s of [-1, 1]) ee(b, s * 0.13, 1.1, z - 0.06, 0.035, 0.5, 0.04);
+      }
+      Be(et(Le, new Pt({ transparent: !0, opacity: 0, depthWrite: !1 }), 0, 1.15, z2 - 0.05, 2.2, 2.3, 1, Ut), () => xr());
+      from = N.children.length; ae(rtT("sign.exit"), 0, 2.62, hz - 0.03, 1.3, 0.3, Ut, () => xr()), rtTag("sign exit", from);
+    }
+    // The pictures of the lounge: plain abstract waves in the house's colours (drawn here, no photographs).
+    function rtArt(k) {
+      return (rtMat["art" + k] ||= new es({ roughness: 0.8, map: r(256, 236, (w, F, R) => {
+        let pal = [["#efe6d6", "#b9826a", "#6d4a3a", "#d9b48f"], ["#e9e2d4", "#3f6f73", "#1f3f46", "#c9a56a"], ["#f1e9db", "#c98d5a", "#7f8f6a", "#4d3a2c"]][k];
+        (w.fillStyle = pal[0]), w.fillRect(0, 0, F, R);
+        for (let q = 0; q < 3; q++) { (w.fillStyle = pal[q + 1]), w.beginPath(), w.moveTo(0, R); for (let x = 0; x <= F; x += 4) w.lineTo(x, R * (0.38 + q * 0.2) + Math.sin(x / (34 + q * 9) + k * 1.7 + q) * (20 - q * 3)); w.lineTo(F, R), w.closePath(), w.fill(); }
+        (w.fillStyle = pal[1]), w.beginPath(), w.arc(F * (0.3 + k * 0.2), R * 0.2, 17, 0, 7), w.fill();
+      }) }));
+    }
+    function rtCoreGround() {
+      let s = window.RT && RT.site; if (!s || !s.core) return null;
+      let i3 = B.charCodeAt(0) - 65, own = rtEnt || (() => { let n = String(Bn(i3, Ee, Ge).number); return Ee > 2 && [1, 2].find((e) => { let q = s.core(i3, Ee, e); return q && q.doors.some((d) => d.number === n); }); })() || 1;
+      return s.core(i3, 1, own) || s.core(i3, 1, 1);
+    }
+    // «Запасной выход»: through the passage onto the open gallery, before the door of the stairs.
+    function rtGoOut() {
+      if (Se !== "hall" || !rtK) { yn("hall"); if (!rtK) return yn("stairs"); }
+      let gl = rtK.gallery, sx = (rtK.stairDoor.x0 + rtK.stairDoor.x1) / 2, gx = (rtK.galleryDoor.x0 + rtK.galleryDoor.x1) / 2;
+      u.position.set(gx, 1.65, (gl.z0 + gl.z1) / 2 - 0.1), (m = sx > gx ? -Ut / 2 + 0.35 : Ut / 2 - 0.35), (h = -0.1), window.RT && RT.interior && (RT.interior.spot = "gallery");
     }
     // The floor corridor: the window at its end (CorridorHasWindow) and the sign with its length (estimate).
     function rtHallExtras(len) {
@@ -23898,7 +24124,7 @@ void main() {
     }
     function rtLeaves(L) {
       let w0 = L.dw / 2 - 0.004; // the seam between the leaves
-      L.leaf.forEach((d, k) => { let s = k ? 1 : -1, w1 = w0 * (1 - 0.84 * L.open); (d.scale.x = w1), (d.position.x = L.x + s * (w0 + 0.004 - w1 / 2)); });
+      L.leaf.forEach((d, k) => { let s = k ? 1 : -1, w1 = w0 * (1 - 0.84 * L.open); let X = L.x + s * (w0 + 0.004 - w1 / 2); (d.scale.x = w1), L.at ? ((d.position.x = L.at.x + X * Math.cos(L.at.ry) + 0.02 * Math.sin(L.at.ry)), (d.position.z = L.at.z - X * Math.sin(L.at.ry) + 0.02 * Math.cos(L.at.ry))) : (d.position.x = X); });
     }
     function rtCall(k) {
       let L = rtLifts[k];
@@ -23936,6 +24162,18 @@ void main() {
       N && l.remove(N), (N = new Gt()), l.add(N);
       // What the API put into this interior (for the e2e tests): the lifts, the stairs, the corridor window and length.
       window.RT && (RT.interior = { place: w, lifts: [], stairs: null, corridorWindow: !1, corridorLength: null });
+      if (w === "hall" && (rtK = rtCoreOf())) {
+        let units2 = Jn(B.charCodeAt(0) - 65, Ee);
+        rtLifts = [], rtC = C.clone(), (C = Th(rtK.at.x, rtC.y, rtK.at.z)), (E = rtK.turn);
+        rtWingHall(rtK, (num) => () => { let q = units2.find((x) => String(Bn(x.i, Ee, x.u).number) === num); q && ((Ge = q.u), (rtEnt = 0), o("unit", Ee, q.u)); });
+        return;
+      }
+      if (w === "lobby" && (rtK = rtBakeK || rtCoreGround())) {
+        rtLifts = [];
+        if (!rtBakeK) (rtC = C.clone()), (C = Th(rtK.at.x, rtC.y, rtK.at.z)), (E = rtK.turn);
+        rtWingLobby(rtK, !!rtBakeK);
+        return;
+      }
       let Z = w === "garage",
         te = w === "lift",
         ye = w === "hall",
@@ -23958,9 +24196,9 @@ void main() {
         ee(col, 0, (h + oh) / 2, z, op, h - oh, 0.18);
       };
       for (let K of [-1, 1])
-        ee(Z ? 8160909 : te ? W : ye ? 16051683 : R ? 7831433 : F ? 15524300 : 16768957, (K * be) / 2, Ye / 2, 0, 0.18, Ye, Ae),
+        ee(Z ? 8160909 : te ? rtFinish("wood") : ye ? 16051683 : R ? 7831433 : F ? 15524300 : 16768957, (K * be) / 2, Ye / 2, 0, 0.18, Ye, Ae),
           !te && !Z && ee(De, K * (be / 2 - 0.105), 0.13, 0, 0.04, 0.26, Ae),
-          rtWall(Z ? 8620167 : te ? 6711658 : 16051683, (K * Ae) / 2, be, Ye, te || st ? 0 : K < 0 ? Math.max(0, rtBankWidth() - 0.24) : Z && rtPark ? 6.2 : 0, 2.94, K < 0 && !Z && !te && !ye && !st && rtHasStairs());
+          rtWall(Z ? 8620167 : te ? 0xb5a894 : 16051683, (K * Ae) / 2, be, Ye, st || (te && K > 0) ? 0 : te ? (rtKind ? 1.2 : 0.9) : K < 0 ? Math.max(0, rtBankWidth() - 0.24) : Z && rtPark ? 6.2 : 0, te ? 2.1 : 2.94, K < 0 && !Z && !te && !ye && !st && rtHasStairs());
       for (let K = -be / 2 + 1; K < be / 2; K += 2.1)
         for (let pe = -Ae / 2 + 1; pe < Ae / 2; pe += Z ? 5 : 3.9) ee(le, K, Ye - 0.04, pe, Z ? 1.8 : 0.82, 0.045, 0.117);
       if (!Z && !te) {
@@ -23974,11 +24212,14 @@ void main() {
         // back and the sides, a light in the ceiling; the freight cabin has a floor of steel and a wider door
         let dw = rtKind ? 1.2 : 0.9, zf = -Ae / 2, zb = Ae / 2;
         for (let K of [-1, 1]) {
-          let pe = ee(8555403, K * dw / 4, 1.05, zf + 0.07, dw / 2 - 0.01, 2.1, 0.04);
+          let pe = ee(8555403, K * dw / 4, 1.05, zf, dw / 2 - 0.01, 2.1, 0.04);
           (pe.material = rtSteel()), Ie.push(pe);
-          ee(V, K * (dw / 2 + 0.03), 1.07, zf + 0.06, 0.05, 2.14, 0.06);
+          ee(V, K * (dw / 2 + 0.03), 1.07, zf + 0.075, 0.05, 2.14, 0.06);
         }
-        ee(V, 0, 2.15, zf + 0.06, dw + 0.1, 0.05, 0.06);
+        ee(V, 0, 2.15, zf + 0.075, dw + 0.1, 0.05, 0.06);
+        // the lift hall behind the open doors: its floor, the stone wall with the lift opposite, the light
+        ee(rtFinish("floor"), 0, -0.06, zf - 1.35, 4.4, 0.12, 2.5), ee(13021870, 0, 1.45, zf - 2.6, 4.4, 2.9, 0.1), ee(16248546, 0, 2.9, zf - 1.35, 4.4, 0.1, 2.5), ee(le, 0, 2.83, zf - 1.35, 2.2, 0.03, 0.14);
+        ee(rtSteel(), 0, 1.05, zf - 2.53, 1.1, 2.1, 0.04), ee(V, 0, 2.14, zf - 2.52, 1.24, 0.08, 0.07); for (let K of [-1, 1]) ee(V, K * 0.59, 1.05, zf - 2.52, 0.08, 2.1, 0.07), ee(13021870, K * 2.2, 1.45, zf - 1.35, 0.1, 2.9, 2.6);
         // the display of the floor over the door
         ee(1842204, 0, 2.38, zf + 0.1, 0.42, 0.16, 0.02), ae(String(ge), 0, 2.38, zf + 0.115, 0.36, 0.13);
         // the panel of buttons by the door
@@ -24121,7 +24362,7 @@ void main() {
       xs = c("liftUI");
     function jn(w, F, R, U = !1) {
       let W = document.createElement("button");
-      return (W.textContent = F), (W.type = "button"), W.classList.toggle("on", U), (W.onclick = R), w.append(W), W;
+      return (W.textContent = F), (W.type = "button"), W.classList.toggle("on", U), U && W.setAttribute("aria-current", "true"), (W.onclick = R), w.append(W), W;
     }
     function ki() {
       if (((u.aspect = innerWidth / innerHeight), (u.fov = g === 0 ? 46 : rtFlat && Se === "flat" ? (innerWidth < 670 ? 75 : 70) : innerWidth < 670 ? 87 : 76), u.updateProjectionMatrix(), !g)) {
@@ -24151,9 +24392,9 @@ void main() {
               : Se === "garage"
                 ? [0, 6.3, 0]
                 : Se === "lobby"
-                  ? [0, 4.55, 0]
+                  ? rtK ? [rtK.out * -0.25, 5.7, rtK.out * -0.12] : [0, 4.55, 0]
                   : Se === "hall"
-                    ? [-1, 1.24, -0.38]
+                    ? rtK ? [0, -0.6, Math.PI + 0.08 * rtK.out] : [-1, 1.24, -0.38]
                     : Se === "lift"
                       ? [-0.62, rtKind ? 0.58 : 0.38, -0.42] // in the back corner by the mirror, looking at the doors and the panel
                       : Se === "stairs"
@@ -24161,7 +24402,7 @@ void main() {
                         : [0, 0.95, 0];
         u.position.set(F * N.scale.x, rtFlat ? 1.6 : 1.65, R * N.scale.z),
           (m = U),
-          (h = rtFlat && Se === "flat" ? fe[w][4] : Se === "flat" ? (w === 3 ? -0.41 : w === 4 ? -0.13 : -0.22) : -0.14);
+          (h = rtFlat && Se === "flat" ? fe[w][4] : Se === "flat" ? (w === 3 ? -0.41 : w === 4 ? -0.13 : -0.22) : Se === "hall" && rtK ? -0.2 : -0.14);
       }
       xi.replaceChildren(),
         Se === "flat" &&
@@ -24198,7 +24439,7 @@ void main() {
       } else if (Se === "hall" && window.RT && RT.interior && RT.interior.target) {
         let d = (RT.interior.doors || []).find((q) => q.number === RT.interior.target);
         bar.hidden = !d, (c("upFloor").hidden = !0);
-        d && (c("upNote").textContent = rtT("up.note", { n: B + "\u2013" + d.number, m: String(Math.round(Math.abs(d.x))).replace(".", ",") }) + (tr && tr.corridorLengthM != null ? " · " + rtT("up.corridor", { m: String(tr.corridorLengthM).replace(".", ",") }) : ""));
+        d && (c("upNote").textContent = rtT("up.note", { n: B + "\u2013" + d.number, m: String(Math.round(Math.abs(d.x))).replace(".", ",") }) + (tr && tr.corridorLengthM != null ? " · " + rtT("up.corridor", { m: String(rtK ? RT.interior.corridorLength : tr.corridorLengthM).replace(".", ",") }) : ""));
       } else bar.hidden = !0;
     }
     // stand in the corridor in front of the door of apartment `number`, looking at it
@@ -24206,7 +24447,7 @@ void main() {
       let d = window.RT && RT.interior && (RT.interior.doors || []).find((q) => q.number === number);
       if (!d) return !1;
       RT.interior.target = number;
-      (u.position.x = d.x * N.scale.x), (u.position.z = -d.side * 0.9 * N.scale.z), (m = d.side > 0 ? Math.PI : 0), (h = -0.06), rtUpBar();
+      (u.position.x = (rtK ? Math.max(rtK.corridor.x0 + 0.5, Math.min(rtK.corridor.x1 - 0.5, d.x)) : d.x) * N.scale.x), (u.position.z = -d.side * (rtK ? 0.68 : 0.9) * N.scale.z), (m = d.side > 0 ? Math.PI : 0), (h = -0.06), rtUpBar();
       return !0;
     }
 
@@ -24221,6 +24462,14 @@ void main() {
         ["garage", "P " + tt],
       ])
         jn(_s, F, () => yn(w), w === Se).classList.contains("on") && requestAnimationFrame(() => { let a1 = _s.querySelector(".on"); a1 && (_s.scrollLeft = a1.offsetLeft - (_s.clientWidth - a1.offsetWidth) / 2); });
+      // a winged block: the row over the panel — «Подъезд 1 / 2» (the other entrance's core on this floor), the fire exit
+      let nav = c("coreNav"), show = (Se === "lobby" || Se === "hall") && rtK && window.RT && RT.site;
+      nav.replaceChildren(), (nav.hidden = !show);
+      if (show) {
+        for (let e1 of [1, 2]) RT.site.core(B.charCodeAt(0) - 65, Se === "lobby" ? 1 : Ee, e1) && jn(nav, rtT("loc.entranceN", { n: e1 }), () => { (rtEnt = e1), yn(Se); }, rtK.entrance === e1);
+        Se === "hall" && jn(nav, rtT("loc.fireExit"), () => rtGoOut(), !1);
+        c("interior").style.setProperty("--core", Math.min(334, nav.offsetWidth || 330) + "px"); // (on a low screen both rows share a line)
+      }
       // «Двор»: out of the entrance on foot when the living city is here, otherwise back to the view of the block.
       jn(_s, rtT("loc.yard"), () => {
         let b = B.charCodeAt(0) - 65;
@@ -24229,7 +24478,7 @@ void main() {
     }
     function yn(w, F = 1) {
       if (!We) {
-        rtC && ((C = rtC), (rtC = null)), rtFlat && (rtFlat.dispose(), (rtFlat = null)), rtPark && (rtPark.dispose(), (rtPark = null));
+        (rtK = null), rtC && ((C = rtC), (rtC = null)), rtFlat && (rtFlat.dispose(), (rtFlat = null)), rtPark && (rtPark.dispose(), (rtPark = null));
         if (
           ((Se = w),
           (E = (an(B.charCodeAt(0) - 65, Ee, Ge).front ? Ut : 0) + (w === "shop" ? Ut : 0)),
@@ -24259,7 +24508,7 @@ void main() {
               );
         }
         // the two lamps that really shine: over the corridor's axis, not at a wall (they burnt a white spot on it)
-        w === "hall" ? (z.position.set(-4.5, 2.5, 0.3), D.position.set(4.5, 2.5, 0.3)) : (z.position.set(w === "flat" ? (Et().L + Et().H) / 2 : 0, 2.45, -1.55), D.position.set(w === "flat" ? 2 - Et().w / 2 : 2, 2.35, 2.1)),
+        rtK ? (z.position.set(0, 2.4, 3), D.position.set(-4, 2.4, 0)) : w === "hall" ? (z.position.set(-4.5, 2.5, 0.3), D.position.set(4.5, 2.5, 0.3)) : (z.position.set(w === "flat" ? (Et().L + Et().H) / 2 : 0, 2.45, -1.55), D.position.set(w === "flat" ? 2 - Et().w / 2 : 2, 2.35, 2.1)),
           rtFlat && rtLamps(),
           Sa(),
           N.updateMatrixWorld(!0),
@@ -24304,6 +24553,8 @@ void main() {
         (Ee = R),
         (Re = F.n),
         (Ge = U),
+        (rtEnt = rtNext),
+        (rtNext = 0),
         (x = Et().modelRooms),
         w === "garage" && (tt = -1),
         w === "lift" && (ge = 1),
@@ -24334,6 +24585,7 @@ void main() {
     }
     function rtCut() {
       rtUncut();
+      if (y && rtK) { y.visible && ((y.visible = !1), rtHidden.push(y)); return; } // the corridor's windows look out of the block
       if (!y || (Se !== "flat" && Se !== "shop")) return;
       let x0, x1, z0, z1, e1 = rtFlat && Se === "flat" ? 1.5 : 0.45, // the own facade does not stand before the windows
          y0 = C.y + 0.3, y1 = C.y + 2.6;
@@ -24346,6 +24598,11 @@ void main() {
           continue;
         }
         let a = m1.instanceMatrix.array;
+        // the wave: only the own floor's slab and its glass go — the apartment draws its own balcony; the slab above stays its ceiling
+        if (m1.userData.floors) {
+          for (let k = 0; k < m1.count; k++) { let o1 = k * 16; Math.abs(a[o1 + 13] - C.y) < 0.6 && a[o1] && (rtCutL.push([m1, k, a.slice(o1, o1 + 16)]), a.fill(0, o1, o1 + 16), (m1.instanceMatrix.needsUpdate = !0)); }
+          continue;
+        }
         for (let k = 0; k < m1.count; k++) {
           let o1 = k * 16, hx = (Math.abs(a[o1]) + Math.abs(a[o1 + 4]) + Math.abs(a[o1 + 8])) / 2, hy = (Math.abs(a[o1 + 1]) + Math.abs(a[o1 + 5]) + Math.abs(a[o1 + 9])) / 2, hz = (Math.abs(a[o1 + 2]) + Math.abs(a[o1 + 6]) + Math.abs(a[o1 + 10])) / 2;
           if (hx + hy + hz < 1e-4 || a[o1 + 13] - hy > y1 || a[o1 + 13] + hy < y0) continue;
@@ -24363,8 +24620,8 @@ void main() {
         if (hx + hy + hz < 1e-4 || a[o1 + 13] - hy > C.y + 2.6 || a[o1 + 13] + hy < C.y - 0.5) return;
         (r[0] = Math.min(r[0], a[o1 + 12] - hx)), (r[1] = Math.min(r[1], a[o1 + 14] - hz)), (r[2] = Math.max(r[2], a[o1 + 12] + hx)), (r[3] = Math.max(r[3], a[o1 + 14] + hz));
       };
-      for (let m1 of y.children) if (m1.isInstancedMesh) for (let k = 0; k < m1.count; k++) see(m1.instanceMatrix.array, k * 16);
-      for (let [, , a] of rtCutL) see(a, 0);
+      for (let m1 of y.children) if (m1.isInstancedMesh && !m1.userData.floors) for (let k = 0; k < m1.count; k++) see(m1.instanceMatrix.array, k * 16);
+      for (let [m1, , a] of rtCutL) m1.userData.floors || see(a, 0);
       return r.map((v) => +v.toFixed(2));
     }
     // For the tests: where the visitor of an apartment really is.
@@ -24407,6 +24664,12 @@ void main() {
         let [X3, Z3] = rtFlat.move(u.position.x + w, u.position.z + F);
         if (!rtFlat.inside(X3, Z3)) return; // never out of the apartment, whatever the frame's length
         (u.position.x = X3), (u.position.z = Z3), rtLamps();
+        return;
+      }
+      if (rtK) {
+        let ok = (X, Z1) => rtK.walk.some((q) => X >= q[0] && X <= q[1] && Z1 >= q[2] && Z1 <= q[3]) && !(rtK.solid || []).some((q) => X > q[0] && X < q[1] && Z1 > q[2] && Z1 < q[3]), p1 = u.position;
+        ok(p1.x + w, p1.z) && (p1.x += w), ok(p1.x, p1.z + F) && (p1.z += F);
+        D.position.set(Math.round(p1.x / 4) * 4, 2.4, p1.z < -1.2 ? -4 : 0);
         return;
       }
       let R =
@@ -24513,7 +24776,7 @@ void main() {
         g && !$ && (S.intensity *= 0.58),
         (O.intensity = g ? (Se === "flat" ? 1.43 - F : 1.04) : 2.22),
         rtFlat && Se === "flat" ? rtSunIn(F) : rtSunWas && (O.position.copy(rtSunWas), S.groundColor.setHex(14993069), S.color.setHex(16774886), (D.visible = !0), rtShade(8, 33), (rtSunWas = null), (rtSunAng = null), (i.shadowMap.needsUpdate = !0)),
-        (Se === "flat" || Se === "shop") &&
+        (Se === "flat" || Se === "shop" || rtK) &&
           g &&
           (d.position
             .copy(u.position)
@@ -24552,12 +24815,15 @@ void main() {
       stand: (x3, z3, yaw, pitch) => { (u.position.x = x3), (u.position.z = z3), (m = yaw), (h = pitch == null ? h : pitch); },
       at: () => ({ x: u.position.x, z: u.position.z }),
       // the lobby of a block as a group, without going there: the living city puts it behind the real doors
-      lobby: (i) => {
+      // the entrance the visitor walked in by: its core on every floor until another flat is chosen
+      entrance: (e) => { rtNext = e || 0; },
+      lobby: (i, ent) => {
         if (p) return null;
-        let keep = [B, N, I, Se, ge, ve, rtLifts, window.RT && RT.interior];
+        let keep = [B, N, I, Se, ge, ve, rtLifts, window.RT && RT.interior], keepK = rtK;
+        rtBakeK = ent && window.RT && RT.site && RT.site.core ? RT.site.core(i, 1, ent) : null;
         (B = Ft[i].letter), (N = null), (ge = 1), (ve = []), (Se = "lobby"), xn("lobby");
         let q = N;
-        l.remove(q), ([B, N, I, Se, ge, ve, rtLifts] = keep), window.RT && (RT.interior = keep[7]);
+        (rtK = keepK), (rtBakeK = null), l.remove(q), ([B, N, I, Se, ge, ve, rtLifts] = keep), window.RT && (RT.interior = keep[7]);
         return q;
       },
       resize: ki,
@@ -25608,7 +25874,26 @@ varying vec3 wp;varying vec2 tex;
           let q = new yt();
           q.position.set(x, y, z), q.scale.set(sx, sy, sz), q.updateMatrix(), e.push([q.matrix, gr(r)]);
         };
-      for (let r = 0; r <= i.n; r++) {
+      // a winged block (the form «Мавҷ»): the slabs of its two wings and of the two cores between them, columns on a 6 m grid along
+      // each wing, the shafts and the stairs of both entrances — by the data's geometry (S.geom.wingShell, wingCore)
+      let wingy = i.b.shape.wings && window.S.geom.wingShell && R.toScene ? i.b.shape : null,
+        rect = (col, ring, y, h, pad = 0) => {
+          let p = R.toScene(i.b, ring), ax = p[1].x - p[0].x, az = p[1].z - p[0].z, bx = p[2].x - p[1].x, bz = p[2].z - p[1].z, q = new yt();
+          q.position.set((p[0].x + p[2].x) / 2, y, (p[0].z + p[2].z) / 2), (q.rotation.y = -Math.atan2(az, ax)), q.scale.set(Math.hypot(ax, az) - pad, h, Math.hypot(bx, bz) - pad), q.updateMatrix(), e.push([q.matrix, gr(col)]);
+        };
+      for (let r = 0; wingy && r <= i.n; r++) {
+        let a = It + ot * r, o = r === 0 ? It : ot, W1 = window.S.geom.wingsOf(wingy, Math.max(1, r)), sh = W1 && window.S.geom.wingShell(W1);
+        if (!sh) { t.push(e.length); continue; }
+        if (r > 0) for (let g1 of [sh.left, sh.right]) {
+          let p = R.toScene(i.b, g1), L = Math.hypot(p[1].x - p[0].x, p[1].z - p[0].z), D1 = Math.hypot(p[2].x - p[1].x, p[2].z - p[1].z), ux = (p[1].x - p[0].x) / L, uz = (p[1].z - p[0].z) / L, vx = (p[2].x - p[1].x) / D1, vz = (p[2].z - p[1].z) / D1, nu = Math.max(2, Math.round(L / 6)), nv = Math.max(1, Math.round(D1 / 6));
+          if (L < D1) (nu = Math.max(1, Math.round(L / 6))), (nv = Math.max(2, Math.round(D1 / 6)));
+          for (let q = 0; q <= nu; q++) for (let s1 = 0; s1 <= nv; s1++) { let d1 = 0.35 + ((L - 0.7) * q) / nu, d2 = 0.35 + ((D1 - 0.7) * s1) / nv; n(13419959, p[0].x + ux * d1 + vx * d2, a - o / 2, p[0].z + uz * d1 + vz * d2, 0.45, o, 0.45); }
+        }
+        if (r > 0) for (let k of [0, 1]) { let q = window.S.geom.wingCore(wingy.wings, k); for (let z of q.lifts.concat([q.stair])) rect(z === q.stair ? 11178096 : 7109763, z, a - o / 2, o, 0.12); }
+        t.push(e.length);
+        for (let g1 of [sh.left, sh.right].concat(sh.core)) rect(15394005, g1, a, 0.23);
+      }
+      for (let r = 0; !wingy && r <= i.n; r++) {
         let a = It + ot * r,
           o = r === 0 ? It : ot,
           ring = i.b.ringAt(Math.max(1, Math.min(i.n, r || 1))),
@@ -25704,7 +25989,7 @@ varying vec3 wp;varying vec2 tex;
   // «Ход стройки» (PROMPT_GENPLAN_PODYEZD, PR Б): each block as its overall percent from the API (the average of its stages, as
   // ConstructionService and the CRM's 3D progress): котлован → фундамент → каркас (the floors up to the percent of the frame)
   // → стены → фасад → двор. What is not built yet stands semi-transparent; the slider shows the phases ahead the same way.
-  var RT_PHASES = [["pit", 0, 10], ["foundation", 10, 20], ["frame", 20, 60], ["walls", 60, 80], ["facade", 80, 95], ["yard", 95, 100]],
+  var RT_PHASES = [["pit", 0, 10], ["foundation", 10, 20], ["frame", 20, 60], ["walls", 60, 80], ["wave", 80, 86], ["facade", 86, 95], ["yard", 95, 100]],
     rtBuildOn = !1, rtBuildAt = null, rtBuildMeshes = [], rtBuildMats = new Map();
   function rtPhaseOf(p) { let k = RT_PHASES.findIndex((q) => p < q[2]); return k < 0 ? RT_PHASES.length - 1 : k; }
   function rtGhost(obj, op) {
@@ -25722,16 +26007,19 @@ varying vec3 wp;varying vec2 tex;
     Ft.forEach((F, i) => {
       let b = RT.data.blocks[F.letter], pr0 = b && b.progress, own = pr0 && pr0.stages && pr0.stages.length ? pr0.overallPercent : null;
       let p = own == null ? null : preview != null ? Math.max(own, RT_PHASES[preview][1]) : own, tower = Rh["Tower " + F.letter], sk = ya.children[i];
-      if (p == null) { rtGhost(tower, 1), (tower.visible = !0), sk && (sk.count = 0); out.push({ block: F.letter, percent: null }); return; }
-      let ph = rtPhaseOf(p), floors = F.n, frame = ph < 2 ? 0 : ph > 2 ? floors : Math.max(1, Math.round(((p - 20) / 40) * floors));
+      if (p == null) { rtGhost(tower, 1), (tower.userData.unbuilt = !1), (tower.visible = !0), sk && (sk.count = 0); out.push({ block: F.letter, percent: null }); return; }
+      let ph = rtPhaseOf(p), floors = F.n, frame = ph < 2 ? 0 : ph > 2 || (p > own && ph === 2) ? floors : Math.max(1, Math.round(((p - 20) / 40) * floors));
       // the tower: hidden as built until the walls (then semi-transparent), whole from the facade; the future — a ghost
-      tower.visible = !0, rtGhost(tower, ph >= 4 ? 1 : ph === 3 ? 0.6 : 0.12);
+      // walls → the slabs of the wave → the glass: what is not mounted yet stays a ghost (a block without a wave has no such phase)
+      tower.userData.unbuilt = ph < 3; // no doors, shops and lobby yet (the living city's rooms)
+      let waved = tower.children.some((m) => m.name === "wave");
+      tower.visible = !0, ph >= 5 ? rtGhost(tower, 1) : ph < 3 ? rtGhost(tower, 0.12) : tower.children.forEach((m) => rtGhost(m, m.name === "solid" ? 1 : m.name === "wave" ? (ph === 4 ? 1 : 0.12) : /^(glass|waverail)$/.test(m.name) ? 0.14 : ph === 4 || !waved ? 1 : 0.4));
       sk && ((sk.count = ph < 2 ? 0 : ph === 2 ? sk.userData.limits[Math.min(frame, sk.userData.limits.length - 1)] : sk.userData.total));
       ya.visible = !0;
       // the pit and the foundation: the outline of the first floor in the ground
       if (rtS && rtS.blocks[i] && ph <= 1) {
         let ring = rtS.blocks[i].ground, geo = new Wt();
-        geo.setAttribute("position", new qt(window.S.richSite.prism(ring, ph === 0 ? -3 : 0, ph === 0 ? 0.04 : 0.7, { bottom: !0 }), 3)), geo.computeVertexNormals();
+        geo.setAttribute("position", new qt(window.S.richSite.prism(ring, ph === 0 ? -3 : 0, ph === 0 ? 0.22 : 0.7, { bottom: !0 }), 3)), geo.computeVertexNormals();
         let mesh = new _t(geo, new Pt({ color: ph === 0 ? 7031625 : 10658466 }));
         Ct.add(mesh), rtBuildMeshes.push(mesh);
       }
@@ -25746,7 +26034,7 @@ varying vec3 wp;varying vec2 tex;
     btn.setAttribute("aria-pressed", String(on)), btn.classList.toggle("on", on), (ui.hidden = !on);
     if (!on) {
       rtBuildMeshes.forEach((m) => { Ct.remove(m); m.geometry.dispose(); }), (rtBuildMeshes = []);
-      Ft.forEach((F, i) => { rtGhost(Rh["Tower " + F.letter], 1), (Rh["Tower " + F.letter].visible = !0); }), va(!1), (rtBuildAt = null);
+      Ft.forEach((F, i) => { rtGhost(Rh["Tower " + F.letter], 1), (Rh["Tower " + F.letter].userData.unbuilt = !1), (Rh["Tower " + F.letter].visible = !0); }), va(!1), (rtBuildAt = null);
       return null;
     }
     va(!1), (ya.visible = !0);
@@ -26028,9 +26316,9 @@ varying vec3 wp;varying vec2 tex;
       hidePeople: () => i_.forEach((c) => (c.obj.visible = !1)),
       clear: rtClear,
       walking: (on) => { (ht.enabled = !on), on ? (zi(!1), (kn = null)) : hf(); },
-      lobby: (i) => gi.lobby(i),
+      lobby: (i, ent) => gi.lobby(i, ent),
       // from the lobby on foot: the lift's cabin, or up the stairs to the 3rd floor
-      enterFrom: (i, how) => { (st = i), (ct = 3), (Xt = 1), ms(how === "stairs" ? "hall" : "lift"); },
+      enterFrom: (i, how, ent) => { (st = i), (ct = 3), (Xt = 1), gi.entrance(ent), ms(how === "stairs" ? "hall" : "lift"); },
     }),
     RT.data && !RT.data.pending && RT.onData(RT.data),
     // For the e2e tests and debugging (like window.__house3d of the catalog): the tour's state, a selection, the windows.
@@ -26105,7 +26393,7 @@ varying vec3 wp;varying vec2 tex;
         y = It + (f - 1) * ot + 1.68;
       for (let j = 0; j < M.count; j++) {
         M.getMatrixAt(j, m4), v.setFromMatrixPosition(m4);
-        if (Math.abs(v.y - y) > 0.1) continue;
+        if (Math.abs(v.y - y) > 0.6 || Math.hypot(m4.elements[4], m4.elements[5], m4.elements[6]) > ot - 0.2) continue; // (the curtain wall of the glass core: whole-storey panes)
         let best = 1e9, e = -1;
         ring.forEach((a, k) => {
           let b = ring[(k + 1) % ring.length], ux = b.x - a.x, uz = b.z - a.z, q = Math.max(0, Math.min(1, ((v.x - a.x) * ux + (v.z - a.z) * uz) / (ux * ux + uz * uz || 1))), d = Math.hypot(v.x - a.x - ux * q, v.z - a.z - uz * q);

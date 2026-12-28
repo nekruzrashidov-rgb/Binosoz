@@ -71,15 +71,15 @@ test.describe('3D tour', () => { test.describe('living city', () => {
     const vest = await stroll(page, 0, null, null, 9.4);
     expect(vest.max.entrance).toBe(1);
     expect(vest.floor).toBeCloseTo(0.36, 1);
-    const lobby = await stroll(page, 0, null, null, -2);
+    const lobby = await stroll(page, 0, null, null, 4);
     expect(lobby.max.lobby).toBe(1);
     expect(lobby.jump).toBeLessThan(0.25); // no teleport: steps only
-    expect(lobby.near).toEqual({ block: 0, kind: 'lift' });
+    expect(lobby.near).toEqual({ block: 0, kind: 'lift', ent: 1 });
     await expect(page.locator('#walkDoor')).toHaveText('Сесть в лифт');
     expect((await wait(page, 2)).filter((d) => d.open > 0)).toEqual([]);
     const street = await stroll(page, 0, null, null, 15);
     expect(street.z).toBeGreaterThan(14.5);
-    await stroll(page, 0, 0, 2, -2);
+    await stroll(page, 0, 0, 8.4, 4);
     await page.locator('#walkDoor').evaluate((b) => b.click());
     await page.waitForFunction(() => window.RT.interior && window.RT.interior.place === 'lift', null, { timeout: 30_000 });
     expect(errors).toEqual([]);
@@ -107,7 +107,7 @@ test.describe('3D tour', () => { test.describe('living city', () => {
 
   test('not through the glass, the walls or the furniture; a closed door does not let in', async ({ page }) => {
     const errors = await open(page);
-    for (const [b, x] of [[0, 3], [0, -3], [0, 5.3], [0, 7], [0, 16], [1, 20], [2, -7]]) {
+    for (const [b, x] of [[0, 4.4], [0, -4.4], [0, 8.8], [0, 18], [1, 20], [1, 8.8], [2, -12]] /* between the doors of both entrances and the shops */) {
       const r = await stroll(page, b, x, 14, -1); expect(r.room, 'ABC'[b] + ' x=' + x).toBeNull();
       // stopped by the glass of the podium, not by the outline 1.6 m behind it
       expect(await page.evaluate(() => { const w = window.RT.city.walk; return window.RT.site.blocks.some((q) => { const g = q.ground; let k = false; for (let i = 0, j = g.length - 1; i < g.length; j = i++) if (g[i].z > w.z !== g[j].z > w.z && w.x < ((g[j].x - g[i].x) * (w.z - g[i].z)) / (g[j].z - g[i].z) + g[i].x) k = !k; return k || g.some((a, i) => { const b = g[(i + 1) % g.length], ux = b.x - a.x, uz = b.z - a.z, t = Math.max(0, Math.min(1, ((w.x - a.x) * ux + (w.z - a.z) * uz) / (ux * ux + uz * uz))); return Math.hypot(w.x - a.x - ux * t, w.z - a.z - uz * t) < 1.6; }); }); }), 'ABC'[b] + ' x=' + x).toBe(false);
