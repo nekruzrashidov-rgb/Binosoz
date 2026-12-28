@@ -344,7 +344,7 @@
     const ov = h('div', { class: 'overlay' + (opts.side ? ' right' : ''), onmousedown: (e) => { if (e.target === ov) close(); } }, m);
     document.body.appendChild(ov); document.addEventListener('keydown', onKey);
     release = S.trapFocus(ov, m);
-    setTimeout(() => { if (!ov.isConnected) return; const f = m.querySelector('input:not([type=hidden]),select,textarea'); (f && !opts.noFocus ? f : x).focus(); }, 60);
+    setTimeout(() => { if (!ov.isConnected || m.contains(document.activeElement)) return; /* already typing in the dialog: the focus stays */ const f = m.querySelector('input:not([type=hidden]),select,textarea'); (f && !opts.noFocus ? f : x).focus(); }, 60);
     return { close, el: m, body, overlay: ov };
   };
 
